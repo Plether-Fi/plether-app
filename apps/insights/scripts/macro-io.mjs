@@ -1,11 +1,20 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parsePublicationIdParts } from '../src/macro/windowAdapter.js';
 
 const __dirname = resolve(fileURLToPath(new URL('.', import.meta.url)));
 export const INSIGHTS_ROOT = resolve(__dirname, '..');
 export const MACRO_DATA_DIR = resolve(INSIGHTS_ROOT, 'data/macro');
 export const MACRO_PUBLIC_DIR = resolve(INSIGHTS_ROOT, 'public/macro');
+
+export function bumpPublicationId(currentId, nowIso, existingR2Id = null) {
+  const datePart = nowIso.slice(0, 10);
+  const currentRev = parsePublicationIdParts(currentId).rev;
+  const r2Rev = existingR2Id ? parsePublicationIdParts(existingR2Id).rev : 0;
+  const nextRev = Math.max(currentRev, r2Rev, 1) + 1;
+  return `macro-${datePart}-r${String(nextRev)}`;
+}
 
 export function loadMacroInputs(dataDir = MACRO_DATA_DIR) {
   const catalysts = JSON.parse(readFileSync(join(dataDir, 'catalysts.json'), 'utf8'));
@@ -38,7 +47,9 @@ export function loadMacroInputs(dataDir = MACRO_DATA_DIR) {
   }
   const moves = join(dataDir, 'currency-moves.json');
   const currencyMoves = existsSync(moves) ? JSON.parse(readFileSync(moves, 'utf8')) : {};
-  return { catalysts, events, windowsByKey, currencyMoves };
+  const archive = join(dataDir, 'summaries.json');
+  const summaries = existsSync(archive) ? JSON.parse(readFileSync(archive, 'utf8')) : undefined;
+  return { catalysts, events, windowsByKey, currencyMoves, summaries };
 }
 
 export function parseCliArgs(argv) {

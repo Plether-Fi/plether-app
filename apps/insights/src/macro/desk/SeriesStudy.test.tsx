@@ -35,6 +35,54 @@ function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey, ove
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Macro category history', () => {
+  it.each([
+    ['nfp', '08-07', '12-04', '+17k', '−17k', 'Local education'],
+    ['cpi', '05-12', '10-14', '0.0 pp', '0.0 pp', 'The same headline'],
+    ['ppi', '06-11', '12-15', '−1.2 pp', '+1.2 pp', 'Gasoline prices'],
+    ['fomc', '06-17', '07-29', '0 bp', '0 bp', 'All three later dissenters'],
+    ['ecb', '09-10', '12-17', '+25 bp', '−25 bp', 'projected growth'],
+    ['boj', '09-18', '12-18', '+25 bp', '−25 bp', 'Asada and Sato'],
+  ] as const)('keeps the %s comparison chronological and its signed difference in column order', async (key, a, b, delta, swapped, detail) => {
+    const first = key + '-2026-' + a
+    const second = key + '-2026-' + b
+    const data = snapshot(key)
+    data.asOf = manifest.asOf
+    const records = data.aiComparisons!
+    const copy = records[first + '|' + second].text
+    expect(copy.toLowerCase()).toContain(detail.toLowerCase())
+    show(key, '?a=' + first + '&b=' + second, undefined, data)
+    const panel = await screen.findByRole('region', { name: 'AI comparison' })
+    expect(panel).toHaveTextContent(copy)
+    expect(panel).toHaveTextContent('= ' + delta)
+    fireEvent.click(screen.getByRole('button', { name: 'Swap dates' }))
+    expect(screen.getByLabelText('First release')).toHaveValue(second)
+    expect(panel).toHaveTextContent(copy)
+    expect(panel).toHaveTextContent('= ' + swapped)
+    fireEvent.click(within(panel).getByText('Sources and method'))
+    const citations = within(panel).getAllByRole('link')
+    for (const slug of [first, second]) {
+      const row = data.releases.find(row => row.slug === slug)!
+      expect(citations.some(link => link.getAttribute('href') === row.context?.report?.sourceUrl)).toBe(true)
+    }
+    const next = data.releases.find(row => row.context?.report && row.slug !== first && row.slug !== second)!
+    fireEvent.change(screen.getByLabelText('Second release'), { target: { value: next.slug } })
+    const changed = screen.getByRole('region', { name: 'AI comparison' })
+    expect(changed).toHaveTextContent(records[[second, next.slug].sort().join('|')].text)
+    expect(changed).not.toHaveTextContent(copy)
+    const selected = data.releases.find(row => row.slug === second)!
+    expect(within(changed).getAllByRole('link', { hidden: true }).some(link =>
+      link.getAttribute('href') === selected.context?.report?.sourceUrl)).toBe(true)
+  })
+
+  it('keeps dated policy takeaways when the comparison is stale', async () => {
+    const data = snapshot('ecb')
+    data.asOf = manifest.asOf
+    data.aiComparisons!['ecb-2026-09-10|ecb-2026-12-17'].sources[0].revision += 1
+    show('ecb', '?a=ecb-2026-09-10&b=ecb-2026-12-17', undefined, data)
+    expect(await screen.findByText('What changed')).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'AI comparison' })).toBeNull()
+  })
+
   it.each(['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'] as const)('keeps %s history accessible while a selected breakdown is missing', async key => {
     const data = snapshot(key)
     data.asOf = manifest.asOf
@@ -45,6 +93,7 @@ describe('Macro category history', () => {
     const policy = data.catalyst.category === 'central_bank'
     show(key, '?a=' + previous.slug + '&b=' + latest.slug + '&history=all', undefined, data)
     const section = within(await screen.findByRole('region', { name: policy ? 'Inside the decision' : 'Inside the release' }))
+    expect(screen.queryByRole('region', { name: 'AI comparison' })).toBeNull()
     const missing = section.getByText(/^Breakdown unavailable for/)
     expect(missing).toBeVisible()
     expect(section.getAllByRole('row').length).toBeGreaterThanOrEqual(released.length)

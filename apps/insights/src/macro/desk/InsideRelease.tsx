@@ -10,6 +10,7 @@ import { InsideDecision } from './InsideDecision'
 import { ReportBreakdown } from './ReportBreakdown'
 import { EffectBar } from './ReportTable'
 import { mainRows, reportFacts, reportNumber, reportSummary, revisionText } from './reportRows'
+import { ReleaseSummary } from './ReportSummary'
 import { changeParams } from './selection'
 
 export function InsideRelease({ snapshot, vm }: { snapshot: MacroEventSnapshot; vm: MacroEventViewModel }) {
@@ -56,7 +57,7 @@ export function InsideRelease({ snapshot, vm }: { snapshot: MacroEventSnapshot; 
       <div className="report-summary">
         <div className="report-lead">
           <h2>Inside the release <span>{formatReferencePeriod(report.referencePeriod)} · First report</span></h2>
-          <p aria-live="polite">{reportSummary(report)}</p>
+          <ReleaseSummary snapshot={snapshot} fallback={reportSummary(report)} />
           <dl className="report-facts">
             {facts.map(row => (
               <div key={row.id}>

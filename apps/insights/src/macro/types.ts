@@ -695,6 +695,7 @@ export interface MacroManifest {
 }
 
 export interface MacroSeriesSnapshot {
+  aiComparisons?: Record<string, import('./summary').MacroSummary>
   schemaVersion: 1
   cpiIndexes?: import('./report').CpiIndexes
   publicationId: string
@@ -708,6 +709,7 @@ export interface MacroSeriesSnapshot {
 }
 
 export interface MacroEventSnapshot {
+  aiSummary?: import('./summary').MacroSummary
   fomcPrior?: import('./fomc').FomcPrior
   ecbPrior?: import('./ecb').EcbPrior
   bojPrior?: import('./boj').BojPrior

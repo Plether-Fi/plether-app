@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "publicationId": "macro-2026-12-29-r5",
-  "manifestRevision": 5,
-  "asOf": "2026-12-29T11:29:30Z",
+  "publicationId": "macro-2026-12-29-r6",
+  "manifestRevision": 6,
+  "asOf": "2026-12-29T13:18:42Z",
   "network": "mainnet",
   "features": {
     "enabled": true,
@@ -285,7 +285,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2027-03-18-r2-efb51f18f4ff.json",
+      "assetPath": "/macro/assets/event-ecb-2027-03-18-r2-db117ca3b3d8.json",
       "ogImagePath": "/og/macro/ecb-2027-03-18/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -326,7 +326,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2027-03-18-r2-60a0a2f08112.json",
+      "assetPath": "/macro/assets/event-boj-2027-03-18-r2-2e9d552cc080.json",
       "ogImagePath": "/og/macro/boj-2027-03-18/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -356,7 +356,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2027-03-17-r2-e90442cad9a0.json",
+      "assetPath": "/macro/assets/event-fomc-2027-03-17-r2-e3676c438519.json",
       "ogImagePath": "/og/macro/fomc-2027-03-17/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -386,7 +386,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2027-02-12-r1-e8397332d2d8.json",
+      "assetPath": "/macro/assets/event-ppi-2027-02-12-r1-240d5ec932b7.json",
       "ogImagePath": "/og/macro/ppi-2027-02-12/1.png",
       "valuesSummary": {
         "previousText": null,
@@ -416,7 +416,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2027-02-04-r2-e45481078b8a.json",
+      "assetPath": "/macro/assets/event-ecb-2027-02-04-r2-ae9be9403f50.json",
       "ogImagePath": "/og/macro/ecb-2027-02-04/2.png",
       "valuesSummary": {
         "previousText": "2.75%",
@@ -446,7 +446,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2027-01-27-r2-d831775608a3.json",
+      "assetPath": "/macro/assets/event-fomc-2027-01-27-r2-b989ff04a38e.json",
       "ogImagePath": "/og/macro/fomc-2027-01-27/2.png",
       "valuesSummary": {
         "previousText": "4.25%",
@@ -487,7 +487,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2027-01-22-r2-c295e779a02f.json",
+      "assetPath": "/macro/assets/event-boj-2027-01-22-r2-9448db76d6ef.json",
       "ogImagePath": "/og/macro/boj-2027-01-22/2.png",
       "valuesSummary": {
         "previousText": "1.50%",
@@ -517,7 +517,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2027-01-14-r1-518d8c4285dc.json",
+      "assetPath": "/macro/assets/event-ppi-2027-01-14-r1-33f01a8185ae.json",
       "ogImagePath": "/og/macro/ppi-2027-01-14/1.png",
       "valuesSummary": {
         "previousText": "−0.1%",
@@ -547,7 +547,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2027-01-13-r2-a4c1c01a0555.json",
+      "assetPath": "/macro/assets/event-cpi-2027-01-13-r2-488a00acaded.json",
       "ogImagePath": "/og/macro/cpi-2027-01-13/2.png",
       "valuesSummary": {
         "previousText": "−0.1%",
@@ -577,7 +577,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2027-01-08-r1-1ac608d9cb91.json",
+      "assetPath": "/macro/assets/event-nfp-2027-01-08-r1-9a711cb2685b.json",
       "ogImagePath": "/og/macro/nfp-2027-01-08/1.png",
       "valuesSummary": {
         "previousText": "−6k",
@@ -620,7 +620,7 @@
       "return60mPct": 0.02759361482540034,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-12-18-r2-86677a7d816b.json",
+      "assetPath": "/macro/assets/event-boj-2026-12-18-r2-66f900c42076.json",
       "ogImagePath": "/og/macro/boj-2026-12-18/2.png",
       "valuesSummary": {
         "previousText": "1.25%",
@@ -650,7 +650,7 @@
       "return60mPct": 0.14371427804630307,
       "return90mPct": 0.16387439419777536,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-ecb-2026-12-17-r2-5e997e80fe90.json",
+      "assetPath": "/macro/assets/event-ecb-2026-12-17-r2-b86566b8c6cb.json",
       "ogImagePath": "/og/macro/ecb-2026-12-17/2.png",
       "valuesSummary": {
         "previousText": "2.50%",
@@ -680,7 +680,7 @@
       "return60mPct": -0.05844424973903873,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-ppi-2026-12-15-r2-7c19c2d2af32.json",
+      "assetPath": "/macro/assets/event-ppi-2026-12-15-r2-16c7cca667e3.json",
       "ogImagePath": "/og/macro/ppi-2026-12-15/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -710,7 +710,7 @@
       "return60mPct": 0.2278382855162189,
       "return90mPct": null,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-cpi-2026-12-10-r2-19d85d57c022.json",
+      "assetPath": "/macro/assets/event-cpi-2026-12-10-r2-87298b591266.json",
       "ogImagePath": "/og/macro/cpi-2026-12-10/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -740,7 +740,7 @@
       "return60mPct": -0.06753661979010656,
       "return90mPct": 0.025357797753660188,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-fomc-2026-12-09-r2-a9fcaa1ab9b8.json",
+      "assetPath": "/macro/assets/event-fomc-2026-12-09-r2-c52daee97e87.json",
       "ogImagePath": "/og/macro/fomc-2026-12-09/2.png",
       "valuesSummary": {
         "previousText": "4.00%",
@@ -770,7 +770,7 @@
       "return60mPct": -0.1691303099528137,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-nfp-2026-12-04-r2-827f65660c88.json",
+      "assetPath": "/macro/assets/event-nfp-2026-12-04-r2-873ea771d5df.json",
       "ogImagePath": "/og/macro/nfp-2026-12-04/2.png",
       "valuesSummary": {
         "previousText": "+165k",
@@ -800,7 +800,7 @@
       "return60mPct": 0.03971280728775072,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-ppi-2026-11-13-r2-4b17eada57a3.json",
+      "assetPath": "/macro/assets/event-ppi-2026-11-13-r2-6accce8c8ccc.json",
       "ogImagePath": "/og/macro/ppi-2026-11-13/2.png",
       "valuesSummary": {
         "previousText": "+1.3%",
@@ -830,7 +830,7 @@
       "return60mPct": 0.19271303480586635,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-cpi-2026-11-10-r2-ee14f0f974e9.json",
+      "assetPath": "/macro/assets/event-cpi-2026-11-10-r2-771ba58e1143.json",
       "ogImagePath": "/og/macro/cpi-2026-11-10/2.png",
       "valuesSummary": {
         "previousText": "+0.6%",
@@ -860,7 +860,7 @@
       "return60mPct": 0.2543631549653761,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-11-06-r2-6a06a3bc5d9f.json",
+      "assetPath": "/macro/assets/event-nfp-2026-11-06-r2-638be9437d51.json",
       "ogImagePath": "/og/macro/nfp-2026-11-06/2.png",
       "valuesSummary": {
         "previousText": "+29k",
@@ -903,7 +903,7 @@
       "return60mPct": 0.019415913784055664,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-10-30-r2-f90d93612f91.json",
+      "assetPath": "/macro/assets/event-boj-2026-10-30-r2-5ed3d43c8038.json",
       "ogImagePath": "/og/macro/boj-2026-10-30/2.png",
       "valuesSummary": {
         "previousText": "1.25%",
@@ -933,7 +933,7 @@
       "return60mPct": -0.05462021379342953,
       "return90mPct": -0.16614871652941682,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-10-29-r2-c46e37bbed3a.json",
+      "assetPath": "/macro/assets/event-ecb-2026-10-29-r2-2882c9510792.json",
       "ogImagePath": "/og/macro/ecb-2026-10-29/2.png",
       "valuesSummary": {
         "previousText": "2.50%",
@@ -963,7 +963,7 @@
       "return60mPct": -0.11081600459751907,
       "return90mPct": -0.19964623396274808,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-10-28-r2-11693c871209.json",
+      "assetPath": "/macro/assets/event-fomc-2026-10-28-r2-0c3681887695.json",
       "ogImagePath": "/og/macro/fomc-2026-10-28/2.png",
       "valuesSummary": {
         "previousText": "4.00%",
@@ -993,7 +993,7 @@
       "return60mPct": -0.05660580097266208,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-10-15-r2-1d2be928ed09.json",
+      "assetPath": "/macro/assets/event-ppi-2026-10-15-r2-7620444e65e7.json",
       "ogImagePath": "/og/macro/ppi-2026-10-15/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -1023,7 +1023,7 @@
       "return60mPct": 0.5070630394371939,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-10-14-r2-c90687f9dfd6.json",
+      "assetPath": "/macro/assets/event-cpi-2026-10-14-r2-912412445bf6.json",
       "ogImagePath": "/og/macro/cpi-2026-10-14/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -1053,7 +1053,7 @@
       "return60mPct": -0.12866172470719228,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-10-02-r2-326b4bb34fe1.json",
+      "assetPath": "/macro/assets/event-nfp-2026-10-02-r2-6f167766dd8c.json",
       "ogImagePath": "/og/macro/nfp-2026-10-02/2.png",
       "valuesSummary": {
         "previousText": "+162k",
@@ -1096,7 +1096,7 @@
       "return60mPct": 0.01783039239784987,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-09-18-r2-b482e19acb75.json",
+      "assetPath": "/macro/assets/event-boj-2026-09-18-r2-3e21a1016bb0.json",
       "ogImagePath": "/og/macro/boj-2026-09-18/2.png",
       "valuesSummary": {
         "previousText": "1.00%",
@@ -1126,7 +1126,7 @@
       "return60mPct": 0.5718276194781192,
       "return90mPct": 0.6241415155205077,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-09-16-r2-c01c0dcfa74d.json",
+      "assetPath": "/macro/assets/event-fomc-2026-09-16-r2-5f31d59f20da.json",
       "ogImagePath": "/og/macro/fomc-2026-09-16/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1156,7 +1156,7 @@
       "return60mPct": -0.0759930355634197,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-09-11-r2-1be379437efb.json",
+      "assetPath": "/macro/assets/event-cpi-2026-09-11-r2-cfd7c588aa41.json",
       "ogImagePath": "/og/macro/cpi-2026-09-11/2.png",
       "valuesSummary": {
         "previousText": "+0.1%",
@@ -1188,7 +1188,7 @@
       "return60mPct": 0.12330802915161232,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-09-10-r2-67d72cf743e0.json",
+      "assetPath": "/macro/assets/event-ppi-2026-09-10-r2-1af832705378.json",
       "ogImagePath": "/og/macro/ppi-2026-09-10/2.png",
       "valuesSummary": {
         "previousText": "0.0%",
@@ -1220,7 +1220,7 @@
       "return60mPct": 0.11918387344371692,
       "return90mPct": 0.0035496213432744178,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-09-10-r2-82c0589e1fa0.json",
+      "assetPath": "/macro/assets/event-ecb-2026-09-10-r2-fc5cf97e2e1f.json",
       "ogImagePath": "/og/macro/ecb-2026-09-10/2.png",
       "valuesSummary": {
         "previousText": "2.25%",
@@ -1250,7 +1250,7 @@
       "return60mPct": 0.07302911840285836,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-09-04-r2-ef0e2a657ca6.json",
+      "assetPath": "/macro/assets/event-nfp-2026-09-04-r2-f074dd28b115.json",
       "ogImagePath": "/og/macro/nfp-2026-09-04/2.png",
       "valuesSummary": {
         "previousText": "−23k",
@@ -1280,7 +1280,7 @@
       "return60mPct": -0.05256910406809529,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-08-13-r2-2af12388b27d.json",
+      "assetPath": "/macro/assets/event-ppi-2026-08-13-r2-970fb1cadb81.json",
       "ogImagePath": "/og/macro/ppi-2026-08-13/2.png",
       "valuesSummary": {
         "previousText": "−0.3%",
@@ -1310,7 +1310,7 @@
       "return60mPct": -0.05788629085615503,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-08-12-r2-099f994080f0.json",
+      "assetPath": "/macro/assets/event-cpi-2026-08-12-r2-1137b04666f6.json",
       "ogImagePath": "/og/macro/cpi-2026-08-12/2.png",
       "valuesSummary": {
         "previousText": "−0.4%",
@@ -1340,7 +1340,7 @@
       "return60mPct": -0.3937129685493727,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-08-07-r2-dedef076218a.json",
+      "assetPath": "/macro/assets/event-nfp-2026-08-07-r2-953f92ad673e.json",
       "ogImagePath": "/og/macro/nfp-2026-08-07/2.png",
       "valuesSummary": {
         "previousText": "+57k",
@@ -1383,7 +1383,7 @@
       "return60mPct": 0.0012298018178787174,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-07-31-r2-ad81685e2f23.json",
+      "assetPath": "/macro/assets/event-boj-2026-07-31-r2-9e034d60d389.json",
       "ogImagePath": "/og/macro/boj-2026-07-31/2.png",
       "valuesSummary": {
         "previousText": "1.00%",
@@ -1413,7 +1413,7 @@
       "return60mPct": -0.43551776966758576,
       "return90mPct": -0.427630413230989,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-07-29-r2-ea07ce9c9e96.json",
+      "assetPath": "/macro/assets/event-fomc-2026-07-29-r2-7423717684d2.json",
       "ogImagePath": "/og/macro/fomc-2026-07-29/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1443,7 +1443,7 @@
       "return60mPct": 0.19776936755466978,
       "return90mPct": 0.1286473289648231,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-07-23-r2-9e9e3cbb46b2.json",
+      "assetPath": "/macro/assets/event-ecb-2026-07-23-r2-b3ba15beec26.json",
       "ogImagePath": "/og/macro/ecb-2026-07-23/2.png",
       "valuesSummary": {
         "previousText": "2.25%",
@@ -1473,7 +1473,7 @@
       "return60mPct": -0.08876669197157194,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-07-15-r2-54bbc5e9b6a1.json",
+      "assetPath": "/macro/assets/event-ppi-2026-07-15-r2-78c46ecc8155.json",
       "ogImagePath": "/og/macro/ppi-2026-07-15/2.png",
       "valuesSummary": {
         "previousText": "+1.1%",
@@ -1503,7 +1503,7 @@
       "return60mPct": -0.2652184703293246,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-07-14-r2-f653ec4d48a8.json",
+      "assetPath": "/macro/assets/event-cpi-2026-07-14-r2-d77bc8e4e772.json",
       "ogImagePath": "/og/macro/cpi-2026-07-14/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -1533,7 +1533,7 @@
       "return60mPct": -0.33598030444324517,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-07-02-r2-e6b10201e6e2.json",
+      "assetPath": "/macro/assets/event-nfp-2026-07-02-r2-7824ff3c661e.json",
       "ogImagePath": "/og/macro/nfp-2026-07-02/2.png",
       "valuesSummary": {
         "previousText": "+172k",
@@ -1563,7 +1563,7 @@
       "return60mPct": 0.42845599570181736,
       "return90mPct": 0.758428084069457,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-06-17-r2-b188c72d6a95.json",
+      "assetPath": "/macro/assets/event-fomc-2026-06-17-r2-783d47fed4cd.json",
       "ogImagePath": "/og/macro/fomc-2026-06-17/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1606,7 +1606,7 @@
       "return60mPct": 0.05881611474572663,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-06-16-r2-8e4b56efdc10.json",
+      "assetPath": "/macro/assets/event-boj-2026-06-16-r2-3112dd716d51.json",
       "ogImagePath": "/og/macro/boj-2026-06-16/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -1638,7 +1638,7 @@
       "return60mPct": -0.018850361052648538,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-06-11-r2-5ebf088532cf.json",
+      "assetPath": "/macro/assets/event-ppi-2026-06-11-r2-06d379b6aa84.json",
       "ogImagePath": "/og/macro/ppi-2026-06-11/2.png",
       "valuesSummary": {
         "previousText": "+1.4%",
@@ -1670,7 +1670,7 @@
       "return60mPct": 0.07040778270594164,
       "return90mPct": 0.02963643766070282,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-06-11-r2-03f1df1a63b6.json",
+      "assetPath": "/macro/assets/event-ecb-2026-06-11-r2-6b92b3126c8a.json",
       "ogImagePath": "/og/macro/ecb-2026-06-11/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -1700,7 +1700,7 @@
       "return60mPct": -0.08442599350593345,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-06-10-r2-551b78fd806d.json",
+      "assetPath": "/macro/assets/event-cpi-2026-06-10-r2-ddab4b45ebde.json",
       "ogImagePath": "/og/macro/cpi-2026-06-10/2.png",
       "valuesSummary": {
         "previousText": "+0.6%",
@@ -1730,7 +1730,7 @@
       "return60mPct": 0.36681001858498413,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-06-05-r2-71845881d0cf.json",
+      "assetPath": "/macro/assets/event-nfp-2026-06-05-r2-734711dfb04f.json",
       "ogImagePath": "/og/macro/nfp-2026-06-05/2.png",
       "valuesSummary": {
         "previousText": "+115k",
@@ -1760,7 +1760,7 @@
       "return60mPct": 0.0043274922892295575,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-05-13-r2-38bb8b75903f.json",
+      "assetPath": "/macro/assets/event-ppi-2026-05-13-r2-2c1eca96d89a.json",
       "ogImagePath": "/og/macro/ppi-2026-05-13/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -1790,7 +1790,7 @@
       "return60mPct": 0.018952085548284384,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-05-12-r2-95e67bb39c04.json",
+      "assetPath": "/macro/assets/event-cpi-2026-05-12-r2-85fc9f2b2327.json",
       "ogImagePath": "/og/macro/cpi-2026-05-12/2.png",
       "valuesSummary": {
         "previousText": "+0.9%",
@@ -1820,7 +1820,7 @@
       "return60mPct": -0.07271601421252502,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-05-08-r2-5c6cf62ae58f.json",
+      "assetPath": "/macro/assets/event-nfp-2026-05-08-r2-fdea8dd84817.json",
       "ogImagePath": "/og/macro/nfp-2026-05-08/2.png",
       "valuesSummary": {
         "previousText": "+178k",
@@ -1852,7 +1852,7 @@
       "return60mPct": 0.07855244340980488,
       "return90mPct": 0.10833169538788565,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-04-30-r2-159b0a663235.json",
+      "assetPath": "/macro/assets/event-ecb-2026-04-30-r2-fba9872bf534.json",
       "ogImagePath": "/og/macro/ecb-2026-04-30/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -1882,7 +1882,7 @@
       "return60mPct": 0.12196318850030682,
       "return90mPct": 0.10780316009274421,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-04-29-r2-21d772d739c5.json",
+      "assetPath": "/macro/assets/event-fomc-2026-04-29-r2-81f4600192f3.json",
       "ogImagePath": "/og/macro/fomc-2026-04-29/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1925,7 +1925,7 @@
       "return60mPct": -0.06697603191002512,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-04-28-r2-8954143106a8.json",
+      "assetPath": "/macro/assets/event-boj-2026-04-28-r2-98567189e27b.json",
       "ogImagePath": "/og/macro/boj-2026-04-28/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -1955,7 +1955,7 @@
       "return60mPct": 0.03994315501839109,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-04-14-r2-d617791ab6a7.json",
+      "assetPath": "/macro/assets/event-ppi-2026-04-14-r2-fddff4dbc02b.json",
       "ogImagePath": "/og/macro/ppi-2026-04-14/2.png",
       "valuesSummary": {
         "previousText": "+0.7%",
@@ -1985,7 +1985,7 @@
       "return60mPct": -0.14989288628917422,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-04-10-r2-aaf34e1ca743.json",
+      "assetPath": "/macro/assets/event-cpi-2026-04-10-r2-8e89b2107d85.json",
       "ogImagePath": "/og/macro/cpi-2026-04-10/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -2015,7 +2015,7 @@
       "return60mPct": 0.09041437170644281,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-04-03-r2-dc5937ffb092.json",
+      "assetPath": "/macro/assets/event-nfp-2026-04-03-r2-d03b09bf23f4.json",
       "ogImagePath": "/og/macro/nfp-2026-04-03/2.png",
       "valuesSummary": {
         "previousText": "−92k",
@@ -2045,7 +2045,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2026-03-19-r2-3fc3c13666e6.json",
+      "assetPath": "/macro/assets/event-ecb-2026-03-19-r2-983e8ac08cb0.json",
       "ogImagePath": "/og/macro/ecb-2026-03-19/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -2086,7 +2086,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2026-03-19-r2-6b6bcf2ab1b2.json",
+      "assetPath": "/macro/assets/event-boj-2026-03-19-r2-4b02bacb3a7a.json",
       "ogImagePath": "/og/macro/boj-2026-03-19/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -2116,7 +2116,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2026-03-18-r2-288b8a4b842b.json",
+      "assetPath": "/macro/assets/event-fomc-2026-03-18-r2-33ad4e9fcc65.json",
       "ogImagePath": "/og/macro/fomc-2026-03-18/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -2146,7 +2146,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-03-12-r2-dca581bb1a8f.json",
+      "assetPath": "/macro/assets/event-ppi-2026-03-12-r2-55236b17e701.json",
       "ogImagePath": "/og/macro/ppi-2026-03-12/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -2176,7 +2176,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-03-11-r2-1c4e54391407.json",
+      "assetPath": "/macro/assets/event-cpi-2026-03-11-r2-57aa5f303ccc.json",
       "ogImagePath": "/og/macro/cpi-2026-03-11/2.png",
       "valuesSummary": {
         "previousText": "+0.2%",
@@ -2206,7 +2206,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-03-06-r2-0eed41c1a7bc.json",
+      "assetPath": "/macro/assets/event-nfp-2026-03-06-r2-f420f166a23b.json",
       "ogImagePath": "/og/macro/nfp-2026-03-06/2.png",
       "valuesSummary": {
         "previousText": "+130k",
@@ -2236,7 +2236,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-02-12-r2-2cc91c024aeb.json",
+      "assetPath": "/macro/assets/event-ppi-2026-02-12-r2-d59a51b4487d.json",
       "ogImagePath": "/og/macro/ppi-2026-02-12/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -2266,7 +2266,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-02-13-r2-170443aabede.json",
+      "assetPath": "/macro/assets/event-cpi-2026-02-13-r2-9758ac0ab9ec.json",
       "ogImagePath": "/og/macro/cpi-2026-02-13/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -2296,7 +2296,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-02-06-r2-345644697fc6.json",
+      "assetPath": "/macro/assets/event-nfp-2026-02-06-r2-543e5d0572a9.json",
       "ogImagePath": "/og/macro/nfp-2026-02-06/2.png",
       "valuesSummary": {
         "previousText": "+50k",
@@ -2326,7 +2326,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2026-02-05-r2-97d858ca4acd.json",
+      "assetPath": "/macro/assets/event-ecb-2026-02-05-r2-14d88d89f48d.json",
       "ogImagePath": "/og/macro/ecb-2026-02-05/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -2356,7 +2356,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-01-30-r1-cbf99818badd.json",
+      "assetPath": "/macro/assets/event-ppi-2026-01-30-r1-e5db0d861e63.json",
       "ogImagePath": "/og/macro/ppi-2026-01-30/1.png",
       "valuesSummary": {
         "previousText": "+0.2%",
@@ -2386,7 +2386,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2026-01-28-r2-0228af58ada1.json",
+      "assetPath": "/macro/assets/event-fomc-2026-01-28-r2-5d428a52dac1.json",
       "ogImagePath": "/og/macro/fomc-2026-01-28/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -2427,7 +2427,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2026-01-23-r2-30488b002f5b.json",
+      "assetPath": "/macro/assets/event-boj-2026-01-23-r2-b1d776e0538b.json",
       "ogImagePath": "/og/macro/boj-2026-01-23/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -2457,7 +2457,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-01-14-r2-7a371c83e23d.json",
+      "assetPath": "/macro/assets/event-ppi-2026-01-14-r2-347d421f6c50.json",
       "ogImagePath": "/og/macro/ppi-2026-01-14/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -2487,7 +2487,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-01-13-r2-e8fa136e29bd.json",
+      "assetPath": "/macro/assets/event-cpi-2026-01-13-r2-5d16c2ce3d4f.json",
       "ogImagePath": "/og/macro/cpi-2026-01-13/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -2517,7 +2517,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-01-09-r2-c72b0ee6ab4b.json",
+      "assetPath": "/macro/assets/event-nfp-2026-01-09-r2-c58deda9a4f6.json",
       "ogImagePath": "/og/macro/nfp-2026-01-09/2.png",
       "valuesSummary": {
         "previousText": "+64k",
@@ -2527,12 +2527,12 @@
     }
   ],
   "seriesAssets": {
-    "nfp": "/macro/assets/series-nfp-8ab2ef54c00f.json",
-    "cpi": "/macro/assets/series-cpi-923061f10a71.json",
-    "ppi": "/macro/assets/series-ppi-5d7fe9aebcba.json",
-    "fomc": "/macro/assets/series-fomc-a492e62f4d12.json",
-    "ecb": "/macro/assets/series-ecb-fe5779e2fca8.json",
-    "boj": "/macro/assets/series-boj-0b6949393376.json"
+    "nfp": "/macro/assets/series-nfp-e4cb39b9226b.json",
+    "cpi": "/macro/assets/series-cpi-f14cd77aabff.json",
+    "ppi": "/macro/assets/series-ppi-ef97d4d7d2f9.json",
+    "fomc": "/macro/assets/series-fomc-7df71071f853.json",
+    "ecb": "/macro/assets/series-ecb-3dc881a2382e.json",
+    "boj": "/macro/assets/series-boj-5ac3a413aee2.json"
   },
   "hubSummaries": {
     "nfp": {

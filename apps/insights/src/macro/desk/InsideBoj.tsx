@@ -6,6 +6,7 @@ import type { MacroEventViewModel } from '../viewModel'
 import { BojBreakdown, LastOutlook } from './BojBreakdown'
 import { dateLabel } from './format'
 import { forecastChange, forecastRate, policyRate } from './policyFormat'
+import { ReleaseSummary } from './ReportSummary'
 import { changeParams } from './selection'
 import { Source } from './StatementComparison'
 
@@ -68,7 +69,7 @@ export function InsideBoj({ snapshot, vm }: { snapshot: MacroEventSnapshot; vm: 
       <div className="report-summary">
         <div className="report-lead">
           <h2>Inside the decision <span>{report.effectiveOn === report.previous.effectiveOn ? 'In effect since' : 'Effective'} {dateLabel(report.effectiveOn, true)}</span></h2>
-          <p>{report.takeaway}</p>
+          <ReleaseSummary snapshot={snapshot} fallback={report.takeaway} />
           <dl className="report-facts">
             <div><dt>Overnight target</dt><dd>{policyRate(report.headline)}</dd></div>
             <div><dt>Deposit rate</dt><dd>{policyRate(report.deposit)}</dd></div>

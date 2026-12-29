@@ -1,0 +1,2135 @@
+{
+  "schemaVersion": 1,
+  "entries": {
+    "nfp-2026-01-09": {
+      "basis": "26a512b61c76827fb56629b8eb20d8ec9cd8513ff5ca4a8cffe2f713163d7b22",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Leisure and hospitality jobs {leisure}, nearly matching the overall gain, while retail jobs {retail}. Estimates for the prior two months {revision}, a larger change than the new jobs figure."
+    },
+    "nfp-2026-02-06": {
+      "basis": "34298008995c34f6e55f8636daae9b2b886d25b6e1862b57a716abadd3fba3d1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Private payrolls {private}, with health care alone accounting for nearly half the private gain. Health care jobs {health} while federal payrolls {federal}."
+    },
+    "nfp-2026-01-09|nfp-2026-02-06": {
+      "basis": "2171ee29d5e0e84e47ef739d559dd2a16d03c1c757a6a1bb3ed1abfc3ad3c248",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. Government jobs went from gains to losses, narrowing the difference in total hiring."
+    },
+    "nfp-2026-03-06": {
+      "basis": "c84499713e46b34ba151bce11a26f192a065b4f0c254489158e0f24037fedaed",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}, with losses on both sides of the private economy. Service jobs {services} and goods-producing jobs {goods}. Estimates for the prior two months {revision}."
+    },
+    "nfp-2026-01-09|nfp-2026-03-06": {
+      "basis": "724acf56c7de0df8e894aca03797328fa7db2899987224710ce54bc27bdfa2fd",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private services explain much of the contrast. Jobs there {a.services} in {a.date} and {b.services} in {b.date}. Goods producers cut jobs in both months."
+    },
+    "nfp-2026-02-06|nfp-2026-03-06": {
+      "basis": "b0a37e6279d5d8960f03441f821157348ef22cd882b78a8f48696a8168ae8a61",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Health care jobs {a.health} in {a.date} and {b.health} in {b.date}. Private hiring also reversed outside health care, with goods-producing jobs moving from gains to losses."
+    },
+    "nfp-2026-04-03": {
+      "basis": "af15da4c0fbe6b85dea93df9731fd3a3a72fe439ba6ab8447693cecd1397a92d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Health care jobs {health}, accounting for more than two fifths of the gain. Hiring extended beyond services as goods-producing payrolls {goods}, even as federal jobs {federal}."
+    },
+    "nfp-2026-01-09|nfp-2026-04-03": {
+      "basis": "8b92a6fe70846a8cf6c1b3a4dfe6129c0d725b9db92a86858aa72e2663efedd2",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. The later gain was broader. Goods-producing jobs {a.goods} in the first report and {b.goods} in the second."
+    },
+    "nfp-2026-02-06|nfp-2026-04-03": {
+      "basis": "00ec6528c3755ed3cfee6da3127e8b4719599982979d6a834b9d26e852c2c92d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. The gap in total job growth was larger because government cuts were much deeper in the earlier report."
+    },
+    "nfp-2026-03-06|nfp-2026-04-03": {
+      "basis": "1c629f7c480c244b1a592e1260dab14daf32650116238032e7a41c63ef1d24d1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The reversal spanned goods and services. Health care jobs {a.health} in {a.date} and {b.health} in {b.date}, while manufacturing jobs went from a decline to a gain."
+    },
+    "nfp-2026-05-08": {
+      "basis": "3d7d3415843eb86f38952aad27ab5b75c936c101de0ab39e7eefc4cff180f8d0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. The increase was almost entirely in private services, where jobs {services}. Transportation and warehousing jobs {transportation} and health care jobs {health}."
+    },
+    "nfp-2026-01-09|nfp-2026-05-08": {
+      "basis": "dd2f80d889c5e047dd581e65202b83e5bc3cba0c463b955aac40c3d4631391d7",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Retail payrolls {a.retail} in {a.date} and {b.retail} in {b.date}. Leisure and hospitality added jobs in both months, with a smaller gain in the later report."
+    },
+    "nfp-2026-02-06|nfp-2026-05-08": {
+      "basis": "74c0136ab4cf3f8ed10468480501d10e2e047e6172d3126d954d27d63f75d5a8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Unemployment was {a.unemployment} in {a.date} and {b.unemployment} in {b.date}. Private job gains slowed more than the headline suggests because government cuts also eased."
+    },
+    "nfp-2026-03-06|nfp-2026-05-08": {
+      "basis": "a7c502e596b7ff5860cb1387e278112392e29d9637e3f2a7e0f8252dbc11679f",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. Health care and transportation both shifted from job losses to gains."
+    },
+    "nfp-2026-04-03|nfp-2026-05-08": {
+      "basis": "65a08731923ecc8ce964c83f9b136bc44faa9543ec0127226ea34d95a70e7e08",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Government jobs {a.government} in {a.date} and {b.government} in {b.date}. The difference in overall hiring came from the private sector, where gains eased in both goods and services."
+    },
+    "nfp-2026-06-05": {
+      "basis": "7fb8ad257b6b52413295d0cb473e992d5074863408cbb00b2cf57099a6769169",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Leisure and hospitality jobs {leisure} and government payrolls {government}, together accounting for most of the gain. Estimates for the prior two months {revision}."
+    },
+    "nfp-2026-01-09|nfp-2026-06-05": {
+      "basis": "2215bf1a19ee4fa149e1123b83fc8de6f64ea41129927df8d5e93b1087f42f35",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality was a major source of hiring in both months. Jobs there {a.leisure} in {a.date} and {b.leisure} in {b.date}. The earlier release cut prior estimates while the later one raised them."
+    },
+    "nfp-2026-02-06|nfp-2026-06-05": {
+      "basis": "bd06da7758253d07ff26d362d7b542f26bccab95a4db9667bd1e691e2f0b4d97",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. Total hiring was stronger in the later report because government payrolls switched from losses to substantial gains."
+    },
+    "nfp-2026-03-06|nfp-2026-06-05": {
+      "basis": "cc5580fa3d877af917bb0bf24af9d889dccd59f2f48dd1126d07cc00e78c5edf",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality jobs {a.leisure} in {a.date} and {b.leisure} in {b.date}. The revisions reinforced the contrast, lowering earlier estimates in the first report and raising them in the second."
+    },
+    "nfp-2026-04-03|nfp-2026-06-05": {
+      "basis": "f196fa46d88674ec1881cb62728515cb3e7f587a0d2f0187fa331e7aa9dbf9bd",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. Similar totals hid a shift in the mix. Government jobs {a.government} in the earlier month and {b.government} in the later one."
+    },
+    "nfp-2026-05-08|nfp-2026-06-05": {
+      "basis": "838ea2e09a04dad8f856b02bf23a37a887ebe08fab518b1b24301e09e7c64ede",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. The stronger overall result in the later month came from government hiring, while private gains were nearly identical."
+    },
+    "nfp-2026-07-02": {
+      "basis": "dcb6b45d7533e67354ae41eb0ea6d2518f4967abf93fded17e0b44217a5d04a8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}, less than the combined cut to earlier estimates. The prior two months {revision}. Private education and health services jobs {educationHealth}, but leisure and hospitality jobs {leisure}."
+    },
+    "nfp-2026-01-09|nfp-2026-07-02": {
+      "basis": "9eac6f76c0bffc4e7d54f7e401f73d0ddab2903602e1a1e26016f6fb05a5e05b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. Both reports cut prior estimates by more than the new gain, but leisure and hospitality added jobs in the first month and lost them in the second."
+    },
+    "nfp-2026-02-06|nfp-2026-07-02": {
+      "basis": "12e4356e72fad1a2fc04874d24a0dc7a4d011e60551284a192413a0b65b4ea56",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. Health care hiring was much lighter in the later report, and leisure and hospitality shed jobs."
+    },
+    "nfp-2026-03-06|nfp-2026-07-02": {
+      "basis": "93130dc15ab55f35d1422ab7dda901a6b2f4d59ee5406e5e7395f9cab5e7f681",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. Both reports showed leisure and hospitality losses, but education and health services switched from losses to gains."
+    },
+    "nfp-2026-04-03|nfp-2026-07-02": {
+      "basis": "9be16e1a17d3fb9068648cb55571427876c675c325390a4a0d81ebf87f1fe3b6",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods-producing jobs {a.goods} in {a.date} and {b.goods} in {b.date}. The larger slowdown came in private services, where leisure and hospitality went from adding jobs to shedding them."
+    },
+    "nfp-2026-05-08|nfp-2026-07-02": {
+      "basis": "35214b5cd679c3f6bf90b1dcfbd1a5f5bfd72ea58dbfed6799a1a57c0e36ce54",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods-producing payrolls {a.goods} in {a.date} and {b.goods} in {b.date}. Private services made the difference, with a sharp decline in leisure and hospitality offsetting health and education gains in the later month."
+    },
+    "nfp-2026-06-05|nfp-2026-07-02": {
+      "basis": "05002c5c9c149ee5f87fd6b67e5d25e74b743fe982cb50b494f8ed157fa5588a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality jobs {a.leisure} in {a.date} and {b.leisure} in {b.date}. That swing was larger than the slowdown in total hiring. Revisions also turned from positive to negative."
+    },
+    "nfp-2026-08-07": {
+      "basis": "4f06f725dc2abef85c2097194b22c51cf297735dbccb9835bc1099dfd8213e19",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Private payrolls {private}, but government jobs {government}. Local government education jobs {localEducation}, accounting for nearly all the government decline."
+    },
+    "nfp-2026-01-09|nfp-2026-08-07": {
+      "basis": "0597428d40e92bc7263a25f547dd0a42536a3a3d81868111e85eb41d62bf82b2",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. Similar private gains produced opposite headlines as government hiring turned into cuts, concentrated in local education."
+    },
+    "nfp-2026-02-06|nfp-2026-08-07": {
+      "basis": "3388aa50013503be4039f41f04e393c2b01befc8a684c468c45d623034ed749e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Government jobs {a.government} in {a.date} and {b.government} in {b.date}. The earlier losses were concentrated in federal jobs and the later ones in local education. Only the earlier private gain outweighed those cuts."
+    },
+    "nfp-2026-03-06|nfp-2026-08-07": {
+      "basis": "30b11b6050f68998f34af3ad14801b7b68da24953c5a4428c9a4e7e47b9b2a23",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. The earlier decline was mainly private. In the later month, local education losses outweighed a private gain."
+    },
+    "nfp-2026-04-03|nfp-2026-08-07": {
+      "basis": "41f185de853b6207007b10a2bfbd152b0684cacbe68bfdce1f2f8891aa6408f4",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. Goods producers continued to add jobs, but in the later report the private gain no longer covered government cuts."
+    },
+    "nfp-2026-05-08|nfp-2026-08-07": {
+      "basis": "fc570cdfb00d9dedd1470e356a0bfb21a648c03ad6ae6d1fafba3c9a691f9069",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. Construction hiring was stronger in the later month, yet near-flat private services and government cuts left total jobs down."
+    },
+    "nfp-2026-06-05|nfp-2026-08-07": {
+      "basis": "038756f4aa4179f04a24cd2aac58c0455a5672370053557d885e59565f43c86a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Government payrolls {a.government} in {a.date} and {b.government} in {b.date}. Leisure and hospitality also went from gains to losses. Both shifts weighed on the later headline."
+    },
+    "nfp-2026-07-02|nfp-2026-08-07": {
+      "basis": "a918f7053dd6a2b3d8ea24bbe2edac3c77b8606198e2eb3f58510c09150a2bb6",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private jobs {a.private} in {a.date} and {b.private} in {b.date}. The switch to a net loss came mainly from government payrolls, with local education jobs down sharply in the later report."
+    },
+    "nfp-2026-09-04": {
+      "basis": "0274915cbc6be4bcf5ac0f989e343cfafbbc791453d2ca808325846be50d21ba",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Restaurant and bar jobs {restaurants}, accounting for nearly all the gain in leisure and hospitality. Local education jobs {localEducation}, more than the overall increase in government jobs."
+    },
+    "nfp-2026-01-09|nfp-2026-09-04": {
+      "basis": "ef9ea90fcfc9828524bf700059674c8fe93f522b5e1e5c67ef187951f15e2885",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality jobs {a.leisure} in {a.date} and {b.leisure} in {b.date}. The larger total gain in the later month also reflected a switch to hiring in construction and manufacturing."
+    },
+    "nfp-2026-02-06|nfp-2026-09-04": {
+      "basis": "ebdfd2b98a11cb92fade6399e058d8239fb48ddaf907a9b684014c67a92e339d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. Private hiring was stronger in the earlier month, but government cuts there contrasted with gains in local education in the later one."
+    },
+    "nfp-2026-03-06|nfp-2026-09-04": {
+      "basis": "80e541e00cd09d074bc9b1159c3bc2c5d031385dcd878b3659f76c8c4241d636",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Restaurant and bar jobs {a.restaurants} in {a.date} and {b.restaurants} in {b.date}. Goods producers also went from cuts to hiring, so the change extended beyond consumer services."
+    },
+    "nfp-2026-04-03|nfp-2026-09-04": {
+      "basis": "4c5056a2b5197e80b1548c2066d2c864b187db46176b0d9a0f8d148dc7ce8637",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. Goods-producing gains were similar. A smaller private services gain in the later month was partly offset by hiring in local education."
+    },
+    "nfp-2026-05-08|nfp-2026-09-04": {
+      "basis": "f961b6d4800e5920d98275c66c898e13c4d1cef93e8a888ab4b933a17285a431",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. Government jobs explain most of the difference in the headlines, switching from losses to gains as local education hiring rose."
+    },
+    "nfp-2026-06-05|nfp-2026-09-04": {
+      "basis": "24bff7e907c0b9b4275cfc00222c2920119a25463f09dd47e0aaf0a8ed76a078",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality jobs {a.leisure} in {a.date} and {b.leisure} in {b.date}. Both months also saw government hiring, though local education accounted for more of it in the later month."
+    },
+    "nfp-2026-07-02|nfp-2026-09-04": {
+      "basis": "d3137b22800c7d863f98f577dd3a27cdc95c37d674012856f19e06ae2dffa9fd",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality jobs {a.leisure} in {a.date} and {b.leisure} in {b.date}. This swing exceeded the change in overall hiring because education and health services added fewer jobs in the later month."
+    },
+    "nfp-2026-08-07|nfp-2026-09-04": {
+      "basis": "a4e651b75f0f347915b152a0396b576da8b816473fd72f1ecd612096685b4fca",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Local education jobs {a.localEducation} in {a.date} and {b.localEducation} in {b.date}. Leisure and hospitality also swung from losses to gains. Unemployment was {b.unemployment} in both reports."
+    },
+    "nfp-2026-10-02": {
+      "basis": "55a65314b826eaec2c68f109d5ba2a351286e020958b8a9fc859ca85a54cfd7f",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Private jobs {private} while government jobs {government}. The private industry diffusion index was {diffusion}, with more industries cutting jobs than adding them."
+    },
+    "nfp-2026-01-09|nfp-2026-10-02": {
+      "basis": "84b831564adfb66566cecb076410f38ceb6886fd66f7fd38edccf86d3ae2710b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. Both gains were smaller than the cuts to previous estimates. Private hiring was actually stronger in the later month."
+    },
+    "nfp-2026-02-06|nfp-2026-10-02": {
+      "basis": "9fe3e07f3fa5c2a01f55759efeea4b57204ff02bf9022c3b52b4fe432a5cbc4f",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private education and health services jobs {a.educationHealth} in {a.date} and {b.educationHealth} in {b.date}. That slowdown alone was larger than the difference in overall hiring as government cuts eased."
+    },
+    "nfp-2026-03-06|nfp-2026-10-02": {
+      "basis": "8da262b35cd4dc89ea3f91fb34671ae8a2fb0ecd1e0b5b244e5c72c1e2154e10",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. The later gain came despite larger government cuts. Both goods producers and private services switched to hiring."
+    },
+    "nfp-2026-04-03|nfp-2026-10-02": {
+      "basis": "d80d108bc1e30f692a7a49d2efc8e01a2636e766355e8f29bdb31574f49f10d1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The private industry diffusion index was {a.diffusion} in {a.date} and {b.diffusion} in {b.date}. Both months added jobs overall, but more private industries cut jobs than added them in the later month."
+    },
+    "nfp-2026-05-08|nfp-2026-10-02": {
+      "basis": "15a3d0a148797cebfce24ba288adf5e0b6f6bc66f9643913af396bea3c153506",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. Transportation and health care both added fewer jobs in the later month, while goods producers added more."
+    },
+    "nfp-2026-06-05|nfp-2026-10-02": {
+      "basis": "2ae915cf394ad90ff7e39eefd30472d896fd70553a172edca4c002e29f6bd856",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Government payrolls {a.government} in {a.date} and {b.government} in {b.date}. The weaker headline also reflected much slower hiring in leisure and hospitality. The later release also cut earlier estimates."
+    },
+    "nfp-2026-07-02|nfp-2026-10-02": {
+      "basis": "b99ef94b0c68396ef4e1bd6c1eea9c6ed1f1760c840db9d17bd5ebcadf132499",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Unemployment was {a.unemployment} in {a.date} and {b.unemployment} in {b.date}. The later month had similar private hiring but fewer total gains because government jobs fell."
+    },
+    "nfp-2026-08-07|nfp-2026-10-02": {
+      "basis": "2be98a3922bd296bb4a859ee771183ac4abcd644793469f36a2a0d94e5a1895d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. A smaller decline in local education jobs helped the later total turn positive even as government payrolls kept shrinking."
+    },
+    "nfp-2026-09-04|nfp-2026-10-02": {
+      "basis": "b8ec2d50a298c7fb031bc0fc2527f944d7d36273903f0e745f1d519597529ba2",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private hiring narrowed. The industry diffusion index was {a.diffusion} in {a.date} and {b.diffusion} in {b.date}. Government payrolls also switched from gains to losses."
+    },
+    "nfp-2026-11-06": {
+      "basis": "ee27121be8f31c72218b802044da3fb196ad45da08416b55316b723f2c029d23",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Private service jobs {services}, led by professional and business services, where payrolls {professional}. Estimates for the prior two months {revision}, reinforcing the gain."
+    },
+    "nfp-2026-01-09|nfp-2026-11-06": {
+      "basis": "3fb07d0ade1ef1aff3f619affc4f03b00752ec4d337ff1dea0a16de3763abfce",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private services jobs {a.services} in {a.date} and {b.services} in {b.date}. Professional and business services went from cuts to strong hiring, outweighing a reversal in leisure and hospitality."
+    },
+    "nfp-2026-02-06|nfp-2026-11-06": {
+      "basis": "4f6a8d1db1ba7827578cf1d6b17ddc299c2c97c963a60bd967141dcdb89e5891",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. The later headline was stronger despite fewer private gains because federal cuts eased and government jobs rose overall."
+    },
+    "nfp-2026-03-06|nfp-2026-11-06": {
+      "basis": "5a121ad21bc604bc6cc51da59ad7b9c1619cec46b003d9e963e64d055f18ac37",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Professional and business services jobs {a.professional} in {a.date} and {b.professional} in {b.date}. Health care also switched from losses to gains, helping reverse the decline in private services."
+    },
+    "nfp-2026-04-03|nfp-2026-11-06": {
+      "basis": "1e13151a977cd1b6ba6cf8e4d88a7441e5c7281067db58cf1df823a0a014f488",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. Similar totals masked a shift from leisure and health care hiring toward professional and business services."
+    },
+    "nfp-2026-05-08|nfp-2026-11-06": {
+      "basis": "3ebb9ae4f3f5e6d40c98efe1d9cfe2ad22ca1c49be2edfdd77bd94151cacdb7e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Retail jobs {a.retail} in {a.date} and {b.retail} in {b.date}. Despite weaker retail hiring, the later report showed faster private job growth, led by professional and business services."
+    },
+    "nfp-2026-06-05|nfp-2026-11-06": {
+      "basis": "283e1ca42f8d6deea6ddcb2432b385f613c9eab03e8439b7dffdd246e8cdff20",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. The first gain relied more on government and hospitality hiring. Professional and business services led the second."
+    },
+    "nfp-2026-07-02|nfp-2026-11-06": {
+      "basis": "f7c788fa0e5fac802cd7885addfef0277a34addfc8a6ed3c877ff92718ec81e3",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. The later gain was larger as leisure and hospitality cuts eased and professional and business services added more jobs."
+    },
+    "nfp-2026-08-07|nfp-2026-11-06": {
+      "basis": "f5c34b78255c2014fd8452830598f6f505294a2f03a87d685ed5140baa1b7725",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Unemployment was {a.unemployment} in {a.date} and {b.unemployment} in {b.date}. Payrolls told different stories, with private service jobs nearly flat in the first report and up sharply in the second."
+    },
+    "nfp-2026-09-04|nfp-2026-11-06": {
+      "basis": "3dd15fde19563bbd40b3870643228e8e2d302753429ea4cc95ab6a8f5015228a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. The earlier gain leaned on local education and hospitality. The later one relied much more on professional and business services."
+    },
+    "nfp-2026-10-02|nfp-2026-11-06": {
+      "basis": "6e575142e943a996e8fca06afa56c2c68e0186d146f1087aea46ccd337eb3d57",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Professional and business services jobs {a.professional} in {a.date} and {b.professional} in {b.date}. Hiring also broadened as the private industry diffusion index rose from {a.diffusion} to {b.diffusion}."
+    },
+    "nfp-2026-12-04": {
+      "basis": "c31177bc6bc6a34b6bc2a694aee79fb2489e277b7ff1066303fdc41f501d1721",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {headline}. Goods-producing jobs {goods} while private service jobs {services}. The small net private gain was outweighed by cuts in government, where payrolls {government}. Estimates for the prior two months {revision}."
+    },
+    "nfp-2026-01-09|nfp-2026-12-04": {
+      "basis": "57cceb8755526c5713aa715049ccde7e77554e60bb96b47426d58e94bfbaeb9c",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. Leisure and hospitality shifted from gains to losses. Both releases also lowered hiring estimates for the previous two months."
+    },
+    "nfp-2026-02-06|nfp-2026-12-04": {
+      "basis": "c1fb24e680329b7f243bef0911d4888e0bf0d99cb6b1e99704c0456f7421e195",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Health care jobs {a.health} in {a.date} and {b.health} in {b.date}. The later gain was too small to offset cuts in leisure and hospitality alone, and private services lost jobs overall."
+    },
+    "nfp-2026-03-06|nfp-2026-12-04": {
+      "basis": "06eae6d35c5bf621f3a9bd830d23f4b51859fcd39b73096f4b656734252355e8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Payrolls {a.headline} in {a.date} and {b.headline} in {b.date}. In the earlier month, private employers cut jobs across goods and services. In the later month, hiring by goods producers kept private payrolls just positive."
+    },
+    "nfp-2026-04-03|nfp-2026-12-04": {
+      "basis": "b201977917f9767cc373c170dda0e8b13e08091c0675d1307be1c24a4fec7322",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. Manufacturing gained jobs in both months but could only partly offset service and government losses in the later one."
+    },
+    "nfp-2026-05-08|nfp-2026-12-04": {
+      "basis": "0405433ac0952814300603d7546b019172d262a0832908e0e012df4f9c13efe3",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Government payrolls {a.government} in {a.date} and {b.government} in {b.date}. The larger difference came from private services, with both retail and transportation switching to job losses."
+    },
+    "nfp-2026-06-05|nfp-2026-12-04": {
+      "basis": "f258bebf84d7e06a2982157d4f11d2079d05d65456b9d0be3e7a6fb64d3f92c3",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality jobs {a.leisure} in {a.date} and {b.leisure} in {b.date}. Government jobs also switched from gains to losses, while earlier payroll estimates went from upward to downward revisions."
+    },
+    "nfp-2026-07-02|nfp-2026-12-04": {
+      "basis": "6a1dc75658034c9ee134d166ae17823eb0255652bb8e3f26d529912d4dc2c747",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Leisure and hospitality jobs {a.leisure} in {a.date} and {b.leisure} in {b.date}. The later decline was smaller but the overall report was weaker as education and health hiring slowed and government jobs fell."
+    },
+    "nfp-2026-08-07|nfp-2026-12-04": {
+      "basis": "4afb1090896c0f3c46deeddd35069e5e0111af17de3ae92a702a66be87245014",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private payrolls {a.private} in {a.date} and {b.private} in {b.date}. Government cuts outweighed both gains. The earlier losses centered on local education, while private services weakened in the later report."
+    },
+    "nfp-2026-09-04|nfp-2026-12-04": {
+      "basis": "e8bd58efcd1eef70962ddbe4b382eabe3b43b8abd15b5df4201f125f24a7cf7c",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Restaurant and bar jobs {a.restaurants} in {a.date} and {b.restaurants} in {b.date}. Local education also switched from gains to losses, while manufacturers continued to hire in both months."
+    },
+    "nfp-2026-10-02|nfp-2026-12-04": {
+      "basis": "2975acc1a73f4541b36da5860854505b46d928126a7ba3c82d388792837ce299",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual hourly pay growth was {a.annualPay} in {a.date} and {b.annualPay} in {b.date}. Payroll gains turned into losses as private service jobs declined despite continued hiring by goods producers."
+    },
+    "nfp-2026-11-06|nfp-2026-12-04": {
+      "basis": "416296dc453389ec9a530ccc4a39e68b931264e2ef712a002c8a8f15a88ea1b0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private service jobs {a.services} in {a.date} and {b.services} in {b.date}. Goods producers added more jobs in the later month, but the swing in services was as large as the entire earlier private gain."
+    },
+    "cpi-2026-01-13": {
+      "basis": "a4165d20dfecf5e7a41f63a147f059d5a31fa63813e82fb05819f5a5231749a8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Shelter alone {shelterEffect}, close to half the monthly increase. Food prices {food}, with similar gains at grocery stores and restaurants, while core goods prices {goods}."
+    },
+    "cpi-2026-02-13": {
+      "basis": "7180d808a1ce7d26c61bf6d83726e6cb209391bd815264f105faa5eea6a2ddbc",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}, less than the rise in core prices. Gasoline prices {gasoline} and energy {energyEffect} from the overall change. Services excluding energy {services} while core goods prices {goods}."
+    },
+    "cpi-2026-01-13|cpi-2026-02-13": {
+      "basis": "e8f651aeba2c5561ac4bb3450c9c67d3b2980056a11a895f0117dc0d9f205e38",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. Core inflation moved the other way as energy shifted from a small positive contribution to a drag."
+    },
+    "cpi-2026-03-11": {
+      "basis": "b97508b645808f76637112eb9c56a66359a27b4d3bb845094aba19bd281bbd32",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Core prices {core}, with shelter accounting for nearly half the core contribution. Food prices {food} and energy prices {energy}, lifting the headline above the core rate."
+    },
+    "cpi-2026-01-13|cpi-2026-03-11": {
+      "basis": "ebba13bc71b41a2a101afded196bc24f4448666048879800bcdbd8c56f6f7944",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. Both reports also showed the same core rate, but the earlier rise relied more on shelter and food and the later one more on energy."
+    },
+    "cpi-2026-02-13|cpi-2026-03-11": {
+      "basis": "6027d33e4cebcb2f8a0b98281e4aa7e9a5d572cb051b0ccc32fbd1f77d28bfce",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. Headline inflation picked up as energy reversed, even as the monthly core rate eased. Annual inflation was {b.annual} in both reports."
+    },
+    "cpi-2026-04-10": {
+      "basis": "178968638f5af36950a06015061d0c26b1feefa6f4e433f072ec0d9975d9473e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Gasoline alone {gasolineEffect}, accounting for most of the increase. Outside food and energy, prices {core}, with shelter responsible for more than half of the core contribution."
+    },
+    "cpi-2026-01-13|cpi-2026-04-10": {
+      "basis": "453ce4f9ba8ab73665cfbf7d2a15e5d56f15fdf508373e47447335a8e0984bb9",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. The headline gap came largely from gasoline, which fell in the earlier report and accounted for most of the later increase."
+    },
+    "cpi-2026-02-13|cpi-2026-04-10": {
+      "basis": "b52a77e9db7a581b5becc540f7b592e9931ced4289f6cd611f6885a3a4eb45fa",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The shift from falling to sharply rising fuel prices lifted headline inflation even as core inflation eased."
+    },
+    "cpi-2026-03-11|cpi-2026-04-10": {
+      "basis": "e0a61a71ec6b5d08ad0a5fc6d22d1c32c6fc94a6908ae830b6fd0cf04c9b3663",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energyEffect} to the monthly increase in {a.date} and {b.energyEffect} in {b.date}. Core prices rose at the same pace in both reports, while food inflation slowed."
+    },
+    "cpi-2026-05-12": {
+      "basis": "e1e686e86a5ce95eda9ba856364ebfe66f5e3353c59fe1661f1c28f79a361b2e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Energy {energyEffect}, but core items contributed even more. Shelter prices {shelter} while core goods prices {goods}, putting the pressure on the services side."
+    },
+    "cpi-2026-01-13|cpi-2026-05-12": {
+      "basis": "7635a1c34615a118f2577c53490dbea0f0f4cee7429508deb3ef2ee5ed52b84d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. Faster growth in shelter costs and a larger energy contribution lifted the later headline despite a smaller increase in food prices."
+    },
+    "cpi-2026-02-13|cpi-2026-05-12": {
+      "basis": "7d00e4b6984aca09f5633f3fff642492de8141138734b568038112426c3dcaef",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Shelter prices {a.shelter} in {a.date} and {b.shelter} in {b.date}. The stronger rise in housing costs coincided with a shift from falling to rising energy prices. Core goods were flat both times."
+    },
+    "cpi-2026-03-11|cpi-2026-05-12": {
+      "basis": "22fef5187ee12a72d4f54e6e9292a450a7fcf50674e305849c5afe04a4021ba5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly core prices {a.core} in {a.date} and {b.core} in {b.date}. Shelter rose three times as fast in the later report and energy also contributed more, doubling the headline rate."
+    },
+    "cpi-2026-04-10|cpi-2026-05-12": {
+      "basis": "696fd1681358aff1a30a2e2d859087fa14e368873cf4243bd58d8c73ebb95637",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. The headline slowed as gasoline rose much less sharply, but faster shelter inflation helped double the monthly core rate."
+    },
+    "cpi-2026-06-10": {
+      "basis": "c17728e7ef2fa175e71a7853a9e38dd7bd9cc316ba444892b250ca1455219c2c",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Gasoline prices {gasoline}, accounting for more than half the monthly increase. Core goods prices {goods}, tempering the rise in services. Annual inflation reached {annual}."
+    },
+    "cpi-2026-01-13|cpi-2026-06-10": {
+      "basis": "3ad90c562684d703430e5b9ebf2c679d3c43248e3fdcbec4f0e1f6c85a200bdd",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. Gasoline explains the contrast in the headlines. It was a slight drag in the earlier report and supplied over half of the later increase."
+    },
+    "cpi-2026-02-13|cpi-2026-06-10": {
+      "basis": "26ce4b8bcfb4506cfdadbf8df12c45ea1cf9a78a61585aeea527247ac40bc82e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The larger headline increase in the later month masked softer core inflation, including a decline in core goods prices."
+    },
+    "cpi-2026-03-11|cpi-2026-06-10": {
+      "basis": "b2ce5e2596aa09bea304c66c89aae1270e9dc9b5c5e8eca23d0cea020358b663",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. Energy made a much larger contribution in the later report while food prices rose more slowly."
+    },
+    "cpi-2026-04-10|cpi-2026-06-10": {
+      "basis": "d2346c14795beb0010f13c4d3772bcba3a110043ad30f86f59db616c755e7174",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The smaller fuel increase explains much of the lower monthly headline. Core inflation was the same in both months."
+    },
+    "cpi-2026-05-12|cpi-2026-06-10": {
+      "basis": "5472b8cb6c74c0209d456d3d1051aa56a6812a6964caf203998bcf4f89d68461",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. Despite similar increases, the later report had a lower headline. Both shelter and core inflation ran at half their earlier pace."
+    },
+    "cpi-2026-07-14": {
+      "basis": "1e01c964a3007842071f8fdc8cec8c63d4b11d7e154a0963cae95cf807d58d55",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Gasoline alone {gasolineEffect} from the monthly change. Core prices {core} at published precision as the drop in core goods prices offset part of the rise in shelter costs."
+    },
+    "cpi-2026-01-13|cpi-2026-07-14": {
+      "basis": "08b6d284d59f76834b5cfcc057ee89aca84bb0a64acbfe6df24adac1484004af",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Shelter {a.shelterEffect} in {a.date} and {b.shelterEffect} in {b.date}. Shelter still pushed prices up in the later month, but falling gasoline prices more than offset that contribution."
+    },
+    "cpi-2026-02-13|cpi-2026-07-14": {
+      "basis": "f1bff7fd58bbf49cb268aa5138a83d8d88d29b3d03b3e5017045faf0bae9b2d0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The earlier decline was outweighed by rising core prices. In the later report, energy fell more sharply and core prices were flat."
+    },
+    "cpi-2026-03-11|cpi-2026-07-14": {
+      "basis": "e4f91fb071b01686940f56e03c887efec7f1c2121c4b8cf1bb0286b7858a106c",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation was {a.annual} in {a.date} and {b.annual} in {b.date}. The higher annual reading came with a monthly decline as gasoline fell sharply and core prices were flat."
+    },
+    "cpi-2026-04-10|cpi-2026-07-14": {
+      "basis": "a0f0b31cd9fdcec9b24f449e8b8c3115177a403a75d3fa1a698100fc032e8796",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Fuel explained most of both the earlier jump in the index and the later decline. Core inflation also eased."
+    },
+    "cpi-2026-05-12|cpi-2026-07-14": {
+      "basis": "6a2a75c9e676201b58a12857f89f6ee191e2918a672e904e65cf8d78ca0c71c8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energyEffect} in {a.date} and {b.energyEffect} in {b.date}. The reversal in energy coincided with a slowdown in shelter costs and a flat monthly core reading in the later report."
+    },
+    "cpi-2026-06-10|cpi-2026-07-14": {
+      "basis": "7ac175cd31671342bc2657d8a1c067df88b19744de5f622485ebcf9025d9b4e0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. Gasoline switched from a sharp increase to a steep decline. Core goods prices fell in both months."
+    },
+    "cpi-2026-08-12": {
+      "basis": "5ede47120c660d8bd4c231ace96ac85b431f01c92e34036a5fca8a4ac2e4324d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Energy {energyEffect} from the monthly change while core prices {core}. Core goods prices {goods} and services excluding energy {services}, an even split in growth rates."
+    },
+    "cpi-2026-01-13|cpi-2026-08-12": {
+      "basis": "42f6e4fa0cf5d9eb4873fc3e2e759f283d4bff75ae06ec84971e24a47984422f",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. Food and shelter rose more slowly in the later report and energy prices fell, leaving a smaller headline increase."
+    },
+    "cpi-2026-02-13|cpi-2026-08-12": {
+      "basis": "d555503078e1249f162d8de5efd16414b024e61e880b805d8ef182d4c042236a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. Despite identical declines, the later report showed a smaller overall increase because services excluding energy rose more slowly."
+    },
+    "cpi-2026-03-11|cpi-2026-08-12": {
+      "basis": "f7181ba5125a4131b19b2046eda2dc558e01fae4609d2648d306440fad9aa7d1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. The headline differences were outside core, with slower food inflation and a reversal in energy in the later report."
+    },
+    "cpi-2026-04-10|cpi-2026-08-12": {
+      "basis": "986a96db2195b159f04e4a723113b50a3de78da0b6dffedbb72a61ec0c0877c5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The large gap between the headlines came despite identical monthly increases in core prices."
+    },
+    "cpi-2026-05-12|cpi-2026-08-12": {
+      "basis": "6a46837257a586fd1f1c69fde07c2adae468fe3fb478cff11f348ad077060778",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Shelter prices {a.shelter} in {a.date} and {b.shelter} in {b.date}. The later report combined much slower shelter inflation with falling energy prices, even as core goods prices picked up."
+    },
+    "cpi-2026-06-10|cpi-2026-08-12": {
+      "basis": "b88dd854b54f1d65b467b0e6aa3f15e6e167ac2898e77cf5841d2403e0477171",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. Energy went from accounting for most of the headline increase to offsetting some of the core gain."
+    },
+    "cpi-2026-07-14|cpi-2026-08-12": {
+      "basis": "553aaa4860a2f3bd037e53c6bdbdae20e8597c0d6192680cf309ad1bf4e8bf3b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. Energy fell in both months, but the decline was milder in the later report as core goods and services prices both rose."
+    },
+    "cpi-2026-09-11": {
+      "basis": "6c0b26bf275232c05b1eb1a1bd675f91fb7a0be1e9c91f8b91181a429bfd79e5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Gasoline accounted for most of the energy contribution, but core items contributed more than energy overall. Core prices {core} and shelter {shelterEffect} to the headline."
+    },
+    "cpi-2026-01-13|cpi-2026-09-11": {
+      "basis": "0ec4213b80470499a8952690105f1ab54b4af4a44626c60a1543283c25d5db36",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Food prices {a.food} in {a.date} and {b.food} in {b.date}. The stronger overall increase in the later month came despite slower food inflation, with gasoline switching from a decline to a rise."
+    },
+    "cpi-2026-02-13|cpi-2026-09-11": {
+      "basis": "922f2b1eb77a400c201ae0d517cd16ff1f7011fa9407b1853732a4f78ed23771",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. The headline increase doubled as gasoline went from holding prices down to accounting for much of the rise in energy."
+    },
+    "cpi-2026-03-11|cpi-2026-09-11": {
+      "basis": "3a808513d4ae8753bde6c129b8a3c5b6207bbf0d78cbe76690cb658eba10c37e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. Core goods rose at the same pace, but energy and shelter made larger contributions in the later report."
+    },
+    "cpi-2026-04-10|cpi-2026-09-11": {
+      "basis": "2d91d924714a317c79fd20aeb88a8a48ea03ff69cc305bcffe55e3b0b060b27e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The later increase in total prices was smaller despite faster core inflation. Shelter rose at the same pace in both reports."
+    },
+    "cpi-2026-05-12|cpi-2026-09-11": {
+      "basis": "61d161b3bf435c343ebf695d915f7f2730b5d5d886adcc364aea193bd10d06b2",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Shelter prices {a.shelter} in {a.date} and {b.shelter} in {b.date}. The later month saw a smaller rise in shelter costs and lower food and energy inflation. Core goods prices edged up after a flat earlier reading."
+    },
+    "cpi-2026-06-10|cpi-2026-09-11": {
+      "basis": "a28569a69eb9404863e1bbc0b795f93e5bfb14660b0031481b08f41eea584cab",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. The later headline was lower even as core prices rose faster. A smaller gasoline increase accounted for much of the difference."
+    },
+    "cpi-2026-07-14|cpi-2026-09-11": {
+      "basis": "6d63ee4ad8c667fcfa10e527bb5c411dd6909b791bb3c502f4e07fbdcbba028a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The reversal in energy was accompanied by a shift from flat to rising core prices, with both goods and services up."
+    },
+    "cpi-2026-08-12|cpi-2026-09-11": {
+      "basis": "89c31fa5b7583c0124f38886b26ebc800d5f371b0778b88a629050908537c7e9",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation was {a.annual} in {a.date} and {b.annual} in {b.date}. Monthly inflation rose faster in the later report as gasoline switched direction and shelter costs picked up."
+    },
+    "cpi-2026-10-14": {
+      "basis": "a9cdea82b84349bbb2b36eb051ff18475101ad2a1999075b72a187fee27ac302",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Energy {energyEffect}, more than half the monthly gain, as gasoline prices {gasoline}. Core prices {core} while food prices {food}."
+    },
+    "cpi-2026-01-13|cpi-2026-10-14": {
+      "basis": "102c19237844f07ff384f84d99b84b76efbaa5e9c0d3b0a31cce0c5816fa3eef",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Shelter prices {a.shelter} in {a.date} and {b.shelter} in {b.date}. The same rise accompanied a much stronger later headline as gasoline surged, even though food prices were flat."
+    },
+    "cpi-2026-02-13|cpi-2026-10-14": {
+      "basis": "f37dd0197d2a309a12b9364a2069df94751f1ced688c5442fc6afb506fd1cefd",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. Energy moved from a drag to the largest contributor in the later month, accounting for more than half of the overall increase."
+    },
+    "cpi-2026-03-11|cpi-2026-10-14": {
+      "basis": "e7d44e0705489a5ab28e1d1ec6b50850539ed6f8b6e25289bc7607b175464423",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energyEffect} to the headline in {a.date} and {b.energyEffect} in {b.date}. That increase in energy’s contribution was larger than the difference between the two headline readings."
+    },
+    "cpi-2026-04-10|cpi-2026-10-14": {
+      "basis": "c8621f57707b4c5d8adf3ccdbed85a1102231a3e4c9c140388d1019e0741a478",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Fuel dominated both increases. In the later month, shelter and core goods rose faster even as headline inflation slowed."
+    },
+    "cpi-2026-05-12|cpi-2026-10-14": {
+      "basis": "a80a1313b3d12805e86d17c9392132c6e36bf0fed0d094158abc91d5c65f3ef5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. The same headline hid a shift in the mix. Energy contributed more in the later report while food and shelter contributed less."
+    },
+    "cpi-2026-06-10|cpi-2026-10-14": {
+      "basis": "7e7765660eb46fcb1644280880be840a7958d45ed6f5a98bdadce61f528268b4",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. The later rise extended to faster inflation in services excluding energy, while gasoline contributed more to the headline."
+    },
+    "cpi-2026-07-14|cpi-2026-10-14": {
+      "basis": "f8ab05d63d7082a223fd19d24982489049e108fa899453014b43803dd2ca5135",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Energy explains much of the swing in the headline, but core prices also shifted from flat to rising."
+    },
+    "cpi-2026-08-12|cpi-2026-10-14": {
+      "basis": "622de208221256cd52a699fce07be46f6d2228222dc533c7e66dc9c92232329b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energyEffect} in {a.date} and {b.energyEffect} in {b.date}. The swing accounts for nearly all the difference in the two monthly headlines. Core inflation also picked up."
+    },
+    "cpi-2026-09-11|cpi-2026-10-14": {
+      "basis": "b22e9becd373480ef0ff658272a69f61fea9ed354162ad9181e58806c194c922",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. Gasoline rose more than twice as fast in the later month, pushing the headline higher despite flat food prices."
+    },
+    "cpi-2026-11-10": {
+      "basis": "7d5d113cad8b85e924ae411b4e673a2bd9b51289165d46edabaf91033c1597ac",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline}. Core items {coreEffect}, more than half the monthly rise, and food contributed more than energy. Grocery prices {atHome} and prices for meals away from home {away}."
+    },
+    "cpi-2026-01-13|cpi-2026-11-10": {
+      "basis": "9c656905d16fe27947975a64a110594a161bed6b05e6dec4045722f63438eb2b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The larger monthly headline increase in the later month also reflected faster core inflation despite a smaller shelter gain."
+    },
+    "cpi-2026-02-13|cpi-2026-11-10": {
+      "basis": "96e6c1eb63c84087bcb8726f39dd5670b00f9a680efce939e4a5e4d8d8ba8889",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. The higher monthly headline in the later month reflected a shift from falling to rising energy prices and a bigger food contribution."
+    },
+    "cpi-2026-03-11|cpi-2026-11-10": {
+      "basis": "8d8cae0820603436f89a7cb88e8fb5bb62aa2166a9fc9d7fd9dab0ad7daeba3b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. Much of the higher monthly headline came from core items, with shelter and core goods prices rising faster."
+    },
+    "cpi-2026-04-10|cpi-2026-11-10": {
+      "basis": "d03460cebcb29a677f1dcad8569be49a73f5650ae70c7d3d46febd23c07bd123",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. The smaller later rise was less dependent on fuel. Core prices increased faster and food contributed more."
+    },
+    "cpi-2026-05-12|cpi-2026-11-10": {
+      "basis": "257cb936ca1d112b3a901ee659361fccfa00fc31e28e0b97a0084923c5303d31",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Shelter prices {a.shelter} in {a.date} and {b.shelter} in {b.date}. Shelter and energy both added less to the later monthly headline, even as food prices rose at the same rate."
+    },
+    "cpi-2026-06-10|cpi-2026-11-10": {
+      "basis": "c68c334afcc1cc027583c893f0955e5f8ea4faf8a5141108439a11e84c429ceb",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. The later increase was smaller and less concentrated in energy. Core goods prices shifted from a decline to an increase."
+    },
+    "cpi-2026-07-14|cpi-2026-11-10": {
+      "basis": "a68a5d3de4439a291266023b94d016f55de0c70e3d24845536593fad4eea77f5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The later monthly gain went well beyond fuel. Core items contributed more than half the increase."
+    },
+    "cpi-2026-08-12|cpi-2026-11-10": {
+      "basis": "67c9718c96cc4ec109e8cd3b0a50948199c45a64e206d423069755593b5efad5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. The higher later headline came with larger shelter and food contributions and a switch to rising energy prices."
+    },
+    "cpi-2026-09-11|cpi-2026-11-10": {
+      "basis": "38d6c7d87d84e2391e063e0abeb16fa575230da387c507506183fc1a3fa9fa33",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. The same monthly headline and core readings masked a smaller role for energy and a larger one for food."
+    },
+    "cpi-2026-10-14|cpi-2026-11-10": {
+      "basis": "6a997c48c27160c28e2dad651d7585bb375601e905996c70c4b4988d4e03f891",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. Despite the steady core rate, the monthly headline eased as a much smaller gasoline gain outweighed faster food inflation."
+    },
+    "cpi-2026-12-10": {
+      "basis": "b03543b0aa39c6f82483072ee8dda58da7e624f85176ccbb0f3daf4fcce66ab2",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {headline} even though food and core prices rose. Gasoline prices {gasoline}. Energy {energyEffect} from the monthly change, more than offsetting gains in shelter and food. Core prices {core}."
+    },
+    "cpi-2026-01-13|cpi-2026-12-10": {
+      "basis": "5aaab019bf3b9e66fbe2a9d5c9531bdb85662723265dc6c279e27b3d5b0c01a2",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Shelter prices {a.shelter} in {a.date} and {b.shelter} in {b.date}. Core inflation also matched, but a much steeper fall in gasoline prices pulled the later headline below zero."
+    },
+    "cpi-2026-02-13|cpi-2026-12-10": {
+      "basis": "e5c22095ad54f8cf39ee5aefdea28c27ffae1e3dd7de83c75eb6014bd6766287",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The deeper decline in the later report was enough to push total prices down despite faster food and shelter inflation."
+    },
+    "cpi-2026-03-11|cpi-2026-12-10": {
+      "basis": "5bfd0aa876a219ccde6fb281efee4f71d4d19ec49b96127f2b1b56be59903f99",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. The opposite headline moves reflected a reversal in energy, even as shelter and food prices rose faster in the later month."
+    },
+    "cpi-2026-04-10|cpi-2026-12-10": {
+      "basis": "b8c104977d53eb11946887d58b20008620108811d9731a9c9980bb7b7cdae1f5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Fuel dominated the change in the headline. Core prices rose at the same pace both times."
+    },
+    "cpi-2026-05-12|cpi-2026-12-10": {
+      "basis": "38d4e5d8de78a40579ec2bac3d927a0d4a6b9284d896a81ce09f22991386ad9e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energyEffect} in {a.date} and {b.energyEffect} in {b.date}. The later report showed a decline in overall prices even though food rose at the same pace and shelter continued to rise."
+    },
+    "cpi-2026-06-10|cpi-2026-12-10": {
+      "basis": "b3bf6358d7e6fd10b329620c505df502ef8133b77156e2af89f46fd622b8386d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The move from a higher to a lower headline came despite the same monthly increases in core prices and identical declines in core goods."
+    },
+    "cpi-2026-07-14|cpi-2026-12-10": {
+      "basis": "fd5377d538aa44ab06eca18c73d5642e38ec461c35e7a5b239aefad85b090441",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer prices {a.headline} in {a.date} and {b.headline} in {b.date}. Both declines were concentrated in gasoline. The later fall was smaller as higher food and shelter costs offset more of the drop."
+    },
+    "cpi-2026-08-12|cpi-2026-12-10": {
+      "basis": "b660ab83f5947cd866d41b100117c029454b9a42ee990bc82f5f32aea861c0f8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core prices {a.core} in {a.date} and {b.core} in {b.date}. The later report showed a larger drop in gasoline, enough to pull the headline down even as food and shelter costs rose faster."
+    },
+    "cpi-2026-09-11|cpi-2026-12-10": {
+      "basis": "e975cb2ac779a45a947bda674ef57cbb08c9133e48ce88fc224f24407e460ebf",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. That reversal helped turn the headline negative in the later report despite larger contributions from food and shelter."
+    },
+    "cpi-2026-10-14|cpi-2026-12-10": {
+      "basis": "31a10c1b228fc2eccbb5820cf3e668fdb020aac7a04512dfcc4478169b45f314",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation was {a.annual} in {a.date} and {b.annual} in {b.date}. The monthly readings went in opposite directions as gasoline swung from a sharp increase to a steep decline."
+    },
+    "cpi-2026-11-10|cpi-2026-12-10": {
+      "basis": "5bf8fac20a6948247e4ab12c3c8ed2dbd9d3552bfcfcd11ca382d05d73ef9a85",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Food prices {a.food} in {a.date} and {b.food} in {b.date}. The headline switched from a rise to a decline as gasoline fell sharply and core goods went from gains to losses."
+    },
+    "ppi-2026-01-14": {
+      "basis": "ea9ff85813e433343c4007e7bf2cea39454358fe8977addf6c0077fb57a864f0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Gasoline prices {gasoline}, accounting for more than half the increase in goods. Services prices {services} as lower trade margins offset gains in transportation and other services."
+    },
+    "ppi-2026-01-30": {
+      "basis": "aacf3236ae34cf1d2eb60c3e3a0f0f7f3ad5bacda9aa44a640c9f1bb908e40cd",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Services prices {services}, with trade margins accounting for most of the rise. Goods prices {goods} as declines in food and energy offset higher prices for other goods."
+    },
+    "ppi-2026-01-14|ppi-2026-01-30": {
+      "basis": "ec356006c3188a5bf8103b3884d2bb38b91a9151d29982c80c0b12b6fa2b42f4",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. The main source of inflation shifted from goods to services as gasoline fell and trade margins rebounded."
+    },
+    "ppi-2026-02-12": {
+      "basis": "a7526294d503a4222311a2e30ec685981b3a150fbd470511fa9b930b81240dd1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline} even as goods prices {goods}. Trade margins {trade}, explaining most of the increase in services. BLS lowered the prior month’s gain from {priorFirst} to {priorRevised}."
+    },
+    "ppi-2026-01-14|ppi-2026-02-12": {
+      "basis": "e33bf7d220668ff2edc8683838b96d8ca10748ae7721a68ebffb0aeb99d9b09c",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. The reversal helped services prices rise in the later report, outweighing a decline in goods as energy prices fell."
+    },
+    "ppi-2026-01-30|ppi-2026-02-12": {
+      "basis": "66101d5bd34536ecf1af2656dd16ddb47cb4170a272cf59d8bccd0187a01ede8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {a.headline} in {a.date} and {b.headline} in {b.date} on first publication. The second release lowered the earlier gain to {b.priorRevised}. Trade margins rose faster in the later month."
+    },
+    "ppi-2026-03-12": {
+      "basis": "856f37c7636239938e150986261a993a5286a3c984dbaf72be348826cb3d2eb1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Goods prices {goods}, with food and energy both rising. Services prices {services}, yet their larger weight meant they accounted for over half the headline increase."
+    },
+    "ppi-2026-01-14|ppi-2026-03-12": {
+      "basis": "3d9dbbf303b08b5ddb7274eb1035c9575c39f8a568753587dc82b07b9ae403e3",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. The difference in the headline was mostly on the services side, where trade margins switched from a drag to a positive contribution."
+    },
+    "ppi-2026-01-30|ppi-2026-03-12": {
+      "basis": "4bb340a26540a35b130b2989b3491a6c2f8da1d4cf8e06373b693412c1c0c2e1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. The later headline was higher despite the smaller increase in services as food and energy switched from declines to gains."
+    },
+    "ppi-2026-02-12|ppi-2026-03-12": {
+      "basis": "fe31b30dddce1b97be7871406d8a235872820b8f7ac26efc70acb49cec32ab03",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. The later headline was stronger even as margin gains slowed sharply because prices for both food and energy turned higher."
+    },
+    "ppi-2026-04-14": {
+      "basis": "cb3371e07af421b68744be20678216e7485b5eedceb796588d18a859ac99dc44",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Gasoline prices {gasoline}, accounting for nearly half the goods increase. Services prices {services} as trade margins fell. BLS lowered the prior month’s gain from {priorFirst} to {priorRevised}."
+    },
+    "ppi-2026-01-14|ppi-2026-04-14": {
+      "basis": "27df02c4ebef7249e2e61d93a7b410c5405e18dbf1b892346c5b0e36650f8163",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. In both reports, services prices were flat and the increase excluding food, energy and trade services was the same."
+    },
+    "ppi-2026-01-30|ppi-2026-04-14": {
+      "basis": "a959b240a94b9ce4e90ba40c4f3657a264e523112eac57b443704ddaa458b7f6",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {a.headline} in {a.date} and {b.headline} in {b.date}. Identical increases came from different sources. Services drove the earlier gain and goods drove the later one."
+    },
+    "ppi-2026-02-12|ppi-2026-04-14": {
+      "basis": "1dc04f9ecde563bcb2a8e35aa809b2aa54af5c5929b793e3c786d07f334e59c1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {a.headline} in {a.date} and {b.headline} in {b.date}. The earlier gain relied on rising trade margins despite falling goods prices. In the later report, gasoline surged while trade margins fell."
+    },
+    "ppi-2026-03-12|ppi-2026-04-14": {
+      "basis": "528d6decc97f60177fb3e851588890fcaff4fb45bd997fa7de5acd9750141727",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The first estimates showed prices {a.headline} in {a.date} and {b.headline} in {b.date}. The later report revised the earlier increase to {b.priorRevised}, erasing the apparent slowdown. Services were flat in the later month."
+    },
+    "ppi-2026-05-13": {
+      "basis": "e267d1df13bb20cd537efa9d6da534fe35505016b1c4174e299d9da95363f14e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Goods prices {goods}, faster than services prices, but BLS attributed most of the rise to services. Trade margins {trade} and transportation and warehousing prices {transport}."
+    },
+    "ppi-2026-01-14|ppi-2026-05-13": {
+      "basis": "b3d627a8573de7155b9302102038568575177994ea83913e5e1c4363edad46c9",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. Energy prices climbed in both months, but the later gain extended to trade margins and much higher transportation costs."
+    },
+    "ppi-2026-01-30|ppi-2026-05-13": {
+      "basis": "09ef79c442c7d7956647f2be0100522b766f08ccfd5d153faa7d37a7c05d9970",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. Both reports showed strong service price gains. The larger later headline also reflected an energy surge after a decline in the earlier report."
+    },
+    "ppi-2026-02-12|ppi-2026-05-13": {
+      "basis": "f27a8e7f98aacab7f2f2ec4a89fd41498edf2d6ef03f5ee1743281c43c5bb33a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. Despite similar margin increases, the later headline rose much faster as goods prices swung from a decline to a sharp increase."
+    },
+    "ppi-2026-03-12|ppi-2026-05-13": {
+      "basis": "0985b79efc536f2f2aa8e8a5ee65532964a37ec68a2eb6b7c5b5a196ecb4e263",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {a.headline} in {a.date} and {b.headline} in {b.date}. The later increase was twice as large, with faster gains in both goods and services despite a smaller rise in food prices."
+    },
+    "ppi-2026-04-14|ppi-2026-05-13": {
+      "basis": "804c654987efdb9280dc0b8dbb8f01b4531a1b96b8969c5579f78f8e5956eec0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Nearly identical fuel increases accompanied very different headlines as services shifted from flat prices to a sharp rise."
+    },
+    "ppi-2026-06-11": {
+      "basis": "7a4ab996f0e8f7942f4f08be5fde872a2a8ca23c91cf6ce02339035dbceb3841",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Goods accounted for most of the rise as gasoline prices {gasoline}. BLS lowered the prior month’s increase from {priorFirst} to {priorRevised}, bringing it in line with the new reading."
+    },
+    "ppi-2026-01-14|ppi-2026-06-11": {
+      "basis": "9e972781fc2ffb2822ddaebb5320e660a4652eb0aeb326892ac0cf33379f7ce7",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. Margins fell in both months, but gasoline prices rose more than twice as fast in the later one, helping push goods prices higher."
+    },
+    "ppi-2026-01-30|ppi-2026-06-11": {
+      "basis": "130290a51187297532f60e8b2339e35c0b16aaf558787c59f5639a5ab437a3e7",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. Services supplied the earlier gain. In the later month, gasoline alone accounted for more than half the rise in goods prices."
+    },
+    "ppi-2026-02-12|ppi-2026-06-11": {
+      "basis": "d155d095870444bfea65849826d6c1b8174a8e2b25ae23a468e39554fc7ce33f",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The later increase in final demand was concentrated in goods, a reversal from the earlier rise led by trade margins."
+    },
+    "ppi-2026-03-12|ppi-2026-06-11": {
+      "basis": "5ffd06b757ef7eaef7dec89e2713900a14985e08975af9439a7275e4d48e5af7",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Food prices {a.foods} in {a.date} and {b.foods} in {b.date}. The stronger later headline came despite slower food and services inflation. A much bigger increase in energy lifted goods prices."
+    },
+    "ppi-2026-04-14|ppi-2026-06-11": {
+      "basis": "206be6923e03b14c8db74e00bf170b35b52bdd9d903e20d7ca7f6ed0efc5b049",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The larger increase in the later report extended beyond fuel. Prices excluding food, energy and trade services {a.exFoodEnergyTrade} in the first month and {b.exFoodEnergyTrade} in the second."
+    },
+    "ppi-2026-05-13|ppi-2026-06-11": {
+      "basis": "15f1dffe8e729b70c8089c64c434c5d2f00fa735d3266e8d81b406244a04245b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {a.headline} in {a.date} and {b.headline} in {b.date} on first publication. The later release cut the earlier increase to {b.priorRevised}. Goods rose faster in the later month while services slowed."
+    },
+    "ppi-2026-07-15": {
+      "basis": "845d1a9d117c54e1befd474243b5db92cf7e0af6d12a943d059e5fa842b4ac72",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Gasoline prices {gasoline} while retail margins on fuel and lubricants {fuelMargins}, helping services prices rise. BLS cut the previous month’s increase from {priorFirst} to {priorRevised}."
+    },
+    "ppi-2026-01-14|ppi-2026-07-15": {
+      "basis": "e48ad8e7ded706e7c060c4688fa83854ac855837da3b2ca78d66856fdd7ad0fb",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Goods prices followed fuel in opposite directions, while services ticked up only in the later report."
+    },
+    "ppi-2026-01-30|ppi-2026-07-15": {
+      "basis": "160f8aa8107f7450ad05ef167cacd6d17f285823d614f6ee1fdd6580a2711d56",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. Both months saw energy prices fall. The later drop was steeper and service gains were too small to offset falling goods prices."
+    },
+    "ppi-2026-02-12|ppi-2026-07-15": {
+      "basis": "fd46b9e131564ce02f6fb23380264a622cfbbd7ed0087608ef8abef92ea09b35",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. Margins rose in both reports, but the more modest later gain coincided with a steeper gasoline decline and a negative headline."
+    },
+    "ppi-2026-03-12|ppi-2026-07-15": {
+      "basis": "e63e779ec9a995b787afabb8e8893e93210ce8cffbfc23d88c72f7e4505cfdee",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. Food and energy both switched from gains to losses. Services prices rose in both months but more slowly in the later one."
+    },
+    "ppi-2026-04-14|ppi-2026-07-15": {
+      "basis": "347393543835213d0db63af1c142bdd40cc34fa1306966a8d559719d270c6996",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The headline reversed alongside gasoline even as services shifted from flat prices to an increase."
+    },
+    "ppi-2026-05-13|ppi-2026-07-15": {
+      "basis": "929f072bb1fe2486fd82c099254b5ac3a400090de70eaa68cc6b778e47f98e85",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The reversal in energy coincided with sharply slower service inflation as transportation and warehousing prices edged down."
+    },
+    "ppi-2026-06-11|ppi-2026-07-15": {
+      "basis": "2da10fc153caa4c669b685b8286f65d489ab7ae9ab61210d79117045d587fcec",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The later report also lowered the earlier headline increase from {b.priorFirst} to {b.priorRevised}, reducing the apparent size of the reversal."
+    },
+    "ppi-2026-08-13": {
+      "basis": "d040914d202fb75ae6977911b3188209b8c4a516e94ea7cd4d7335c14e1ddac5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Goods prices {goods}, but rising services and construction prices offset the decline. Excluding food, energy and trade services, prices {exFoodEnergyTrade}."
+    },
+    "ppi-2026-01-14|ppi-2026-08-13": {
+      "basis": "1153b1a727b26eda206f923c5e1e01bd20c5e9c752bdfd612c3ca2196a37e508",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. Gasoline rose sharply in the earlier report and fell in the later one. Services and construction offset the later goods decline."
+    },
+    "ppi-2026-01-30|ppi-2026-08-13": {
+      "basis": "c32291504ad5dfffd039d80701f94d22f66fb7e3bf750055c72d09275c153b66",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. In the later report, trade margins fell and a smaller gain in services helped offset falling goods prices, leaving the headline flat."
+    },
+    "ppi-2026-02-12|ppi-2026-08-13": {
+      "basis": "f684b9fe1eec8621fc75a708b3b63930b19599cbe18725a05f3c8796cefadabb",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Nearly identical fuel declines left different headlines. Trade margins jumped in the earlier report but edged lower in the later one."
+    },
+    "ppi-2026-03-12|ppi-2026-08-13": {
+      "basis": "7a364ed50354b86aa26d1c0ee233e47fca559efde61afbbfe831d25733ef07ab",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Food prices {a.foods} in {a.date} and {b.foods} in {b.date}. A reversal in energy reinforced the swing in food, leaving goods prices down in the later report despite a small gain outside those categories."
+    },
+    "ppi-2026-04-14|ppi-2026-08-13": {
+      "basis": "b7b97915b06bffd33b7efda320416c4b455434c800b619fd9c9aebc3b09f86b7",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. Even with a flat later headline, prices excluding food, energy and trade services rose twice as fast as in the earlier report."
+    },
+    "ppi-2026-05-13|ppi-2026-08-13": {
+      "basis": "1d014ba932f49e9d784df42fc6cb0ee71ad0a9ce74b071e00c17f251f58fb076",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Transportation and warehousing prices {a.transport} in {a.date} and {b.transport} in {b.date}. The reversal helped slow services inflation in the later month, when goods prices also fell."
+    },
+    "ppi-2026-06-11|ppi-2026-08-13": {
+      "basis": "3e4b73e9f1be32d3687cbfaf3e246f71ff70dba9305982c5c8a9951a917419d2",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. Energy went from a large gain to a decline, while lower trade margins tempered service inflation in both reports."
+    },
+    "ppi-2026-07-15|ppi-2026-08-13": {
+      "basis": "03c1ac806ccceee277fd7a1d61c9b282d1d1eab026367e83174aae2db98a1fcf",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. The later headline was flat as goods prices fell less sharply. The later release also narrowed the earlier decline from {b.priorFirst} to {b.priorRevised}."
+    },
+    "ppi-2026-09-10": {
+      "basis": "aa1c183c762d0086fd8f10f090578fa2d63ff4c3d09fa2b033b4379c3a223080",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Diesel prices {diesel}, accounting for over a third of the increase in goods. Services prices {services} as lower trade margins tempered a rise in transportation and warehousing costs."
+    },
+    "ppi-2026-01-14|ppi-2026-09-10": {
+      "basis": "e2b0ff97a09ca6ff55be04b6bbc6f88a7a509d603614d036d1684ee0263b043c",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The gains were similar but the mix differed. Gasoline led the earlier rise in goods, while diesel accounted for over a third of the later one."
+    },
+    "ppi-2026-01-30|ppi-2026-09-10": {
+      "basis": "20de09d7b214743e615ce7d256d8d8940f7ff59412472487662c7133f5909e90",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. Similar headline gains came from different sources. Services drove the earlier rise and goods prices the later one."
+    },
+    "ppi-2026-02-12|ppi-2026-09-10": {
+      "basis": "56e0f85fe922cb9bbc780d5315a275cce0f2086e4e40b3ee0364ac4f13ffc82e",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. The swing toward goods inflation in the later report was offset by a sharp slowdown in services as trade margins turned lower."
+    },
+    "ppi-2026-03-12|ppi-2026-09-10": {
+      "basis": "a0fe9feab7cc83c24e2b6bd4d53d3e25c2292fe023b2854b6c9c8a42abf32300",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. The smaller later headline reflected slower inflation in services, with falling trade margins tempering a rise in transportation costs."
+    },
+    "ppi-2026-04-14|ppi-2026-09-10": {
+      "basis": "c5b74a0b37b10a8f1e9ade101eb9339aa3a072fbcc5e46753b2985d0d6373e55",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Diesel prices {a.diesel} in {a.date} and {b.diesel} in {b.date}. Both months had large fuel price increases and falling trade margins. Services prices rose slightly only in the later month."
+    },
+    "ppi-2026-05-13|ppi-2026-09-10": {
+      "basis": "fb713604c498684d7af280a6c66e5347083621942cbd6cc5d6ad3c83d92aa17f",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. The later increase was much smaller as trade margins fell, even though transportation costs rose in both reports."
+    },
+    "ppi-2026-06-11|ppi-2026-09-10": {
+      "basis": "6647cf3072542202ddac5d48859a308bbe961c0f21069422adedfb1c3c170b89",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Both reports showed falling trade margins, but the smaller rise in fuel coincided with a much smaller increase in goods prices."
+    },
+    "ppi-2026-07-15|ppi-2026-09-10": {
+      "basis": "d50083fc5380a4debfc23be1852d477fa4626e05b9a4d11adaec6bbec8f2101a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Diesel prices {a.diesel} in {a.date} and {b.diesel} in {b.date}. Energy prices reversed and lifted goods prices in the later report, even though services inflation eased."
+    },
+    "ppi-2026-08-13|ppi-2026-09-10": {
+      "basis": "c169e08a38106cb159570b78316476dc57430ae89bc1f096063c6ec6777c753a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. Transportation costs also swung from losses to gains. The later report revised the earlier headline from {b.priorFirst} to {b.priorRevised}."
+    },
+    "ppi-2026-10-15": {
+      "basis": "22ae652859134f50b97ce53e77d754759bd9d6448958f62a74bc891b68d004cc",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Gasoline prices {gasoline}, accounting for half the increase in goods. Services prices {services} as trade margins and transportation costs also climbed."
+    },
+    "ppi-2026-01-14|ppi-2026-10-15": {
+      "basis": "1dcf92e7feb1d06d43a716615c16c056f7aa16732938a714bfe0aa9540dae3c1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Fuel rose faster in the later report and trade margins switched from falling to rising, adding pressure on services."
+    },
+    "ppi-2026-01-30|ppi-2026-10-15": {
+      "basis": "c4a84fe83208a8722eec23dc93ea9e81ea84f1e3b3f8ab96bf226aa56376d783",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. Similar increases accompanied a much higher later headline because goods went from flat prices to a steep rise."
+    },
+    "ppi-2026-02-12|ppi-2026-10-15": {
+      "basis": "da9ffcf0ab43db0b0058fa6fe2c95f95d1bf80a9178a675ec491c153a94bb23a",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. The gap between the headlines came mainly from goods, with gasoline falling in the earlier report and surging in the later one."
+    },
+    "ppi-2026-03-12|ppi-2026-10-15": {
+      "basis": "2da3f09f7bac61080a7e0880fe8a6f50973e52d29c61a2c037c2ce74ea7e2273",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Excluding food, energy and trade services, prices {a.exFoodEnergyTrade} in {a.date} and {b.exFoodEnergyTrade} in {b.date}. Energy and trade margins both rose much faster in the later report, lifting the headline."
+    },
+    "ppi-2026-04-14|ppi-2026-10-15": {
+      "basis": "e8d9c4833e1098e6a774afac9feab477265cc2009b5aad3c4c23bc2f36e5af3d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. Gasoline rose sharply in both months, but the later gain extended to services, which were flat in the earlier report."
+    },
+    "ppi-2026-05-13|ppi-2026-10-15": {
+      "basis": "5a13b7005a15f5ee6afea0e484bfcc1bbb67f5bb52b822eeaea39bc20492a257",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {a.headline} in {a.date} and {b.headline} in {b.date}. The earlier gain relied more on services. Larger gasoline and overall goods increases carried more of the later rise."
+    },
+    "ppi-2026-06-11|ppi-2026-10-15": {
+      "basis": "18b147b2e74c31f9ee3dab5d1abd38df2479d29ee353dc99fc15a355b887b049",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The larger later headline came despite similar energy gains. Trade margins changed direction, helping services prices rise faster."
+    },
+    "ppi-2026-07-15|ppi-2026-10-15": {
+      "basis": "be4dc32294dfd3407b3bd27d3febdcd170b153812a9df30665137c5d523fecde",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Goods switched from a drop to a sharp increase. Trade margins rose in both months but more quickly in the later one."
+    },
+    "ppi-2026-08-13|ppi-2026-10-15": {
+      "basis": "0f2428c83f3e607eb2c00db734a9113dd173664dfad1508efe0d9a17c832ab98",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Transportation and warehousing prices {a.transport} in {a.date} and {b.transport} in {b.date}. Energy and trade margins also switched from declines to gains, taking the headline from flat to a sharp increase."
+    },
+    "ppi-2026-09-10|ppi-2026-10-15": {
+      "basis": "769a8cc5d82b05f1db0789979ad30395f26386bf6ed2783d65ef18b641ee6b34",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The faster rise in gasoline came alongside stronger service inflation, with trade margins moving from a decline to a gain."
+    },
+    "ppi-2026-11-13": {
+      "basis": "ec4ea60a8a823ad763cb193683ffc57de6acda26fa30b09a25ef38551e33f924",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Trade margins {trade}, but higher truck freight prices helped lift services overall. Excluding food, energy and trade services, prices {exFoodEnergyTrade}, outpacing the headline."
+    },
+    "ppi-2026-01-14|ppi-2026-11-13": {
+      "basis": "2ed79abb532b6acedf6e8a944bfd6dadd6500b22db2585c649a0b4e73af30edd",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The later headline rose slightly more despite lower energy prices, with food prices rising and services moving from flat to a gain."
+    },
+    "ppi-2026-01-30|ppi-2026-11-13": {
+      "basis": "3ec62664141ac53164250cce68cc62c21a027e128085b355e883168b801313b5",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. The later headline increase was smaller as service inflation slowed despite higher goods prices."
+    },
+    "ppi-2026-02-12|ppi-2026-11-13": {
+      "basis": "41b97aa0f647d0543accb01b2e424f831898a8b16a1175e8d61665a296f4f50f",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. The later report showed higher food prices and falling trade margins, reversing the earlier mix."
+    },
+    "ppi-2026-03-12|ppi-2026-11-13": {
+      "basis": "3caf03458489479cd66e8565f20106b7090c4dd3dbd6e3201f15b1074b9009df",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Food prices {a.foods} in {a.date} and {b.foods} in {b.date}. The headline increase was smaller in the later report, but both months showed the same rise excluding food, energy and trade services."
+    },
+    "ppi-2026-04-14|ppi-2026-11-13": {
+      "basis": "084aa4f0ce66c41b869fc647ae1003a74a512a063c9ebbae5259c8de24aa0d2d",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The later headline eased even as services prices edged up and goods excluding food and energy rose faster."
+    },
+    "ppi-2026-05-13|ppi-2026-11-13": {
+      "basis": "9c68ea3b5e3b6f072e4345144c387319fdaaf6b7b42180ae3b278eb4962baef1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. The later rise in services was much smaller and concentrated in truck freight, while energy prices edged down."
+    },
+    "ppi-2026-06-11|ppi-2026-11-13": {
+      "basis": "7379bb4ff9838f9ddeb3fc6df19d7a6a7cd09afed6edee7368bbb3738a5fa6fa",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation was {a.annual} in {a.date} and {b.annual} in {b.date}. Monthly gains differed sharply. Energy prices surged in the earlier report and edged down in the later one."
+    },
+    "ppi-2026-07-15|ppi-2026-11-13": {
+      "basis": "ce93b9772e813477e545b0f7818b9277925422d8a7967dd32fc53237e2a218c0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. Matching gains came alongside opposite headline moves. Food prices rose in the later month and the energy decline was much smaller."
+    },
+    "ppi-2026-08-13|ppi-2026-11-13": {
+      "basis": "f6a695f9b5ddcb3abccd2e69b7493a14c23eba32f6a751d5f9107721d447e2cf",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. Goods switched from losses to gains as food prices rose, while transportation costs also reversed direction."
+    },
+    "ppi-2026-09-10|ppi-2026-11-13": {
+      "basis": "209ae6d79e59c1f49d930d464bdf8bed729e4e16dfedaec95c57f701f58f0a16",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. The same decline accompanied a shift in goods inflation from an energy increase to a larger role for food."
+    },
+    "ppi-2026-10-15|ppi-2026-11-13": {
+      "basis": "efdb041877deec59d6d7841220708eb5907e98b926c89cc1cd068de36aad1d05",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Excluding food, energy and trade services, prices {a.exFoodEnergyTrade} in {a.date} and {b.exFoodEnergyTrade} in {b.date}. The headline slowed sharply as the energy surge ended and trade margins fell."
+    },
+    "ppi-2026-12-15": {
+      "basis": "b91c3a317e0b77bc43e10cf1ccc07f1833abfa2b4c67669c779778c30e68f699",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Final demand prices {headline}. Gasoline prices {gasoline}, accounting for most of the decline in goods, while fuel and lubricant retail margins {fuelMargins}. BLS lowered the prior month’s gain from {priorFirst} to {priorRevised}."
+    },
+    "ppi-2026-01-14|ppi-2026-12-15": {
+      "basis": "c1dccb7bb91414e3703ae74246f15fa774518fa429c3aec573a9cc56cd1568ec",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. A year apart, the two releases showed opposite fuel and trade margin moves. The later gain in services only partly offset falling goods prices."
+    },
+    "ppi-2026-01-30|ppi-2026-12-15": {
+      "basis": "b5d8b2c81c867c74b0461f1de5cf91831324c56bd6b90e1a805f89db15b41a5b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. Trade margins rose in both months. The later rise was too small to offset a steep drop in goods prices."
+    },
+    "ppi-2026-02-12|ppi-2026-12-15": {
+      "basis": "7e9a5b846d6cd80fca7a315e631afb88d6a75bffb7abcf00ba04f9555dbab046",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. Both reports paired rising margins with falling gasoline prices. A steeper gasoline decline and smaller margin gain left the later headline negative."
+    },
+    "ppi-2026-03-12|ppi-2026-12-15": {
+      "basis": "331a25dce41e2240d688f3d64b4d46e51d76a83e6589bf76d6990403949f16f0",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services prices {a.services} in {a.date} and {b.services} in {b.date}. The difference in the headline came mainly from goods, with food and energy both switching from increases to declines."
+    },
+    "ppi-2026-04-14|ppi-2026-12-15": {
+      "basis": "720dad23fb8ea8536c74f53cd8d4852e0f494397f5428cb75379ae67ade803f4",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The moves were almost equal in size but opposite in direction. Rising services prices cushioned the later drop in goods."
+    },
+    "ppi-2026-05-13|ppi-2026-12-15": {
+      "basis": "538e1d9100ce74f651ade46d0c8482076c35126cd423f5e9a46454f6f4334733",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Retail margins on fuel and lubricants {a.fuelMargins} in {a.date} and {b.fuelMargins} in {b.date}. Despite similar margin increases, gasoline itself surged in the earlier month and plunged in the later one."
+    },
+    "ppi-2026-06-11|ppi-2026-12-15": {
+      "basis": "eeb229e75e9e34bf9e552b9bc612a582ae88ee01fdfdbe2c7bfcd8a6885790a8",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. Both releases lowered the prior month’s estimate. In the later report, rising services prices softened the impact of the decline in goods."
+    },
+    "ppi-2026-07-15|ppi-2026-12-15": {
+      "basis": "7522619edec1836199db633f2fa985a1539f096c6b8c4d919983046706e6431b",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. The later headline fell less despite the same drop in goods as trade margins and services prices rose faster."
+    },
+    "ppi-2026-08-13|ppi-2026-12-15": {
+      "basis": "b0181582454f09bed600321c5e03c0b1491d2d523cbfc8d1cfddb5ce6fc9ecc1",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy prices {a.energy} in {a.date} and {b.energy} in {b.date}. The later decline was steeper, but both months showed the same increase excluding food, energy and trade services."
+    },
+    "ppi-2026-09-10|ppi-2026-12-15": {
+      "basis": "74d935b34469d889c70879bb3ff6348c5d7b5e5d5b2ca826bb17d804ac0089ec",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods prices {a.goods} in {a.date} and {b.goods} in {b.date}. Diesel contributed to the earlier rise and gasoline led the later drop. Services rose faster in the later month as trade margins rebounded."
+    },
+    "ppi-2026-10-15|ppi-2026-12-15": {
+      "basis": "fa8bf40ae706f3c53d0a5ab1d4fe36b059a34118feea5781c1a0aa8ee50e5e3c",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Gasoline prices {a.gasoline} in {a.date} and {b.gasoline} in {b.date}. The large swings in fuel obscured more similar gains outside food, energy and trade services."
+    },
+    "ppi-2026-11-13|ppi-2026-12-15": {
+      "basis": "9bf0daaaee8423b4006d2eef8908543abe862cc74b630e9b0aa6fb87e93ca1a9",
+      "generatedAt": "2026-12-29T13:18:41Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Trade margins {a.trade} in {a.date} and {b.trade} in {b.date}. The rebound lifted service inflation but could not offset falling goods prices. BLS also lowered the earlier headline from {b.priorFirst} to {b.priorRevised}."
+    },
+    "fomc-2026-01-28": {
+      "basis": "273dbd96e8291a84f819a49aec1a4b360ea88018b3e07dde06a235e0ebab96de",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline} on a {vote} vote. Miran and Waller both preferred a cut to {alternative}. The Committee described hiring as slow but saw signs that unemployment was stabilizing."
+    },
+    "fomc-2026-03-18": {
+      "basis": "e82ef586b53b94ef0ef558d1ab2376fc0562d43d69bfd2d1d9682bcb91244936",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline} on an {vote} vote. Miran preferred a cut. The median {year2026} PCE inflation forecast rose from {prior_pce2026} to {pce2026} while the median year-end policy rate stayed at {funds2026}."
+    },
+    "fomc-2026-01-28|fomc-2026-03-18": {
+      "basis": "f34431143eefb3cbf55149506a66160c53a341da7004e1d579785722b8eb1643",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The hold drew a {a.vote} vote on {a.date} and an {b.vote} vote on {b.date}. Waller no longer dissented, leaving Miran alone in seeking a cut. The later statement also flagged uncertainty over the Middle East."
+    },
+    "fomc-2026-04-29": {
+      "basis": "3f760d73ee0b0b26ed10eaf451006c427e119cd5c0f1c4f54a9f00bfd5fcd0a2",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline}. The {vote} vote overstates the split on rates. Only Miran wanted a cut, to {alternative}. Hammack, Kashkari and Logan supported holding rates but opposed the wording of the guidance."
+    },
+    "fomc-2026-01-28|fomc-2026-04-29": {
+      "basis": "982ceed7eff01f5aa9a91ff5c1aea4cc18f663b8ded43d412c16e2bfdd877455",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The vote on {a.date} was {a.vote}, with both dissenters seeking a cut. On {b.date} the vote was {b.vote}, yet only Miran sought a cut. The other dissents concerned the guidance."
+    },
+    "fomc-2026-03-18|fomc-2026-04-29": {
+      "basis": "3c8e9200f0544bb4c5cbc2da35ca2ead8b5fedff83259da34729040ad5ea3755",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Fed held rates by {a.vote} on {a.date} and {b.vote} on {b.date}. Miran remained the sole advocate of a cut. The new dissents concerned guidance and the later statement cited higher energy prices."
+    },
+    "fomc-2026-06-17": {
+      "basis": "016c64a118016cacb321ccae549f1dd2962967abf9c9295d286634a09615e2a5",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline} on a unanimous vote. Participants lifted the median rate projection for the end of {year2026} from {prior_funds2026} to {funds2026} while the statement left the direction of the next move open."
+    },
+    "fomc-2026-01-28|fomc-2026-06-17": {
+      "basis": "edcf287e16f9291246f3db6c768759c52bd92a1dbd47eb0ed677276342a7b35a",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {a.headline} on {a.date} and {b.headline} on {b.date}. Support became unanimous as the description of hiring shifted from slow to keeping pace with workforce growth."
+    },
+    "fomc-2026-03-18|fomc-2026-06-17": {
+      "basis": "c5796c561f1cb8735bd8828a01e63ea0035fd8a26260bc00bf9c02f91b682bb6",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The median rate projection for the end of {a.year2026} rose from {a.funds2026} on {a.date} to {b.funds2026} on {b.date}. Both meetings held rates, but the inflation forecast also moved higher and the later vote was unanimous."
+    },
+    "fomc-2026-04-29|fomc-2026-06-17": {
+      "basis": "1df60034c156f5d3cdff5fdbbd229c043de6472d502f40af0f6ac04581d16f0f",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The vote moved from {a.vote} on {a.date} to {b.vote} on {b.date} without a change in rates. The later statement left the next move open after three members had objected to the earlier guidance."
+    },
+    "fomc-2026-07-29": {
+      "basis": "0dd8000b7da1c6b1978e4eae3bdcfe095883aec0f32758089a5b51977c9d9093",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline} on a {vote} vote. Hammack, Kashkari and Logan all wanted a higher range of {alternative}. The statement cited supply disruptions but gave no direction for the next move."
+    },
+    "fomc-2026-01-28|fomc-2026-07-29": {
+      "basis": "6f0733d9d726f2a01beb645c0317054a80453c397b49ee78780122a9e7982d50",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "On {a.date} the dissenters wanted a cut to {a.alternative}. On {b.date} they wanted an increase to {b.alternative}. The Committee held the same range both times despite the reversal in the direction of dissent."
+    },
+    "fomc-2026-03-18|fomc-2026-07-29": {
+      "basis": "7344297c6dd976672104cf2ef3e4fc2b9f2df7b6d5fce48d422360912ccf831d",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The hold on {a.date} drew a single dissent for a cut to {a.alternative}. On {b.date} three members preferred an increase to {b.alternative}. Both statements highlighted uncertainty linked to the Middle East."
+    },
+    "fomc-2026-04-29|fomc-2026-07-29": {
+      "basis": "616a847d30d52facea177a415c4429702ee8477515524b71bf4a506317ffa1ac",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The hold drew an {a.vote} vote on {a.date} and a {b.vote} vote on {b.date}. Hammack, Kashkari and Logan objected to the earlier guidance. In the later vote they wanted a rate increase."
+    },
+    "fomc-2026-06-17|fomc-2026-07-29": {
+      "basis": "5119650099ce3f6c77fed16530dc3e340b9dc010fa403cf715bc77101b55369c",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range stayed at {a.level} in both meetings, but the vote moved from {a.vote} on {a.date} to {b.vote} on {b.date}. All three later dissenters wanted higher rates despite little change in the statement’s economic assessment."
+    },
+    "fomc-2026-09-16": {
+      "basis": "7fbb202c9ec6c9470b67a37a90e1cb0be222a8fdd19cf91172b6f2845fe8c798",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline} on a unanimous vote. The Fed wanted inflation back at target sooner. The median rate projection for the end of {year2027} rose from {prior_funds2027} to {funds2027}."
+    },
+    "fomc-2026-01-28|fomc-2026-09-16": {
+      "basis": "9ac32d910ac4c5a74cc85d4e3e8739ecd0b08ca697b6905025ab5f367dea0d4b",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier decision drew calls for a cut. The later increase was unanimous and aimed to bring inflation back to target sooner."
+    },
+    "fomc-2026-03-18|fomc-2026-09-16": {
+      "basis": "f0563bb352fca2388465fb4b37df213712ded0727b17c6211842e30ed703da6c",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The median rate projection for the end of {a.year2027} was {a.funds2027} on {a.date} and {b.funds2027} on {b.date}. The earlier hold had one dissent for a cut. The later rate increase had unanimous support."
+    },
+    "fomc-2026-04-29|fomc-2026-09-16": {
+      "basis": "47568017f80ca264e13e25156125ea970e5fcbde05bfbd979235b187dfeea327",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Fed voted {a.vote} on {a.date} to hold and {b.vote} on {b.date} to raise rates. The earlier objections were largely about guidance. The later statement explicitly linked the increase to a faster return to target."
+    },
+    "fomc-2026-06-17|fomc-2026-09-16": {
+      "basis": "9784df1b25d326d6ab63941ade1617b71ce21007949f67bc4d8e979580a020ad",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Both votes were unanimous. The range {a.headline} on {a.date} and {b.headline} on {b.date}. The median rate projection for the end of {a.year2027} moved from {a.funds2027} to {b.funds2027}."
+    },
+    "fomc-2026-07-29|fomc-2026-09-16": {
+      "basis": "e3aacbc88e1c428fda9df986937a317ee5cc87fb2585eeb5812cbea0350ae026",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Three dissenters wanted {a.alternative} on {a.date}. That became the target range on {b.date}, when the increase passed {b.vote}. The Committee said it wanted inflation back at target sooner."
+    },
+    "fomc-2026-10-28": {
+      "basis": "6abf14c82a7f8b1e272de2200ce58485df9ba18b7906d40c9579bfca3ba5c3a8",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline} on a {vote} vote. Cook and Hammack preferred an increase to {alternative}. The Committee described growth as strong but wanted more evidence before deciding how much restraint was needed."
+    },
+    "fomc-2026-01-28|fomc-2026-10-28": {
+      "basis": "e2397e9394493239d460030d6295c784bb391c731c85d099b0f9021509214def",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The vote was {a.vote} on {a.date} and {b.vote} on {b.date}. Both decisions held rates, but the dissents pointed in opposite directions. The earlier dissenters sought a cut and the later ones sought an increase."
+    },
+    "fomc-2026-03-18|fomc-2026-10-28": {
+      "basis": "1a2915a879c7934825579b551816df5bae2bd059a1121cd5c4de826d35d0a808",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "On {a.date} the Fed held at {a.level} with one call for a cut. On {b.date} it held at {b.level} with two calls for a rise. The later statement described growth as strong and sought more evidence."
+    },
+    "fomc-2026-04-29|fomc-2026-10-28": {
+      "basis": "8dfb427c9822f53b15608222372ccf24d298ae2e1128eb0024c5b933ea98e28d",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The vote was {a.vote} on {a.date} and {b.vote} on {b.date}. The earlier hold drew mostly objections to guidance. Both later dissenters preferred higher rates, including Hammack, who had opposed the earlier wording."
+    },
+    "fomc-2026-06-17|fomc-2026-10-28": {
+      "basis": "d6cdd7b1fe21917365d0b075d263089b197547d0b39d1c1aca8f1c08202a1bf5",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The hold at {a.level} on {a.date} was unanimous. The hold at {b.level} on {b.date} drew two calls for higher rates as the Fed described growth as strong but sought more evidence."
+    },
+    "fomc-2026-07-29|fomc-2026-10-28": {
+      "basis": "6a6df5ed7fba4a95a50e304357543460eb84a0790c68a2cfb64c8fd932d48533",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Fed held rates on both dates. The vote went from {a.vote} on {a.date} to {b.vote} on {b.date}. Hammack sought an increase at both meetings, with Cook joining her in the later vote."
+    },
+    "fomc-2026-09-16|fomc-2026-10-28": {
+      "basis": "229aca3fcd4628465085acf720cd81b7fac09375dac1125bef6eb9dd5a42a404",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The range {a.headline} on {a.date} and {b.headline} on {b.date}. The unanimous increase gave way to a pause as the Committee sought more information, with two members favoring another increase."
+    },
+    "fomc-2026-12-09": {
+      "basis": "478d0825f37fff23aed63b09d066f45d9003525e120e7f4c8b59c40d21eadf56",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {headline} on a unanimous vote. The median rate projection for the end of {year2027} rose from {prior_funds2027} to {funds2027}, while the median for the end of {year2026} stayed at {funds2026}."
+    },
+    "fomc-2026-01-28|fomc-2026-12-09": {
+      "basis": "3234e3ed1a3dfc224675729e0f38e968754b4fcd0045ac9bf16f77487af4e274",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {a.headline} on {a.date} and {b.headline} on {b.date}. Hiring went from slow to keeping pace with workforce growth. The earlier calls for a cut contrasted with unanimous support for the later increase."
+    },
+    "fomc-2026-03-18|fomc-2026-12-09": {
+      "basis": "2c266a9d83f4c873607ffcfc988576794d05336c433f119b378775ba3eadd8f2",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The median rate projection for the end of {a.year2027} rose from {a.funds2027} on {a.date} to {b.funds2027} on {b.date}. The median PCE inflation forecast for that year also rose, from {a.pce2027} to {b.pce2027}."
+    },
+    "fomc-2026-04-29|fomc-2026-12-09": {
+      "basis": "a62d619b2ba1232b5a10dbdcb9ca03d57e9854d1564633330f7c6ff36d3c47b6",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target range {a.headline} on {a.date} and {b.headline} on {b.date}. A split over guidance and one call for a cut in the earlier meeting gave way to unanimous support for an increase."
+    },
+    "fomc-2026-06-17|fomc-2026-12-09": {
+      "basis": "edfe90ba632ecd5542d8aff8d4684396859de81892a94207c29bc6f25faf6ed3",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Both votes were unanimous, but the range {a.headline} on {a.date} and {b.headline} on {b.date}. The median rate projected for the end of {a.year2027} rose from {a.funds2027} to {b.funds2027}."
+    },
+    "fomc-2026-07-29|fomc-2026-12-09": {
+      "basis": "6a352fd8b15fc3aed2ed0a61e6e28f9c94692ec7c39b9096433688187b781f2d",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The hold on {a.date} passed {a.vote}, with dissenters seeking a rise to {a.alternative}. On {b.date} the range {b.headline} with unanimous support, taking it above that earlier proposal."
+    },
+    "fomc-2026-09-16|fomc-2026-12-09": {
+      "basis": "b217781a03a3d4f9d76a4b0e4417fe54e17a2a4fa47cf72a0d70428363877a5e",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Fed voted unanimously to raise rates both times. The median rate projected for the end of {a.year2026} stayed at {a.funds2026}, but the median for the end of {a.year2027} rose from {a.funds2027} on {a.date} to {b.funds2027} on {b.date}."
+    },
+    "fomc-2026-10-28|fomc-2026-12-09": {
+      "basis": "fb33b08cb1ee11942095143abbfb2632b0d9f5d3f18976f1a6f12b4c427600d4",
+      "generatedAt": "2026-12-29T13:11:43Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Cook and Hammack favored {a.alternative} on {a.date}. The full Committee adopted that range on {b.date} in a {b.vote} vote, moving from a request for more evidence to an increase aimed at returning inflation to target."
+    },
+    "ecb-2026-02-05": {
+      "basis": "34ff18eb241099a4532c5bb5cb0668937233b54ddd6549a9d0ef16d9d5036b39",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline}. The main refinancing and marginal lending rates stayed at {refinancing} and {lending}. The Council expected inflation to settle at target as low unemployment and public investment supported demand."
+    },
+    "ecb-2026-03-19": {
+      "basis": "dadc816fa47821f9b175e0b698fd8384846e1f80c2714a142f4ac699deef891b",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline}. Higher energy costs led staff to raise the {year2026} inflation forecast from {prior_hicp2026} to {hicp2026} and cut the growth forecast from {prior_gdp2026} to {gdp2026}."
+    },
+    "ecb-2026-02-05|ecb-2026-03-19": {
+      "basis": "6c53adada8c64f07414d5cdb731593d0fda976efd1e930c30a8360a647444519",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The ECB held the deposit rate at {a.level} on {a.date} and {b.level} on {b.date}. The focus shifted from support for demand to higher energy costs squeezing purchasing power. Staff raised inflation and cut growth forecasts at the later meeting."
+    },
+    "ecb-2026-04-30": {
+      "basis": "e18ca18835769fa8218334e75c92362a010e5bb0cd77d7bc16798072ab86e89d",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline} and the main refinancing rate stayed at {refinancing}. The Council saw costlier energy pushing up near-term expectations and weakening confidence, while longer-term inflation expectations remained anchored."
+    },
+    "ecb-2026-02-05|ecb-2026-04-30": {
+      "basis": "2780589ba390891fccab7c73a3237ceb3143dc9fb2904fee14bb9a57ee5c3ae6",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The later statement put more emphasis on inflation and growth risks from costly energy while longer-term expectations remained anchored."
+    },
+    "ecb-2026-03-19|ecb-2026-04-30": {
+      "basis": "0d6b382575204bd8838380ee39cabf023870b46944b7a586a7edaea2b389a13c",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate stayed at {a.level} on {a.date} and {b.level} on {b.date}. After staff raised their inflation outlook in the earlier report, the Council flagged rising short-term expectations and weaker sentiment in the later one."
+    },
+    "ecb-2026-06-11": {
+      "basis": "d65f7c2a345634e5b3f09fdf9451e37b3de3d5c8232f8ccae073d7ccf2923d69",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline} as the ECB raised all three policy rates. Staff saw energy costs spreading to food, goods and services. They lifted the {year2027} inflation forecast from {prior_hicp2027} to {hicp2027} and trimmed projected growth to {gdp2027}."
+    },
+    "ecb-2026-02-05|ecb-2026-06-11": {
+      "basis": "4af478d3640ce56ea421ae4e200e8bde4b95a0eda3e840cff776cc57eb1475a3",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier focus on resilient demand shifted to evidence that energy costs were spreading into prices for food, goods and services."
+    },
+    "ecb-2026-03-19|ecb-2026-06-11": {
+      "basis": "78ea16cc40d6145b8b8a223a7b13a2bc80f8b6e148bb28f872e2fc666d87db3e",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Staff lifted the {a.year2026} inflation forecast from {a.hicp2026} on {a.date} to {b.hicp2026} on {b.date} while cutting growth from {a.gdp2026} to {b.gdp2026}. The Council moved from holding rates to raising all three."
+    },
+    "ecb-2026-04-30|ecb-2026-06-11": {
+      "basis": "af61e79977ae2a6a5aa852806daa19e7699a64b08c7a1128de98d811cf3f8b4a",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier warning about persistent energy costs gave way to a rate increase as staff saw those costs spreading beyond energy."
+    },
+    "ecb-2026-07-23": {
+      "basis": "c8c3673885be8cfbebb17aa81a3f37fe01a3bf19757142a7cc1f8f2cb4d0718e",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline}, with the main refinancing rate at {refinancing}. The Council said the full impact of the energy shock was still ahead and focused on whether higher costs would feed into wages and selling prices."
+    },
+    "ecb-2026-02-05|ecb-2026-07-23": {
+      "basis": "d0419b76710d6d165fb859a8a9441460cd07c131533ac8b2babf73b89a929559",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Both meetings held rates, with the deposit rate at {a.level} on {a.date} and {b.level} on {b.date}. The earlier statement cited support from low unemployment. The later one focused on how far higher energy costs would spread."
+    },
+    "ecb-2026-03-19|ecb-2026-07-23": {
+      "basis": "43e5375b4ab64d17b6b5a28856cd388332439796b1d79d39467fa2b7fff233f8",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate was {a.level} on {a.date} and {b.level} on {b.date}. Both were holds. The earlier forecasts showed a squeeze on growth while the later statement focused on the duration of the shock and the response of firms and workers."
+    },
+    "ecb-2026-04-30|ecb-2026-07-23": {
+      "basis": "ddd135e505af70417a57932e77070be41870edd8307416f13728f77ab62635af",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Council held rates both times. The deposit rate was {a.level} on {a.date} and {b.level} on {b.date}. Concern over rising short-term inflation expectations shifted to whether firms and workers would pass on higher energy costs."
+    },
+    "ecb-2026-06-11|ecb-2026-07-23": {
+      "basis": "246168572d628a904dd6b90da2a3725f2abb0a80bedc59c2da1c68bdf3ccb93b",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The ECB paused at the higher rate while stressing that the full effect of the energy shock on inflation was still to come."
+    },
+    "ecb-2026-09-10": {
+      "basis": "fd459b7d84c0b936778a0a3268fdf4fbdb27ba3a9aa40ae59eedcd3c9da21df8",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline}. Staff kept the {year2026} inflation forecast at {hicp2026} but lifted the {year2027} forecast from {prior_hicp2027} to {hicp2027}. Activity had held up better than expected."
+    },
+    "ecb-2026-02-05|ecb-2026-09-10": {
+      "basis": "17cb9e2bfd7631e8bd3a6dddaae2642ab9337cc49105db61891f888023510e59",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The Council shifted from expecting inflation to settle at target to anticipating a prolonged overshoot despite more resilient activity."
+    },
+    "ecb-2026-03-19|ecb-2026-09-10": {
+      "basis": "e90721fedc668ba121cfe6776fab97866e44fa66b020f91dc92e0d8df27d1433",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Staff projected {a.year2027} inflation of {a.hicp2027} on {a.date} and {b.hicp2027} on {b.date}. The ECB held rates in the earlier meeting and raised them in the later one as it expected a longer overshoot."
+    },
+    "ecb-2026-04-30|ecb-2026-09-10": {
+      "basis": "8129357490cc372e84f4e97cc9da940356c72eccae69e6bc086c417a644e92f5",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier concern over weaker confidence gave way to evidence of more resilient activity and a longer period of above-target inflation."
+    },
+    "ecb-2026-06-11|ecb-2026-09-10": {
+      "basis": "e19152c095142e247a10d443acded22123ee1ae3cadc871bcca416391d455cb8",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The ECB raised all three rates both times. The {a.year2026} inflation forecast stayed at {a.hicp2026}, but staff lifted their {a.year2027} forecast from {a.hicp2027} on {a.date} to {b.hicp2027} on {b.date}."
+    },
+    "ecb-2026-07-23|ecb-2026-09-10": {
+      "basis": "8c958b3522522dfbbff2ee7700d1e926ae411918d7de4a9aa049bc42c8cc2bca",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. Questions about how long energy costs would affect prices gave way to an explicit expectation of a prolonged inflation overshoot."
+    },
+    "ecb-2026-10-29": {
+      "basis": "65772fe22012e0e4f4e381cba82b7bf9ed11ff44ed95167ee97699b646a70499",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline} and the marginal lending rate stayed at {lending}. Higher energy prices had brought little response in wages. The Council saw tighter financing weighing on growth and potentially reducing inflation."
+    },
+    "ecb-2026-02-05|ecb-2026-10-29": {
+      "basis": "7114a883236991f04366a087916806beea1f5205fbd4440f97a9e6c23e356ca0",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Council held rates at both meetings. The deposit rate was {a.level} on {a.date} and {b.level} on {b.date}. Earlier cuts were supporting demand in the first statement. Tighter financing was expected to slow growth in the second."
+    },
+    "ecb-2026-03-19|ecb-2026-10-29": {
+      "basis": "8142ddd6752def979e9e491ac1242dc52c1e8467d9fb4a0a038cd32a40fa8950",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate was {a.level} on {a.date} and {b.level} on {b.date}. Both decisions were holds. The later statement pointed to stable underlying inflation and a limited wage response despite higher energy prices."
+    },
+    "ecb-2026-04-30|ecb-2026-10-29": {
+      "basis": "247a329ade77faa0c6b3f3da862d67734178b272fe20b9dadd420c0711817746",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier statement highlighted rising near-term expectations. The later one emphasized the limited response of wages and the effect of tighter credit."
+    },
+    "ecb-2026-06-11|ecb-2026-10-29": {
+      "basis": "8b1e283d7dad4ab1da73adf55300e8606d30a24a635a4f407f10f119eee1d588",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. Concern about the spread of higher energy costs was still present, but the later meeting reported stable underlying inflation and little wage response."
+    },
+    "ecb-2026-07-23|ecb-2026-10-29": {
+      "basis": "b28fabae51fbba0bc1aa7a57b2edb3939aabc7238a1d85d1da401ce64a8b5720",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate was {a.level} on {a.date} and {b.level} on {b.date}. The earlier hold focused on how wages might react to energy costs. The later hold came with evidence that the wage response had been limited."
+    },
+    "ecb-2026-09-10|ecb-2026-10-29": {
+      "basis": "8e439a765bcb19be5c67937b263180b812cee7100a26e493da86ae54db32af0b",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. After raising rates on expectations of a longer inflation overshoot, the ECB paused as underlying inflation stayed broadly stable."
+    },
+    "ecb-2026-12-17": {
+      "basis": "6f6b451c65fd3f3c7769a4340a41f62752148f1313a84d297309a8a594565c98",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {headline}. A longer energy shock pushed the staff forecast for {year2027} inflation from {prior_hicp2027} to {hicp2027}. Projected growth for the same year stayed at {gdp2027}."
+    },
+    "ecb-2026-02-05|ecb-2026-12-17": {
+      "basis": "05c4a07d559f5df980968ddbe77f6ae165b4727a82aeede93091a52b26682aae",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier expectation that inflation would settle at target contrasted with a later {b.year2027} staff inflation forecast of {b.hicp2027}."
+    },
+    "ecb-2026-03-19|ecb-2026-12-17": {
+      "basis": "132e3dc13b940a2bb1b62788d6ee79efe69f00d9618bf267e2561de62abd15fd",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Staff projected {a.year2027} inflation of {a.hicp2027} on {a.date} and {b.hicp2027} on {b.date}. Their growth forecast for the same year changed far less, from {a.gdp2027} to {b.gdp2027}. The later decision raised rates."
+    },
+    "ecb-2026-04-30|ecb-2026-12-17": {
+      "basis": "490517d43ee2c3c4dffe556e5be7423ffee8c662bd502474e3004d895cd6c78d",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier statement warned about persistent energy costs. A longer shock was part of the later baseline, with {b.year2027} inflation projected at {b.hicp2027}."
+    },
+    "ecb-2026-06-11|ecb-2026-12-17": {
+      "basis": "35aee8d0220cb033d78f429d4a0f6ce735bd12223c21e5e8c11cbffbf06ef8c2",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Both decisions raised rates. From {a.date} to {b.date}, staff lifted their {a.year2027} inflation forecast from {a.hicp2027} to {b.hicp2027}. They also expected stronger growth that year, moving from {a.gdp2027} to {b.gdp2027}."
+    },
+    "ecb-2026-07-23|ecb-2026-12-17": {
+      "basis": "d390dcca7bf855fd44ec39327ea09532741531f131b415aa960bbded63e9f971",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier statement questioned how long the energy shock would last. The later forecast assumed a longer shock and put {b.year2027} inflation at {b.hicp2027}."
+    },
+    "ecb-2026-09-10|ecb-2026-12-17": {
+      "basis": "f60184b8be18c0ebc806032ab43f192ba75f5a6a52af6747f57128187a06b335",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Both meetings raised rates. Staff lifted projected {a.year2027} inflation from {a.hicp2027} on {a.date} to {b.hicp2027} on {b.date}, while projected growth for the same year stayed at {b.gdp2027}."
+    },
+    "ecb-2026-10-29|ecb-2026-12-17": {
+      "basis": "3b9fe8fb1b68edf9f67645d682b67088bd88ff3f7c5ddb70e7b1fc610901993a",
+      "generatedAt": "2026-12-29T13:12:37Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The deposit rate {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier statement noted little response in wages. The later increase came with a forecast of {b.core2027} for {b.year2027} inflation excluding energy and food."
+    },
+    "boj-2026-01-23": {
+      "basis": "5c6931714fa09baeb513cef8571e74ffea5df7263e29e2d10bcd84ce0510d60c",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline} on an {vote} vote. Takata favored {alternative}. The median {year2026} growth forecast rose from {prior_gdp2026} to {gdp2026} as fiscal support lifted demand, even as the Bank expected temporary relief from energy costs."
+    },
+    "boj-2026-03-19": {
+      "basis": "d34bbe92b158e50faad6be20cb130ba05f83fb94f1bfdcf89542abd195e98dda",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline} on an {vote} vote. Takata preferred {alternative}, citing the risk that overseas price increases would spread at home. The Bank highlighted higher oil prices alongside continued wage increases."
+    },
+    "boj-2026-01-23|boj-2026-03-19": {
+      "basis": "b25acf9d9c0aef6157a25067dfb7623ca889d7272ea8ece8ddf04b7e96ebd827",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Bank held the overnight target at {a.level} on {a.date} and {b.level} on {b.date}. Takata alone sought a rise both times. The focus shifted from energy bill relief to the effect of higher oil prices on underlying inflation."
+    },
+    "boj-2026-04-28": {
+      "basis": "5369da2faab54e318abfc0bf2fd1f3a9b4f2d3d3cd612651c1c14ee0a49c78cb",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline}, with three members favoring {alternative}. Higher oil costs pushed the median {year2026} CPI forecast excluding fresh food from {prior_cpi2026} to {cpi2026} while the growth forecast halved to {gdp2026}."
+    },
+    "boj-2026-01-23|boj-2026-04-28": {
+      "basis": "ed60efa2d744fd422d852149f0f438c57bc4a6829cfd16f9f9d9098629c86581",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The vote to hold moved from {a.vote} on {a.date} to {b.vote} on {b.date}. The median {a.year2026} CPI forecast excluding fresh food rose from {a.cpi2026} to {b.cpi2026} while projected growth halved."
+    },
+    "boj-2026-03-19|boj-2026-04-28": {
+      "basis": "a220dfcabcabdbc1822b57c63b953bfed19b4fb8fcd2281b351bc5c372d98c64",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Both decisions kept the target at {a.level}. The vote shifted from {a.vote} on {a.date} to {b.vote} on {b.date} as Nakagawa and Tamura joined Takata in favoring an increase to {b.alternative}."
+    },
+    "boj-2026-06-16": {
+      "basis": "8e96eb8fbfba3b31e8125de5f694f8d114616953bb6c4ef38b9ae335fff8a3e0",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline} on a {vote} vote with Governor Ueda absent. Asada wanted to hold at {alternative}, citing risks to jobs and production. The majority saw higher oil costs spreading between firms despite subsidies."
+    },
+    "boj-2026-01-23|boj-2026-06-16": {
+      "basis": "f738c722b0e12547ffc9cfcef0743ada7d22cc0868421fc1ee958a43c996c672",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Takata wanted {a.alternative} on {a.date}. The Board adopted that target on {b.date} by a {b.vote} vote. The lone dissenter in the later meeting wanted to wait because of risks to jobs and production."
+    },
+    "boj-2026-03-19|boj-2026-06-16": {
+      "basis": "8f393d03e40d56d77851adfdf054501a57328ebd923f50650802186ad1275b1d",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {a.headline} on {a.date} and {b.headline} on {b.date}. The Bank moved from watching the impact of higher oil prices to reporting that firms were already passing costs to each other."
+    },
+    "boj-2026-04-28|boj-2026-06-16": {
+      "basis": "88fc378de0fbc9928122463ef5e42f65186806c11a062207a4b2e99a49995bdb",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Three members sought {a.alternative} on {a.date}. The Board adopted that target on {b.date} by a {b.vote} vote with Ueda absent. The dissent shifted from calls for an increase to a preference for holding."
+    },
+    "boj-2026-07-31": {
+      "basis": "8d879568aac65dcb9d9d5da78d80c4f593f478f0122634d63067be76b9fcbc4e",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline}. Takata favored {alternative}. Government measures helped lower projected {year2026} CPI inflation excluding fresh food from {prior_cpi2026} to {cpi2026}, but the {year2027} median rose to {cpi2027}."
+    },
+    "boj-2026-01-23|boj-2026-07-31": {
+      "basis": "65ebe24488aa7c08d620efa05ab9730f0c650be8dee36a1f2fda7bafbcb6a14e",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Both holds drew one dissent for a higher rate. From {a.date} to {b.date}, the median {a.year2026} CPI forecast excluding fresh food rose from {a.cpi2026} to {b.cpi2026} while the growth forecast fell from {a.gdp2026} to {b.gdp2026}."
+    },
+    "boj-2026-03-19|boj-2026-07-31": {
+      "basis": "ee7307a030fecaf41fe89ac66a6cf6ded8e599a874659980e4142c0ccd12a25a",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Board held the target at {a.level} on {a.date} and {b.level} on {b.date}. Takata alone favored a rise each time. The later statement gave more weight to stronger demand for AI equipment and wage gains."
+    },
+    "boj-2026-04-28|boj-2026-07-31": {
+      "basis": "b349098ee72938294c475b3ee0dab1c69c72576ccfcf0dd140b62b77cea50948",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The vote to hold went from {a.vote} on {a.date} to {b.vote} on {b.date}. The median {a.year2026} CPI forecast excluding fresh food fell from {a.cpi2026} to {b.cpi2026}, but the {a.year2027} forecast rose."
+    },
+    "boj-2026-06-16|boj-2026-07-31": {
+      "basis": "4b97e1dfab204a43dfb4b89340c71a3296853c2c1b9695eb843a9a7af33f4602",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target {a.headline} on {a.date} and {b.headline} on {b.date}. The direction of dissent reversed. Asada wanted to avoid the increase and Takata wanted another rise at the later meeting."
+    },
+    "boj-2026-09-18": {
+      "basis": "3a60b27d7aa29a05235c1773594b9d440e1060a59324c9977774b20ae6018801",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline} on a {vote} vote. The Bank saw higher input costs and expectations pushing inflation risks upward. Asada and Sato favored holding at {alternative}, citing limited evidence of stronger activity."
+    },
+    "boj-2026-01-23|boj-2026-09-18": {
+      "basis": "1c007c60ec4fd872c36ce4f5ac516944f1939973356317ec59b655c445bc2a3f",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier outlook pointed to temporary relief in prices. The later statement stressed the risk that underlying inflation could exceed target."
+    },
+    "boj-2026-03-19|boj-2026-09-18": {
+      "basis": "f68b405535522fd3c01d5818d9fbe487de8dbbe65eab3c45c8aea0137efce267",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "On {a.date}, Takata alone sought an increase to {a.alternative}. On {b.date}, the target {b.headline} and both dissenters wanted to hold. The later statement highlighted the risk of inflation exceeding target."
+    },
+    "boj-2026-04-28|boj-2026-09-18": {
+      "basis": "c6ea51383562b13f11ba00a9d068283ace8a10fa8b71dd738c6bb8d3291c0fd8",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Board voted {a.vote} to hold on {a.date} and {b.vote} to raise rates on {b.date}. The earlier dissenters wanted tighter policy. The later dissenters saw too little evidence of a stronger economy to justify an increase."
+    },
+    "boj-2026-06-16|boj-2026-09-18": {
+      "basis": "e459e070f90ceb52d1cf70fd9701362866c0a1eea37ba007f34e0ba8c5f211a8",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Bank raised rates both times. The vote was {a.vote} on {a.date}, with Ueda absent, and {b.vote} on {b.date}. Asada opposed both increases and Sato joined him in the later vote."
+    },
+    "boj-2026-07-31|boj-2026-09-18": {
+      "basis": "08d25136b33231dfa717a284d2f200f6e368141a65ec58251f0c6a4b12e5937a",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Takata proposed {a.alternative} on {a.date}. The Board adopted that target on {b.date} by a {b.vote} vote as it highlighted the risk of inflation exceeding target. Asada and Sato preferred no change."
+    },
+    "boj-2026-10-30": {
+      "basis": "ea8f2fb2123a193907b7d24e7e83baf43827123aecc76b3750bb7efcdb78feca",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline}. Takata preferred {alternative}. The Bank judged underlying inflation consistent with its target and raised the median {year2027} CPI forecast excluding fresh food from {prior_cpi2027} to {cpi2027}."
+    },
+    "boj-2026-01-23|boj-2026-10-30": {
+      "basis": "36e7896b176877dbc05ae04dee0f0245d92ac8afdd8b67ea9e139b9a4d9c56de",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Bank held the target at {a.level} on {a.date} and {b.level} on {b.date}. The median {a.year2027} CPI forecast excluding fresh food rose from {a.cpi2027} to {b.cpi2027}. Takata wanted higher rates at both meetings."
+    },
+    "boj-2026-03-19|boj-2026-10-30": {
+      "basis": "33947848251c5c4be9fe032bf9a00ea24f957f72435c52869c7a6f56ef6c9ef8",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target was held at {a.level} on {a.date} and {b.level} on {b.date}. The Bank went from expecting underlying inflation to approach target to judging it consistent with target. Takata dissented both times."
+    },
+    "boj-2026-04-28|boj-2026-10-30": {
+      "basis": "6f913bead7e8eed5b8d9692322d06d2491ce05edebab96a953cdc3f1d037e499",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The hold passed {a.vote} on {a.date} and {b.vote} on {b.date}. The median CPI forecast excluding fresh food fell for {a.year2026} but rose for {a.year2027}, from {a.cpi2027} to {b.cpi2027}."
+    },
+    "boj-2026-06-16|boj-2026-10-30": {
+      "basis": "2ffcd00265ff4d25a2456ca40d8419d89969f3d12948f17622d3fb403a2232a6",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "On {a.date} the target {a.headline} despite a dissent for no change. On {b.date} it {b.headline} despite Takata’s call for a rise. The later assessment put underlying inflation in line with target."
+    },
+    "boj-2026-07-31|boj-2026-10-30": {
+      "basis": "f78243c62071316c74e4f09c9036d295f6bcb9ee59f35661f6744a39a6731f0f",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.year2026} CPI forecast excluding fresh food stayed at {a.cpi2026}, but the median for {a.year2027} rose from {a.cpi2027} on {a.date} to {b.cpi2027} on {b.date}. Takata alone favored raising rates both times."
+    },
+    "boj-2026-09-18|boj-2026-10-30": {
+      "basis": "218f4e512674a960ba115db7ee45968ba8749970d8d6d1adc3bda721a1789455",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The Board voted {a.vote} to raise rates on {a.date} and {b.vote} to hold on {b.date}. The later statement judged underlying inflation consistent with target, while Takata favored another increase to {b.alternative}."
+    },
+    "boj-2026-12-18": {
+      "basis": "84bfdf5fc49c8dac60cc475c64eea1c549a17296477217a08b22baa76729ba89",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {headline} on a {vote} vote. The majority saw higher costs reaching consumers. Asada and Sato wanted to hold at {alternative} to assess how earlier increases were affecting the economy."
+    },
+    "boj-2026-01-23|boj-2026-12-18": {
+      "basis": "08159f5111ae0de3b9f9f63e58b6e7cc6155dd4f6eb05ee4311ad34c7413c715",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target was {a.level} on {a.date} and {b.level} on {b.date}. The earlier hold drew a call for higher rates. The later increase drew two calls to wait and assess the effects of earlier moves."
+    },
+    "boj-2026-03-19|boj-2026-12-18": {
+      "basis": "4f0aa87b57d67a3a8d588a7764be8bf940e785b3c2f8e7aea9e9a1f259162bb3",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The overnight target {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier statement highlighted the risk from oil prices. By the later meeting the Bank saw higher costs reaching consumers."
+    },
+    "boj-2026-04-28|boj-2026-12-18": {
+      "basis": "a7c6761c80ac827b36ec74672cbd09222a2f019b61a6f5942efa4b8da3da1dc5",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The earlier hold passed {a.vote} on {a.date} with three calls for a higher rate. The later increase passed {b.vote} on {b.date} with two calls to wait. Both decisions highlighted the risk of rising prices."
+    },
+    "boj-2026-06-16|boj-2026-12-18": {
+      "basis": "f844b9bff673a30de84e16df3abbcc8ca3d65203411de54579926485f37fa176",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target {a.headline} on {a.date} and {b.headline} on {b.date}. The first increase came as firms passed costs to one another. By the later meeting the Bank saw costs reaching consumers."
+    },
+    "boj-2026-07-31|boj-2026-12-18": {
+      "basis": "690d025e6b7a1724a3297010ff7bc8c6a0b1e2580a87a680c0c02624dbd31518",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The target {a.headline} on {a.date} and {b.headline} on {b.date}. The earlier hold came with a lower near-term price forecast. By the later meeting, the Bank saw higher costs reaching households."
+    },
+    "boj-2026-09-18|boj-2026-12-18": {
+      "basis": "8f999fa194b606ab89fe5fb75a376aa2c4a890943b94a012dd06ee4b5fa0f443",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The increases passed {a.vote} on {a.date} and {b.vote} on {b.date}. Asada and Sato dissented both times. Their emphasis shifted from limited signs of momentum to the need to assess the effects of earlier increases."
+    },
+    "boj-2026-10-30|boj-2026-12-18": {
+      "basis": "72ac0ed5faea0914a06885ca4e01c7c084852e30463f630fa702d1ea0c580cc7",
+      "generatedAt": "2026-12-29T13:13:27Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Takata sought {a.alternative} on {a.date}. The Board adopted that target on {b.date} by a {b.vote} vote. Asada and Sato preferred to wait for more evidence on the effects of earlier increases."
+    }
+  }
+}

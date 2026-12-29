@@ -5,6 +5,7 @@ import { bojVote } from '../boj'
 import { nearbyRelease } from '../ecb'
 import { formatReferencePeriod, formatStatementPresserOutcomeLabel } from '../math'
 import { isBlsReport, priorMonth } from '../report'
+import { ReportSummary } from './ReportSummary'
 import { SeriesReports } from './SeriesReports'
 import { comparisonSummary, reportFacts, reportNumber } from './reportRows'
 import { Choice, Move } from './Controls'
@@ -12,7 +13,7 @@ import { asDecision, target, voteTally } from './fedFormat'
 import { policyRate, rateChange } from './policyFormat'
 import { move, overlaps } from './analysis'
 import { basisPoints, dateLabel, minute, percent, symbol, timeLabel, tone } from './format'
-import { breakdown, comparePair, horizonLabel, reaction, releaseLink, type Horizon, type Observation, type Study } from './series'
+import { breakdown, comparePair, comparisonBrief, horizonLabel, reaction, releaseLink, type Horizon, type Observation, type Study } from './series'
 import type { ParamChanges } from './selection'
 
 type Field = [label: string, value: (item: Observation) => ReactNode]
@@ -251,6 +252,7 @@ export function SeriesCompare({ study, params, change, selected }: {
   const pair = comparePair(items, params)
   if (!pair) return <SeriesReports study={study} pair={null} history change={change} anchor={decision} />
   const [a, b] = pair
+  const brief = comparisonBrief(study, pair)
   const first = a.row.context?.report
   const second = b.row.context?.report
   const mix = isBlsReport(first) && isBlsReport(second) && first.kind === second.kind ? comparisonSummary(first, second) : null
@@ -288,6 +290,7 @@ export function SeriesCompare({ study, params, change, selected }: {
             {custom && <button className="md-link" type="button" onClick={() => { change({ a: null, b: null }) }}>Reset</button>}
           </div>
         </div>
+        {brief && <ReportSummary {...brief} />}
         <table>
           <caption className="sr-only">{symbol(catalyst.key)} comparison by release date</caption>
           <colgroup><col /><col /><col /></colgroup>
@@ -349,8 +352,12 @@ export function SeriesCompare({ study, params, change, selected }: {
       {policy ? (
         <aside className="series-companion">
           <section className="report-leaders fed-leaders" aria-live="polite">
-            <h3>What changed</h3>
-            {[first, second].map(r => <p key={r.publishedAt}><b>{dateLabel(r.publishedAt, years)}</b> · {r.takeaway}</p>)}
+            <h3>{brief ? 'Risks in the statements' : 'What changed'}</h3>
+            {brief && first.topics.risks === second.topics.risks
+              ? <p><b>Both dates</b> · {first.topics.risks}</p>
+              : [first, second].map(r => <p key={r.publishedAt}>
+                <b>{dateLabel(r.publishedAt, years)}</b> · {brief ? r.topics.risks : r.takeaway}
+              </p>)}
           </section>
           <PairBreadth pair={pair} end={study.end} years={years} />
         </aside>
