@@ -6,6 +6,7 @@ import { DecisionBreakdown, PriorProjections } from './DecisionBreakdown'
 import { asDecision, target, voteTally } from './fedFormat'
 import { rateChange } from './policyFormat'
 import { dateLabel } from './format'
+import { ReleaseSummary } from './ReportSummary'
 import { changeParams } from './selection'
 
 export function InsideDecision({ snapshot, vm }: { snapshot: MacroEventSnapshot; vm: MacroEventViewModel }) {
@@ -44,7 +45,7 @@ export function InsideDecision({ snapshot, vm }: { snapshot: MacroEventSnapshot;
       <div className="report-summary">
         <div className="report-lead">
           <h2>Inside the decision <span>Effective {dateLabel(report.implementation.effectiveOn, true)}</span></h2>
-          <p>{report.takeaway}</p>
+          <ReleaseSummary snapshot={snapshot} fallback={report.takeaway} />
           <dl className="report-facts">
             <div><dt>Target range</dt><dd>{target(report)}</dd></div>
             <div><dt>Change</dt><dd>{rateChange(report.headline - report.previousUpper)}</dd></div>

@@ -150,6 +150,22 @@ export function MacroMethodologyPage() {
       </Panel>
 
       <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">AI summaries and comparisons</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          AI summaries highlight details behind a published figure or policy decision. Numbers come
+          from the original release, including revisions announced that day and any earlier projections
+          used for comparison. Generation dates can be later than the reports. Open <em>Sources and method</em>
+          {' '}to check the original publications. AI can misinterpret them.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Comparisons name the two reference months or meeting dates in chronological order. The
+          difference follows the columns, second minus first. Swapping the dates reverses its sign.
+          Summaries exclude market moves, forecasts from polls and later transcripts. Correcting a
+          source retires the affected summary until a replacement is published.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
         <h2 className="text-xl font-semibold text-content-primary">Inside US payrolls, CPI and PPI</h2>
         <p className="text-sm leading-6 text-content-secondary">
           Select two publication dates to compare the months they describe. Each column uses the

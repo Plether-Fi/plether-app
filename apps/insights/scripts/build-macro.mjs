@@ -11,9 +11,10 @@ export function runMacroBuild({
   siteOrigin,
   nowIso,
 } = {}) {
-  const { catalysts, events, windowsByKey, currencyMoves } = loadMacroInputs(dataDir);
+  const { catalysts, events, windowsByKey, currencyMoves, summaries } = loadMacroInputs(dataDir);
   const built = buildMacroArtifacts(catalysts, events, windowsByKey, {
     currencyMoves,
+    summaries,
     targetNetwork,
     siteOrigin,
     nowIso,

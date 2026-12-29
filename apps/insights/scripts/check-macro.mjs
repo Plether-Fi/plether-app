@@ -12,9 +12,10 @@ export function runMacroCheck({
   verifyBuilt = false,
   nowIso,
 } = {}) {
-  const { catalysts, events, windowsByKey, currencyMoves } = loadMacroInputs(dataDir);
+  const { catalysts, events, windowsByKey, currencyMoves, summaries } = loadMacroInputs(dataDir);
   const built = buildMacroArtifacts(catalysts, events, windowsByKey, {
     currencyMoves,
+    summaries,
     targetNetwork,
     nowIso,
   });
@@ -88,6 +89,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const built = runMacroCheck({ dataDir, publicDir, targetNetwork, verifyBuilt });
   const warnings = built.issues.filter((i) => i.severity === 'warning');
   console.log(`Macro check passed (${built.manifest.publicationId}, network=${targetNetwork}, warnings=${String(warnings.length)})`);
+  for (const issue of warnings.filter(w => w.code === 'summary_omitted')) {
+    console.warn(`  ${issue.path} · summary omitted · ${issue.message}`);
+  }
   for (const cat of built.manifest.catalysts) {
     const s = built.coverageReport.series[cat.key];
     if (!s) continue;

@@ -374,6 +374,73 @@ views label their independent minute-close calculation separately. Review
 and commit the derived archive and rebuilt public snapshots together. Builds
 and browser requests need no Pyth credential.
 
+### AI summaries and pair comparisons
+
+The checked-in backfill covers 61 published reports and all 294 same-series
+pairs. Codex wrote the individual narratives from dated report fields. The
+archive is `data/macro/summaries.json`. Its keys are a release slug or two
+slugs joined by `|` in publication order. The browser reads the final text,
+model, UTC generation time and source references from the regular event and
+series assets. Open **Sources and method** for the original publications.
+The comparison text is chronological. The signed difference uses the second
+selection minus the first, so it reverses on swap.
+
+`summaryFacts.ts` admits only published reports whose headline and period
+match the first actual. It omits prices of PLXY, predictions from polls,
+later press conferences, minutes and later revisions. PPI can include a
+revision **announced in** that report. A projection change uses the same
+measure and forecast year in two dated rounds. BoJ fiscal years and realized
+figures remain distinct. The publisher inserts formatted numbers and dates
+into the model’s prose. Each draft is bound to the exact input digest,
+including the report revision and relevant prior forecast values.
+
+Ordinary builds, actual publication, browser requests and checks run offline
+for this feature. A missing, stale or rejected entry leaves the existing
+report lead and comparison data available. `macro:check` warns about rejected
+entries. The stricter coverage audit also detects missing summaries.
+
+```sh
+npm run macro:summaries -- --check
+npm run macro:summaries -- --facts nfp-2026-08-07
+npm run macro:summaries -- --facts ecb-2026-12-17 --compare ecb-2026-09-10
+```
+
+Only `--draft` makes model requests. It uses the OpenAI Responses API with
+[structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+and requires `OPENAI_API_KEY` and `OPENAI_MODEL` in the publisher shell. Use a
+model that supports the schema. Keep credentials out of Vite variables, data
+files and the client. One invocation with a slug makes one request.
+`--compare SLUG` generates only the selected pair. `--with-comparisons`
+generates the release and one pair per other published report in that series,
+including pairs with later reports when correcting old data. Use a new output
+file. Completed drafts remain available there if a later request fails.
+
+```sh
+npm run macro:summaries -- --draft ecb-2026-12-17 --with-comparisons --out /tmp/ecb-drafts.json
+npm run macro:summaries -- --review /tmp/ecb-drafts.json
+```
+
+Read each rendered draft against the linked publications before accepting it.
+Check the direction of changes, attribution, vote reasons and forecast years.
+Validation can catch wrong field names, literal figures and stale inputs.
+It cannot verify all natural-language interpretations. For a draft written
+from the offline facts, use the same archive shape with its exact `basis`,
+model name, UTC `generatedAt` and `template`. Use `{headline}` and supporting
+fields for a release. Include `{a.date}`, `{b.date}` and evidence from both
+dates for a comparison.
+
+After review, apply the selected drafts locally. This advances the publication
+revision and leaves the economic records and price windows intact. Rebuild and
+commit the archive, catalog header and public assets together. These commands
+do not promote anything to a live environment.
+
+```sh
+npm run macro:summaries -- --apply /tmp/ecb-drafts.json
+npm run macro:summaries -- --check
+npm run macro:build
+npm run macro:check -- --verify-built
+```
+
 ### First-release payrolls and CPI
 
 The 2026 payrolls and CPI archive covers the December 2025 through November 2026 reference

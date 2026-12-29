@@ -7,9 +7,8 @@ import { buildMacroArtifacts } from '../src/macro/builder.ts';
 import {
   compareMacroManifestPrecedence,
   isValidMacroManifest,
-  parsePublicationIdParts,
 } from '../src/macro/windowAdapter.js';
-import { loadMacroInputs, MACRO_DATA_DIR, parseCliArgs, resolveTargetNetwork } from './macro-io.mjs';
+import { bumpPublicationId, loadMacroInputs, MACRO_DATA_DIR, parseCliArgs, resolveTargetNetwork } from './macro-io.mjs';
 
 export class R2PreconditionFailedError extends Error {
   constructor(message) {
@@ -280,14 +279,6 @@ export function createR2S3Client({
   };
 }
 
-function bumpPublicationId(currentId, nowIso, existingR2Id = null) {
-  const datePart = nowIso.slice(0, 10);
-  const currentRev = parsePublicationIdParts(currentId).rev;
-  const r2Rev = existingR2Id ? parsePublicationIdParts(existingR2Id).rev : 0;
-  const nextRev = Math.max(currentRev, r2Rev, 1) + 1;
-  return `macro-${datePart}-r${String(nextRev)}`;
-}
-
 /**
  * Loads the live R2 manifest and any full event snapshots for events whose live R2 state
  * is ahead of local events.json so sequential hot-publishes (e.g. NFP then CPI) never erase
@@ -465,7 +456,7 @@ export function preparePublishedActualManifest({
   }
 
   const targetSlugs = new Set(normalizedUpdates.map((u) => u.slug));
-  const { catalysts, events, windowsByKey, currencyMoves } = loadMacroInputs(dataDir);
+  const { catalysts, events, windowsByKey, currencyMoves, summaries } = loadMacroInputs(dataDir);
   const updatedCatalog = structuredClone(events);
   const mergedSlugs = mergeLiveR2EventsIntoCatalog(
     updatedCatalog,
@@ -607,6 +598,7 @@ export function preparePublishedActualManifest({
 
   const built = buildMacroArtifacts(catalysts, updatedCatalog, windowsByKey, {
     currencyMoves,
+    summaries,
     targetNetwork,
     nowIso,
   });

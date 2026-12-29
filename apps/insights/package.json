@@ -12,6 +12,7 @@
     "macro:currencies": "node scripts/macro-currencies.mjs",
     "macro:export-manifest": "node scripts/export-macro-manifest.mjs",
     "macro:check": "node scripts/check-macro.mjs",
+    "macro:summaries": "node scripts/macro-summaries.mjs",
     "macro:build": "node scripts/build-macro.mjs",
     "macro:publish-actual": "node scripts/publish-macro-actual.mjs",
     "macro:card": "node scripts/render-macro-card.mjs",

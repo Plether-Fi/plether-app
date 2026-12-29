@@ -1,6 +1,7 @@
 import { indexCurrencies } from '../../hedge/reference'
 import { buildCohortComparisonFromRows, formatScaledValue, subtractUtcMonthsMs } from '../math'
 import { isBlsReport } from '../report'
+import { matchesSummary, pairKey } from '../summary'
 import type { MacroCatalyst, MacroCohortHorizonKey, MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
 import { overlaps, releasePaths, type ReleasePath } from './analysis'
 import { dateLabel, minute, percent } from './format'
@@ -140,12 +141,36 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const stats = catalyst.supportsStatementPresserReversal
     ? buildCohortComparisonFromRows(catalyst, items.map(item => item.row)).statementPresserStats : null
   return { catalyst, archive: filtered, items, horizons, end, period, months, decisions, policy, count, exclude, stats,
+    asOf: snapshot.asOf, aiComparisons: snapshot.aiComparisons,
     meeting, meetingOptions,
     ppiEditions: catalyst.key === 'ppi' ? archive.map(item => item.row) : undefined,
     opposedOnly, opposedCount: opposed.length, reportCount: reports.length, cpiIndexes: snapshot.cpiIndexes }
 }
 
 export type Study = ReturnType<typeof seriesStudy>
+
+const metric = {
+  nfp: 'Payroll change', cpi: 'CPI change', ppi: 'PPI change',
+  fomc: 'Upper bound', ecb: 'Deposit rate', boj: 'Overnight target',
+}
+
+export function comparisonBrief(study: Study, pair: readonly [Observation, Observation]) {
+  const [a, b] = pair
+  const key = pairKey(a.row.slug, b.row.slug)
+  const summary = study.aiComparisons?.[key]
+  const releases = pair.map(({ row }) => ({
+    slug: row.slug, contentRevision: row.contentRevision, report: row.context?.report,
+  }))
+  if (a.actual == null || b.actual == null || a.row.slug === b.row.slug ||
+      pair.some(({ actual, row }) => row.schedulingStatus !== 'released' || row.context?.report?.headline !== actual) ||
+      !matchesSummary(summary, study.asOf, releases)) return null
+  const delta = formatScaledValue(b.actual - a.actual, study.catalyst, { asDelta: true })
+  if (!delta) return null
+  const years = a.date.slice(0, 4) !== b.date.slice(0, 4)
+  const difference = metric[study.catalyst.key] + ' · ' + dateLabel(b.date, years) + ' − ' +
+    dateLabel(a.date, years) + ' = ' + delta.replace(/ bps$/, ' bp')
+  return { summary, releases, difference }
+}
 
 export function releaseLink({ row }: Observation, end: Horizon) {
   const path = '/macro/' + row.slug

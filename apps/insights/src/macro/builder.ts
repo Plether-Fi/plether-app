@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ReleaseReport } from './report.ts'
+import { summaryFacts, type SummaryFacts } from './summaryFacts.ts'
+import { compileSummaries, type SummaryArchive } from './summaryPublication.ts'
 import {
   buildCohortComparison,
   buildHubSeriesSummary,
@@ -259,6 +261,7 @@ export function buildMacroSitemapXml(
 }
 
 export interface BuildMacroOptions {
+  summaries?: SummaryArchive
   currencyMoves?: CurrencyArchive
   targetNetwork?: MacroNetworkTarget
   siteOrigin?: string
@@ -405,6 +408,24 @@ export function buildMacroArtifacts(
   }
 
   const files: Record<string, string> = {}
+  // Sort chronologically ascending to resolve prev/next links cleanly across all published events
+  const chronologicalAll = [...publishedEvents].sort((a, b) => eventSortTime(a) - eventSortTime(b))
+
+  const fedPriors = policyPriors(chronologicalAll, 'fomc', eventsCatalog.fomcBaseline, r => r?.kind === 'fomc' ? r : undefined)
+  const ecbPriors = policyPriors(chronologicalAll, 'ecb', eventsCatalog.ecbBaseline, r => r?.kind === 'ecb' ? r : undefined)
+  const bojPriors = policyPriors(chronologicalAll, 'boj', eventsCatalog.bojBaseline, r => r?.kind === 'boj' ? r : undefined)
+
+  const facts = new Map<string, SummaryFacts>()
+  if (options.summaries) {
+    for (const event of chronologicalAll) {
+      const input = summaryFacts({
+        event, fomcPrior: fedPriors.get(event.slug), ecbPrior: ecbPriors.get(event.slug), bojPrior: bojPriors.get(event.slug),
+      })
+      if (input) facts.set(event.slug, input)
+    }
+  }
+  const summaries = compileSummaries(options.summaries, facts, eventsCatalog.asOf, issues)
+
   const seriesSnapshots: Partial<Record<MacroCatalystKey, MacroSeriesSnapshot>> = {}
   const seriesAssets: Partial<Record<MacroCatalystKey, string>> = {}
   const hubSummaries: Partial<Record<MacroCatalystKey, MacroHubSeriesSummary>> = {}
@@ -510,6 +531,7 @@ export function buildMacroArtifacts(
 
     const snapshot: MacroSeriesSnapshot = {
       schemaVersion: 1,
+      aiComparisons: summaries.comparisons.get(catalyst.key),
       cpiIndexes: catalyst.key === 'cpi' ? eventsCatalog.cpiIndexes : undefined,
       publicationId: eventsCatalog.publicationId,
       asOf: eventsCatalog.asOf,
@@ -574,13 +596,6 @@ export function buildMacroArtifacts(
   // Build individual event snapshots with pinned or prior-horizon comparison cohort
   const eventSnapshots: Record<string, MacroEventSnapshot> = {}
   const manifestEvents: MacroManifestEventSummary[] = []
-
-  // Sort chronologically ascending to resolve prev/next links cleanly across all published events
-  const chronologicalAll = [...publishedEvents].sort((a, b) => eventSortTime(a) - eventSortTime(b))
-
-  const fedPriors = policyPriors(chronologicalAll, 'fomc', eventsCatalog.fomcBaseline, r => r?.kind === 'fomc' ? r : undefined)
-  const ecbPriors = policyPriors(chronologicalAll, 'ecb', eventsCatalog.ecbBaseline, r => r?.kind === 'ecb' ? r : undefined)
-  const bojPriors = policyPriors(chronologicalAll, 'boj', eventsCatalog.bojBaseline, r => r?.kind === 'boj' ? r : undefined)
 
   for (const event of publishedEvents) {
     const catalyst = catalystByKey.get(event.catalyst)
@@ -667,6 +682,7 @@ export function buildMacroArtifacts(
 
     const snapshot: MacroEventSnapshot = {
       schemaVersion: 1,
+      aiSummary: summaries.releases.get(event.slug),
       jobsDay: context?.jobsDay,
       cpiAtRelease: context?.cpiAtRelease,
       fomcPrior: fedPriors.get(event.slug),

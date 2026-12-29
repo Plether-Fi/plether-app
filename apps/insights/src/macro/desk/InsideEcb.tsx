@@ -6,6 +6,7 @@ import type { MacroEventViewModel } from '../viewModel'
 import { EcbBreakdown, PriorForecast } from './EcbBreakdown'
 import { dateLabel } from './format'
 import { forecastChange, forecastRate, policyRate, rateChange } from './policyFormat'
+import { ReleaseSummary } from './ReportSummary'
 import { changeParams } from './selection'
 import { Source } from './StatementComparison'
 
@@ -67,7 +68,7 @@ export function InsideEcb({ snapshot, vm }: { snapshot: MacroEventSnapshot; vm: 
       <div className="report-summary">
         <div className="report-lead">
           <h2>Inside the decision <span>{report.effectiveOn === report.previous.effectiveOn ? 'In effect since' : 'Effective'} {dateLabel(report.effectiveOn, true)}</span></h2>
-          <p>{report.takeaway}</p>
+          <ReleaseSummary snapshot={snapshot} fallback={report.takeaway} />
           <dl className="report-facts">
             <div><dt>Deposit facility</dt><dd>{policyRate(report.headline)}</dd></div>
             <div><dt>Main refinancing</dt><dd>{policyRate(report.refinancing)}</dd></div>

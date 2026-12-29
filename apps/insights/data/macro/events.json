@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "publicationId": "macro-2026-12-29-r5",
-  "manifestRevision": 5,
-  "asOf": "2026-12-29T11:29:30Z",
+  "publicationId": "macro-2026-12-29-r6",
+  "manifestRevision": 6,
+  "asOf": "2026-12-29T13:18:42Z",
   "network": "mainnet",
   "features": {
     "enabled": true,
