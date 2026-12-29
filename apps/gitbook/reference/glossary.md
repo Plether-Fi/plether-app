@@ -89,6 +89,7 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 ### R
 
 * **Raw basket (`B`):** Weighted arithmetic mean of the six normalized foreign-currency USD exchange rates, clamped to `0.00–2.00`. Moves inversely to dollar strength (`D = 2.00 − B`).
+* **Referral attribution:** Permanent link between a new trader's Plether Trading Account and an inviting Silver+ trader or approved partner, captured across `*.plether.com` via the first-party `plether_ref` cookie and locked upon the wallet's first-ever Terms acceptance (with an opt-out before signing). Verified connections appear publicly on [Plether Insights](https://insights.plether.com/referrals); see the [Plether Referral Program](../get-started/referral-program.md).
 
 ### S
 
