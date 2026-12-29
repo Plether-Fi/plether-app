@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { FomcPrior } from './fomc.ts'
+import type { ReleaseReport } from './report.ts'
 import {
   buildCohortComparison,
   buildHubSeriesSummary,
@@ -57,6 +57,32 @@ function eventSortTime(event: MacroEventRecord): number {
   const sessionStart = event.sessionWindow ? Date.parse(event.sessionWindow.startAt) : Number.NaN
   if (Number.isFinite(sessionStart)) return sessionStart
   return Date.parse(event.originalScheduledAt)
+}
+
+interface PolicyStatement<T> { publishedAt: string; sourceUrl: string; topics: T }
+interface PolicyPrior<T, P> { statement?: PolicyStatement<T>; projections?: P; projectionSlug?: string }
+
+// Statements advance at each decision, projections only at a forecast round.
+// Clear the relevant comparison if a release is missing its verified report.
+function policyPriors<T, P>(
+  meetings: MacroEventRecord[], key: 'fomc' | 'ecb' | 'boj', baseline: PolicyPrior<T, P> | undefined,
+  select: (report?: ReleaseReport) => (PolicyStatement<T> & { projections?: P }) | undefined,
+) {
+  const result = new Map<string, PolicyPrior<T, P>>()
+  let prior: PolicyPrior<T, P> = baseline ?? {}
+  for (const meeting of meetings) {
+    if (meeting.catalyst !== key || (!meeting.effectiveAt && !meeting.sessionWindow) || meeting.schedulingStatus === 'cancelled') continue
+    result.set(meeting.slug, prior)
+    if (meeting.schedulingStatus !== 'released') continue
+    const report = select(meeting.values.report)
+    const refresh = !!report?.projections || meeting.projectionsScheduled
+    prior = {
+      statement: report && { publishedAt: report.publishedAt, sourceUrl: report.sourceUrl, topics: report.topics },
+      projections: refresh ? report?.projections : prior.projections,
+      projectionSlug: refresh ? (report?.projections ? meeting.slug : undefined) : prior.projectionSlug,
+    }
+  }
+  return result
 }
 
 function subtractUtcMonthsMs(anchorMs: number, months: number): number {
@@ -350,10 +376,17 @@ export function buildMacroArtifacts(
     )
   }
 
-  // Timed conferences are distinct from the BoJ's untimed decision session.
-  // Compute each once, for both the series and the individual replay.
+  // Keep the original absolute Tokyo session and the later press conference
+  // separate from the decision-relative returns. Reuse them across snapshots.
+  const sessions = new Map<string, { window: MacroWindowFile; metrics: MacroWindowMetrics }>()
   const conferences = new Map<string, { window: MacroWindowFile; metrics: MacroWindowMetrics }>()
   for (const event of publishedEvents) {
+    const revision = event.sessionWindow?.archiveRevision
+    const session = revision && windowsByKey.get(event.slug + '/' + String(revision))
+    if (session) sessions.set(event.slug, { window: session, metrics: computeWindowMetrics({
+      effectiveAt: null, displayPriceCap: session.displayPriceCap, sourceType: session.sourceType,
+      finalizedCandles: session.candles, mode: 'raw_plxy', windowStart: session.windowStart, windowEnd: session.windowEnd,
+    }) })
     if (!event.pressConferenceWindow || event.activePressConferenceWindowRevision == null) continue
     const window = windowsByKey.get(event.slug + '/presser-' + String(event.activePressConferenceWindowRevision))
     if (!window) continue
@@ -449,7 +482,7 @@ export function buildMacroArtifacts(
       if (!ev) return []
       const row = toSeriesReleaseRow(ev, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(e.slug)?.slugs ?? [])
       if (e.schedulingStatus === 'released') {
-        row.context = seriesContext(ev, options.currencyMoves, conferences.get(e.slug))
+        row.context = seriesContext(ev, options.currencyMoves, conferences.get(e.slug), sessions.get(e.slug))
         const report = e.values.report
         if (report?.kind === 'ppi') {
           row.context.cpiAtRelease = cpiPrints.find(cpi => Date.parse(cpi.publishedAt) <= Date.parse(report.publishedAt))
@@ -545,23 +578,9 @@ export function buildMacroArtifacts(
   // Sort chronologically ascending to resolve prev/next links cleanly across all published events
   const chronologicalAll = [...publishedEvents].sort((a, b) => eventSortTime(a) - eventSortTime(b))
 
-  // Carry only the immediately preceding statement and last actual SEP to
-  // an event. A meeting without new projections never gets its own dots.
-  const priorByMeeting = new Map<string, FomcPrior>()
-  let prior: FomcPrior = eventsCatalog.fomcBaseline ?? {}
-  for (const meeting of chronologicalAll) {
-    if (meeting.catalyst !== 'fomc' || !meeting.effectiveAt || meeting.schedulingStatus === 'cancelled') continue
-    priorByMeeting.set(meeting.slug, prior)
-    if (meeting.schedulingStatus !== 'released') continue
-    const report = meeting.values.report
-    const fed = report?.kind === 'fomc' ? report : undefined
-    const newSep = !!fed?.projections || meeting.projectionsScheduled
-    prior = {
-      statement: fed && { publishedAt: fed.publishedAt, sourceUrl: fed.sourceUrl, topics: fed.topics },
-      projections: newSep ? fed?.projections : prior.projections,
-      projectionSlug: newSep ? (fed?.projections ? meeting.slug : undefined) : prior.projectionSlug,
-    }
-  }
+  const fedPriors = policyPriors(chronologicalAll, 'fomc', eventsCatalog.fomcBaseline, r => r?.kind === 'fomc' ? r : undefined)
+  const ecbPriors = policyPriors(chronologicalAll, 'ecb', eventsCatalog.ecbBaseline, r => r?.kind === 'ecb' ? r : undefined)
+  const bojPriors = policyPriors(chronologicalAll, 'boj', eventsCatalog.bojBaseline, r => r?.kind === 'boj' ? r : undefined)
 
   for (const event of publishedEvents) {
     const catalyst = catalystByKey.get(event.catalyst)
@@ -611,7 +630,8 @@ export function buildMacroArtifacts(
       const row = toSeriesReleaseRow(p, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(p.event.slug)?.slugs ?? [])
       if (p.event.sessionWindow && p.window) {
         // Use the frozen peer revision for the Tokyo session, not today's series.
-        row.context = seriesContext(p, undefined, conferences.get(p.event.slug))
+        row.context = seriesContext(p, undefined, conferences.get(p.event.slug),
+          p.metrics?.mode === 'raw_plxy' ? undefined : sessions.get(p.event.slug))
       }
       return row
     })
@@ -637,7 +657,7 @@ export function buildMacroArtifacts(
     const prevEvent =
       [...chronologicalAll.slice(0, idxAll)]
         .reverse()
-        .find((item) => item.catalyst === event.catalyst) ?? null
+        .find((item) => item.catalyst === event.catalyst && item.schedulingStatus === 'released' && item.values.firstActual) ?? null
 
     const policyAction = derivePolicyAction(event, catalyst)
     // Carry the same verified FX breakdown as the category page. Consumers of
@@ -649,7 +669,9 @@ export function buildMacroArtifacts(
       schemaVersion: 1,
       jobsDay: context?.jobsDay,
       cpiAtRelease: context?.cpiAtRelease,
-      fomcPrior: priorByMeeting.get(event.slug),
+      fomcPrior: fedPriors.get(event.slug),
+      ecbPrior: ecbPriors.get(event.slug),
+      bojPrior: bojPriors.get(event.slug),
       publicationId: eventsCatalog.publicationId,
       asOf: eventsCatalog.asOf,
       network: targetNetwork,
@@ -663,6 +685,7 @@ export function buildMacroArtifacts(
       surprise: evaluated.surprise,
       archivedWindow: evaluated.window,
       archivedMetrics: evaluated.metrics,
+      archivedSessionMetrics: sessions.get(event.slug)?.metrics,
       ...(archivedPressConferenceWindow
         ? { archivedPressConferenceWindow, archivedPressConferenceMetrics }
         : {}),

@@ -23,8 +23,8 @@ describe('PLXY release studies', () => {
       const { catalyst, peers, cohort } = published<MacroEventSnapshot>(entry.assetPath)
       const paths = releasePaths({ catalyst, releases: peers })
       if (entry.timingPrecision === 'day_only') {
-        expect(paths, entry.slug).toHaveLength(0)
-        continue
+        expect(entry.effectiveAt).toBeNull()
+        expect(paths.every(p => p.row.timingPrecision === 'confirmed_minute' && p.row.slug !== entry.slug)).toBe(true)
       }
       expect(paths, entry.slug).toHaveLength(cohort.eligiblePriceCount)
       const sizes = paths.map(path => Math.abs(move(path, 0, 15)))

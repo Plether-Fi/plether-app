@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "publicationId": "macro-2026-12-29-r3",
-  "manifestRevision": 3,
-  "asOf": "2026-12-29T09:12:14Z",
+  "publicationId": "macro-2026-12-29-r5",
+  "manifestRevision": 5,
+  "asOf": "2026-12-29T11:29:30Z",
   "network": "mainnet",
   "features": {
     "enabled": true,
@@ -211,14 +211,14 @@
       },
       "consensusPolicy": "Pre-release EUR OIS / Reuters modal deposit facility rate locked prior to the 14:15 CET/CEST announcement. Note EUR/USD makes up 57.6% of PLXY (inverse USD polarity).",
       "eventBrief": {
-        "whatItMeasures": "The ECB sets the deposit facility rate.",
-        "whyItMovesUsd": "A stronger euro weighs on PLXY through its EUR/USD component.",
-        "whipsawLead": "Watch the press conference.",
-        "whipsawDrivers": "Guidance on future rates and nearby US releases can change the initial reaction.",
+        "whatItMeasures": "The ECB steers short-term rates through its deposit facility. Compare the rate banks earn on deposits with the two rates they pay to borrow.",
+        "whyItMovesUsd": "Changes in the gap between US and euro area rates can move EUR/USD. A stronger euro weighs on PLXY.",
+        "whipsawLead": "Separate the decision from the press conference 30 minutes later.",
+        "whipsawDrivers": "A shift in the inflation outlook, new guidance or a nearby US release can reverse the initial move.",
         "companionReleases": [
-          "Main Refinancing Operations (MRO) rate",
-          "Quarterly Eurosystem staff projections",
-          "President press conference at T+30m"
+          "Main refinancing and marginal lending rates",
+          "Quarterly ECB or Eurosystem staff projections",
+          "President’s press conference at T+30m"
         ]
       }
     },
@@ -236,7 +236,7 @@
       "expectationMethod": "ois_modal",
       "supportsStatementPresserReversal": false,
       "reporter": "Bank of Japan (BoJ)",
-      "seriesDefinition": "BoJ uncollateralized overnight call rate target in integer basis points (e.g. 150 = 1.50%). Announced within the unscheduled Tokyo midday window (02:30–04:30 UTC), followed by the Governor press conference at 06:30 UTC.",
+      "seriesDefinition": "BoJ target for the uncollateralized overnight call rate, stored in basis points. The decision has no fixed release minute. Historical decisions use the time published by the Bank. The Tokyo session and press conference have separate windows.",
       "reportingUnit": "basis points (displayed as %)",
       "unitShort": "%",
       "decimalScale": 2,
@@ -248,16 +248,16 @@
         "zero": "As expected",
         "negative": "Lower than expected"
       },
-      "consensusPolicy": "Pre-release JPY OIS / Reuters modal policy rate locked by 02:00 UTC before the Tokyo midday window. Decision charts display raw PLXY across 02:30–04:30 UTC without aligning to the largest price move; the 06:30 UTC Governor press conference is tracked in a separate relative window.",
+      "consensusPolicy": "The JPY OIS / Reuters modal rate locks by 02:00 UTC when available. Timed PLXY returns use the official decision minute. The Tokyo session runs from 02:30 to 04:30 UTC. Press conference returns start at 06:30 UTC.",
       "eventBrief": {
-        "whatItMeasures": "The Bank of Japan sets a target for the overnight call rate.",
+        "whatItMeasures": "The Bank of Japan sets a target for the overnight call rate. The vote shows which members preferred a different rate.",
         "whyItMovesUsd": "A stronger yen weighs on PLXY.",
-        "whipsawLead": "The decision has no fixed release minute.",
-        "whipsawDrivers": "Compare the Tokyo session with the separate press conference.",
+        "whipsawLead": "The BoJ has no fixed announcement minute.",
+        "whipsawDrivers": "Compare the initial decision with the wider Tokyo session and the later press conference.",
         "companionReleases": [
           "Policy Board vote split",
           "Quarterly Outlook Report (Jan/Apr/Jul/Oct)",
-          "Governor press conference at 06:30 UTC (15:30 JST)"
+          "Press conference at 06:30 UTC (15:30 JST)"
         ]
       }
     }
@@ -273,9 +273,9 @@
       "windowPostMinutes": 90,
       "policyAction": null,
       "schedulingStatus": "scheduled",
-      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleNotice": "ECB staff projections expected with this decision.",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": true,
       "hasConsensus": false,
@@ -285,8 +285,8 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2027-03-18-r1-3a85c2684b33.json",
-      "ogImagePath": "/og/macro/ecb-2027-03-18/1.png",
+      "assetPath": "/macro/assets/event-ecb-2027-03-18-r2-efb51f18f4ff.json",
+      "ogImagePath": "/og/macro/ecb-2027-03-18/2.png",
       "valuesSummary": {
         "previousText": null,
         "consensusText": null,
@@ -304,7 +304,7 @@
       "sessionWindow": {
         "startAt": "2027-03-18T02:30:00Z",
         "endAt": "2027-03-18T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2027-03-18T06:30:00Z",
@@ -314,9 +314,9 @@
       },
       "policyAction": null,
       "schedulingStatus": "scheduled",
-      "scheduleNotice": "Tokyo midday decision window (02:30–04:30 UTC); Governor press conference at 06:30 UTC.",
+      "scheduleNotice": "The Bank sets no fixed decision minute. We track the Tokyo session from 02:30 to 04:30 UTC and the press conference separately at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": true,
       "hasConsensus": false,
@@ -326,8 +326,8 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2027-03-18-r1-a56bd779ca34.json",
-      "ogImagePath": "/og/macro/boj-2027-03-18/1.png",
+      "assetPath": "/macro/assets/event-boj-2027-03-18-r2-60a0a2f08112.json",
+      "ogImagePath": "/og/macro/boj-2027-03-18/2.png",
       "valuesSummary": {
         "previousText": null,
         "consensusText": null,
@@ -356,7 +356,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2027-03-17-r2-4baaedc2b37d.json",
+      "assetPath": "/macro/assets/event-fomc-2027-03-17-r2-e90442cad9a0.json",
       "ogImagePath": "/og/macro/fomc-2027-03-17/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -386,7 +386,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2027-02-12-r1-daeadce62fcf.json",
+      "assetPath": "/macro/assets/event-ppi-2027-02-12-r1-e8397332d2d8.json",
       "ogImagePath": "/og/macro/ppi-2027-02-12/1.png",
       "valuesSummary": {
         "previousText": null,
@@ -406,7 +406,7 @@
       "schedulingStatus": "scheduled",
       "scheduleNotice": "Decision at 13:15 UTC (14:15 CET); President press conference at 13:45 UTC (+30m).",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": true,
       "hasConsensus": false,
@@ -416,8 +416,8 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2027-02-04-r1-9c6164cdecea.json",
-      "ogImagePath": "/og/macro/ecb-2027-02-04/1.png",
+      "assetPath": "/macro/assets/event-ecb-2027-02-04-r2-e45481078b8a.json",
+      "ogImagePath": "/og/macro/ecb-2027-02-04/2.png",
       "valuesSummary": {
         "previousText": "2.75%",
         "consensusText": null,
@@ -446,7 +446,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2027-01-27-r2-4cc04752a821.json",
+      "assetPath": "/macro/assets/event-fomc-2027-01-27-r2-d831775608a3.json",
       "ogImagePath": "/og/macro/fomc-2027-01-27/2.png",
       "valuesSummary": {
         "previousText": "4.25%",
@@ -465,7 +465,7 @@
       "sessionWindow": {
         "startAt": "2027-01-22T02:30:00Z",
         "endAt": "2027-01-22T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2027-01-22T06:30:00Z",
@@ -475,9 +475,9 @@
       },
       "policyAction": null,
       "schedulingStatus": "scheduled",
-      "scheduleNotice": "Includes quarterly Outlook Report. Tokyo midday decision window (02:30–04:30 UTC); Governor press conference at 06:30 UTC.",
+      "scheduleNotice": "An Outlook Report is due. The Bank sets no fixed decision minute. We track the Tokyo session from 02:30 to 04:30 UTC and the press conference separately at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": true,
       "hasConsensus": false,
@@ -487,8 +487,8 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2027-01-22-r1-57d6d9f62bc5.json",
-      "ogImagePath": "/og/macro/boj-2027-01-22/1.png",
+      "assetPath": "/macro/assets/event-boj-2027-01-22-r2-c295e779a02f.json",
+      "ogImagePath": "/og/macro/boj-2027-01-22/2.png",
       "valuesSummary": {
         "previousText": "1.50%",
         "consensusText": null,
@@ -517,7 +517,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2027-01-14-r1-39364d3b8150.json",
+      "assetPath": "/macro/assets/event-ppi-2027-01-14-r1-518d8c4285dc.json",
       "ogImagePath": "/og/macro/ppi-2027-01-14/1.png",
       "valuesSummary": {
         "previousText": "−0.1%",
@@ -547,7 +547,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2027-01-13-r2-ba3d815ab576.json",
+      "assetPath": "/macro/assets/event-cpi-2027-01-13-r2-a4c1c01a0555.json",
       "ogImagePath": "/og/macro/cpi-2027-01-13/2.png",
       "valuesSummary": {
         "previousText": "−0.1%",
@@ -577,7 +577,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2027-01-08-r1-b3d5166f89d1.json",
+      "assetPath": "/macro/assets/event-nfp-2027-01-08-r1-1ac608d9cb91.json",
       "ogImagePath": "/og/macro/nfp-2027-01-08/1.png",
       "valuesSummary": {
         "previousText": "−6k",
@@ -590,13 +590,14 @@
       "catalyst": "boj",
       "referencePeriod": "2026-12",
       "originalScheduledAt": "2026-12-18T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-12-18T02:53:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-12-18T02:30:00Z",
         "endAt": "2026-12-18T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-12-18T06:30:00Z",
@@ -607,20 +608,20 @@
       "activePressConferenceWindowRevision": 1,
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 6 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
-      "activeWindowRevision": 1,
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
       "liveEnabled": false,
       "hasConsensus": true,
       "hasFirstActual": true,
       "surpriseLabel": "As expected",
-      "return15mPct": null,
-      "return60mPct": null,
+      "return15mPct": 0.011162468563688577,
+      "return60mPct": 0.02759361482540034,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-12-18-r1-33c06e21be04.json",
-      "ogImagePath": "/og/macro/boj-2026-12-18/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-12-18-r2-86677a7d816b.json",
+      "ogImagePath": "/og/macro/boj-2026-12-18/2.png",
       "valuesSummary": {
         "previousText": "1.25%",
         "consensusText": "1.50%",
@@ -639,7 +640,7 @@
       "schedulingStatus": "released",
       "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": 1,
       "liveEnabled": false,
       "hasConsensus": true,
@@ -649,8 +650,8 @@
       "return60mPct": 0.14371427804630307,
       "return90mPct": 0.16387439419777536,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-ecb-2026-12-17-r1-6e05db948a37.json",
-      "ogImagePath": "/og/macro/ecb-2026-12-17/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-12-17-r2-5e997e80fe90.json",
+      "ogImagePath": "/og/macro/ecb-2026-12-17/2.png",
       "valuesSummary": {
         "previousText": "2.50%",
         "consensusText": "2.75%",
@@ -679,7 +680,7 @@
       "return60mPct": -0.05844424973903873,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-ppi-2026-12-15-r2-abcbe2a1fbf1.json",
+      "assetPath": "/macro/assets/event-ppi-2026-12-15-r2-7c19c2d2af32.json",
       "ogImagePath": "/og/macro/ppi-2026-12-15/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -709,7 +710,7 @@
       "return60mPct": 0.2278382855162189,
       "return90mPct": null,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-cpi-2026-12-10-r2-cf160ba0690c.json",
+      "assetPath": "/macro/assets/event-cpi-2026-12-10-r2-19d85d57c022.json",
       "ogImagePath": "/og/macro/cpi-2026-12-10/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -739,7 +740,7 @@
       "return60mPct": -0.06753661979010656,
       "return90mPct": 0.025357797753660188,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-fomc-2026-12-09-r2-82da6bbbe523.json",
+      "assetPath": "/macro/assets/event-fomc-2026-12-09-r2-a9fcaa1ab9b8.json",
       "ogImagePath": "/og/macro/fomc-2026-12-09/2.png",
       "valuesSummary": {
         "previousText": "4.00%",
@@ -769,7 +770,7 @@
       "return60mPct": -0.1691303099528137,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-nfp-2026-12-04-r2-774a8c4b640a.json",
+      "assetPath": "/macro/assets/event-nfp-2026-12-04-r2-827f65660c88.json",
       "ogImagePath": "/og/macro/nfp-2026-12-04/2.png",
       "valuesSummary": {
         "previousText": "+165k",
@@ -799,7 +800,7 @@
       "return60mPct": 0.03971280728775072,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-ppi-2026-11-13-r2-b244e93fd57f.json",
+      "assetPath": "/macro/assets/event-ppi-2026-11-13-r2-4b17eada57a3.json",
       "ogImagePath": "/og/macro/ppi-2026-11-13/2.png",
       "valuesSummary": {
         "previousText": "+1.3%",
@@ -829,7 +830,7 @@
       "return60mPct": 0.19271303480586635,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-cpi-2026-11-10-r2-c223c7ffddeb.json",
+      "assetPath": "/macro/assets/event-cpi-2026-11-10-r2-ee14f0f974e9.json",
       "ogImagePath": "/og/macro/cpi-2026-11-10/2.png",
       "valuesSummary": {
         "previousText": "+0.6%",
@@ -859,7 +860,7 @@
       "return60mPct": 0.2543631549653761,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-11-06-r2-52f395af1354.json",
+      "assetPath": "/macro/assets/event-nfp-2026-11-06-r2-6a06a3bc5d9f.json",
       "ogImagePath": "/og/macro/nfp-2026-11-06/2.png",
       "valuesSummary": {
         "previousText": "+29k",
@@ -872,13 +873,14 @@
       "catalyst": "boj",
       "referencePeriod": "2026-10",
       "originalScheduledAt": "2026-10-30T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-10-30T03:02:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-10-30T02:30:00Z",
         "endAt": "2026-10-30T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-10-30T06:30:00Z",
@@ -889,20 +891,20 @@
       "activePressConferenceWindowRevision": 1,
       "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 3 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
-      "activeWindowRevision": 1,
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
       "liveEnabled": false,
       "hasConsensus": true,
       "hasFirstActual": true,
       "surpriseLabel": "As expected",
-      "return15mPct": null,
-      "return60mPct": null,
+      "return15mPct": -0.04640471113072158,
+      "return60mPct": 0.019415913784055664,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-10-30-r1-84f362e51d6f.json",
-      "ogImagePath": "/og/macro/boj-2026-10-30/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-10-30-r2-f90d93612f91.json",
+      "ogImagePath": "/og/macro/boj-2026-10-30/2.png",
       "valuesSummary": {
         "previousText": "1.25%",
         "consensusText": "1.25%",
@@ -921,7 +923,7 @@
       "schedulingStatus": "released",
       "scheduleNotice": null,
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": 1,
       "liveEnabled": false,
       "hasConsensus": true,
@@ -931,8 +933,8 @@
       "return60mPct": -0.05462021379342953,
       "return90mPct": -0.16614871652941682,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-10-29-r1-36673e4de63d.json",
-      "ogImagePath": "/og/macro/ecb-2026-10-29/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-10-29-r2-c46e37bbed3a.json",
+      "ogImagePath": "/og/macro/ecb-2026-10-29/2.png",
       "valuesSummary": {
         "previousText": "2.50%",
         "consensusText": "2.50%",
@@ -961,7 +963,7 @@
       "return60mPct": -0.11081600459751907,
       "return90mPct": -0.19964623396274808,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-10-28-r2-dc614db2aac4.json",
+      "assetPath": "/macro/assets/event-fomc-2026-10-28-r2-11693c871209.json",
       "ogImagePath": "/og/macro/fomc-2026-10-28/2.png",
       "valuesSummary": {
         "previousText": "4.00%",
@@ -991,7 +993,7 @@
       "return60mPct": -0.05660580097266208,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-10-15-r2-0235ba67558c.json",
+      "assetPath": "/macro/assets/event-ppi-2026-10-15-r2-1d2be928ed09.json",
       "ogImagePath": "/og/macro/ppi-2026-10-15/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -1021,7 +1023,7 @@
       "return60mPct": 0.5070630394371939,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-10-14-r2-b3ed932bc644.json",
+      "assetPath": "/macro/assets/event-cpi-2026-10-14-r2-c90687f9dfd6.json",
       "ogImagePath": "/og/macro/cpi-2026-10-14/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -1051,7 +1053,7 @@
       "return60mPct": -0.12866172470719228,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-10-02-r2-92f7ceb65c79.json",
+      "assetPath": "/macro/assets/event-nfp-2026-10-02-r2-326b4bb34fe1.json",
       "ogImagePath": "/og/macro/nfp-2026-10-02/2.png",
       "valuesSummary": {
         "previousText": "+162k",
@@ -1064,13 +1066,14 @@
       "catalyst": "boj",
       "referencePeriod": "2026-09",
       "originalScheduledAt": "2026-09-18T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-09-18T02:54:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-09-18T02:30:00Z",
         "endAt": "2026-09-18T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-09-18T06:30:00Z",
@@ -1081,20 +1084,20 @@
       "activePressConferenceWindowRevision": 1,
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 6 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
-      "activeWindowRevision": 1,
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
       "liveEnabled": false,
       "hasConsensus": true,
       "hasFirstActual": true,
       "surpriseLabel": "As expected",
-      "return15mPct": null,
-      "return60mPct": null,
+      "return15mPct": 0.046352348431828616,
+      "return60mPct": 0.01783039239784987,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-09-18-r1-b90946f916f8.json",
-      "ogImagePath": "/og/macro/boj-2026-09-18/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-09-18-r2-b482e19acb75.json",
+      "ogImagePath": "/og/macro/boj-2026-09-18/2.png",
       "valuesSummary": {
         "previousText": "1.00%",
         "consensusText": "1.25%",
@@ -1123,7 +1126,7 @@
       "return60mPct": 0.5718276194781192,
       "return90mPct": 0.6241415155205077,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-09-16-r2-8315aca08d01.json",
+      "assetPath": "/macro/assets/event-fomc-2026-09-16-r2-c01c0dcfa74d.json",
       "ogImagePath": "/og/macro/fomc-2026-09-16/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1153,7 +1156,7 @@
       "return60mPct": -0.0759930355634197,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-09-11-r2-cd14fe604066.json",
+      "assetPath": "/macro/assets/event-cpi-2026-09-11-r2-1be379437efb.json",
       "ogImagePath": "/og/macro/cpi-2026-09-11/2.png",
       "valuesSummary": {
         "previousText": "+0.1%",
@@ -1185,7 +1188,7 @@
       "return60mPct": 0.12330802915161232,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-09-10-r2-b966002ff18a.json",
+      "assetPath": "/macro/assets/event-ppi-2026-09-10-r2-67d72cf743e0.json",
       "ogImagePath": "/og/macro/ppi-2026-09-10/2.png",
       "valuesSummary": {
         "previousText": "0.0%",
@@ -1203,11 +1206,11 @@
       "windowPostMinutes": 90,
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleNotice": "Includes quarterly ECB staff macroeconomic projections.",
       "overlappingReleases": [
         "US PPI (2026-08)"
       ],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": 1,
       "liveEnabled": false,
       "hasConsensus": true,
@@ -1217,8 +1220,8 @@
       "return60mPct": 0.11918387344371692,
       "return90mPct": 0.0035496213432744178,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-09-10-r1-6ac87c253a0c.json",
-      "ogImagePath": "/og/macro/ecb-2026-09-10/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-09-10-r2-82c0589e1fa0.json",
+      "ogImagePath": "/og/macro/ecb-2026-09-10/2.png",
       "valuesSummary": {
         "previousText": "2.25%",
         "consensusText": "2.50%",
@@ -1247,7 +1250,7 @@
       "return60mPct": 0.07302911840285836,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-09-04-r2-c1bc738c5880.json",
+      "assetPath": "/macro/assets/event-nfp-2026-09-04-r2-ef0e2a657ca6.json",
       "ogImagePath": "/og/macro/nfp-2026-09-04/2.png",
       "valuesSummary": {
         "previousText": "−23k",
@@ -1277,7 +1280,7 @@
       "return60mPct": -0.05256910406809529,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-08-13-r2-f8128070f66c.json",
+      "assetPath": "/macro/assets/event-ppi-2026-08-13-r2-2af12388b27d.json",
       "ogImagePath": "/og/macro/ppi-2026-08-13/2.png",
       "valuesSummary": {
         "previousText": "−0.3%",
@@ -1307,7 +1310,7 @@
       "return60mPct": -0.05788629085615503,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-08-12-r2-4f8640d9926e.json",
+      "assetPath": "/macro/assets/event-cpi-2026-08-12-r2-099f994080f0.json",
       "ogImagePath": "/og/macro/cpi-2026-08-12/2.png",
       "valuesSummary": {
         "previousText": "−0.4%",
@@ -1337,7 +1340,7 @@
       "return60mPct": -0.3937129685493727,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-08-07-r2-8a075fade764.json",
+      "assetPath": "/macro/assets/event-nfp-2026-08-07-r2-dedef076218a.json",
       "ogImagePath": "/og/macro/nfp-2026-08-07/2.png",
       "valuesSummary": {
         "previousText": "+57k",
@@ -1350,13 +1353,14 @@
       "catalyst": "boj",
       "referencePeriod": "2026-07",
       "originalScheduledAt": "2026-07-31T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-07-31T03:11:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-07-31T02:30:00Z",
         "endAt": "2026-07-31T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-07-31T06:30:00Z",
@@ -1367,20 +1371,20 @@
       "activePressConferenceWindowRevision": 1,
       "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 2 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
-      "activeWindowRevision": 1,
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
       "liveEnabled": false,
       "hasConsensus": true,
       "hasFirstActual": true,
       "surpriseLabel": "As expected",
-      "return15mPct": null,
-      "return60mPct": null,
+      "return15mPct": 0.0498398534013418,
+      "return60mPct": 0.0012298018178787174,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-07-31-r1-b35e467c24e0.json",
-      "ogImagePath": "/og/macro/boj-2026-07-31/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-07-31-r2-ad81685e2f23.json",
+      "ogImagePath": "/og/macro/boj-2026-07-31/2.png",
       "valuesSummary": {
         "previousText": "1.00%",
         "consensusText": "1.00%",
@@ -1409,7 +1413,7 @@
       "return60mPct": -0.43551776966758576,
       "return90mPct": -0.427630413230989,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-07-29-r2-bca1ce1240c3.json",
+      "assetPath": "/macro/assets/event-fomc-2026-07-29-r2-ea07ce9c9e96.json",
       "ogImagePath": "/og/macro/fomc-2026-07-29/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1429,7 +1433,7 @@
       "schedulingStatus": "released",
       "scheduleNotice": null,
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": 1,
       "liveEnabled": false,
       "hasConsensus": true,
@@ -1439,8 +1443,8 @@
       "return60mPct": 0.19776936755466978,
       "return90mPct": 0.1286473289648231,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-07-23-r1-452b21aee364.json",
-      "ogImagePath": "/og/macro/ecb-2026-07-23/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-07-23-r2-9e9e3cbb46b2.json",
+      "ogImagePath": "/og/macro/ecb-2026-07-23/2.png",
       "valuesSummary": {
         "previousText": "2.25%",
         "consensusText": "2.25%",
@@ -1469,7 +1473,7 @@
       "return60mPct": -0.08876669197157194,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-07-15-r2-84214ab8c71c.json",
+      "assetPath": "/macro/assets/event-ppi-2026-07-15-r2-54bbc5e9b6a1.json",
       "ogImagePath": "/og/macro/ppi-2026-07-15/2.png",
       "valuesSummary": {
         "previousText": "+1.1%",
@@ -1499,7 +1503,7 @@
       "return60mPct": -0.2652184703293246,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-07-14-r2-9524dcd32c0e.json",
+      "assetPath": "/macro/assets/event-cpi-2026-07-14-r2-f653ec4d48a8.json",
       "ogImagePath": "/og/macro/cpi-2026-07-14/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -1529,7 +1533,7 @@
       "return60mPct": -0.33598030444324517,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-07-02-r2-e5d6fcf0b35a.json",
+      "assetPath": "/macro/assets/event-nfp-2026-07-02-r2-e6b10201e6e2.json",
       "ogImagePath": "/og/macro/nfp-2026-07-02/2.png",
       "valuesSummary": {
         "previousText": "+172k",
@@ -1559,7 +1563,7 @@
       "return60mPct": 0.42845599570181736,
       "return90mPct": 0.758428084069457,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-06-17-r2-cc2dcb6473ee.json",
+      "assetPath": "/macro/assets/event-fomc-2026-06-17-r2-b188c72d6a95.json",
       "ogImagePath": "/og/macro/fomc-2026-06-17/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1572,37 +1576,38 @@
       "catalyst": "boj",
       "referencePeriod": "2026-06",
       "originalScheduledAt": "2026-06-16T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-06-16T03:19:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-06-16T02:30:00Z",
         "endAt": "2026-06-16T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-06-16T06:30:00Z",
         "startAt": "2026-06-16T06:14:00Z",
         "endAt": "2026-06-16T07:30:00Z",
-        "label": "Governor press conference (15:30 JST)"
+        "label": "Deputy Governor press conference (15:30 JST)"
       },
       "activePressConferenceWindowRevision": 1,
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 6 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
-      "activeWindowRevision": 1,
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
       "liveEnabled": false,
       "hasConsensus": true,
       "hasFirstActual": true,
       "surpriseLabel": "As expected",
-      "return15mPct": null,
-      "return60mPct": null,
+      "return15mPct": 0.002540116210119399,
+      "return60mPct": 0.05881611474572663,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-06-16-r1-326c670711ac.json",
-      "ogImagePath": "/og/macro/boj-2026-06-16/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-06-16-r2-8e4b56efdc10.json",
+      "ogImagePath": "/og/macro/boj-2026-06-16/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
         "consensusText": "1.00%",
@@ -1633,7 +1638,7 @@
       "return60mPct": -0.018850361052648538,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-06-11-r2-eac2713e0543.json",
+      "assetPath": "/macro/assets/event-ppi-2026-06-11-r2-5ebf088532cf.json",
       "ogImagePath": "/og/macro/ppi-2026-06-11/2.png",
       "valuesSummary": {
         "previousText": "+1.4%",
@@ -1655,7 +1660,7 @@
       "overlappingReleases": [
         "US PPI (2026-05)"
       ],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": 1,
       "liveEnabled": false,
       "hasConsensus": true,
@@ -1665,8 +1670,8 @@
       "return60mPct": 0.07040778270594164,
       "return90mPct": 0.02963643766070282,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-06-11-r1-6024e5bc5b97.json",
-      "ogImagePath": "/og/macro/ecb-2026-06-11/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-06-11-r2-03f1df1a63b6.json",
+      "ogImagePath": "/og/macro/ecb-2026-06-11/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
         "consensusText": "2.25%",
@@ -1695,7 +1700,7 @@
       "return60mPct": -0.08442599350593345,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-06-10-r2-ccdc54e31ce9.json",
+      "assetPath": "/macro/assets/event-cpi-2026-06-10-r2-551b78fd806d.json",
       "ogImagePath": "/og/macro/cpi-2026-06-10/2.png",
       "valuesSummary": {
         "previousText": "+0.6%",
@@ -1725,7 +1730,7 @@
       "return60mPct": 0.36681001858498413,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-06-05-r2-145c62b7b4d0.json",
+      "assetPath": "/macro/assets/event-nfp-2026-06-05-r2-71845881d0cf.json",
       "ogImagePath": "/og/macro/nfp-2026-06-05/2.png",
       "valuesSummary": {
         "previousText": "+115k",
@@ -1755,7 +1760,7 @@
       "return60mPct": 0.0043274922892295575,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-05-13-r2-cf69af5100df.json",
+      "assetPath": "/macro/assets/event-ppi-2026-05-13-r2-38bb8b75903f.json",
       "ogImagePath": "/og/macro/ppi-2026-05-13/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -1785,7 +1790,7 @@
       "return60mPct": 0.018952085548284384,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-05-12-r2-0a0cd9cccdce.json",
+      "assetPath": "/macro/assets/event-cpi-2026-05-12-r2-95e67bb39c04.json",
       "ogImagePath": "/og/macro/cpi-2026-05-12/2.png",
       "valuesSummary": {
         "previousText": "+0.9%",
@@ -1815,7 +1820,7 @@
       "return60mPct": -0.07271601421252502,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-05-08-r2-45ee8531efae.json",
+      "assetPath": "/macro/assets/event-nfp-2026-05-08-r2-5c6cf62ae58f.json",
       "ogImagePath": "/og/macro/nfp-2026-05-08/2.png",
       "valuesSummary": {
         "previousText": "+178k",
@@ -1834,8 +1839,10 @@
       "policyAction": "hold",
       "schedulingStatus": "released",
       "scheduleNotice": null,
-      "overlappingReleases": [],
-      "contentRevision": 1,
+      "overlappingReleases": [
+        "US GDP and Personal Income and Outlays (+15m)"
+      ],
+      "contentRevision": 2,
       "activeWindowRevision": 1,
       "liveEnabled": false,
       "hasConsensus": true,
@@ -1845,8 +1852,8 @@
       "return60mPct": 0.07855244340980488,
       "return90mPct": 0.10833169538788565,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-04-30-r1-969ed6842362.json",
-      "ogImagePath": "/og/macro/ecb-2026-04-30/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-04-30-r2-159b0a663235.json",
+      "ogImagePath": "/og/macro/ecb-2026-04-30/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
         "consensusText": "2.00%",
@@ -1875,7 +1882,7 @@
       "return60mPct": 0.12196318850030682,
       "return90mPct": 0.10780316009274421,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-04-29-r2-b28040e855f0.json",
+      "assetPath": "/macro/assets/event-fomc-2026-04-29-r2-21d772d739c5.json",
       "ogImagePath": "/og/macro/fomc-2026-04-29/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1888,13 +1895,14 @@
       "catalyst": "boj",
       "referencePeriod": "2026-04",
       "originalScheduledAt": "2026-04-28T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-04-28T03:04:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-04-28T02:30:00Z",
         "endAt": "2026-04-28T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-04-28T06:30:00Z",
@@ -1905,20 +1913,20 @@
       "activePressConferenceWindowRevision": 1,
       "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 2 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
-      "activeWindowRevision": 1,
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
       "liveEnabled": false,
       "hasConsensus": true,
       "hasFirstActual": true,
       "surpriseLabel": "As expected",
-      "return15mPct": null,
-      "return60mPct": null,
+      "return15mPct": -0.05965643222732607,
+      "return60mPct": -0.06697603191002512,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-04-28-r1-ce64e113ee26.json",
-      "ogImagePath": "/og/macro/boj-2026-04-28/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-04-28-r2-8954143106a8.json",
+      "ogImagePath": "/og/macro/boj-2026-04-28/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
         "consensusText": "0.75%",
@@ -1947,7 +1955,7 @@
       "return60mPct": 0.03994315501839109,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-04-14-r2-2d04393fba7c.json",
+      "assetPath": "/macro/assets/event-ppi-2026-04-14-r2-d617791ab6a7.json",
       "ogImagePath": "/og/macro/ppi-2026-04-14/2.png",
       "valuesSummary": {
         "previousText": "+0.7%",
@@ -1977,7 +1985,7 @@
       "return60mPct": -0.14989288628917422,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-04-10-r2-0af6f8d16eec.json",
+      "assetPath": "/macro/assets/event-cpi-2026-04-10-r2-aaf34e1ca743.json",
       "ogImagePath": "/og/macro/cpi-2026-04-10/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -2007,7 +2015,7 @@
       "return60mPct": 0.09041437170644281,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-04-03-r2-fe8b5e69aa2a.json",
+      "assetPath": "/macro/assets/event-nfp-2026-04-03-r2-dc5937ffb092.json",
       "ogImagePath": "/og/macro/nfp-2026-04-03/2.png",
       "valuesSummary": {
         "previousText": "−92k",
@@ -2023,26 +2031,26 @@
       "effectiveAt": "2026-03-19T13:15:00Z",
       "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 90,
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleNotice": "Includes quarterly ECB staff macroeconomic projections.",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": false,
       "hasConsensus": false,
-      "hasFirstActual": false,
+      "hasFirstActual": true,
       "surpriseLabel": null,
       "return15mPct": null,
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2026-03-19-r1-60d3745628a9.json",
-      "ogImagePath": "/og/macro/ecb-2026-03-19/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-03-19-r2-3fc3c13666e6.json",
+      "ogImagePath": "/og/macro/ecb-2026-03-19/2.png",
       "valuesSummary": {
-        "previousText": null,
+        "previousText": "2.00%",
         "consensusText": null,
-        "firstActualText": null
+        "firstActualText": "2.00%"
       }
     },
     {
@@ -2050,13 +2058,13 @@
       "catalyst": "boj",
       "referencePeriod": "2026-03",
       "originalScheduledAt": "2026-03-19T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-03-19T02:46:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-03-19T02:30:00Z",
         "endAt": "2026-03-19T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-03-19T06:30:00Z",
@@ -2064,26 +2072,26 @@
         "endAt": "2026-03-19T07:30:00Z",
         "label": "Governor press conference (15:30 JST)"
       },
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 3 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": false,
       "hasConsensus": false,
-      "hasFirstActual": false,
+      "hasFirstActual": true,
       "surpriseLabel": null,
       "return15mPct": null,
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2026-03-19-r1-6980764dfea5.json",
-      "ogImagePath": "/og/macro/boj-2026-03-19/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-03-19-r2-6b6bcf2ab1b2.json",
+      "ogImagePath": "/og/macro/boj-2026-03-19/2.png",
       "valuesSummary": {
-        "previousText": null,
+        "previousText": "0.75%",
         "consensusText": null,
-        "firstActualText": null
+        "firstActualText": "0.75%"
       }
     },
     {
@@ -2108,7 +2116,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2026-03-18-r2-25683068cc9e.json",
+      "assetPath": "/macro/assets/event-fomc-2026-03-18-r2-288b8a4b842b.json",
       "ogImagePath": "/og/macro/fomc-2026-03-18/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -2138,7 +2146,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-03-12-r2-42034a220ce9.json",
+      "assetPath": "/macro/assets/event-ppi-2026-03-12-r2-dca581bb1a8f.json",
       "ogImagePath": "/og/macro/ppi-2026-03-12/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -2168,7 +2176,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-03-11-r2-2b6d080e861c.json",
+      "assetPath": "/macro/assets/event-cpi-2026-03-11-r2-1c4e54391407.json",
       "ogImagePath": "/og/macro/cpi-2026-03-11/2.png",
       "valuesSummary": {
         "previousText": "+0.2%",
@@ -2198,7 +2206,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-03-06-r2-67c99be91d82.json",
+      "assetPath": "/macro/assets/event-nfp-2026-03-06-r2-0eed41c1a7bc.json",
       "ogImagePath": "/og/macro/nfp-2026-03-06/2.png",
       "valuesSummary": {
         "previousText": "+130k",
@@ -2228,7 +2236,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-02-12-r2-0a513b256f0b.json",
+      "assetPath": "/macro/assets/event-ppi-2026-02-12-r2-2cc91c024aeb.json",
       "ogImagePath": "/og/macro/ppi-2026-02-12/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -2258,7 +2266,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-02-13-r2-9bc1daed41ac.json",
+      "assetPath": "/macro/assets/event-cpi-2026-02-13-r2-170443aabede.json",
       "ogImagePath": "/og/macro/cpi-2026-02-13/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -2288,7 +2296,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-02-06-r2-29a60d6361f2.json",
+      "assetPath": "/macro/assets/event-nfp-2026-02-06-r2-345644697fc6.json",
       "ogImagePath": "/og/macro/nfp-2026-02-06/2.png",
       "valuesSummary": {
         "previousText": "+50k",
@@ -2304,26 +2312,26 @@
       "effectiveAt": "2026-02-05T13:15:00Z",
       "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 90,
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
       "scheduleNotice": null,
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": false,
       "hasConsensus": false,
-      "hasFirstActual": false,
+      "hasFirstActual": true,
       "surpriseLabel": null,
       "return15mPct": null,
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2026-02-05-r1-ee210067905d.json",
-      "ogImagePath": "/og/macro/ecb-2026-02-05/1.png",
+      "assetPath": "/macro/assets/event-ecb-2026-02-05-r2-97d858ca4acd.json",
+      "ogImagePath": "/og/macro/ecb-2026-02-05/2.png",
       "valuesSummary": {
-        "previousText": null,
+        "previousText": "2.00%",
         "consensusText": null,
-        "firstActualText": null
+        "firstActualText": "2.00%"
       }
     },
     {
@@ -2348,7 +2356,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-01-30-r1-282ab334c91a.json",
+      "assetPath": "/macro/assets/event-ppi-2026-01-30-r1-cbf99818badd.json",
       "ogImagePath": "/og/macro/ppi-2026-01-30/1.png",
       "valuesSummary": {
         "previousText": "+0.2%",
@@ -2378,7 +2386,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2026-01-28-r2-e250e781503d.json",
+      "assetPath": "/macro/assets/event-fomc-2026-01-28-r2-0228af58ada1.json",
       "ogImagePath": "/og/macro/fomc-2026-01-28/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -2391,13 +2399,13 @@
       "catalyst": "boj",
       "referencePeriod": "2026-01",
       "originalScheduledAt": "2026-01-23T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-01-23T03:07:00Z",
+      "timingPrecision": "confirmed_minute",
       "windowPostMinutes": 60,
       "sessionWindow": {
         "startAt": "2026-01-23T02:30:00Z",
         "endAt": "2026-01-23T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-01-23T06:30:00Z",
@@ -2405,26 +2413,26 @@
         "endAt": "2026-01-23T07:30:00Z",
         "label": "Governor press conference (15:30 JST)"
       },
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 2 of the release. The press conference began at 06:30 UTC.",
       "overlappingReleases": [],
-      "contentRevision": 1,
+      "contentRevision": 2,
       "activeWindowRevision": null,
       "liveEnabled": false,
       "hasConsensus": false,
-      "hasFirstActual": false,
+      "hasFirstActual": true,
       "surpriseLabel": null,
       "return15mPct": null,
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2026-01-23-r1-eff6ef4465bc.json",
-      "ogImagePath": "/og/macro/boj-2026-01-23/1.png",
+      "assetPath": "/macro/assets/event-boj-2026-01-23-r2-30488b002f5b.json",
+      "ogImagePath": "/og/macro/boj-2026-01-23/2.png",
       "valuesSummary": {
-        "previousText": null,
+        "previousText": "0.75%",
         "consensusText": null,
-        "firstActualText": null
+        "firstActualText": "0.75%"
       }
     },
     {
@@ -2449,7 +2457,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-01-14-r2-6da938b9b76b.json",
+      "assetPath": "/macro/assets/event-ppi-2026-01-14-r2-7a371c83e23d.json",
       "ogImagePath": "/og/macro/ppi-2026-01-14/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -2479,7 +2487,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-01-13-r2-de5dad290299.json",
+      "assetPath": "/macro/assets/event-cpi-2026-01-13-r2-e8fa136e29bd.json",
       "ogImagePath": "/og/macro/cpi-2026-01-13/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -2509,7 +2517,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-01-09-r2-aa8a191a9cec.json",
+      "assetPath": "/macro/assets/event-nfp-2026-01-09-r2-c72b0ee6ab4b.json",
       "ogImagePath": "/og/macro/nfp-2026-01-09/2.png",
       "valuesSummary": {
         "previousText": "+64k",
@@ -2519,12 +2527,12 @@
     }
   ],
   "seriesAssets": {
-    "nfp": "/macro/assets/series-nfp-c8f9175f24f8.json",
-    "cpi": "/macro/assets/series-cpi-ed7527fe22bd.json",
-    "ppi": "/macro/assets/series-ppi-c67fc887be63.json",
-    "fomc": "/macro/assets/series-fomc-f272f999acf5.json",
-    "ecb": "/macro/assets/series-ecb-641196c73230.json",
-    "boj": "/macro/assets/series-boj-f7bb34b41637.json"
+    "nfp": "/macro/assets/series-nfp-8ab2ef54c00f.json",
+    "cpi": "/macro/assets/series-cpi-923061f10a71.json",
+    "ppi": "/macro/assets/series-ppi-5d7fe9aebcba.json",
+    "fomc": "/macro/assets/series-fomc-a492e62f4d12.json",
+    "ecb": "/macro/assets/series-ecb-fe5779e2fca8.json",
+    "boj": "/macro/assets/series-boj-0b6949393376.json"
   },
   "hubSummaries": {
     "nfp": {
@@ -3384,13 +3392,157 @@
     },
     "boj": {
       "catalyst": "boj",
-      "comparableReleaseCount": 0,
+      "comparableReleaseCount": 6,
       "activeHorizonMonths": 12,
-      "medianAbs15mPct": null,
-      "medianFirst5mRangePct": null,
-      "rangeBasis": "unavailable",
-      "rangeBasisLabel": "Unavailable",
-      "latestReplay": null,
+      "medianAbs15mPct": 0.0463785297812751,
+      "medianFirst5mRangePct": 0.046842184662958725,
+      "rangeBasis": "reconstructed_closes",
+      "rangeBasisLabel": "Reconstructed minute closes",
+      "latestReplay": {
+        "slug": "boj-2026-12-18",
+        "effectiveAt": "2026-12-18T02:53:00Z",
+        "referencePeriod": "2026-12",
+        "return15mPct": 0.011162468563688577,
+        "return60mPct": 0.02759361482540034,
+        "return90mPct": null,
+        "rangeWidthPct": 0.05136564228563281,
+        "surpriseLabel": "As expected",
+        "windowPostMinutes": 60,
+        "sparklinePoints": [
+          {
+            "offsetMinutes": -15,
+            "returnPct": 0.0146
+          },
+          {
+            "offsetMinutes": -12,
+            "returnPct": 0.0048
+          },
+          {
+            "offsetMinutes": -10,
+            "returnPct": 0.0189
+          },
+          {
+            "offsetMinutes": -9,
+            "returnPct": 0.0206
+          },
+          {
+            "offsetMinutes": -6,
+            "returnPct": 0.0083
+          },
+          {
+            "offsetMinutes": -5,
+            "returnPct": 0.0054
+          },
+          {
+            "offsetMinutes": -3,
+            "returnPct": 0.0053
+          },
+          {
+            "offsetMinutes": 0,
+            "returnPct": 0
+          },
+          {
+            "offsetMinutes": 1,
+            "returnPct": 0.0379
+          },
+          {
+            "offsetMinutes": 2,
+            "returnPct": 0.0425
+          },
+          {
+            "offsetMinutes": 3,
+            "returnPct": 0.0421
+          },
+          {
+            "offsetMinutes": 5,
+            "returnPct": 0.0514
+          },
+          {
+            "offsetMinutes": 6,
+            "returnPct": 0.0596
+          },
+          {
+            "offsetMinutes": 9,
+            "returnPct": 0.0444
+          },
+          {
+            "offsetMinutes": 10,
+            "returnPct": 0.0388
+          },
+          {
+            "offsetMinutes": 12,
+            "returnPct": 0.031
+          },
+          {
+            "offsetMinutes": 15,
+            "returnPct": 0.0112
+          },
+          {
+            "offsetMinutes": 18,
+            "returnPct": 0.0113
+          },
+          {
+            "offsetMinutes": 20,
+            "returnPct": 0.0178
+          },
+          {
+            "offsetMinutes": 21,
+            "returnPct": 0.0183
+          },
+          {
+            "offsetMinutes": 24,
+            "returnPct": 0.0231
+          },
+          {
+            "offsetMinutes": 27,
+            "returnPct": 0.0323
+          },
+          {
+            "offsetMinutes": 30,
+            "returnPct": 0.0345
+          },
+          {
+            "offsetMinutes": 33,
+            "returnPct": 0.0351
+          },
+          {
+            "offsetMinutes": 36,
+            "returnPct": 0.0291
+          },
+          {
+            "offsetMinutes": 39,
+            "returnPct": 0.0331
+          },
+          {
+            "offsetMinutes": 42,
+            "returnPct": 0.0151
+          },
+          {
+            "offsetMinutes": 45,
+            "returnPct": 0.0254
+          },
+          {
+            "offsetMinutes": 48,
+            "returnPct": 0.025
+          },
+          {
+            "offsetMinutes": 51,
+            "returnPct": 0.0304
+          },
+          {
+            "offsetMinutes": 54,
+            "returnPct": 0.0341
+          },
+          {
+            "offsetMinutes": 57,
+            "returnPct": 0.0272
+          },
+          {
+            "offsetMinutes": 60,
+            "returnPct": 0.0276
+          }
+        ]
+      },
       "sparseFallback": null
     }
   },
@@ -3574,9 +3726,9 @@
     },
     "boj": {
       "total": 8,
-      "price": 0,
-      "surprise": 0,
-      "excursion": 0
+      "price": 6,
+      "surprise": 6,
+      "excursion": 6
     }
   }
 }

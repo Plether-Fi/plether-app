@@ -25,6 +25,23 @@ function check({ asOf, event }: MacroEventSnapshot, report: unknown) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('First reports in the 2026 BLS archive', () => {
+  it('uses the last published report for later previews and keeps actuals and surprises in separate units', () => {
+    expect(snapshot('ppi-2027-02-12').previousEventSlug).toBe('ppi-2026-12-15')
+    for (const key of ['cpi', 'ppi'] as const) {
+      for (const row of series(key).releases.filter(row => row.eligibleForSurprise)) {
+        expect(row.firstActualText).toMatch(/%$/)
+        expect(row.surprise.formattedDelta).toMatch(/ pp$/)
+        expect(row.surprise.formattedDelta).toBe(snapshot(row.slug).surprise.formattedDelta)
+      }
+    }
+  })
+
+  it('preserves tiny nonzero moves in both PLXY recap formats', () => {
+    expect(snapshot('ppi-2026-12-15').archivedMetrics?.takeaway).toContain('rose 0.002%')
+    expect(snapshot('ecb-2026-07-23').archivedMetrics?.takeaway).not.toContain('fell 0.00%')
+    expect(snapshot('ecb-2026-12-17').archivedMetrics?.takeaway).toContain('−0.002%')
+  })
+
   it.each(['nfp', 'cpi', 'ppi'] as const)('publishes the same dated %s rows even without a forecast or price window', key => {
     const rows = series(key).releases.filter(row => row.effectiveAt?.startsWith('2026-'))
     expect(rows).toHaveLength(key === 'ppi' ? 13 : 12)

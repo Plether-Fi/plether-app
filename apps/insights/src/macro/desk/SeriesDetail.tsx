@@ -1,21 +1,50 @@
 import { Link } from 'react-router-dom'
+import { bojVote } from '../boj'
 import { formatReferencePeriod } from '../math'
 import { Move } from './Controls'
-import { dateLabel, symbol, tone } from './format'
+import { basisPoints, dateLabel, symbol, timeLabel, tone } from './format'
 import { overlaps } from './analysis'
-import { breakdown, horizonLabel, reaction, type Horizon, type Observation, type Study } from './series'
+import { breakdown, horizonLabel, reaction, releaseLink, type Horizon, type Observation, type Study } from './series'
 import { reportNumber } from './reportRows'
 import { voteTally } from './fedFormat'
+import { policyRate } from './policyFormat'
 
-function basisPoints(value: number) {
-  const size = Math.abs(value)
-  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
-  return sign + (size > 0 && size < 0.005 ? '<0.01' : size.toFixed(2))
+function OtherWindows({ item, end }: { item: Observation; end: Horizon }) {
+  const { session, conference } = item.row.context ?? {}
+  const windows = (['Tokyo', 'Conference'] as const).flatMap(window => {
+    const yen = breakdown(item, window)?.legs.find(leg => leg.code === 'JPY')
+    const value = reaction(item, window)
+    if (!yen || value == null) return []
+    const time = window === 'Tokyo' && session ? timeLabel(session.firstClose) + '–' + timeLabel(session.lastClose) :
+      conference ? timeLabel(conference.scheduledAt) + ' +60m' : ''
+    return [{ window, yen, value, time }]
+  })
+  if (!windows.length) return <p className="md-note series-unpriced">No complete six-currency breakdown for this window.</p>
+  return (
+    <section className="series-basket boj-windows" aria-label="Other BoJ windows">
+      <h2>Other windows · UTC</h2>
+      <p className="md-note">No currency split for the {horizonLabel(end)} decision move. These returns use separate starting prices.</p>
+      <table>
+        <caption className="sr-only">PLXY change and JPY contribution in other windows</caption>
+        <thead><tr><th scope="col">Replay</th><th scope="col">PLXY</th><th scope="col">JPY · bp</th></tr></thead>
+        <tbody>
+          {windows.map(row => <tr key={row.window}>
+            <th scope="row"><Link className="md-link" to={releaseLink(item, row.window)}>{row.window} →</Link>
+              <small>{row.time}</small></th>
+            <td><Move value={row.value} /></td>
+            <td className={'md-mono ' + tone(row.yen.bp)}>{basisPoints(row.yen.bp)}</td>
+          </tr>)}
+        </tbody>
+      </table>
+      <p className="md-label">JPY is the yen’s contribution to PLXY in basis points.</p>
+    </section>
+  )
 }
 
 function CurrencyMoves({ item, end }: { item: Observation; end: Horizon }) {
   const data = breakdown(item, end)
-  if (!data) return <p className="md-note">No complete six-currency breakdown for this window.</p>
+  if (!data && typeof end === 'number' && item.row.catalyst === 'boj') return <OtherWindows item={item} end={end} />
+  if (!data) return <p className="md-note series-unpriced">No complete six-currency breakdown for this window.</p>
   const { legs, higher, lower, total, differs } = data
   const max = Math.max(0.001, ...legs.map(leg => Math.abs(leg.bp)))
   return (
@@ -64,7 +93,7 @@ export function SeriesDetail({ study, index, select }: {
       <header className="md-between">
         <button type="button" className="series-step" aria-label="Previous release"
           disabled={index === 0} onClick={() => { select(index - 1) }}><i className="md-chevron" /></button>
-        <Link className="series-replay" to={'/macro/' + row.slug} aria-label={(replay ? 'Replay ' : 'Report ') + dateLabel(date, true) + ' ' + title}>
+        <Link className="series-replay" to={releaseLink(item, end)} aria-label={(replay ? 'Replay ' : 'Report ') + dateLabel(date, true) + ' ' + title}>
           {dateLabel(date, true)}<span className="md-link">{replay ? 'Replay →' : 'Report →'}</span>
         </Link>
         <button type="button" className="series-step" aria-label="Next historical release"
@@ -84,6 +113,12 @@ export function SeriesDetail({ study, index, select }: {
         {report && <span className="series-report-fact">
           {report.kind === 'fomc'
             ? 'Vote ' + voteTally(report) + (report.projections ? ' · New projections' : '')
+            : report.kind === 'ecb'
+              ? 'Refinancing ' + policyRate(report.refinancing) + ' · Lending ' + policyRate(report.lending) +
+                (report.projections ? ' · New projections' : '')
+            : report.kind === 'boj'
+              ? 'Vote ' + bojVote(report) + (report.vote.absent.length ? ' · ' + String(report.vote.absent.length) + ' absent' : '') +
+                (report.projections ? ' · New Outlook' : '')
             : report.kind === 'nfp'
             ? 'Private ' + reportNumber(report.private, 'jobs') + ' · Government ' + reportNumber(report.industries.government, 'jobs')
             : report.kind === 'ppi'

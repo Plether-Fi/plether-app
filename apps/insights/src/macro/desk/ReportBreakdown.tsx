@@ -123,10 +123,11 @@ export function ReportBreakdown({ report, compare, history, ppiEditions }: {
   ppiEditions?: MacroSeriesReleaseRow[]
 }) {
   const [params, setParams] = useSearchParams()
+  const series = !!compare || !!history
   const payroll = report.kind === 'nfp'
   const producer = report.kind === 'ppi'
   const views: readonly ReportView[] = payroll ? payrollViews : producer ? ppiViews :
-    report.indexes && compare ? [...cpiViews, 'Trend'] : cpiViews
+    report.indexes && series ? [...cpiViews, 'Trend'] : cpiViews
   const view = views.find(option => viewKeys[option] === params.get('breakdown')) ?? views[0]
   const fields: readonly ReportField[] = producer ? ppiFields(view) : priceFields
   const field = fields.find(option => option.toLowerCase() === params.get('metric')?.toLowerCase()) ?? fields[0]
@@ -134,7 +135,7 @@ export function ReportBreakdown({ report, compare, history, ppiEditions }: {
   const revisions = producer && view === 'Revisions'
   const update = (breakdown: ReportView, metric: string) => {
     const options: readonly string[] = producer ? ppiFields(breakdown) : priceFields
-    const keepMetric = producer || (compare && (breakdown === 'Components' || breakdown === 'Spending'))
+    const keepMetric = producer || (series && (breakdown === 'Components' || breakdown === 'Spending'))
     setParams(changeParams(params, {
       breakdown: viewKeys[breakdown], metric: keepMetric && options.includes(metric) && metric !== options[0] ? metric.toLowerCase() : null,
       history: history && view !== breakdown ? 'all' : params.get('history'),
@@ -145,7 +146,7 @@ export function ReportBreakdown({ report, compare, history, ppiEditions }: {
       <div className="md-between report-controls">
         <Segments label="Report breakdown" options={views} value={view} onChange={value => { update(value, field) }} />
         {producer && <ProducerControls view={view} field={field} update={update} />}
-        {compare && prices && <Segments label="CPI measure" options={priceFields} value={field}
+        {series && prices && <Segments label="CPI measure" options={priceFields} value={field}
           onChange={value => { update(view, value) }} />}
       </div>
       {!history && (!producer || field === 'Weight') && viewFact(report, view) && <div className="report-highlights">
@@ -155,7 +156,7 @@ export function ReportBreakdown({ report, compare, history, ppiEditions }: {
       </div>}
       <div className="report-caption">
         <h3>{revisions ? revisionSeries[field as RevisionId][1] : view === 'Service watch' ? 'Service watchlist' :
-          prices && compare ? field === 'Weight' ? 'Prior weight' : field === 'Rate' ? 'Monthly change' : 'Effect on all items' : view}</h3>
+          prices && series ? field === 'Weight' ? 'Prior weight' : field === 'Rate' ? 'Monthly change' : 'Effect on all items' : view}</h3>
         <span>{producer ? producerCaption(view, field) :
           view === 'Trend' && report.indexes ? 'Index data as of ' + formatUtc(report.indexes.asOf) + ' · May include revisions' :
           prices ? 'Monthly rates seasonally adjusted unless marked NSA' : 'Seasonally adjusted'}</span>

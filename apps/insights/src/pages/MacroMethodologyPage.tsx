@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { Panel } from '../components/ui'
+import { ecbRatesUrl } from '../macro/ecb'
 import { INDICATIVE_LEVERAGE_DISCLOSURE } from '../macro/math.ts'
 
 export function MacroMethodologyPage() {
@@ -99,11 +100,11 @@ export function MacroMethodologyPage() {
         <p className="text-xs leading-5 text-content-tertiary">
           The anchor <code className="font-mono">0m</code> is the prior minute close based on the
           earliest Pyth component publication time in the basket. It is a reference close, not an
-          executable pre-release contract fill. For unscheduled Bank of Japan (BoJ) announcements,
-          Plether Macro tracks the <code className="font-mono">02:30–04:30 UTC</code> Tokyo session
-          in absolute PLXY alongside a separate fixed <code className="font-mono">06:30 UTC</code>{' '}
-          press-conference replay, enabling minute-relative comparisons only if an official verified
-          announcement timestamp is published.
+          executable pre-release contract fill. The Bank of Japan has no fixed decision minute.
+          After the Bank publishes the time, the decision replay uses the candle ending at that
+          minute as its reference. The original <code className="font-mono">02:30–04:30 UTC</code>{' '}
+          Tokyo session compares the first and last minute closes. It includes the decision.
+          The <code className="font-mono">06:30 UTC</code> press conference has a separate reference close.
         </p>
       </Panel>
 
@@ -122,7 +123,7 @@ export function MacroMethodologyPage() {
             percentage point (decimal scale 1, so <code className="font-mono">+0.3%</code> is
             stored as <code className="font-mono">3</code> and{' '}
             <code className="font-mono">−0.1%</code> as <code className="font-mono">-1</code>).
-            Core and 12-month rates never drive the headline surprise row.
+            Surprises are differences in percentage points (pp). Core and 12-month rates never drive the headline surprise row.
           </li>
           <li>
             <strong>Central-bank decisions (FOMC, ECB, BoJ):</strong> Policy instruments (FOMC
@@ -136,12 +137,14 @@ export function MacroMethodologyPage() {
           </li>
           <li>
             <strong>Expectation &amp; consensus policy:</strong> Official agencies supply schedules
-            and actuals, not market expectations. Surprise comparisons require a dated, documented
+            and actuals. Surprise comparisons use the recorded
             pre-release expectation locked at or before <code className="font-mono">T</code> — an
             economist survey median for data releases, <strong>CME FedWatch</strong> (derived from
             30-Day Fed Funds futures) for FOMC, or <strong>OIS modal</strong> pricing / survey for
-            ECB and BoJ. Missing pre-release proof leaves the release <em>Unclassified</em>;
-            expectations are never inferred from prior values or later revisions.
+            ECB and BoJ. Without a recorded pre-release expectation the result stays <em>Unclassified</em>.
+            Some historical source links lead to a market section or tool. They do not reproduce the
+            original poll or probabilities. Data and sources shows the recorded observation time
+            and flags missing source publication times.
           </li>
         </ul>
       </Panel>
@@ -242,6 +245,65 @@ export function MacroMethodologyPage() {
           See the <a className="text-brand-peach underline" target="_blank" rel="noopener noreferrer"
             href="https://www.federalreserve.gov/monetarypolicy/guide-to-the-summary-of-economic-projections.htm">
             Fed’s guide to the projections</a>.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Inside an ECB decision</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          The <Link className="text-brand-peach underline" to="/macro/ecb?breakdown=rates&history=all#decision">ECB comparison</Link> uses
+          the deposit facility rate for the headline, forecast and surprise. Main refinancing and marginal lending rates are
+          the cost of weekly and overnight funding. A hold keeps the previous <a className="text-brand-peach underline"
+            href={ecbRatesUrl} target="_blank" rel="noopener noreferrer">effective date</a>. The policy gap subtracts the
+          announced deposit rate from the most recent Fed upper bound published by the announcement.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/ecb?meeting=projections&breakdown=projections&history=all#decision">
+            Compare staff projections</Link> by calendar year. ECB staff prepare the March and September rounds.
+          Eurosystem staff prepare June and December. An event uses the preceding projection round even when the last
+          meeting had no new forecast. The chart compares calendar-year averages. Fed PCE projections use a different
+          price index and measure the fourth quarter against the same quarter a year earlier.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          HICP is the Harmonised Index of Consumer Prices. Core HICP excludes energy and food. The 2% objective applies
+          to headline inflation over the medium term. Changes use the displayed figures, so rounding can produce small
+          differences from staff revision tables. The oil, gas, exchange rate and EURIBOR assumptions reflect information
+          at each round’s cutoff. Alternative scenarios illustrate how different assumptions could change inflation and
+          growth. They give no probabilities or commitments on rates.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Statement changes compare reviewed summaries across seven topics. Open a date for the original wording.
+          The briefing reports credit figures for the months cited, wage signals and any support disclosed by the
+          President. The meeting account appears with its later publication date. Other US releases can also move PLXY.
+          On <Link className="text-brand-peach underline" to="/macro/ecb-2026-09-10">10 September 2026</Link>, US PPI
+          arrived 15 minutes after the decision. The +15m close precedes the first minute of US trading on that release.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Inside a BoJ decision</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          The <Link className="text-brand-peach underline" to="/macro/boj?breakdown=rates&history=all#decision">BoJ comparison</Link>{' '}
+          follows the target for the uncollateralized overnight call rate. Each decision shows when rates took effect,
+          including the complementary deposit rate and basic loan rate. The Bank also sets plans for monthly government
+          bond purchases and annual fund sales. These plans can differ from realized flows.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/boj?breakdown=votes&history=all#decision">Policy Board votes</Link>{' '}
+          count members for and against the overnight target. Absences, objections to wording and votes on other measures
+          appear separately. Statement changes compare reviewed summaries of the decision and the same-day Bank’s View.
+          Each release links to the <a href="https://www.boj.or.jp/en/mopo/mpmdeci/index.htm" className="text-brand-peach underline"
+            target="_blank" rel="noopener noreferrer">Bank’s decisions</a>. Records date the press conference,
+          Summary of Opinions and minutes separately in Japan Standard Time.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/boj?meeting=projections&breakdown=projections&history=all#decision">
+            Compare Outlook rounds</Link> for fiscal years running from April through March. The Board publishes real GDP growth,
+          CPI excluding fresh food and CPI excluding fresh food and energy. Each median uses members’ individual forecasts.
+          The majority range drops the highest and lowest forecasts. Changes compare the same fiscal year across editions
+          of the <a className="text-brand-peach underline" href="https://www.boj.or.jp/en/mopo/outlook/index.htm"
+            target="_blank" rel="noopener noreferrer">Outlook Report</a>. April can include realized CPI for the year just
+          ended alongside estimated GDP. Actuals stay out of forecast changes.
         </p>
       </Panel>
 

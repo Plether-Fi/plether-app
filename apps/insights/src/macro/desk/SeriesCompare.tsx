@@ -1,16 +1,18 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { indexCurrencies } from '../../hedge/reference'
 import { Link, useLocation } from 'react-router-dom'
+import { bojVote } from '../boj'
+import { nearbyRelease } from '../ecb'
 import { formatReferencePeriod, formatStatementPresserOutcomeLabel } from '../math'
-import { priorMonth } from '../report'
-import { ReportBreakdown } from './ReportBreakdown'
+import { isBlsReport, priorMonth } from '../report'
+import { SeriesReports } from './SeriesReports'
 import { comparisonSummary, reportFacts, reportNumber } from './reportRows'
-import { Choice, Move, Segments } from './Controls'
-import { DecisionBreakdown } from './DecisionBreakdown'
-import { asDecision, rateChange, target, voteTally } from './fedFormat'
+import { Choice, Move } from './Controls'
+import { asDecision, target, voteTally } from './fedFormat'
+import { policyRate, rateChange } from './policyFormat'
 import { move, overlaps } from './analysis'
-import { dateLabel, percent, symbol, tone } from './format'
-import { breakdown, comparePair, horizonLabel, reaction, type Horizon, type Observation, type Study } from './series'
+import { basisPoints, dateLabel, minute, percent, symbol, timeLabel, tone } from './format'
+import { breakdown, comparePair, horizonLabel, reaction, releaseLink, type Horizon, type Observation, type Study } from './series'
 import type { ParamChanges } from './selection'
 
 type Field = [label: string, value: (item: Observation) => ReactNode]
@@ -26,6 +28,32 @@ function legacyDetail(item: Observation, label: string) {
   return value?.startsWith('Omitted (') ? 'Omitted*' : value ?? '—'
 }
 
+function conferenceFields(end: Horizon) {
+  const fields: Field[] = []
+  if (end !== 15) fields.push(['Statement · +15m', item => price(item, 15)])
+  fields.push(['Before press · +15 to +30m', ({ path, row }) => {
+    const drift = row.statementPresserReversal?.prePresserDriftPct
+    return path && path.returns.length > 30 && drift != null ? <Move value={drift} /> : '—'
+  }], ['Presser · +30 to +90m', ({ row, path }) => {
+    const rev = row.statementPresserReversal
+    return path && rev?.eligibleForAggregate && rev.presserReturnPct != null ? <Move value={rev.presserReturnPct} /> : '—'
+  }])
+  if (end !== 90) fields.push(['Net · +90m', item => price(item, 90)])
+  fields.push(['Outcome at +90m', ({ row, path }) => path && row.statementPresserReversal?.eligibleForAggregate
+    ? formatStatementPresserOutcomeLabel(row.statementPresserReversal.outcome) : '—'])
+  return fields
+}
+
+function ecbReport(item: Observation) {
+  const report = item.row.context?.report
+  return report?.kind === 'ecb' ? report : undefined
+}
+
+function bojReport(item: Observation) {
+  const report = item.row.context?.report
+  return report?.kind === 'boj' ? report : undefined
+}
+
 function comparisonFields({ catalyst, end }: Study, pair: readonly Observation[]): Field[] {
   const fields: Field[] = [
     ['Actual', item => item.row.firstActualText ?? '—'],
@@ -33,12 +61,12 @@ function comparisonFields({ catalyst, end }: Study, pair: readonly Observation[]
     ['PLXY · ' + horizonLabel(end), item => price(item, end)],
   ]
   const report = pair.find(item => item.row.context?.report)?.row.context?.report
-  if (report && report.kind !== 'fomc') {
+  if (isBlsReport(report)) {
     fields.unshift(['Report month', item => formatReferencePeriod(item.row.referencePeriod, 'short')])
     for (const fact of reportFacts(report)) {
       fields.push([fact.label, item => {
         const other = item.row.context?.report
-        const match = other && other.kind !== 'fomc' && reportFacts(other).find(row => row.id === fact.id && row.unit === fact.unit)
+        const match = isBlsReport(other) && reportFacts(other).find(row => row.id === fact.id && row.unit === fact.unit)
         if (!match) {
           if (fact.id === 'u3') return legacyDetail(item, 'Unemployment rate')
           if (fact.id === 'core') return legacyDetail(item, 'Core CPI-U (m/m SA)')
@@ -101,30 +129,73 @@ function comparisonFields({ catalyst, end }: Study, pair: readonly Observation[]
           const r = asDecision(item.row.context?.report)
           return r ? r.projections ? 'Yes' : 'No' : '—'
         }])
-      if (end !== 15) fields.push(['Statement · +15m', item => price(item, 15)])
-      fields.push(['Before press · +15 to +30m', ({ path, row }) => {
-        const drift = row.statementPresserReversal?.prePresserDriftPct
-        return path && path.returns.length > 30 && drift != null ? <Move value={drift} /> : '—'
-      }], ['Presser · +30 to +90m', ({ row, path }) => {
-        const rev = row.statementPresserReversal
-        return path && rev?.eligibleForAggregate && rev.presserReturnPct != null ? <Move value={rev.presserReturnPct} /> : '—'
-      }])
-      if (end !== 90) fields.push(['Net · +90m', item => price(item, 90)])
-      fields.push(['Outcome at +90m', ({ row, path }) => path && row.statementPresserReversal?.eligibleForAggregate
-        ? formatStatementPresserOutcomeLabel(row.statementPresserReversal.outcome) : '—'])
+      fields.push(...conferenceFields(end))
       break
     case 'ecb':
+      fields.push(['Refinancing rate', item => {
+        const r = ecbReport(item)
+        return r ? policyRate(r.refinancing) : legacyDetail(item, 'MRO rate')
+      }])
+      if (report) fields.push(
+        ['Marginal lending', item => {
+          const r = ecbReport(item)
+          return r ? policyRate(r.lending) : '—'
+        }],
+        ['Deposit change', item => {
+          const r = ecbReport(item)
+          return r ? rateChange(r.headline - r.previous.headline) : '—'
+        }],
+        ['In effect from', item => {
+          const r = ecbReport(item)
+          return r ? dateLabel(r.effectiveOn, true) : '—'
+        }],
+        ['New projections', item => {
+          const r = ecbReport(item)
+          return r ? r.projections ? 'Yes' : 'No' : '—'
+        }])
       fields.push(['Fed upper bound', item => item.related?.actual != null ? (
         <Link className="series-related" to={'/macro/' + item.related.row.slug}>
           {item.related.row.firstActualText} <span className="md-muted">↗</span>
         </Link>
       ) : '—'], ['Fed minus ECB', ({ actual, related }) => actual != null && related?.actual != null
-        ? String(related.actual - actual).replace('-', '−') + ' bp' : '—'])
+        ? String(related.actual - actual).replace('-', '−') + ' bp' : '—'],
+      ['EUR contribution · ' + horizonLabel(end), item => {
+        const euro = breakdown(item, end)?.legs.find(leg => leg.code === 'EUR')
+        return euro ? basisPoints(euro.bp) + ' bp' : '—'
+      }], ...conferenceFields(end))
+      if (pair.some(item => ecbReport(item)?.nearby)) fields.push(['Nearby US data', item => {
+        const r = ecbReport(item)
+        const other = r && nearbyRelease(r)
+        return other ? <>{other.label}<small>{minute(other.offset)}</small></> : '—'
+      }])
       break
     case 'boj':
-      fields.push(end === 'Tokyo' ? ['Presser · +60m', item => price(item, 'Conference')]
-        : ['Tokyo session', item => price(item, 'Tokyo')],
-      ['Tokyo range', ({ row }) => row.context?.session ? percent(row.context.session.rangePct) : '—'])
+      if (report) fields.push(
+        ['Decision · UTC', ({ row }) => row.effectiveAt ? timeLabel(row.effectiveAt) : '—'],
+        ['Target change', item => {
+          const r = bojReport(item)
+          return r ? rateChange(r.headline - r.previous.headline) : '—'
+        }],
+        ['Vote · for / against', item => {
+          const r = bojReport(item)
+          return r ? <>{bojVote(r)}{r.vote.absent.length > 0 && <small>{r.vote.absent.length} absent</small>}</> : '—'
+        }],
+        ['Dissenting rate', item => {
+          const r = bojReport(item)
+          return r?.vote.against.length ? [...new Set(r.vote.against.map(d => policyRate(d.preferred)))].join(', ') : '—'
+        }],
+        ['New Outlook', item => {
+          const r = bojReport(item)
+          return r ? r.projections ? 'Yes' : 'No' : '—'
+        }])
+      if (report && end !== 15) fields.push(['Decision · +15m', item => price(item, 15)])
+      if (end !== 'Tokyo') fields.push(['Tokyo session', item => price(item, 'Tokyo')])
+      if (end !== 'Conference') fields.push(['Presser · +60m', item => price(item, 'Conference')])
+      fields.push(['Tokyo range', ({ row }) => row.context?.session ? percent(row.context.session.rangePct) : '—'])
+      if (pair.some(item => breakdown(item, end))) fields.push(['JPY contribution · ' + horizonLabel(end), item => {
+        const yen = breakdown(item, end)?.legs.find(leg => leg.code === 'JPY')
+        return yen ? basisPoints(yen.bp) + ' bp' : '—'
+      }])
   }
   if (pair.some(item => overlaps(item.row).length)) fields.push(['Overlap', item => overlaps(item.row).length ? 'Yes' : 'None'])
   return fields
@@ -178,17 +249,16 @@ export function SeriesCompare({ study, params, change, selected }: {
     if (hash === '#decision') decision.current?.scrollIntoView({ block: 'start' })
   }, [hash])
   const pair = comparePair(items, params)
-  if (!pair) return null
+  if (!pair) return <SeriesReports study={study} pair={null} history change={change} anchor={decision} />
   const [a, b] = pair
   const first = a.row.context?.report
   const second = b.row.context?.report
-  const mix = first && first.kind !== 'fomc' && first.kind === second?.kind ? comparisonSummary(first, second) : null
+  const mix = isBlsReport(first) && isBlsReport(second) && first.kind === second.kind ? comparisonSummary(first, second) : null
   const fed = first?.kind === 'fomc' && second?.kind === 'fomc'
-  const projections = items.filter(item => asDecision(item.row.context?.report)?.projections).slice(-2)
-  const filtered = !!study.meeting || !!study.policy || study.exclude
-  const meetingsLabel = filtered ? 'Selected meetings' : 'All meetings'
-  const history = params.has('history')
-  const monthsLabel = study.opposedOnly || study.exclude ? 'Selected months' : 'All months'
+  const ecb = first?.kind === 'ecb' && second?.kind === 'ecb'
+  const boj = first?.kind === 'boj' && second?.kind === 'boj'
+  const policy = fed || ecb || boj
+  const projections = items.filter(item => (bojReport(item) ?? ecbReport(item) ?? asDecision(item.row.context?.report))?.projections).slice(-2)
   const latest = items[items.length - 1]
   const previous = items[items.length - 2]
   const match = a.actual != null && a.actual === b.actual && a.forecast != null && a.forecast === b.forecast
@@ -207,14 +277,14 @@ export function SeriesCompare({ study, params, change, selected }: {
           <h2>Compare releases{reason && <span className="md-label">{reason}</span>}</h2>
           <div className="series-compare-actions">
             {projections.length === 2 && <button className="md-link" type="button" onClick={() => {
-              change({ a: projections[0].row.slug, b: projections[1].row.slug, breakdown: 'dots', history: null })
-            }}>Latest two SEPs</button>}
-            {(!!mix || fed) && (a !== previous || b !== latest) && (
+              change({ a: projections[0].row.slug, b: projections[1].row.slug, breakdown: catalyst.key === 'fomc' ? 'dots' : 'projections', history: null })
+            }}>{catalyst.key === 'fomc' ? 'Latest two SEPs' : 'Latest two projections'}</button>}
+            {(a !== previous || b !== latest) && (
               <button className="md-link" type="button" onClick={() => { change({ a: previous.row.slug, b: latest.row.slug }) }}>
-                {fed ? 'Latest decisions' : 'Latest two'}
+                {catalyst.category === 'central_bank' ? 'Latest decisions' : 'Latest two'}
               </button>
             )}
-            {(!!mix || fed) && <button className="md-link" type="button" onClick={swap}>Swap dates</button>}
+            <button className="md-link" type="button" onClick={swap}>Swap dates</button>
             {custom && <button className="md-link" type="button" onClick={() => { change({ a: null, b: null }) }}>Reset</button>}
           </div>
         </div>
@@ -250,13 +320,17 @@ export function SeriesCompare({ study, params, change, selected }: {
               }}>Use {dateLabel(selected.date)}</button>}
             </th>
             {pair.map(item => <td key={item.row.slug}>
-              <Link to={'/macro/' + item.row.slug} className="md-link"
+              <Link to={releaseLink(item, study.end)} className="md-link"
                 aria-label={'Open ' + dateLabel(item.date, true) + ' ' + comparisonLink(item).toLowerCase()}>
                 {comparisonLink(item)} →
               </Link>
             </td>)}
           </tr></tfoot>
         </table>
+        {catalyst.key === 'boj' && <p className="md-note">Actual and forecast use the overnight target. The Tokyo session includes the decision.
+          Each window uses its own starting price. JPY measures the yen’s contribution to PLXY where available.</p>}
+        {catalyst.key === 'ecb' && <p className="md-note">Actual and forecast use the deposit rate. The Fed gap uses the latest
+          announced upper bound. EUR shows its signed contribution to PLXY from Pyth minute closes. Each interval starts at its own price.</p>}
         {catalyst.key === 'fomc' && <p className="md-note">Actual and forecast use the upper bound. The statement covers the first 15 minutes.
           Each interval uses its own starting price. Net PLXY uses the pre-release close.</p>}
         {catalyst.key === 'ppi' && <p className="md-note">The same-month CPI and its PLXY reaction are retrospective.
@@ -272,7 +346,7 @@ export function SeriesCompare({ study, params, change, selected }: {
           </p>
         })}
       </div>
-      {fed ? (
+      {policy ? (
         <aside className="series-companion">
           <section className="report-leaders fed-leaders" aria-live="polite">
             <h3>What changed</h3>
@@ -294,32 +368,7 @@ export function SeriesCompare({ study, params, change, selected }: {
           <PairBreadth pair={pair} end={study.end} years={years} />
         </aside>
       ) : <PairBreadth pair={pair} end={study.end} years={years} />}
-      {fed ? (
-        <section className="report-comparison" aria-label="Inside the decision" id="decision" ref={decision}>
-          <div className="md-between">
-            <h2>Inside the decision</h2>
-            {!history && <span className="md-label">A · {dateLabel(a.date, years)} &nbsp; B · {dateLabel(b.date, years)}</span>}
-            <Segments label="Comparison view" options={['Two meetings', meetingsLabel]} value={history ? meetingsLabel : 'Two meetings'}
-              onChange={value => { change({ history: value === meetingsLabel ? 'all' : null }) }} />
-          </div>
-          <DecisionBreakdown history={history} meetings={(history ? items : pair).flatMap(({ row }) => {
-            const report = asDecision(row.context?.report)
-            return report ? [{ report, slug: row.slug }] : []
-          })} total={history ? items.length : 2} />
-        </section>
-      ) : first && first.kind !== 'fomc' && first.kind === second?.kind ? (
-        <section className="report-comparison" aria-label="Inside the release">
-          <div className="md-between">
-            <h2>Inside the release</h2>
-            {!history && <span className="md-label">A · {formatReferencePeriod(first.referencePeriod, 'short')} &nbsp; B · {formatReferencePeriod(second.referencePeriod, 'short')}</span>}
-            <Segments label="Comparison view" options={['Two releases', monthsLabel]} value={history ? monthsLabel : 'Two releases'}
-              onChange={value => { change({ history: value === monthsLabel ? 'all' : null }) }} />
-          </div>
-          <ReportBreakdown report={{ ...first, jobsDay: a.row.context?.jobsDay, cpiAtRelease: a.row.context?.cpiAtRelease, indexes: study.cpiIndexes }}
-            compare={{ ...second, jobsDay: b.row.context?.jobsDay, cpiAtRelease: b.row.context?.cpiAtRelease, indexes: study.cpiIndexes }}
-            history={history ? items.map(item => item.row) : undefined} ppiEditions={study.ppiEditions} />
-        </section>
-      ) : (first ?? second) && <p className="report-preview">Breakdown unavailable for {dateLabel(first ? b.date : a.date, true)}.</p>}
+      <SeriesReports study={study} pair={pair} history={params.has('history')} change={change} anchor={decision} />
     </section>
   )
 }

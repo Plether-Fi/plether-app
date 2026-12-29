@@ -13,7 +13,7 @@ import { changeParams, seriesLink, type ParamChanges } from '../macro/desk/selec
 import { SeriesChart } from '../macro/desk/SeriesChart'
 import { SeriesCompare } from '../macro/desk/SeriesCompare'
 import { SeriesDetail } from '../macro/desk/SeriesDetail'
-import { horizonLabel, reaction, seriesStudy, seriesTakeaway, type Study } from '../macro/desk/series'
+import { horizonLabel, reaction, releaseLink, seriesStudy, seriesTakeaway, type Study } from '../macro/desk/series'
 import type { MacroCatalystKey, MacroManifest, MacroSeriesSnapshot } from '../macro/types'
 import '../macro/desk/desk.css'
 import '../macro/desk/playbook.css'
@@ -72,12 +72,10 @@ function SeriesFilters({ study, change }: { study: Study; change: (update: Param
           ))}
         </SlidingGroup>
       )}
-      {study.fedCount > 0 && (
+      {study.meetingOptions.length > 0 && (
         <Choice label="Meeting type" value={study.meeting ?? ''} onChange={value => { change({ meeting: value || null }) }}>
           <option value="">All meetings</option>
-          <option value="split">Split votes</option>
-          <option value="unanimous">Unanimous votes</option>
-          <option value="sep">With projections</option>
+          {study.meetingOptions.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
         </Choice>
       )}
       {study.opposedCount > 0 && (
@@ -117,7 +115,7 @@ function Archive({ study }: { study: Study }) {
             return (
               <tr key={row.slug}>
                 <th scope="row">
-                  <Link to={'/macro/' + row.slug}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}</Link>
+                  <Link to={releaseLink(item, end)}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}</Link>
                 </th>
                 <td className="md-mono">{row.firstActualText ?? '—'}</td>
                 <td className="md-mono">{item.forecast == null ? '—' : row.consensusText}</td>
@@ -144,11 +142,12 @@ function SeriesSources({ study }: { study: Study }) {
         <p>{catalyst.eventBrief && catalyst.seriesDefinition} {catalyst.consensusPolicy}</p>
         <p>Dates are publication dates in UTC. Actuals are the first published figures.
           {' '}{catalyst.key === 'boj'
-            ? 'The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The exact decision minute is unknown. The press conference has a separate 60-minute window.'
+            ? 'Timed returns use the official decision minute. The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The press conference has a separate 60-minute window.'
             : 'PLXY changes are measured from the last close before release. Missing minutes break the comparison.'}</p>
         {catalyst.key === 'ppi' && <p>PPI tracks prices received by domestic producers. CPI tracks prices paid by urban consumers.
           The latest CPI at release uses only figures already public. The same-month comparison looks back at both reports, even when CPI came later.</p>}
-        {catalyst.key === 'ecb' && <p>The policy gap uses the latest published Fed upper bound at the time of each ECB decision.</p>}
+        {catalyst.key === 'ecb' && <p>The policy gap subtracts the announced deposit rate from the latest Fed upper bound
+          published by that decision. Forecast comparisons match calendar years across staff projection rounds.</p>}
         {stats && <p>Across {stats.eligibleCount} complete 90-minute windows, {stats.fullReversalCount} full reversals.
           {' '}Statement moves use the first 15 minutes. Conference moves run from +30 to +90 minutes.
           {' '}The directional threshold is {stats.noiseFloorPct}%.</p>}
@@ -213,7 +212,7 @@ function History({ snapshot, manifest, now, stale }: {
           {items.length > 0 && <SeriesDetail study={study} index={index} select={select} />}
           <SeriesFilters study={study} change={filter} />
         </div>
-        {items.length > 1 && <SeriesCompare study={study} params={params} change={change} selected={items[index]} />}
+        {items.length > 0 && <SeriesCompare study={study} params={params} change={change} selected={items[index]} />}
         <Archive study={study} />
         <SeriesSources study={study} />
       </article>

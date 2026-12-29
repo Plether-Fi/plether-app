@@ -414,7 +414,7 @@ describe('Plether Macro UI & Integration workflows', () => {
       await vi.advanceTimersByTimeAsync(6_000)
     })
     expect(screen.getByRole('heading', { name: 'PLXY replay' })).toBeInTheDocument()
-    expect(screen.getByTestId('macro-takeaway')).toHaveTextContent(/PLXY rose 0\.25% by \+15m/i)
+    expect(screen.getByTestId('macro-takeaway')).toHaveTextContent(/PLXY rose 0\.250% by \+15m/i)
     expect(screen.getByText(/Indicative gross sensitivity \(raw-notional leverage/i)).toBeInTheDocument()
   })
 
@@ -716,7 +716,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(container.querySelector('[data-marker-kind="press_conference"]')).not.toBeNull()
     const reversalBox = screen.getByTestId('statement-presser-recap')
     expect(reversalBox).toHaveTextContent(/Full reversal/i)
-    expect(reversalBox).toHaveTextContent(/\+0\.30%/)
+    expect(reversalBox).toHaveTextContent(/\+0\.300%/)
     expect(reversalBox).toHaveTextContent(/0\.05% \(5 bps\)/)
 
     // Share modal exposes +90m Recap option
@@ -1115,7 +1115,8 @@ describe('Plether Macro UI & Integration workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /Press conference \(06:30 UTC\)/i }))
     expect(screen.getByRole('heading', { name: 'PLXY · Press conference' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /from minus 15m to plus 60m/i })).toBeInTheDocument()
-    expect(container.querySelector('[data-marker-kind="statement"]')).not.toBeNull()
+    expect(container.querySelector('[data-marker-kind="press_conference"]')).toHaveTextContent('Conference')
+    expect(container.querySelector('[data-marker-kind="statement"]')).toBeNull()
     expect(screen.getByLabelText('PLXY checkpoints')).toHaveTextContent('+15m PLXY return')
     unmountBoj()
 

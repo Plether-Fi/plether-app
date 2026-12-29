@@ -581,6 +581,133 @@ Compare two decisions at `/macro/fomc?a=fomc-2026-04-29&b=fomc-2026-07-29&breakd
 or all projection releases at `/macro/fomc?meeting=sep&breakdown=dots&year=2027&history=all#decision`.
 For one edition’s full rate path use `/macro/fomc-2026-12-09?breakdown=dots&plot=path`.
 
+### ECB decisions and staff projections
+
+The archive covers all eight [2026 Governing Council decisions](https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html).
+`ecbBaseline` holds the December 2025 statement and projections for the first comparisons.
+February and March have dated decisions but no verified consensus or price window.
+The six covered decisions keep their original first prints, forecasts and PLXY evidence.
+Frozen peer sets retain the historical inputs. Upcoming meetings can link to the latest
+published forecasts without receiving a report.
+
+1. Verify the decision time in Frankfurt, the previous release, all three rates and the
+   [date the rates took effect](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html).
+   Store rates in integer basis points. A hold retains the original effective date.
+   The announced deposit facility rate drives the forecast surprise and the gap to the
+   last known Fed upper bound. Set `projectionsScheduled` on the event.
+2. Save the visible English decision text including its date, interest rate paragraph and
+   press conference time. Prepare review JSON matching [EcbReport](src/macro/ecb.ts)
+   with `sourceUrl`, `capturedAt`, `verifiedAt`, `previous`, `takeaway` and `topics`.
+   Compare all seven summaries with the previous decision and keep the same text where
+   the substance is unchanged. The importer parses the new rates and effective date.
+3. For a [staff projection round](https://www.ecb.europa.eu/press/projections/html/index.en.html)
+   include `projections.sourceUrl`, `assumptionsAsOf` and, when alternatives are published,
+   `scenarioNote` in the projection block. Use [the December TSV](src/macro/__fixtures__/ecb-2026-12-17.tsv)
+   for row names, precision and order of horizons. Omit the projection block and
+   `--projections` on other dates. Match the ECB staff edition in March and September
+   and the Eurosystem staff edition in June and December.
+4. Transcribe the final baseline from the activity, price and technical assumption tables.
+   Use unmodified real GDP and GDP per employee. Match the years in the scenario table
+   and check its baseline against the headline forecasts. Exclude revision columns,
+   prior annual outturns and preliminary cutoffs. The importer stores percentage rates,
+   oil in USD/barrel and gas in EUR/MWh in tenths, and USD per EUR in cents.
+   Keep `NA` for unpublished rows or years, including March services, goods and unit profits
+   and December’s missing 2026 alternatives. Use the original release levels to compute
+   comparisons. Rounding can affect the last decimal.
+5. Add `briefing` only after checking the dated transcript. Record credit rates and annual
+   loan growth in tenths and keep their reference months separate. Include Council
+   support only when explicit. Attach the [meeting account](https://www.ecb.europa.eu/press/accounts/html/index.en.html)
+   later under `account` with its publication date. Update the verification time on each pass.
+6. For selected US releases, check the exact US publication instant against the source.
+   Optional `nearby` entries cover US PPI and simultaneous advance GDP and income releases.
+   Match a release during the window to an `overlap` marker on the event. Include outside
+   releases in `overlappingReleases` when they actually overlap. The builder already detects
+   the in-catalog PPI pairs. October's 08:30 EDT announcement preceded the decision by
+   45 minutes and stays out of that filter.
+
+Use the importer after publishing the deposit rate. It prints a candidate and makes
+no network requests or catalog changes. Use the current revision for each dry run.
+
+```sh
+node scripts/prepare-ecb-report.mjs --slug ecb-2026-12-17 \
+  --review /tmp/review.json --decision /tmp/decision.txt \
+  --projections /tmp/projections.tsv > /tmp/meeting.json
+npm run macro:publish-actual -- --slug ecb-2026-12-17 --report /tmp/meeting.json --expected-revision 2 --dry-run
+```
+
+Follow the local build and verification steps above. Recheck the parser and the dated
+permalink rules when source layouts change. Example views include
+`/macro/ecb-2026-12-17?breakdown=projections&year=2027`,
+`/macro/ecb?a=ecb-2026-09-10&b=ecb-2026-12-17&breakdown=scenarios&year=2027#decision`
+and `/macro/ecb?history=all&breakdown=statement&topic=inflation#decision`.
+
+### BoJ decisions and Outlook Reports
+
+The archive covers all eight [2026 policy decisions](https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/index.htm)
+and four quarterly [Outlook Reports](https://www.boj.or.jp/en/mopo/outlook/index.htm).
+The December 2025 decision and October 2025 Outlook supply the first comparisons.
+January and March 2026 have no verified consensus or price archive. The six remaining
+meetings retain their existing forecast locks, original Tokyo sessions and separate
+press conferences. Each has a second decision revision aligned to the minute the
+Bank confirmed on the final reference page of its decision.
+
+1. Keep scheduled meetings at `day_only` with a null `effectiveAt`. After release, check the
+   decision's publication time in JST against the date on the cover. Record that instant
+   in UTC as both `effectiveAt` and `firstActual.publishedAt`, with `confirmed_minute`
+   precision and the dated decision PDF as the source. Keep the original schedule.
+   The end of the meeting, capture time and date the new rate takes effect are different.
+2. Record the overnight target and the previous decision in basis points. Use
+   [BojReport](src/macro/boj.ts) for the review JSON. Supply `previous` with all three rates,
+   effective date, prior publication instant and source URL. Put the rate dissenters in
+   `against` in the order printed, family name first, with their preferred rate and a
+   short reason. The importer verifies the tally and the named roll call. Keep objections
+   to wording in `wording` and separate motions in `operations.motion`. Record approximate
+   monthly JGB purchases, quarterly reductions and annual ETF and J-REIT disposal plans
+   in ¥ billion. Use only plans public by the decision and give dates for future changes.
+3. Include reviewed `topics`, `takeaway`, `capturedAt` and `verifiedAt`. Summarize the
+   statement and any same-day Bank’s View. For a forecast meeting supply
+   `projections.growthRisk`, `projections.priceRisk` and, once public, `projections.fullReport`.
+   Save the English decision and Bank’s View PDFs separately and use
+   `pdftotext -layout` to preserve table rows and page breaks. The importer reads the
+   majority ranges and bracketed medians in tenths of a percentage point and skips
+   the earlier edition printed between rows. Fiscal years begin in April. Realized CPI
+   readings in April are distinct from the GDP projection for the year just ended.
+4. Add the [Japanese transcript](https://www.boj.or.jp/about/press/kaiken_2026/index.htm)
+   under `conference` after verifying its date, speaker, start time and approximate duration.
+   Add `opinions` and `minutes` from the [meeting archive](https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm)
+   only when published. An 08:50 JST release is at 23:50 UTC on the preceding day.
+   Update the verification timestamp on each pass. Do not assign anonymous opinions to voters.
+
+The offline importer prints a candidate for a released meeting. It reads the local
+catalog and leaves all files unchanged. Omit `--outlook` between quarterly reports.
+For a round trip, use the archived report as the review with `vote.against` copied
+to the top-level `against` field. Only the time, rates, votes and table values
+read from the source documents populate their corresponding imported fields.
+
+```sh
+node scripts/prepare-boj-report.mjs --slug boj-2026-04-28 \
+  --review /tmp/boj-review.json --decision /tmp/decision.txt \
+  --outlook /tmp/banks-view.txt > /tmp/boj-report.json
+npm run macro:publish-actual -- --slug boj-2026-04-28 \
+  --report /tmp/boj-report.json --expected-revision 2 --dry-run
+```
+
+For a historical session add `--session data/macro/windows/boj-2026-04-28/1.json`
+to the importer to print the aligned price revision instead. Retain the original
+file and point `sessionWindow.archiveRevision` at it. Set `activeWindowRevision`
+to the new revision. A valid window contains all 76 final one-minute candles
+in `[T−16m, T+60m)`. The close at T is offset zero. Validation derives every candle
+again from the pinned session, including the original source digest. Session changes
+use the first and last closes (02:31–04:30 UTC). Press conference changes use a
+separate 06:30 UTC reference. Currency contributions stay with the exact archived
+window. The new decision revisions have no independently verified currency splits.
+
+Use the local build and verification steps above. Recheck document formats when
+the release layout or voting convention changes. Example views include
+`/macro/boj-2026-06-16?breakdown=votes&window=tokyo`,
+`/macro/boj?a=boj-2026-07-31&b=boj-2026-10-30&breakdown=projections&year=2027#decision`
+and `/macro/boj?history=all&breakdown=statement&topic=guidance#decision`.
+
 ## Optional analytics
 
 The [mainnet dashboard and rollout guide](../../docs/operations/insights-dashboard.md)

@@ -121,15 +121,16 @@ describe('Macro share stories', () => {
     expect(options(cpi).map(card => card.id)).not.toContain('breadth')
   })
 
-  it('compares BoJ sessions without inferring a decision minute', () => {
+  it('keeps BoJ session stories separate from verified decision checkpoints', () => {
     const next = options(event('boj-2027-01-22'))
     expect(next[0].data.story).toMatchObject({ type: 'history', matched: 4, total: 6 })
     expect(next[1].data.story).toMatchObject({ leftValue: '02:30–04:30', rightValue: '06:30' })
     const replay = options(event('boj-2026-12-18'))
-    expect(replay.map(card => card.id)).toEqual(['session', 'breadth', 'move', 'print'])
+    expect(replay.map(card => card.id)).toEqual(['session', 'breadth', '15m', 'move', 'print', '60m'])
     expect(replay[1].data.story).toMatchObject({ period: 'Tokyo session' })
-    expect(replay[2].data.story).toMatchObject({ period: 'Tokyo session', surprise: '1.50%' })
-    for (const card of replay) expect(macroCardText(card.data)).not.toContain('15 min')
+    expect(replay[2].data).toMatchObject({ horizon: '15m', returnPct: expect.closeTo(0.01116, 5) })
+    expect(replay[3].data.story).toMatchObject({ period: 'Tokyo session', surprise: '1.50%' })
+    for (const card of next) expect(macroCardText(card.data)).not.toContain('15 min')
   })
 
   it('switches from forecast versus actual to completed checkpoints and blocks unpublished or stale inputs', () => {

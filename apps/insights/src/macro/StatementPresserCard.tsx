@@ -1,7 +1,6 @@
 import { Panel } from '../components/ui'
-import { tone } from './desk/format'
+import { percent, tone } from './desk/format'
 import {
-  formatSignedPct,
   formatStatementPresserOutcomeLabel,
 } from './math.ts'
 import type {
@@ -32,7 +31,7 @@ export function StatementPresserRecapCallout({ reversal, stats }: {
         {legs.map(([label, change]) => (
           <div key={label}>
             <dt className="md-label">{label}</dt>
-            <dd className={change == null ? 'md-muted' : tone(change)}>{formatSignedPct(change)}</dd>
+            <dd className={change == null ? 'md-muted' : tone(change)}>{change == null ? '—' : percent(change, 3, true)}</dd>
           </div>
         ))}
       </dl>

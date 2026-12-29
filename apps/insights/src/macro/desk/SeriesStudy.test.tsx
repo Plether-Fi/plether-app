@@ -16,12 +16,12 @@ function snapshot(key: MacroCatalystKey) {
   return snapshot
 }
 
-function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey) {
+function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey, override?: MacroSeriesSnapshot) {
   const get = vi.fn(async (path: string) => {
     if (path === '/macro/current.json') return new Response(JSON.stringify(manifest), { headers: { Date: new Date(manifest.asOf).toUTCString() } })
     if (missing && path === manifest.seriesAssets[missing]) return new Response(null, { status: 503 })
     if (!Object.values(manifest.seriesAssets).includes(path)) throw new Error('Unexpected request ' + path)
-    return new Response(load(path))
+    return new Response(override && path === manifest.seriesAssets[key] ? JSON.stringify(override) : load(path))
   })
   vi.stubGlobal('fetch', get)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -35,6 +35,92 @@ function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Macro category history', () => {
+  it.each(['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'] as const)('keeps %s history accessible while a selected breakdown is missing', async key => {
+    const data = snapshot(key)
+    data.asOf = manifest.asOf
+    const released = data.releases.filter(row => row.schedulingStatus === 'released')
+    const [latest, previous] = released
+    delete latest.context!.report
+    latest.context!.details = []
+    const policy = data.catalyst.category === 'central_bank'
+    show(key, '?a=' + previous.slug + '&b=' + latest.slug + '&history=all', undefined, data)
+    const section = within(await screen.findByRole('region', { name: policy ? 'Inside the decision' : 'Inside the release' }))
+    const missing = section.getByText(/^Breakdown unavailable for/)
+    expect(missing).toBeVisible()
+    expect(section.getAllByRole('row').length).toBeGreaterThanOrEqual(released.length)
+    fireEvent.click(section.getByRole('button', { name: policy ? 'Two meetings' : 'Two releases' }))
+    expect(section.queryByRole('table')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Swap dates' }))
+    expect(screen.getByLabelText('First release')).toHaveValue(latest.slug)
+    expect(section.getByText(/^Breakdown unavailable for/)).toHaveTextContent(missing.textContent!)
+    fireEvent.click(section.getByRole('button', { name: policy ? 'All meetings' : 'All months' }))
+    expect(section.getAllByRole('row').length).toBeGreaterThanOrEqual(released.length)
+    if (key === 'cpi') expect(section.getByRole('button', { name: 'Trend' })).toBeVisible()
+  })
+
+  it.each(['fomc', 'ecb', 'boj'] as const)('summarizes the selected %s price window', key => {
+    const data = snapshot(key)
+    const leads = seriesStudy(data, new URLSearchParams()).horizons.map(end =>
+      seriesTakeaway(seriesStudy(data, new URLSearchParams({ end: String(end).toLowerCase() }))))
+    expect(new Set(leads).size).toBe(leads.length)
+  })
+
+  it('keeps a single filtered decision in history without including the previous meeting', async () => {
+    show('ecb', '?meeting=projections&policy=hold&history=all')
+    const report = within(await screen.findByRole('region', { name: 'Inside the decision' }))
+    expect(report.getAllByRole('row')).toHaveLength(2)
+    expect(report.getByRole('row', { name: /19 Mar 2026/ })).toBeVisible()
+    expect(report.queryByRole('button', { name: 'Two meetings' })).toBeNull()
+  })
+
+  it('selects BoJ outlooks and dissent directions independently from the decision', () => {
+    const data = snapshot('boj')
+    const choose = (query: string) => seriesStudy(data, new URLSearchParams(query)).items.map(item => item.date.slice(5, 7))
+    expect(choose('meeting=split')).toHaveLength(8)
+    expect(choose('meeting=projections')).toEqual(['01', '04', '07', '10'])
+    expect(choose('meeting=higher')).toEqual(['01', '03', '04', '07', '10'])
+    expect(choose('meeting=lower&policy=hike')).toEqual(['06', '09', '12'])
+    expect(choose('meeting=lower&policy=hold')).toEqual([])
+  })
+
+  it('tracks a BoJ member across absences and Board changes, with a topic-by-topic statement history', async () => {
+    show('boj', '?a=boj-2026-06-16&b=boj-2026-07-31&breakdown=votes')
+    const report = within(await screen.findByRole('region', { name: 'Inside the decision' }))
+    expect(report.getByRole('row', { name: /Ueda Kazuo/ })).toHaveTextContent('AbsentFor')
+    expect(report.getByRole('row', { name: /Sato Ayano/ })).toHaveTextContent('Off BoardFor')
+    expect(report.getByRole('row', { name: /Takata Hajime/ })).toHaveTextContent('ForAgainst · 1.25%')
+    fireEvent.click(report.getByRole('button', { name: 'All meetings' }))
+    fireEvent.change(report.getByLabelText('Board member'), { target: { value: 'Sato Ayano' } })
+    expect(report.getAllByText(/Sato Ayano · Off Board/)).toHaveLength(4)
+    expect(report.getAllByText(/Sato Ayano · Against/)).toHaveLength(2)
+    fireEvent.click(report.getByRole('button', { name: 'Statement' }))
+    fireEvent.change(report.getByLabelText('Statement topic'), { target: { value: 'operations' } })
+    expect(report.getAllByRole('listitem')).toHaveLength(8)
+    expect(report.getByText(/floating rate/)).toBeVisible()
+    fireEvent.click(report.getByRole('button', { name: 'Records' }))
+    expect(report.getAllByRole('link', { name: /^Minutes/ })).toHaveLength(7)
+    expect(report.getByText('No minutes in this snapshot.')).toBeVisible()
+  })
+
+  it('compares BoJ fiscal years in either order and keeps meetings without new Outlooks separate', async () => {
+    show('boj', '?a=boj-2026-07-31&b=boj-2026-09-18&breakdown=projections&year=2027')
+    const report = within(await screen.findByRole('region', { name: 'Inside the decision' }))
+    expect(report.getByText(/No new Outlook on 18 Sept/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Latest two projections' }))
+    const cpi = () => report.getByRole('row', { name: /^CPI excluding fresh food [\d.]/ })
+    expect(cpi()).toHaveTextContent('+0.2 pp')
+    fireEvent.click(screen.getByRole('button', { name: 'Swap dates' }))
+    expect(cpi()).toHaveTextContent('−0.2 pp')
+    fireEvent.click(report.getByRole('button', { name: 'All meetings' }))
+    expect(report.getByText(/No new Outlook at 4 of 8 meetings/)).toBeVisible()
+    expect(report.getByRole('slider').querySelectorAll('[data-median]')).toHaveLength(12)
+    expect(report.getByRole('slider').querySelectorAll('[data-actual]')).toHaveLength(1)
+    fireEvent.change(report.getByLabelText('Projection measure'), { target: { value: 'gdp' } })
+    expect(report.getByRole('slider').querySelectorAll('[data-median]')).toHaveLength(13)
+    fireEvent.change(screen.getByLabelText('Meeting type'), { target: { value: 'projections' } })
+    expect(report.queryByText(/No new Outlook/)).toBeNull()
+  })
+
   it.each(manifest.catalysts)('keeps the published $key brief visible under the title without a toggle', async ({ key, eventBrief }) => {
     show(key)
     const header = (await screen.findByRole('heading', { level: 1 })).closest('header')!
@@ -43,6 +129,75 @@ describe('Macro category history', () => {
     expect(header).toHaveTextContent(eventBrief!.whipsawDrivers)
     expect(screen.queryByText(/^About /)).toBeNull()
     expect(screen.getByText('Data and sources')).toBeVisible()
+  })
+
+  it('filters ECB projection rounds independently of policy actions, overlaps and Fed votes', () => {
+    const data = snapshot('ecb')
+    const study = (query: string) => seriesStudy(data, new URLSearchParams(query))
+    expect(study('meeting=split').items).toHaveLength(8)
+    const quarterly = study('meeting=projections')
+    expect(quarterly.items.map(i => i.date.slice(5, 7))).toEqual(['03', '06', '09', '12'])
+    expect(quarterly.stats?.eligibleCount).toBe(3)
+    expect(quarterly.items[0].forecast).toBeNull()
+    expect(reaction(quarterly.items[0], 15)).toBeNull()
+    expect(study('meeting=interim&policy=hike').items).toHaveLength(0)
+    expect(study('meeting=projections&policy=hike&overlaps=exclude').items.map(i => i.row.slug)).toEqual(['ecb-2026-12-17'])
+    expect(study('meeting=interim&overlaps=exclude').items.map(i => i.date.slice(5, 7))).toEqual(['02', '07', '10'])
+    expect(study('mix=opposed').opposedCount).toBe(0)
+  })
+
+  it('compares ECB rate histories, timing and statement topics without attributing the entire move to the decision', async () => {
+    show('ecb', '?a=ecb-2026-09-10&b=ecb-2026-10-29&breakdown=rates')
+    const report = within(await screen.findByRole('region', { name: 'Inside the decision' }))
+    expect(screen.getByRole('row', { name: /Nearby US data/ })).toHaveTextContent(/US PPI.*\+15m.*US GDP and income.*−45m/)
+    expect(screen.getByRole('row', { name: /Before press/ })).toBeVisible()
+    expect(screen.getByRole('row', { name: /EUR contribution/ })).toHaveTextContent('bp')
+    expect(await screen.findByRole('row', { name: /Fed minus ECB.*125 bp.*150 bp/ })).toBeVisible()
+    expect(report.getAllByRole('row')).toHaveLength(3)
+    fireEvent.click(report.getByRole('button', { name: 'All meetings' }))
+    expect(report.getAllByRole('row')).toHaveLength(9)
+    fireEvent.click(report.getByRole('button', { name: 'Statement' }))
+    fireEvent.change(report.getByLabelText('Statement topic'), { target: { value: 'purchases' } })
+    expect(report.getAllByText('Unchanged')).toHaveLength(7)
+    fireEvent.change(screen.getByLabelText('Meeting type'), { target: { value: 'interim' } })
+    expect(report.getAllByRole('listitem')).toHaveLength(4)
+    fireEvent.click(report.getByRole('button', { name: 'Briefing' }))
+    expect(report.getAllByText(/Meeting account ·/)).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'hike' }))
+    expect(screen.getByText('No matching releases.')).toBeVisible()
+  })
+
+  it('keeps ECB reports available without filling the policy gap if the Fed series fails', async () => {
+    show('ecb', '?a=ecb-2026-09-10&b=ecb-2026-10-29&breakdown=rates', 'fomc')
+    const report = within(await screen.findByRole('region', { name: 'Inside the decision' }))
+    expect(report.getAllByRole('row')).toHaveLength(3)
+    expect(screen.getByRole('row', { name: /Fed minus ECB/ })).toHaveTextContent('——')
+    expect(screen.getByRole('row', { name: /Fed upper bound/ })).toHaveTextContent('——')
+  })
+
+  it('compares selected ECB vintages in either order and traces one measure across projection rounds', async () => {
+    show('ecb', '?a=ecb-2026-04-30&b=ecb-2026-06-11&breakdown=projections&year=2027')
+    const report = within(await screen.findByRole('region', { name: 'Inside the decision' }))
+    expect(report.getByText(/No new projections on 30 Apr/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Latest two projections' }))
+    expect(screen.getByLabelText('First release')).toHaveValue('ecb-2026-09-10')
+    expect(screen.getByLabelText('Second release')).toHaveValue('ecb-2026-12-17')
+    const inflation = () => report.getByRole('row', { name: /^HICP inflation/ })
+    expect(inflation()).toHaveTextContent('+0.6 pp')
+    fireEvent.click(screen.getByRole('button', { name: 'Swap dates' }))
+    expect(inflation()).toHaveTextContent('−0.6 pp')
+    fireEvent.click(report.getByRole('button', { name: 'All meetings' }))
+    expect(report.getByText(/No new projections at 4 of 8 meetings/)).toBeVisible()
+    expect(report.getByRole('slider').querySelectorAll('[data-value]')).toHaveLength(13)
+    fireEvent.change(report.getByLabelText('Projection measure'), { target: { value: 'goods' } })
+    expect(report.getByRole('slider').querySelectorAll('[data-value]')).toHaveLength(10)
+    expect(report.getByRole('row', { name: /19 Mar 2026/ })).toHaveTextContent('—')
+    fireEvent.change(screen.getByLabelText('Meeting type'), { target: { value: 'projections' } })
+    expect(report.queryByText(/No new projections/)).toBeNull()
+    fireEvent.change(report.getByLabelText('Projection year'), { target: { value: '2029' } })
+    fireEvent.click(report.getByRole('button', { name: 'Scenarios' }))
+    expect(report.getAllByText(/No alternative scenarios for 2029/)).toHaveLength(3)
+    expect(report.getByRole('table')).toHaveTextContent('Severe')
   })
 
   it('filters policy and votes before computing PLXY statistics and keeps missing windows unpriced', () => {
@@ -169,6 +324,11 @@ describe('Macro category history', () => {
         for (const end of study.horizons) {
           const value = reaction(item, end)
           const data = breakdown(item, end)
+          if (cat.key === 'boj' && typeof end === 'number' && !item.row.context?.currencies) {
+            expect(value).toBeTypeOf('number')
+            expect(data).toBeNull()
+            continue
+          }
           expect(data?.legs.length, item.row.slug + ' at ' + end).toBe(6)
           if (item.row.evidenceLabel.startsWith('Reconstructed')) expect(data?.total).toBeCloseTo(value!, 8)
           expect(data?.legs.map(leg => Math.abs(leg.bp))).toEqual(data?.legs.map(leg => Math.abs(leg.bp)).sort((a, b) => b - a))
@@ -430,17 +590,34 @@ describe('Macro category history', () => {
     expect(report.getByRole('row', { name: /Jul 2026/ })).toHaveTextContent('−23k−103k')
   })
 
-  it('never invents a BoJ decision minute or substitutes a press conference for the session', async () => {
+  it('keeps decision, Tokyo and press timings separate and falls back for day-only archives', async () => {
     show('boj')
     const plot = await screen.findByRole('slider')
+    expect(plot).toHaveAttribute('aria-valuetext', expect.stringContaining('+15m +0.011%'))
+    const other = within(screen.getByRole('region', { name: 'Other BoJ windows' }))
+    expect(other.getByText(/No currency split for the \+15m decision/)).toBeVisible()
+    expect(other.getByRole('row', { name: /Tokyo/ })).toHaveTextContent('+0.035%')
+    expect(other.getByRole('row', { name: /Conference/ })).toHaveTextContent('+0.139%')
+    fireEvent.click(screen.getByRole('button', { name: 'Tokyo' }))
     expect(plot).toHaveAttribute('aria-valuetext', expect.stringContaining('Tokyo +0.035%'))
     expect(screen.getByText('02:31–04:30 UTC')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '+15m' })).toBeNull()
+    expect(screen.getByText('JPY contribution · Tokyo')).toBeVisible()
+    expect(screen.getByRole('link', { name: /Replay 18 Dec 2026 BoJ/ })).toHaveAttribute('href', '/macro/boj-2026-12-18?window=tokyo')
     fireEvent.click(screen.getByRole('button', { name: 'Conference' }))
     expect(plot).toHaveAttribute('aria-valuetext', expect.stringContaining('Presser +60m +0.139%'))
     expect(screen.getByRole('link', { name: /Next BoJ/ })).toHaveAttribute('href', '/macro/boj-2027-01-22')
-    const study = seriesStudy(snapshot('boj'), new URLSearchParams('end=15'))
+    const legacy = snapshot('boj')
+    for (const row of legacy.releases) {
+      row.timingPrecision = 'day_only'
+      row.effectiveAt = null
+      if (row.context?.session) {
+        row.context.currencies = row.context.session.currencies
+        delete row.context.session.currencies
+      }
+    }
+    const study = seriesStudy(legacy, new URLSearchParams('end=15'))
     expect(study.end).toBe('Tokyo')
+    expect(breakdown(study.items.at(-1)!, 'Tokyo')?.legs.length).toBe(6)
     expect(study.items.every(item => reaction(item, 15) === null)).toBe(true)
   })
 

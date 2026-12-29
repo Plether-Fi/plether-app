@@ -93,8 +93,7 @@ function surpriseFact(vm: MacroEventViewModel) {
     return { headline: subject + ' matched forecasts.', surprise: formattedActual, surpriseLabel: 'as forecast' }
   }
   const above = direction === 'positive'
-  // Inflation surprises are differences of two rates, in percentage points.
-  const surprise = formattedDelta.replace(/^[+−-]/, '').replace('%', ' pp')
+  const surprise = formattedDelta.replace(/^[+−-]/, '')
   const surpriseLabel = above ? 'above forecast' : 'below forecast'
   const headline = key === 'nfp'
     ? subject + (above ? ' beat' : ' missed') + ' forecasts by ' + surprise + '.'
@@ -208,7 +207,8 @@ export function macroShareOptions(
   const session = context?.session
   const conference = context?.conference
   const fx = context?.currencies
-  const after = session ? directions(fx, session.minutesBetween) : first ? directions(fx, 15) : null
+  const after = first ? directions(fx, 15) : null
+  const tokyo = session ? directions(session.currencies ?? (!event.effectiveAt ? fx : undefined), session.minutesBetween) : null
   const before = first ? directions(fx, 1) : null
   const majority = (legs: number[], sign: number) => legs.filter(d => d === sign).length > 3
 
@@ -230,7 +230,9 @@ export function macroShareOptions(
       leftValue: macroCardReturnText(session.returnPct), rightValue: macroCardReturnText(conference.return60mPct) })
   }
   if (after) {
-    add('breadth', first ?? base, { type: 'breadth', headline, directions: after, period: session ? 'Tokyo session' : '15 min', note })
+    add('breadth', first ?? base, { type: 'breadth', headline, directions: after, period: '15 min', note })
+  } else if (tokyo) {
+    add('breadth', base, { type: 'breadth', headline, directions: tokyo, period: 'Tokyo session', note })
   }
   function addMove(data: MacroRecapCardPayload | null) {
     if (!data) return
@@ -248,6 +250,7 @@ export function macroShareOptions(
       period: String(minutes) + ' min', path })
   }
   if (fact && session) {
+    if (first) add('15m', first)
     add('move', base, { type: 'move', headline: title, note, surprise: fact.surprise,
       surpriseLabel: fact.surpriseLabel, returnPct: session.returnPct, period: 'Tokyo session' })
   } else addMove(first)

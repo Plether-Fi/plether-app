@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "publicationId": "macro-2026-12-29-r3",
-  "manifestRevision": 3,
-  "asOf": "2026-12-29T09:12:14Z",
+  "publicationId": "macro-2026-12-29-r5",
+  "manifestRevision": 5,
+  "asOf": "2026-12-29T11:29:30Z",
   "network": "mainnet",
   "features": {
     "enabled": true,
@@ -711,6 +711,183 @@
             39
           ]
         }
+      }
+    }
+  },
+  "ecbBaseline": {
+    "statement": {
+      "publishedAt": "2025-12-18T13:15:00Z",
+      "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2025/html/ecb.mp251218~58b0e415a6.en.html",
+      "topics": {
+        "decision": "The Council left all three policy rates unchanged.",
+        "inflation": "Services inflation was expected to ease more slowly. Staff raised the 2026 inflation forecast to 1.9%.",
+        "growth": "Domestic demand supported a higher growth forecast of 1.2% for 2026.",
+        "risks": "The decision did not single out a direction for risks to growth or prices.",
+        "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+        "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+        "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+      }
+    },
+    "projections": {
+      "releasedOn": "2025-12-18",
+      "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202512_eurosystemstaff~12ead61977.en.html",
+      "assumptionsAsOf": "2025-11-26",
+      "horizons": {
+        "2025": {
+          "hicp": 21,
+          "core": 24,
+          "gdp": 14,
+          "energy": -14,
+          "food": 28,
+          "goods": 6,
+          "services": 34,
+          "unemployment": 63,
+          "employment": 7,
+          "compensation": 40,
+          "productivity": 7,
+          "costs": 33,
+          "profits": 7,
+          "oil": 692,
+          "gas": 365,
+          "usd": 113,
+          "euribor": 22
+        },
+        "2026": {
+          "hicp": 19,
+          "core": 22,
+          "gdp": 12,
+          "energy": -10,
+          "food": 24,
+          "goods": 7,
+          "services": 30,
+          "unemployment": 62,
+          "employment": 6,
+          "compensation": 32,
+          "productivity": 6,
+          "costs": 26,
+          "profits": 14,
+          "oil": 625,
+          "gas": 296,
+          "usd": 116,
+          "euribor": 20
+        },
+        "2027": {
+          "hicp": 18,
+          "core": 19,
+          "gdp": 14,
+          "energy": 0,
+          "food": 24,
+          "goods": 8,
+          "services": 26,
+          "unemployment": 61,
+          "employment": 5,
+          "compensation": 29,
+          "productivity": 9,
+          "costs": 20,
+          "profits": 22,
+          "oil": 626,
+          "gas": 275,
+          "usd": 116,
+          "euribor": 21
+        },
+        "2028": {
+          "hicp": 20,
+          "core": 20,
+          "gdp": 14,
+          "energy": 22,
+          "food": 22,
+          "goods": 9,
+          "services": 25,
+          "unemployment": 59,
+          "employment": 5,
+          "compensation": 30,
+          "productivity": 9,
+          "costs": 21,
+          "profits": 23,
+          "oil": 640,
+          "gas": 250,
+          "usd": 116,
+          "euribor": 23
+        }
+      }
+    }
+  },
+  "bojBaseline": {
+    "statement": {
+      "publishedAt": "2025-12-19T03:19:00Z",
+      "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k251219a.pdf",
+      "topics": {
+        "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+        "activity": "Investment was rising and consumption held up as employment and income improved.",
+        "prices": "Confidence grew that underlying inflation would settle near 2% in the latter half of the forecast period.",
+        "wages": "Reports from employers pointed to another year of steady wage increases.",
+        "risks": "The Bank saw less uncertainty around US trade policy but continued to monitor currency moves.",
+        "guidance": "Further increases depended on the growth and inflation outlook materializing.",
+        "operations": "The existing bond purchase and fund sale plans remained in place."
+      }
+    },
+    "projections": {
+      "publishedAt": "2025-10-30T03:15:00Z",
+      "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2510a.pdf",
+      "tablePage": 9,
+      "horizons": {
+        "2025": {
+          "gdp": {
+            "low": 6,
+            "median": 7,
+            "high": 8
+          },
+          "cpi": {
+            "low": 27,
+            "median": 27,
+            "high": 29
+          },
+          "exEnergy": {
+            "low": 28,
+            "median": 28,
+            "high": 30
+          }
+        },
+        "2026": {
+          "gdp": {
+            "low": 6,
+            "median": 7,
+            "high": 8
+          },
+          "cpi": {
+            "low": 16,
+            "median": 18,
+            "high": 20
+          },
+          "exEnergy": {
+            "low": 18,
+            "median": 20,
+            "high": 22
+          }
+        },
+        "2027": {
+          "gdp": {
+            "low": 7,
+            "median": 10,
+            "high": 11
+          },
+          "cpi": {
+            "low": 18,
+            "median": 20,
+            "high": 20
+          },
+          "exEnergy": {
+            "low": 20,
+            "median": 20,
+            "high": 22
+          }
+        }
+      },
+      "growthRisk": "downside",
+      "priceRisk": "balanced",
+      "fullReport": {
+        "publishedAt": "2025-10-31T05:00:00Z",
+        "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2510b.pdf"
       }
     }
   },
@@ -6098,9 +6275,9 @@
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": true,
@@ -6214,7 +6391,8 @@
             ]
           }
         ]
-      }
+      },
+      "projectionsScheduled": false
     },
     {
       "slug": "ecb-2027-03-18",
@@ -6233,15 +6411,15 @@
       ],
       "policyAction": null,
       "schedulingStatus": "scheduled",
-      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleNotice": "ECB staff projections expected with this decision.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": true,
@@ -6255,7 +6433,8 @@
         "secondaryContext": []
       },
       "activeWindowRevision": null,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "boj-2027-01-22",
@@ -6267,7 +6446,7 @@
       "sessionWindow": {
         "startAt": "2027-01-22T02:30:00Z",
         "endAt": "2027-01-22T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2027-01-22T06:30:00Z",
@@ -6277,15 +6456,15 @@
       },
       "policyAction": null,
       "schedulingStatus": "scheduled",
-      "scheduleNotice": "Includes quarterly Outlook Report. Tokyo midday decision window (02:30–04:30 UTC); Governor press conference at 06:30 UTC.",
+      "scheduleNotice": "An Outlook Report is due. The Bank sets no fixed decision minute. We track the Tokyo session from 02:30 to 04:30 UTC and the press conference separately at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": true,
@@ -6293,10 +6472,10 @@
       "values": {
         "previousAsKnown": {
           "scaledInt": 150,
-          "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-12-18T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-12-18)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
+          "publishedAt": "2026-12-18T02:53:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
         },
         "consensus": null,
         "firstActual": null,
@@ -6306,7 +6485,8 @@
       },
       "activeWindowRevision": null,
       "activePressConferenceWindowRevision": null,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "boj-2027-03-18",
@@ -6318,7 +6498,7 @@
       "sessionWindow": {
         "startAt": "2027-03-18T02:30:00Z",
         "endAt": "2027-03-18T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2027-03-18T06:30:00Z",
@@ -6328,15 +6508,15 @@
       },
       "policyAction": null,
       "schedulingStatus": "scheduled",
-      "scheduleNotice": "Tokyo midday decision window (02:30–04:30 UTC); Governor press conference at 06:30 UTC.",
+      "scheduleNotice": "The Bank sets no fixed decision minute. We track the Tokyo session from 02:30 to 04:30 UTC and the press conference separately at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": true,
@@ -6351,7 +6531,8 @@
       },
       "activeWindowRevision": null,
       "activePressConferenceWindowRevision": null,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false
     },
     {
       "slug": "ppi-2026-12-15",
@@ -21198,9 +21379,9 @@
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21238,19 +21419,197 @@
           {
             "label": "MRO rate",
             "value": "2.90%",
-            "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html"
           },
           {
             "label": "Projections",
             "value": "Quarterly Eurosystem staff projections",
-            "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "Eurosystem staff projections",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202612_eurosystemstaff~871a29237f.en.html"
           }
-        ]
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-12-17T13:15:00Z",
+          "referencePeriod": "2026-12",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 275,
+          "refinancing": 290,
+          "lending": 315,
+          "effectiveOn": "2026-12-23",
+          "previous": {
+            "publishedAt": "2026-10-29T13:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261029~9a493adf17.en.html",
+            "headline": 250,
+            "refinancing": 265,
+            "lending": 290,
+            "effectiveOn": "2026-09-16"
+          },
+          "takeaway": "The Council raised rates 25 bp. Staff lifted 2027 inflation from 2.5% to 3.1% while keeping growth at 1.4%.",
+          "topics": {
+            "decision": "The Council raised all three policy rates by 25 basis points.",
+            "inflation": "A longer energy shock lifted projected 2027 inflation to 3.1% and inflation excluding energy and food to 2.8%.",
+            "growth": "AI investment and government spending on infrastructure and defence supported activity. Staff kept 2027 growth at 1.4%.",
+            "risks": "Inflation risks still tilted upward but became more balanced. Risks to growth remained on the downside, especially in the near term.",
+            "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "projections": {
+            "releasedOn": "2026-12-17",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202612_eurosystemstaff~871a29237f.en.html",
+            "assumptionsAsOf": "2026-11-27",
+            "horizons": {
+              "2026": {
+                "hicp": 31,
+                "core": 24,
+                "gdp": 11,
+                "energy": 106,
+                "food": 18,
+                "goods": 9,
+                "services": 32,
+                "unemployment": 64,
+                "employment": 4,
+                "compensation": 34,
+                "productivity": 6,
+                "costs": 27,
+                "profits": 27,
+                "oil": 960,
+                "gas": 591,
+                "usd": 115,
+                "euribor": 24
+              },
+              "2027": {
+                "hicp": 31,
+                "core": 28,
+                "gdp": 14,
+                "energy": 51,
+                "food": 28,
+                "goods": 20,
+                "services": 33,
+                "unemployment": 64,
+                "employment": 4,
+                "compensation": 37,
+                "productivity": 9,
+                "costs": 28,
+                "profits": 25,
+                "oil": 830,
+                "gas": 678,
+                "usd": 110,
+                "euribor": 32,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 15,
+                    "hicp": 25,
+                    "core": 28
+                  },
+                  "adverse": {
+                    "gdp": 10,
+                    "hicp": 37,
+                    "core": 30
+                  },
+                  "severe": {
+                    "gdp": 5,
+                    "hicp": 55,
+                    "core": 35
+                  }
+                }
+              },
+              "2028": {
+                "hicp": 23,
+                "core": 24,
+                "gdp": 14,
+                "energy": -2,
+                "food": 30,
+                "goods": 13,
+                "services": 31,
+                "unemployment": 63,
+                "employment": 6,
+                "compensation": 32,
+                "productivity": 8,
+                "costs": 24,
+                "profits": 27,
+                "oil": 738,
+                "gas": 394,
+                "usd": 110,
+                "euribor": 31,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 16,
+                    "hicp": 19,
+                    "core": 23
+                  },
+                  "adverse": {
+                    "gdp": 13,
+                    "hicp": 28,
+                    "core": 27
+                  },
+                  "severe": {
+                    "gdp": 12,
+                    "hicp": 44,
+                    "core": 39
+                  }
+                }
+              },
+              "2029": {
+                "hicp": 20,
+                "core": 23,
+                "gdp": 14,
+                "energy": -3,
+                "food": 22,
+                "goods": 11,
+                "services": 29,
+                "unemployment": 60,
+                "employment": 6,
+                "compensation": 30,
+                "productivity": 8,
+                "costs": 22,
+                "profits": 20,
+                "oil": 712,
+                "gas": 289,
+                "usd": 110,
+                "euribor": 31,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 15,
+                    "hicp": 19,
+                    "core": 22
+                  },
+                  "adverse": {
+                    "gdp": 15,
+                    "hicp": 21,
+                    "core": 24
+                  },
+                  "severe": {
+                    "gdp": 17,
+                    "hicp": 24,
+                    "core": 25
+                  }
+                }
+              }
+            },
+            "scenarioNote": "The scenarios vary oil and gas prices from 2027. The adverse and severe paths assume more expensive energy than the baseline."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is261217~6ec8abb070.en.html",
+            "note": "The wage tracker indicated 2.7% negotiated pay growth in both 2026 and 2027. Many agreements were still due, leaving the outlook uncertain.",
+            "ratesMonth": "2026-10",
+            "firmRate": 39,
+            "mortgageRate": 37,
+            "growthMonth": "2026-10",
+            "firmGrowth": 45,
+            "mortgageGrowth": 30,
+            "startsAt": "2026-12-17T13:45:00Z"
+          }
+        }
       },
       "activeWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "ecb-2026-10-29",
@@ -21275,9 +21634,9 @@
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21315,13 +21674,68 @@
           {
             "label": "MRO rate",
             "value": "2.65%",
-            "sourceLabel": "ECB Governing Council Decision (Oct 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261029~9a493adf17.en.html"
           }
-        ]
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-10-29T13:15:00Z",
+          "referencePeriod": "2026-10",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261029~9a493adf17.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 250,
+          "refinancing": 265,
+          "lending": 290,
+          "effectiveOn": "2026-09-16",
+          "previous": {
+            "publishedAt": "2026-09-10T12:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260910~314e508016.en.html",
+            "headline": 250,
+            "refinancing": 265,
+            "lending": 290,
+            "effectiveOn": "2026-09-16"
+          },
+          "takeaway": "The Council held rates. Energy costs rose, while wage pressure remained limited and financing conditions tightened.",
+          "topics": {
+            "decision": "The Council left all three policy rates unchanged.",
+            "inflation": "Energy prices rose further, but underlying inflation was broadly stable and wages showed little response.",
+            "growth": "Both higher energy costs and tighter financing conditions were expected to weigh on growth.",
+            "risks": "The longer energy shock raised inflation risks. Tighter financial conditions could dampen both inflation and activity.",
+            "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is261029~5c5ffe99e5.en.html",
+            "support": "unanimous",
+            "note": "Members discussed another hike before agreeing to hold. The wage tracker pointed to negotiated pay increases of 2.5% to 2.8% late in 2026.",
+            "ratesMonth": "2026-08",
+            "firmRate": 38,
+            "mortgageRate": 36,
+            "growthMonth": "2026-09",
+            "firmGrowth": 42,
+            "mortgageGrowth": 30,
+            "startsAt": "2026-10-29T13:45:00Z"
+          },
+          "account": {
+            "releasedOn": "2026-11-26",
+            "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg261126~ccf28c8071.en.html",
+            "note": "All members supported the pause. They saw little sign of higher energy costs spilling into wages and noted that financial conditions had tightened."
+          },
+          "nearby": {
+            "kind": "gdp_income",
+            "publishedAt": "2026-10-29T12:30:00Z",
+            "sourceUrl": "https://www.bea.gov/news/2026/gdp-advance-estimate-3rd-quarter-2026",
+            "incomeUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-september-2026"
+          }
+        }
       },
       "activeWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false
     },
     {
       "slug": "ecb-2026-09-10",
@@ -21336,19 +21750,25 @@
           "atIso": "2026-09-10T12:45:00Z",
           "kind": "press_conference",
           "label": "Presser (+30m)"
+        },
+        {
+          "offsetMinutes": 15,
+          "atIso": "2026-09-10T12:30:00Z",
+          "kind": "overlap",
+          "label": "US PPI"
         }
       ],
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleNotice": "Includes quarterly ECB staff macroeconomic projections.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21386,19 +21806,189 @@
           {
             "label": "MRO rate",
             "value": "2.65%",
-            "sourceLabel": "ECB Governing Council Decision (Sep 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260910~314e508016.en.html"
           },
           {
             "label": "Projections",
-            "value": "Quarterly Eurosystem staff projections",
-            "sourceLabel": "ECB Governing Council Decision (Sep 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "value": "Quarterly ECB staff projections",
+            "sourceLabel": "ECB staff projections",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202609_ecbstaff~8e340fc69d.en.html"
           }
-        ]
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-09-10T12:15:00Z",
+          "referencePeriod": "2026-09",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260910~314e508016.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 250,
+          "refinancing": 265,
+          "lending": 290,
+          "effectiveOn": "2026-09-16",
+          "previous": {
+            "publishedAt": "2026-07-23T12:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260723~29f24d99bc.en.html",
+            "headline": 225,
+            "refinancing": 240,
+            "lending": 265,
+            "effectiveOn": "2026-06-17"
+          },
+          "takeaway": "The Council raised rates 25 bp. Staff lifted both inflation and growth forecasts for 2027.",
+          "topics": {
+            "decision": "The Council raised all three policy rates by 25 basis points.",
+            "inflation": "Staff kept 2026 inflation at 3.0% but raised 2027 to 2.5% and 2028 to 2.1%. The Council expected a prolonged overshoot.",
+            "growth": "Activity proved more resilient than expected. Staff raised growth to 0.9% in 2026 and 1.4% in 2027.",
+            "risks": "Risks still pointed to higher inflation and weaker growth. Alternative energy paths produced a wide range of outcomes.",
+            "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "projections": {
+            "releasedOn": "2026-09-10",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202609_ecbstaff~8e340fc69d.en.html",
+            "assumptionsAsOf": "2026-08-19",
+            "horizons": {
+              "2026": {
+                "hicp": 30,
+                "core": 25,
+                "gdp": 9,
+                "energy": 93,
+                "food": 19,
+                "goods": 10,
+                "services": 33,
+                "unemployment": 62,
+                "employment": 5,
+                "compensation": 33,
+                "productivity": 4,
+                "costs": 28,
+                "profits": 19,
+                "oil": 895,
+                "gas": 510,
+                "usd": 116,
+                "euribor": 24,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 9,
+                    "hicp": 29,
+                    "core": 25
+                  },
+                  "adverse": {
+                    "gdp": 9,
+                    "hicp": 31,
+                    "core": 25
+                  },
+                  "severe": {
+                    "gdp": 8,
+                    "hicp": 33,
+                    "core": 25
+                  }
+                }
+              },
+              "2027": {
+                "hicp": 25,
+                "core": 26,
+                "gdp": 14,
+                "energy": 10,
+                "food": 28,
+                "goods": 17,
+                "services": 30,
+                "unemployment": 61,
+                "employment": 5,
+                "compensation": 33,
+                "productivity": 9,
+                "costs": 24,
+                "profits": 23,
+                "oil": 780,
+                "gas": 433,
+                "usd": 116,
+                "euribor": 30,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 15,
+                    "hicp": 19,
+                    "core": 25
+                  },
+                  "adverse": {
+                    "gdp": 11,
+                    "hicp": 32,
+                    "core": 28
+                  },
+                  "severe": {
+                    "gdp": 4,
+                    "hicp": 54,
+                    "core": 35
+                  }
+                }
+              },
+              "2028": {
+                "hicp": 21,
+                "core": 23,
+                "gdp": 15,
+                "energy": -6,
+                "food": 25,
+                "goods": 11,
+                "services": 29,
+                "unemployment": 59,
+                "employment": 5,
+                "compensation": 33,
+                "productivity": 9,
+                "costs": 23,
+                "profits": 22,
+                "oil": 736,
+                "gas": 303,
+                "usd": 116,
+                "euribor": 30,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 16,
+                    "hicp": 18,
+                    "core": 22
+                  },
+                  "adverse": {
+                    "gdp": 14,
+                    "hicp": 23,
+                    "core": 24
+                  },
+                  "severe": {
+                    "gdp": 14,
+                    "hicp": 32,
+                    "core": 32
+                  }
+                }
+              }
+            },
+            "scenarioNote": "Faster energy price normalisation drives the milder case. A prolonged shock with stronger wage and price responses drives the severe case."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is260910~6a45359cfc.en.html",
+            "support": "unanimous",
+            "note": "The wage tracker pointed to a modest pickup in negotiated pay growth to 2.7% in the first half of 2027.",
+            "ratesMonth": "2026-07",
+            "firmRate": 38,
+            "mortgageRate": 35,
+            "growthMonth": "2026-07",
+            "firmGrowth": 44,
+            "mortgageGrowth": 30,
+            "startsAt": "2026-09-10T12:45:00Z"
+          },
+          "account": {
+            "releasedOn": "2026-10-08",
+            "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg261008~a10153d090.en.html",
+            "note": "All members backed the hike. Persistent inflation above target warranted action while future moves would depend on incoming evidence."
+          },
+          "nearby": {
+            "kind": "ppi",
+            "publishedAt": "2026-09-10T12:30:00Z",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_09102026.htm"
+          }
+        }
       },
       "activeWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "ecb-2026-07-23",
@@ -21423,9 +22013,9 @@
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21463,13 +22053,62 @@
           {
             "label": "MRO rate",
             "value": "2.40%",
-            "sourceLabel": "ECB Governing Council Decision (Jul 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260723~29f24d99bc.en.html"
           }
-        ]
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-07-23T12:15:00Z",
+          "referencePeriod": "2026-07",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260723~29f24d99bc.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 225,
+          "refinancing": 240,
+          "lending": 265,
+          "effectiveOn": "2026-06-17",
+          "previous": {
+            "publishedAt": "2026-06-11T12:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260611~4d41bd5e83.en.html",
+            "headline": 225,
+            "refinancing": 240,
+            "lending": 265,
+            "effectiveOn": "2026-06-17"
+          },
+          "takeaway": "The Council paused after June’s hike. Energy prices remained close to the June forecast despite sharp swings.",
+          "topics": {
+            "decision": "The Council left all three policy rates unchanged.",
+            "inflation": "Volatile energy prices were near the June baseline but still far above pre-conflict levels. The full inflation impact was still to come.",
+            "growth": "The decision gave no new growth estimate or separate assessment of activity.",
+            "risks": "The Council focused on how long the shock would last and whether firms and workers would pass on higher costs.",
+            "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is260723~b6fadd48f4.en.html",
+            "support": "unanimous",
+            "note": "Some governors considered whether to raise rates again. The Council agreed to wait, with wage indicators pointing to moderate increases.",
+            "ratesMonth": "2026-05",
+            "firmRate": 36,
+            "mortgageRate": 35,
+            "growthMonth": "2026-05",
+            "firmGrowth": 40,
+            "mortgageGrowth": 31,
+            "startsAt": "2026-07-23T12:45:00Z"
+          },
+          "account": {
+            "releasedOn": "2026-08-27",
+            "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg260827~f06c21fd54.en.html",
+            "note": "All members agreed to pause. A softer June inflation reading and easing underlying pressures supported waiting for more evidence."
+          }
+        }
       },
       "activeWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false
     },
     {
       "slug": "ecb-2026-06-11",
@@ -21484,6 +22123,12 @@
           "atIso": "2026-06-11T12:45:00Z",
           "kind": "press_conference",
           "label": "Presser (+30m)"
+        },
+        {
+          "offsetMinutes": 15,
+          "atIso": "2026-06-11T12:30:00Z",
+          "kind": "overlap",
+          "label": "US PPI"
         }
       ],
       "policyAction": "hike",
@@ -21494,9 +22139,9 @@
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21534,19 +22179,189 @@
           {
             "label": "MRO rate",
             "value": "2.40%",
-            "sourceLabel": "ECB Governing Council Decision (Jun 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260611~4d41bd5e83.en.html"
           },
           {
             "label": "Projections",
             "value": "Quarterly Eurosystem staff projections",
-            "sourceLabel": "ECB Governing Council Decision (Jun 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "Eurosystem staff projections",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202606_eurosystemstaff~a495110f8d.en.html"
           }
-        ]
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-06-11T12:15:00Z",
+          "referencePeriod": "2026-06",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260611~4d41bd5e83.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 225,
+          "refinancing": 240,
+          "lending": 265,
+          "effectiveOn": "2026-06-17",
+          "previous": {
+            "publishedAt": "2026-04-30T12:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260430~81b7179e6f.en.html",
+            "headline": 200,
+            "refinancing": 215,
+            "lending": 240,
+            "effectiveOn": "2025-06-11"
+          },
+          "takeaway": "All three rates rose 25 bp. Staff expected higher energy bills to feed into food, goods and services.",
+          "topics": {
+            "decision": "The Council raised all three policy rates by 25 basis points.",
+            "inflation": "Staff raised 2026 inflation to 3.0% and 2027 to 2.3% as higher energy costs spread to food, goods and services.",
+            "growth": "Staff cut projected growth to 0.8% in 2026 and 1.2% in 2027.",
+            "risks": "Inflation could exceed the baseline and growth could fall short. The Council saw a case for raising rates across several energy scenarios.",
+            "guidance": "The Council is monitoring the energy shock closely. Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "projections": {
+            "releasedOn": "2026-06-11",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202606_eurosystemstaff~a495110f8d.en.html",
+            "assumptionsAsOf": "2026-05-21",
+            "horizons": {
+              "2026": {
+                "hicp": 30,
+                "core": 25,
+                "gdp": 8,
+                "energy": 84,
+                "food": 26,
+                "goods": 9,
+                "services": 33,
+                "unemployment": 63,
+                "employment": 4,
+                "compensation": 32,
+                "productivity": 4,
+                "costs": 28,
+                "profits": 16,
+                "oil": 969,
+                "gas": 456,
+                "usd": 117,
+                "euribor": 24,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 8,
+                    "hicp": 29,
+                    "core": 24
+                  },
+                  "adverse": {
+                    "gdp": 7,
+                    "hicp": 33,
+                    "core": 25
+                  },
+                  "severe": {
+                    "gdp": 5,
+                    "hicp": 40,
+                    "core": 25
+                  }
+                }
+              },
+              "2027": {
+                "hicp": 23,
+                "core": 25,
+                "gdp": 12,
+                "energy": -13,
+                "food": 35,
+                "goods": 15,
+                "services": 30,
+                "unemployment": 62,
+                "employment": 5,
+                "compensation": 32,
+                "productivity": 8,
+                "costs": 24,
+                "profits": 23,
+                "oil": 822,
+                "gas": 375,
+                "usd": 117,
+                "euribor": 28,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 14,
+                    "hicp": 18,
+                    "core": 23
+                  },
+                  "adverse": {
+                    "gdp": 9,
+                    "hicp": 30,
+                    "core": 27
+                  },
+                  "severe": {
+                    "gdp": 4,
+                    "hicp": 53,
+                    "core": 38
+                  }
+                }
+              },
+              "2028": {
+                "hicp": 20,
+                "core": 22,
+                "gdp": 15,
+                "energy": -1,
+                "food": 24,
+                "goods": 11,
+                "services": 28,
+                "unemployment": 60,
+                "employment": 6,
+                "compensation": 32,
+                "productivity": 10,
+                "costs": 22,
+                "profits": 23,
+                "oil": 771,
+                "gas": 279,
+                "usd": 117,
+                "euribor": 27,
+                "scenarios": {
+                  "milder": {
+                    "gdp": 16,
+                    "hicp": 18,
+                    "core": 21
+                  },
+                  "adverse": {
+                    "gdp": 15,
+                    "hicp": 23,
+                    "core": 23
+                  },
+                  "severe": {
+                    "gdp": 16,
+                    "hicp": 30,
+                    "core": 29
+                  }
+                }
+              }
+            },
+            "scenarioNote": "The paths vary the speed of energy supply recovery. The severe case adds larger wage and price responses to a persistent shock."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is260611~372040d313.en.html",
+            "support": "unanimous",
+            "note": "The President said no alternative proposal was debated. Wage indicators still pointed to slower pay growth over the year.",
+            "ratesMonth": "2026-04",
+            "firmRate": 36,
+            "mortgageRate": 34,
+            "growthMonth": "2026-04",
+            "firmGrowth": 34,
+            "mortgageGrowth": 30,
+            "startsAt": "2026-06-11T12:45:00Z"
+          },
+          "account": {
+            "releasedOn": "2026-07-09",
+            "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg260709~0e7f8241c9.en.html",
+            "note": "All members backed the increase. By June, they had more evidence that the energy shock would persist than they had in April."
+          },
+          "nearby": {
+            "kind": "ppi",
+            "publishedAt": "2026-06-11T12:30:00Z",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_06112026.htm"
+          }
+        }
       },
       "activeWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "ecb-2026-04-30",
@@ -21561,6 +22376,12 @@
           "atIso": "2026-04-30T12:45:00Z",
           "kind": "press_conference",
           "label": "Presser (+30m)"
+        },
+        {
+          "offsetMinutes": 15,
+          "atIso": "2026-04-30T12:30:00Z",
+          "kind": "overlap",
+          "label": "US GDP / PCE"
         }
       ],
       "policyAction": "hold",
@@ -21571,13 +22392,15 @@
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
-      "overlappingReleases": [],
+      "overlappingReleases": [
+        "US GDP and Personal Income and Outlays (+15m)"
+      ],
       "values": {
         "previousAsKnown": {
           "scaledInt": 200,
@@ -21611,13 +22434,104 @@
           {
             "label": "MRO rate",
             "value": "2.15%",
-            "sourceLabel": "ECB Governing Council Decision (Apr 2026)",
-            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260430~81b7179e6f.en.html"
           }
-        ]
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-04-30T12:15:00Z",
+          "referencePeriod": "2026-04",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260430~81b7179e6f.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 200,
+          "refinancing": 215,
+          "lending": 240,
+          "effectiveOn": "2025-06-11",
+          "previous": {
+            "publishedAt": "2026-03-19T13:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260319~3057739775.en.html",
+            "headline": 200,
+            "refinancing": 215,
+            "lending": 240,
+            "effectiveOn": "2025-06-11"
+          },
+          "takeaway": "Rates stayed flat as the risks of higher inflation and weaker growth both intensified.",
+          "topics": {
+            "decision": "The Council left all three policy rates unchanged.",
+            "inflation": "Energy drove up inflation and short-term expectations. Longer-term expectations remained anchored.",
+            "growth": "Higher energy bills hurt sentiment after several quarters of resilient activity.",
+            "risks": "The Council saw a stronger risk of higher inflation and weaker growth, especially if energy stayed expensive.",
+            "guidance": "The Council is monitoring the energy shock closely. Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is260430~f99cb123a8.en.html",
+            "support": "unanimous",
+            "note": "Members debated a hike at length before agreeing to hold. The wage tracker still pointed to easing labour costs.",
+            "ratesMonth": "2026-02",
+            "firmRate": 35,
+            "mortgageRate": 34,
+            "growthMonth": "2026-03",
+            "firmGrowth": 32,
+            "mortgageGrowth": 30,
+            "startsAt": "2026-04-30T12:45:00Z"
+          },
+          "account": {
+            "releasedOn": "2026-05-28",
+            "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg260528~a93230dc4b.en.html",
+            "note": "All members agreed to hold. Discussion focused on the length of the Strait of Hormuz disruption and the risk that energy costs would feed into wages and prices."
+          },
+          "nearby": {
+            "kind": "gdp_income",
+            "publishedAt": "2026-04-30T12:30:00Z",
+            "sourceUrl": "https://www.bea.gov/news/2026/gdp-advance-estimate-1st-quarter-2026",
+            "incomeUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-march-2026"
+          }
+        }
       },
       "activeWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false,
+      "priorPrints": [
+        {
+          "contentRevision": 1,
+          "effectiveAt": "2026-04-30T12:15:00Z",
+          "policyAction": "hold",
+          "overlappingReleases": [],
+          "values": {
+            "firstActual": {
+              "scaledInt": 200,
+              "sourceLabel": "ECB Governing Council Decision (Apr 2026)",
+              "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+              "publishedAt": "2026-04-30T12:15:00Z",
+              "capturedAt": "2026-12-24T12:30:00Z",
+              "verifiedAt": "2026-12-24T12:30:00Z"
+            },
+            "previousAsKnown": {
+              "scaledInt": 200,
+              "sourceLabel": "ECB Governing Council Decision (2026-03-19)",
+              "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+              "publishedAt": "2026-03-19T13:15:00Z",
+              "capturedAt": "2026-12-24T12:30:00Z"
+            },
+            "consensus": {
+              "scaledInt": 200,
+              "sourceLabel": "EUR OIS / Reuters modal (Apr 2026 ECB)",
+              "sourceUrl": "https://www.reuters.com/markets/europe/",
+              "publishedAt": null,
+              "capturedAt": "2026-12-24T12:30:00Z",
+              "pollDefinition": "EUR OIS / Reuters modal deposit facility rate",
+              "vintageAt": "2026-04-30T10:15:00Z",
+              "lockedAt": "2026-04-30T12:15:00Z",
+              "expectationMethod": "ois_modal"
+            }
+          }
+        }
+      ]
     },
     {
       "slug": "ecb-2026-03-19",
@@ -21634,31 +22548,220 @@
           "label": "Presser (+30m)"
         }
       ],
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleNotice": "Includes quarterly ECB staff macroeconomic projections.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
       "overlappingReleases": [],
       "values": {
-        "previousAsKnown": null,
+        "previousAsKnown": {
+          "scaledInt": 200,
+          "sourceLabel": "ECB monetary policy decisions",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html",
+          "publishedAt": "2026-02-05T13:15:00Z",
+          "capturedAt": "2026-12-29T10:37:30Z"
+        },
         "consensus": null,
-        "firstActual": null,
+        "firstActual": {
+          "scaledInt": 200,
+          "sourceLabel": "ECB monetary policy decisions",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260319~3057739775.en.html",
+          "publishedAt": "2026-03-19T13:15:00Z",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z"
+        },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": []
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.15%",
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260319~3057739775.en.html"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly ECB staff projections",
+            "sourceLabel": "ECB staff projections",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202603_ecbstaff~ebe291cd3d.en.html"
+          }
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-03-19T13:15:00Z",
+          "referencePeriod": "2026-03",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260319~3057739775.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 200,
+          "refinancing": 215,
+          "lending": 240,
+          "effectiveOn": "2025-06-11",
+          "previous": {
+            "publishedAt": "2026-02-05T13:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html",
+            "headline": 200,
+            "refinancing": 215,
+            "lending": 240,
+            "effectiveOn": "2025-06-11"
+          },
+          "takeaway": "The Council held rates as staff lifted 2026 inflation by 0.7 percentage points and cut growth by 0.3 points.",
+          "topics": {
+            "decision": "The Council left all three policy rates unchanged.",
+            "inflation": "The Middle East conflict lifted energy costs. Staff raised 2026 inflation to 2.6%, while longer-term expectations remained anchored.",
+            "growth": "Higher commodity prices squeezed purchasing power and confidence. Staff cut the 2026 growth forecast to 0.9%.",
+            "risks": "The conflict raised risks to inflation and threatened growth. Its duration and the spread of costs beyond energy were key uncertainties.",
+            "guidance": "The Council is monitoring the energy shock closely. Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "projections": {
+            "releasedOn": "2026-03-19",
+            "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202603_ecbstaff~ebe291cd3d.en.html",
+            "assumptionsAsOf": "2026-03-11",
+            "horizons": {
+              "2026": {
+                "hicp": 26,
+                "core": 23,
+                "gdp": 9,
+                "energy": 62,
+                "food": 24,
+                "goods": null,
+                "services": null,
+                "unemployment": 63,
+                "employment": 5,
+                "compensation": 34,
+                "productivity": 4,
+                "costs": 30,
+                "profits": null,
+                "oil": 813,
+                "gas": 464,
+                "usd": 116,
+                "euribor": 23,
+                "scenarios": {
+                  "adverse": {
+                    "gdp": 6,
+                    "hicp": 35,
+                    "core": 24
+                  },
+                  "severe": {
+                    "gdp": 4,
+                    "hicp": 44,
+                    "core": 26
+                  }
+                }
+              },
+              "2027": {
+                "hicp": 20,
+                "core": 22,
+                "gdp": 13,
+                "energy": -20,
+                "food": 29,
+                "goods": null,
+                "services": null,
+                "unemployment": 63,
+                "employment": 4,
+                "compensation": 32,
+                "productivity": 9,
+                "costs": 23,
+                "profits": null,
+                "oil": 721,
+                "gas": 366,
+                "usd": 116,
+                "euribor": 26,
+                "scenarios": {
+                  "adverse": {
+                    "gdp": 12,
+                    "hicp": 21,
+                    "core": 27
+                  },
+                  "severe": {
+                    "gdp": 9,
+                    "hicp": 48,
+                    "core": 39
+                  }
+                }
+              },
+              "2028": {
+                "hicp": 21,
+                "core": 21,
+                "gdp": 14,
+                "energy": 7,
+                "food": 23,
+                "goods": null,
+                "services": null,
+                "unemployment": 62,
+                "employment": 4,
+                "compensation": 31,
+                "productivity": 10,
+                "costs": 21,
+                "profits": null,
+                "oil": 702,
+                "gas": 261,
+                "usd": 116,
+                "euribor": 26,
+                "scenarios": {
+                  "adverse": {
+                    "gdp": 16,
+                    "hicp": 16,
+                    "core": 21
+                  },
+                  "severe": {
+                    "gdp": 19,
+                    "hicp": 28,
+                    "core": 29
+                  }
+                }
+              }
+            },
+            "scenarioNote": "March models two degrees of oil and gas disruption. The severe case assumes a longer shock and stronger effects on wages and other prices."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is260319~93b1cbad97.en.html",
+            "support": "unanimous",
+            "note": "The President stressed the need to watch wage settlements and consumer confidence as higher energy costs spread through the economy.",
+            "ratesMonth": "2026-01",
+            "firmRate": 36,
+            "mortgageRate": 34,
+            "growthMonth": "2026-01",
+            "firmGrowth": 28,
+            "mortgageGrowth": 30,
+            "startsAt": "2026-03-19T13:45:00Z"
+          },
+          "account": {
+            "releasedOn": "2026-04-16",
+            "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg260416~6a27b0c258.en.html",
+            "note": "All members backed waiting for more evidence. They distinguished the immediate hit from energy costs from the longer-term effect on wages and prices."
+          }
+        }
       },
       "activeWindowRevision": null,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true,
+      "priorPrints": [
+        {
+          "contentRevision": 1,
+          "effectiveAt": "2026-03-19T13:15:00Z",
+          "policyAction": null,
+          "overlappingReleases": [],
+          "values": {
+            "firstActual": null,
+            "previousAsKnown": null,
+            "consensus": null
+          }
+        }
+      ]
     },
     {
       "slug": "ecb-2026-02-05",
@@ -21675,7 +22778,7 @@
           "label": "Presser (+30m)"
         }
       ],
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
       "scheduleNotice": null,
       "scheduleHistory": [],
@@ -21683,35 +22786,118 @@
         "label": "ECB Governing Council Calendar",
         "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T10:37:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
       "overlappingReleases": [],
       "values": {
-        "previousAsKnown": null,
+        "previousAsKnown": {
+          "scaledInt": 200,
+          "sourceLabel": "ECB monetary policy decisions",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2025/html/ecb.mp251218~58b0e415a6.en.html",
+          "publishedAt": "2025-12-18T13:15:00Z",
+          "capturedAt": "2026-12-29T10:37:30Z"
+        },
         "consensus": null,
-        "firstActual": null,
+        "firstActual": {
+          "scaledInt": 200,
+          "sourceLabel": "ECB monetary policy decisions",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html",
+          "publishedAt": "2026-02-05T13:15:00Z",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z"
+        },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": []
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.15%",
+            "sourceLabel": "ECB monetary policy decisions",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html"
+          }
+        ],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "ecb",
+          "publishedAt": "2026-02-05T13:15:00Z",
+          "referencePeriod": "2026-02",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html",
+          "capturedAt": "2026-12-29T10:37:30Z",
+          "verifiedAt": "2026-12-29T10:37:30Z",
+          "headline": 200,
+          "refinancing": 215,
+          "lending": 240,
+          "effectiveOn": "2025-06-11",
+          "previous": {
+            "publishedAt": "2025-12-18T13:15:00Z",
+            "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2025/html/ecb.mp251218~58b0e415a6.en.html",
+            "headline": 200,
+            "refinancing": 215,
+            "lending": 240,
+            "effectiveOn": "2025-06-11"
+          },
+          "takeaway": "Rates stayed flat. Earlier cuts were still supporting demand, and the Council expected inflation to settle at 2%.",
+          "topics": {
+            "decision": "The Council left all three policy rates unchanged.",
+            "inflation": "The Council still expected inflation to settle at 2% over the medium term.",
+            "growth": "Low unemployment, healthy balance sheets, public investment and earlier rate cuts supported demand.",
+            "risks": "Trade tensions and geopolitical uncertainty clouded the outlook.",
+            "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+            "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+            "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+          },
+          "briefing": {
+            "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is260205~50858cb986.en.html",
+            "support": "unanimous",
+            "note": "The wage tracker and surveys pointed to slower labour cost growth. Pay outside negotiated agreements remained harder to predict.",
+            "ratesMonth": "2025-12",
+            "firmRate": 36,
+            "mortgageRate": 33,
+            "growthMonth": "2025-12",
+            "firmGrowth": 30,
+            "mortgageGrowth": 30,
+            "startsAt": "2026-02-05T13:45:00Z"
+          },
+          "account": {
+            "releasedOn": "2026-03-05",
+            "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg260305~4a9b7afe1c.en.html",
+            "note": "All members backed the hold. Data since December supported their view that inflation would settle near target."
+          }
+        }
       },
       "activeWindowRevision": null,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false,
+      "priorPrints": [
+        {
+          "contentRevision": 1,
+          "effectiveAt": "2026-02-05T13:15:00Z",
+          "policyAction": null,
+          "overlappingReleases": [],
+          "values": {
+            "firstActual": null,
+            "previousAsKnown": null,
+            "consensus": null
+          }
+        }
+      ]
     },
     {
       "slug": "boj-2026-12-18",
       "catalyst": "boj",
       "referencePeriod": "2026-12",
       "originalScheduledAt": "2026-12-18T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-12-18T02:53:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-12-18T02:30:00Z",
         "endAt": "2026-12-18T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-12-18T06:30:00Z",
@@ -21721,15 +22907,15 @@
       },
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 6 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21737,10 +22923,10 @@
       "values": {
         "previousAsKnown": {
           "scaledInt": 125,
-          "sourceLabel": "Bank of Japan MPM Statement (2026-10-30)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-10-30T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-10-30)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+          "publishedAt": "2026-10-30T03:02:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
         },
         "consensus": {
           "scaledInt": 150,
@@ -21755,38 +22941,114 @@
         },
         "firstActual": {
           "scaledInt": 150,
-          "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-12-18T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z",
-          "verifiedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-12-18)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
+          "publishedAt": "2026-12-18T02:53:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
         },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": [
-          {
-            "label": "Policy Board vote",
-            "value": "7–2 majority",
-            "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-12",
+          "publishedAt": "2026-12-18T02:53:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
+          "releasePage": 6,
+          "headline": 150,
+          "deposit": 150,
+          "lending": 175,
+          "effectiveOn": "2026-12-21",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Takata Hajime",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Asada Toichiro",
+                "preferred": 125,
+                "reason": "He wanted more time to see how past hikes affected output and prices."
+              },
+              {
+                "member": "Sato Ayano",
+                "preferred": 125,
+                "reason": "She cited greater uncertainty in both directions and wanted to assess the cumulative effect of earlier moves."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-10-30T03:02:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+            "headline": 125,
+            "deposit": 125,
+            "lending": 150,
+            "effectiveOn": "2026-09-24"
+          },
+          "takeaway": "The Bank raised the target to 1.50%. Two members preferred to wait for the full effects of previous hikes.",
+          "topics": {
+            "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+            "activity": "AI demand helped exports and production grow, while investment rose despite higher construction costs.",
+            "prices": "Higher input costs were clearly reaching consumers. Underlying inflation remained consistent with the 2% target.",
+            "wages": "Firms continued passing higher wage costs into selling prices.",
+            "risks": "The Bank saw a risk that higher inflation expectations could push underlying inflation above target. It flagged developments in AI and the yen.",
+            "guidance": "The Bank expected to keep raising rates while weighing the risk of underlying inflation overshooting 2%.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2300,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030c.pdf",
+            "nextEtf": {
+              "from": "2027-01",
+              "annual": 860
+            }
+          },
+          "conference": {
+            "startsAt": "2026-12-18T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 65,
+            "transcriptOn": "2026-12-21",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk261221a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi261218.pdf",
+            "publishedAt": "2026-12-27T23:50:00Z",
+            "note": "One view linked higher interest rates in the US and Europe to downward pressure on the yen."
           }
-        ]
+        }
       },
-      "activeWindowRevision": 1,
+      "activeWindowRevision": 2,
       "activePressConferenceWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false
     },
     {
       "slug": "boj-2026-10-30",
       "catalyst": "boj",
       "referencePeriod": "2026-10",
       "originalScheduledAt": "2026-10-30T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-10-30T03:02:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-10-30T02:30:00Z",
         "endAt": "2026-10-30T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-10-30T06:30:00Z",
@@ -21796,15 +23058,15 @@
       },
       "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 3 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21812,10 +23074,10 @@
       "values": {
         "previousAsKnown": {
           "scaledInt": 125,
-          "sourceLabel": "Bank of Japan MPM Statement (2026-09-18)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-09-18T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-09-18)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+          "publishedAt": "2026-09-18T02:54:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
         },
         "consensus": {
           "scaledInt": 125,
@@ -21830,44 +23092,185 @@
         },
         "firstActual": {
           "scaledInt": 125,
-          "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-10-30T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z",
-          "verifiedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-10-30)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+          "publishedAt": "2026-10-30T03:02:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
         },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": [
-          {
-            "label": "Policy Board vote",
-            "value": "8–1 majority",
-            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-10",
+          "publishedAt": "2026-10-30T03:02:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+          "releasePage": 3,
+          "headline": 125,
+          "deposit": 125,
+          "lending": 150,
+          "effectiveOn": "2026-09-24",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki",
+              "Asada Toichiro",
+              "Sato Ayano"
+            ],
+            "against": [
+              {
+                "member": "Takata Hajime",
+                "preferred": 150,
+                "reason": "He judged underlying inflation at target and wanted to move faster toward a neutral rate."
+              }
+            ],
+            "absent": []
           },
-          {
-            "label": "Report",
-            "value": "Quarterly Outlook Report",
-            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-09-18T02:54:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+            "headline": 125,
+            "deposit": 125,
+            "lending": 150,
+            "effectiveOn": "2026-09-24"
+          },
+          "takeaway": "The Bank judged underlying inflation consistent with 2% and raised its FY2027 CPI median to 2.6%. Only Takata voted for a hike.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "AI demand supported exports. Higher costs for energy and materials were still expected to slow FY2026 growth.",
+            "prices": "The Bank now judged underlying inflation consistent with 2%, with longer-term expectations also around 2%.",
+            "wages": "Pay and prices were reinforcing each other. The Bank expected sustained nominal wage growth to support household spending.",
+            "risks": "Growth risks looked balanced and price risks tilted upward. The Bank stressed how firmly inflation expectations were anchored.",
+            "guidance": "The Bank expected to keep raising rates while weighing the risk of underlying inflation overshooting 2%.",
+            "operations": "A unanimous vote increased the planned pace of ETF sales from January 2027."
+          },
+          "operations": {
+            "monthlyJgb": 2300,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030c.pdf",
+            "nextEtf": {
+              "from": "2027-01",
+              "annual": 860
+            },
+            "motion": {
+              "title": "ETF sales",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+              "against": [],
+              "note": "The Board agreed to raise the annual ETF sale pace to about ¥860bn at book value from January 2027."
+            }
+          },
+          "projections": {
+            "publishedAt": "2026-10-30T03:02:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2610a.pdf",
+            "tablePage": 10,
+            "horizons": {
+              "2026": {
+                "gdp": {
+                  "low": 7,
+                  "median": 7,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 24,
+                  "median": 25,
+                  "high": 26
+                },
+                "exEnergy": {
+                  "low": 24,
+                  "median": 24,
+                  "high": 25
+                }
+              },
+              "2027": {
+                "gdp": {
+                  "low": 6,
+                  "median": 7,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 24,
+                  "median": 26,
+                  "high": 27
+                },
+                "exEnergy": {
+                  "low": 24,
+                  "median": 27,
+                  "high": 27
+                }
+              },
+              "2028": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 9
+                },
+                "cpi": {
+                  "low": 20,
+                  "median": 20,
+                  "high": 21
+                },
+                "exEnergy": {
+                  "low": 22,
+                  "median": 23,
+                  "high": 24
+                }
+              }
+            },
+            "growthRisk": "balanced",
+            "priceRisk": "upside",
+            "fullReport": {
+              "publishedAt": "2026-11-02T05:00:00Z",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2610b.pdf"
+            }
+          },
+          "conference": {
+            "startsAt": "2026-10-30T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 75,
+            "transcriptOn": "2026-11-02",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk261102a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi261030.pdf",
+            "publishedAt": "2026-11-09T23:50:00Z",
+            "note": "One view cautioned that the delayed impact of past hikes could weaken activity even as inflation expectations rose."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g261030.pdf",
+            "publishedAt": "2026-12-22T23:50:00Z",
+            "note": "Members discussed whether a firmer yen might offset part of the price pressure from higher oil costs."
           }
-        ]
+        }
       },
-      "activeWindowRevision": 1,
+      "activeWindowRevision": 2,
       "activePressConferenceWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "boj-2026-09-18",
       "catalyst": "boj",
       "referencePeriod": "2026-09",
       "originalScheduledAt": "2026-09-18T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-09-18T02:54:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-09-18T02:30:00Z",
         "endAt": "2026-09-18T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-09-18T06:30:00Z",
@@ -21877,15 +23280,15 @@
       },
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 6 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21893,10 +23296,10 @@
       "values": {
         "previousAsKnown": {
           "scaledInt": 100,
-          "sourceLabel": "Bank of Japan MPM Statement (2026-07-31)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-07-31T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-07-31)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260731a.pdf",
+          "publishedAt": "2026-07-31T03:11:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
         },
         "consensus": {
           "scaledInt": 125,
@@ -21911,38 +23314,122 @@
         },
         "firstActual": {
           "scaledInt": 125,
-          "sourceLabel": "Bank of Japan MPM Statement (Sep 2026)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-09-18T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z",
-          "verifiedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-09-18)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+          "publishedAt": "2026-09-18T02:54:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
         },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": [
-          {
-            "label": "Policy Board vote",
-            "value": "Majority hike (+25 bps)",
-            "sourceLabel": "Bank of Japan MPM Statement (Sep 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-09",
+          "publishedAt": "2026-09-18T02:54:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+          "releasePage": 6,
+          "headline": 125,
+          "deposit": 125,
+          "lending": 150,
+          "effectiveOn": "2026-09-24",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Takata Hajime",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Asada Toichiro",
+                "preferred": 100,
+                "reason": "He saw limited evidence of economic strength with recent CPI inflation below 2%."
+              },
+              {
+                "member": "Sato Ayano",
+                "preferred": 100,
+                "reason": "She saw too little acceleration in activity or prices to justify an increase."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-07-31T03:11:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260731a.pdf",
+            "headline": 100,
+            "deposit": 100,
+            "lending": 125,
+            "effectiveOn": "2026-06-17"
+          },
+          "takeaway": "The Bank raised the target to 1.25% despite recent CPI readings below 2%. Asada and Sato both preferred to wait.",
+          "topics": {
+            "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+            "activity": "AI demand and fiscal measures supported growth, though higher construction costs weighed on investment.",
+            "prices": "The Bank saw rising input costs and expectations as a risk that underlying inflation could exceed 2%.",
+            "wages": "Firms continued passing higher wage costs into selling prices.",
+            "risks": "Higher oil costs, AI demand and currency moves could reinforce wage and price increases.",
+            "guidance": "The Bank expected to keep raising rates while weighing the risk of underlying inflation overshooting 2%.",
+            "operations": "The Board unanimously approved a floating rate and lending limits for its climate financing program."
+          },
+          "operations": {
+            "monthlyJgb": 2500,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf",
+            "motion": {
+              "title": "Climate financing",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+              "against": [],
+              "note": "The Board approved floating rates and limits on loans for climate projects."
+            }
+          },
+          "wording": "Takata and Tamura considered underlying inflation already consistent with 2%. Both supported the rate increase.",
+          "conference": {
+            "startsAt": "2026-09-18T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 75,
+            "transcriptOn": "2026-09-24",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260924a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260918.pdf",
+            "publishedAt": "2026-09-30T23:50:00Z",
+            "note": "Supporters of a hike pointed to rising inflation expectations and global monetary tightening."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260918.pdf",
+            "publishedAt": "2026-11-04T23:50:00Z",
+            "note": "The discussion considered several ways to gauge the neutral rate, including estimates based on potential growth."
           }
-        ]
+        }
       },
-      "activeWindowRevision": 1,
+      "activeWindowRevision": 2,
       "activePressConferenceWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false
     },
     {
       "slug": "boj-2026-07-31",
       "catalyst": "boj",
       "referencePeriod": "2026-07",
       "originalScheduledAt": "2026-07-31T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-07-31T03:11:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-07-31T02:30:00Z",
         "endAt": "2026-07-31T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-07-31T06:30:00Z",
@@ -21952,15 +23439,15 @@
       },
       "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 2 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -21968,10 +23455,10 @@
       "values": {
         "previousAsKnown": {
           "scaledInt": 100,
-          "sourceLabel": "Bank of Japan MPM Statement (2026-06-16)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-06-16T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-06-16)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616a.pdf",
+          "publishedAt": "2026-06-16T03:19:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
         },
         "consensus": {
           "scaledInt": 100,
@@ -21986,62 +23473,193 @@
         },
         "firstActual": {
           "scaledInt": 100,
-          "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-07-31T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z",
-          "verifiedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-07-31)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260731a.pdf",
+          "publishedAt": "2026-07-31T03:11:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
         },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": [
-          {
-            "label": "Policy Board vote",
-            "value": "8–1 majority",
-            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-07",
+          "publishedAt": "2026-07-31T03:11:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260731a.pdf",
+          "releasePage": 2,
+          "headline": 100,
+          "deposit": 100,
+          "lending": 125,
+          "effectiveOn": "2026-06-17",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki",
+              "Asada Toichiro",
+              "Sato Ayano"
+            ],
+            "against": [
+              {
+                "member": "Takata Hajime",
+                "preferred": 125,
+                "reason": "He wanted a quicker response to stronger overseas demand and changes in global financial conditions."
+              }
+            ],
+            "absent": []
           },
-          {
-            "label": "Report",
-            "value": "Quarterly Outlook Report",
-            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-06-16T03:19:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616a.pdf",
+            "headline": 100,
+            "deposit": 100,
+            "lending": 125,
+            "effectiveOn": "2026-06-17"
+          },
+          "takeaway": "The Bank held at 1.00% after June’s increase. Its FY2026 CPI median fell to 2.5% while the FY2027 median rose to 2.4%.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "Global demand for AI equipment supported activity as the economy absorbed higher oil costs.",
+            "prices": "Government measures lowered the near-term CPI forecast. The Bank still expected inflation above 2% in the second half of FY2026.",
+            "wages": "Strong spring wage gains supported household income. Labor shortages kept pressure on wages and prices.",
+            "risks": "The Bank now saw growth risks as balanced. Risks to CPI remained tilted upward, with AI demand and the yen in focus.",
+            "guidance": "The Bank expected to keep raising rates. The pace would depend on the economy, prices and financial conditions.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2500,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf"
+          },
+          "projections": {
+            "publishedAt": "2026-07-31T03:11:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2607a.pdf",
+            "tablePage": 10,
+            "horizons": {
+              "2026": {
+                "gdp": {
+                  "low": 6,
+                  "median": 6,
+                  "high": 7
+                },
+                "cpi": {
+                  "low": 23,
+                  "median": 25,
+                  "high": 27
+                },
+                "exEnergy": {
+                  "low": 23,
+                  "median": 25,
+                  "high": 26
+                }
+              },
+              "2027": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 22,
+                  "median": 24,
+                  "high": 25
+                },
+                "exEnergy": {
+                  "low": 22,
+                  "median": 26,
+                  "high": 27
+                }
+              },
+              "2028": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 20,
+                  "median": 20,
+                  "high": 22
+                },
+                "exEnergy": {
+                  "low": 21,
+                  "median": 22,
+                  "high": 23
+                }
+              }
+            },
+            "growthRisk": "balanced",
+            "priceRisk": "upside",
+            "fullReport": {
+              "publishedAt": "2026-08-03T05:00:00Z",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2607b.pdf"
+            }
+          },
+          "conference": {
+            "startsAt": "2026-07-31T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 75,
+            "transcriptOn": "2026-08-03",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260803a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260731.pdf",
+            "publishedAt": "2026-08-09T23:50:00Z",
+            "note": "One assessment highlighted a shift from rate cuts to increases abroad and its implications for Japan’s financial conditions."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260731.pdf",
+            "publishedAt": "2026-09-27T23:50:00Z",
+            "note": "A member argued that uncertainty about the exact neutral rate still left room to raise the policy rate."
           }
-        ]
+        }
       },
-      "activeWindowRevision": 1,
+      "activeWindowRevision": 2,
       "activePressConferenceWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "boj-2026-06-16",
       "catalyst": "boj",
       "referencePeriod": "2026-06",
       "originalScheduledAt": "2026-06-16T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-06-16T03:19:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-06-16T02:30:00Z",
         "endAt": "2026-06-16T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-06-16T06:30:00Z",
         "startAt": "2026-06-16T06:14:00Z",
         "endAt": "2026-06-16T07:30:00Z",
-        "label": "Governor press conference (15:30 JST)"
+        "label": "Deputy Governor press conference (15:30 JST)"
       },
       "policyAction": "hike",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 6 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -22049,10 +23667,10 @@
       "values": {
         "previousAsKnown": {
           "scaledInt": 75,
-          "sourceLabel": "Bank of Japan MPM Statement (2026-04-28)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-04-28T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-04-28)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260428a.pdf",
+          "publishedAt": "2026-04-28T03:04:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
         },
         "consensus": {
           "scaledInt": 100,
@@ -22067,38 +23685,121 @@
         },
         "firstActual": {
           "scaledInt": 100,
-          "sourceLabel": "Bank of Japan MPM Statement (Jun 2026)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-06-16T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z",
-          "verifiedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-06-16)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616a.pdf",
+          "publishedAt": "2026-06-16T03:19:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
         },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": [
-          {
-            "label": "Policy Board vote",
-            "value": "Majority hike (+25 bps)",
-            "sourceLabel": "Bank of Japan MPM Statement (Jun 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-06",
+          "publishedAt": "2026-06-16T03:19:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616a.pdf",
+          "releasePage": 6,
+          "headline": 100,
+          "deposit": 100,
+          "lending": 125,
+          "effectiveOn": "2026-06-17",
+          "vote": {
+            "for": [
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Nakagawa Junko",
+              "Takata Hajime",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Asada Toichiro",
+                "preferred": 75,
+                "reason": "He judged the risks to production and jobs from the Middle East shock greater than the risk of higher inflation."
+              }
+            ],
+            "absent": [
+              "Ueda Kazuo"
+            ]
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-04-28T03:04:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260428a.pdf",
+            "headline": 75,
+            "deposit": 75,
+            "lending": 100,
+            "effectiveOn": "2025-12-22"
+          },
+          "takeaway": "Seven of eight participants backed 1.00%. Asada wanted a hold. Tamura opposed the separate bond plan, and Ueda was absent.",
+          "topics": {
+            "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+            "activity": "Alternative supply routes and energy subsidies reduced the risk of a sharp slowdown.",
+            "prices": "Subsidies kept CPI below 2%, but firms were already passing higher oil costs to each other. The Board saw a risk of wider increases.",
+            "wages": "Firms continued passing higher wage costs into selling prices.",
+            "risks": "The Bank watched for a rise in inflation expectations and the effects of oil, AI demand and the yen.",
+            "guidance": "The Bank expected to keep raising rates. The pace would depend on the economy, prices and financial conditions.",
+            "operations": "A separate vote extended the bond purchase plan. The Bank planned about ¥2tn a month from April 2027."
+          },
+          "operations": {
+            "monthlyJgb": 2700,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf",
+            "motion": {
+              "title": "Government bond purchases",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+              "against": [
+                "Tamura Naoki"
+              ],
+              "note": "Tamura wanted the quarterly ¥200bn reductions to run through January–March 2028 to give markets more control over long yields."
+            }
+          },
+          "wording": "Takata and Tamura considered underlying inflation already consistent with 2%. Both supported the rate increase.",
+          "conference": {
+            "startsAt": "2026-06-16T06:30:00Z",
+            "speaker": "Deputy Governor Uchida Shinichi",
+            "duration": 70,
+            "transcriptOn": "2026-06-17",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260617a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260616.pdf",
+            "publishedAt": "2026-06-23T23:50:00Z",
+            "note": "Views supporting a hike cited the cost of imports, including the effect of exchange rates, as supply constraints eased."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260616.pdf",
+            "publishedAt": "2026-08-04T23:50:00Z",
+            "note": "Members discussed inflation excluding government relief and the growing number of items with rising prices."
           }
-        ]
+        }
       },
-      "activeWindowRevision": 1,
+      "activeWindowRevision": 2,
       "activePressConferenceWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false
     },
     {
       "slug": "boj-2026-04-28",
       "catalyst": "boj",
       "referencePeriod": "2026-04",
       "originalScheduledAt": "2026-04-28T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-04-28T03:04:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-04-28T02:30:00Z",
         "endAt": "2026-04-28T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)",
+        "archiveRevision": 1
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-04-28T06:30:00Z",
@@ -22108,15 +23809,15 @@
       },
       "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 2 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
@@ -22124,10 +23825,10 @@
       "values": {
         "previousAsKnown": {
           "scaledInt": 75,
-          "sourceLabel": "Bank of Japan MPM Statement (2026-03-19)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-03-19T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-03-19)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260319a.pdf",
+          "publishedAt": "2026-03-19T02:46:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
         },
         "consensus": {
           "scaledInt": 75,
@@ -22142,44 +23843,195 @@
         },
         "firstActual": {
           "scaledInt": 75,
-          "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
-          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
-          "publishedAt": "2026-04-28T03:00:00Z",
-          "capturedAt": "2026-12-24T12:30:00Z",
-          "verifiedAt": "2026-12-24T12:30:00Z"
+          "sourceLabel": "Bank of Japan policy decision (2026-04-28)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260428a.pdf",
+          "publishedAt": "2026-04-28T03:04:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
         },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": [
-          {
-            "label": "Policy Board vote",
-            "value": "Split hold (hawkish dissents)",
-            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-04",
+          "publishedAt": "2026-04-28T03:04:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260428a.pdf",
+          "releasePage": 2,
+          "headline": 75,
+          "deposit": 75,
+          "lending": 100,
+          "effectiveOn": "2025-12-22",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Koeda Junko",
+              "Masu Kazuyuki",
+              "Asada Toichiro"
+            ],
+            "against": [
+              {
+                "member": "Nakagawa Junko",
+                "preferred": 100,
+                "reason": "She saw upside price risks under easy financial conditions despite uncertainty in the Middle East."
+              },
+              {
+                "member": "Takata Hajime",
+                "preferred": 100,
+                "reason": "He saw the target as largely met and rising overseas costs putting further pressure on domestic prices."
+              },
+              {
+                "member": "Tamura Naoki",
+                "preferred": 100,
+                "reason": "He wanted the rate closer to neutral as the risk of an inflation overshoot increased."
+              }
+            ],
+            "absent": []
           },
-          {
-            "label": "Report",
-            "value": "Quarterly Outlook Report",
-            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
-            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-03-19T02:46:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260319a.pdf",
+            "headline": 75,
+            "deposit": 75,
+            "lending": 100,
+            "effectiveOn": "2025-12-22"
+          },
+          "takeaway": "Three members wanted 1.00%. Higher oil costs pushed the FY2026 inflation forecast up 0.9 pp and the growth forecast down 0.5 pp.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "The higher cost of imported oil was expected to squeeze incomes and halve FY2026 growth to 0.5%.",
+            "prices": "Oil and goods prices lifted the FY2026 CPI median to 2.8%. Underlying inflation was expected near 2% between late FY2026 and FY2027.",
+            "wages": "Spring pay settlements supported nominal incomes, but rising prices weighed on household purchasing power.",
+            "risks": "Especially in FY2026, the risk was weaker growth alongside stronger inflation. The Bank highlighted oil supplies and the yen.",
+            "guidance": "The Bank expected to keep raising rates. The pace would depend on the economy, prices and financial conditions.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2700,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250617b.pdf",
+            "plan": "The plan reduces monthly purchases by about ¥200bn each quarter from April 2026 through March 2027, with a review in June 2026.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf"
+          },
+          "projections": {
+            "publishedAt": "2026-04-28T03:04:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2604a.pdf",
+            "tablePage": 10,
+            "horizons": {
+              "2025": {
+                "gdp": {
+                  "low": 10,
+                  "median": 10,
+                  "high": 10
+                },
+                "cpi": {
+                  "actual": 27
+                },
+                "exEnergy": {
+                  "actual": 30
+                }
+              },
+              "2026": {
+                "gdp": {
+                  "low": 4,
+                  "median": 5,
+                  "high": 7
+                },
+                "cpi": {
+                  "low": 28,
+                  "median": 28,
+                  "high": 30
+                },
+                "exEnergy": {
+                  "low": 25,
+                  "median": 26,
+                  "high": 27
+                }
+              },
+              "2027": {
+                "gdp": {
+                  "low": 6,
+                  "median": 7,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 23,
+                  "median": 23,
+                  "high": 24
+                },
+                "exEnergy": {
+                  "low": 26,
+                  "median": 26,
+                  "high": 27
+                }
+              },
+              "2028": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 20,
+                  "median": 20,
+                  "high": 22
+                },
+                "exEnergy": {
+                  "low": 21,
+                  "median": 22,
+                  "high": 24
+                }
+              }
+            },
+            "growthRisk": "downside",
+            "priceRisk": "upside",
+            "fullReport": {
+              "publishedAt": "2026-04-30T05:00:00Z",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2604b.pdf"
+            }
+          },
+          "conference": {
+            "startsAt": "2026-04-28T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 65,
+            "transcriptOn": "2026-04-30",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260430a.htm"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260428.pdf",
+            "publishedAt": "2026-05-11T23:50:00Z",
+            "note": "The case for waiting cited March CPI below target. Other views emphasized low real rates and the cost of delaying a hike."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260428.pdf",
+            "publishedAt": "2026-06-18T23:50:00Z",
+            "note": "One member cautioned against giving the impression that the Bank would always signal a rate increase in advance."
           }
-        ]
+        }
       },
-      "activeWindowRevision": 1,
+      "activeWindowRevision": 2,
       "activePressConferenceWindowRevision": 1,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     },
     {
       "slug": "boj-2026-03-19",
       "catalyst": "boj",
       "referencePeriod": "2026-03",
       "originalScheduledAt": "2026-03-19T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-03-19T02:46:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-03-19T02:30:00Z",
         "endAt": "2026-03-19T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-03-19T06:30:00Z",
@@ -22187,44 +24039,137 @@
         "endAt": "2026-03-19T07:30:00Z",
         "label": "Governor press conference (15:30 JST)"
       },
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 3 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
       "overlappingReleases": [],
       "values": {
-        "previousAsKnown": null,
+        "previousAsKnown": {
+          "scaledInt": 75,
+          "sourceLabel": "Bank of Japan policy decision (2026-01-23)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260123a.pdf",
+          "publishedAt": "2026-01-23T03:07:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
+        },
         "consensus": null,
-        "firstActual": null,
+        "firstActual": {
+          "scaledInt": 75,
+          "sourceLabel": "Bank of Japan policy decision (2026-03-19)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260319a.pdf",
+          "publishedAt": "2026-03-19T02:46:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
+        },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": []
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-03",
+          "publishedAt": "2026-03-19T02:46:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260319a.pdf",
+          "releasePage": 3,
+          "headline": 75,
+          "deposit": 75,
+          "lending": 100,
+          "effectiveOn": "2025-12-22",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Noguchi Asahi",
+              "Nakagawa Junko",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Takata Hajime",
+                "preferred": 100,
+                "reason": "He thought inflation was already near target and overseas price increases could trigger a second round of domestic increases."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-01-23T03:07:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260123a.pdf",
+            "headline": 75,
+            "deposit": 75,
+            "lending": 100,
+            "effectiveOn": "2025-12-22"
+          },
+          "takeaway": "The 8–1 vote repeated January’s split. The Board added a warning about oil prices and volatility in financial markets.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "Consumption remained resilient and business investment continued to grow despite weakness in manufacturing.",
+            "prices": "The Bank expected underlying inflation to approach 2% in the second half of the January forecast period.",
+            "wages": "Firms continued passing higher wage costs into selling prices.",
+            "risks": "Middle East tensions had pushed up oil prices and unsettled markets. The Bank highlighted the impact on underlying inflation.",
+            "guidance": "Further increases depended on the growth and inflation outlook materializing.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2900,
+            "quarterlyReduction": 400,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250617b.pdf",
+            "plan": "The plan reduces monthly purchases by about ¥200bn each quarter from April 2026 through March 2027, with a review in June 2026.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf"
+          },
+          "wording": "Takata saw underlying inflation at target already. Tamura expected it to reach that level at the start of FY2026.",
+          "conference": {
+            "startsAt": "2026-03-19T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 65,
+            "transcriptOn": "2026-03-23",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260323a.htm"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260319.pdf",
+            "publishedAt": "2026-03-29T23:50:00Z",
+            "note": "One view linked expectations of rate increases abroad to the risk of renewed pressure on the yen."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260319.pdf",
+            "publishedAt": "2026-05-06T23:50:00Z",
+            "note": "One member treated the oil shock as a risk scenario while the implications for the central forecast remained unclear."
+          }
+        }
       },
       "activeWindowRevision": null,
       "activePressConferenceWindowRevision": null,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": false
     },
     {
       "slug": "boj-2026-01-23",
       "catalyst": "boj",
       "referencePeriod": "2026-01",
       "originalScheduledAt": "2026-01-23T03:00:00Z",
-      "effectiveAt": null,
-      "timingPrecision": "day_only",
+      "effectiveAt": "2026-01-23T03:07:00Z",
+      "timingPrecision": "confirmed_minute",
       "sessionWindow": {
         "startAt": "2026-01-23T02:30:00Z",
         "endAt": "2026-01-23T04:30:00Z",
-        "label": "Tokyo midday release window (11:30–13:30 JST)"
+        "label": "Tokyo session (11:30–13:30 JST)"
       },
       "pressConferenceWindow": {
         "scheduledAt": "2026-01-23T06:30:00Z",
@@ -22232,32 +24177,188 @@
         "endAt": "2026-01-23T07:30:00Z",
         "label": "Governor press conference (15:30 JST)"
       },
-      "policyAction": null,
+      "policyAction": "hold",
       "schedulingStatus": "released",
-      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleNotice": "The Bank confirmed the decision time on page 2 of the release. The press conference began at 06:30 UTC.",
       "scheduleHistory": [],
       "scheduleSource": {
         "label": "Bank of Japan MPM Schedule",
         "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
       },
-      "checkedAt": "2026-12-24T12:30:00Z",
-      "contentRevision": 1,
-      "supersededRevision": null,
+      "checkedAt": "2026-12-29T11:29:30Z",
+      "contentRevision": 2,
+      "supersededRevision": 1,
       "published": true,
       "network": "all",
       "liveEnabled": false,
       "overlappingReleases": [],
       "values": {
-        "previousAsKnown": null,
+        "previousAsKnown": {
+          "scaledInt": 75,
+          "sourceLabel": "Bank of Japan policy decision (2025-12-19)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k251219a.pdf",
+          "publishedAt": "2025-12-19T03:19:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z"
+        },
         "consensus": null,
-        "firstActual": null,
+        "firstActual": {
+          "scaledInt": 75,
+          "sourceLabel": "Bank of Japan policy decision (2026-01-23)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260123a.pdf",
+          "publishedAt": "2026-01-23T03:07:00Z",
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z"
+        },
         "revisions": [],
         "corrections": [],
-        "secondaryContext": []
+        "secondaryContext": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-01",
+          "publishedAt": "2026-01-23T03:07:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260123a.pdf",
+          "releasePage": 2,
+          "headline": 75,
+          "deposit": 75,
+          "lending": 100,
+          "effectiveOn": "2025-12-22",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Noguchi Asahi",
+              "Nakagawa Junko",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Takata Hajime",
+                "preferred": 100,
+                "reason": "He saw the inflation target as largely met and the overseas recovery adding to price pressure."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "headline": 75,
+            "deposit": 75,
+            "lending": 100,
+            "effectiveOn": "2025-12-22",
+            "publishedAt": "2025-12-19T03:19:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k251219a.pdf"
+          },
+          "takeaway": "One member wanted 1.00%. The Board kept rates steady and raised its FY2026 growth forecast from 0.7% to 1.0%.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "Fiscal support lifted the FY2026 growth projection. Households kept spending as incomes improved.",
+            "prices": "Relief on energy bills and slower food inflation were expected to bring CPI below 2% temporarily.",
+            "wages": "Labor shortages supported further pay increases in the spring negotiations.",
+            "risks": "Growth and price risks looked balanced. A change in the yen could feed through to prices more readily than before.",
+            "guidance": "Further increases depended on the growth and inflation outlook materializing.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2900,
+            "quarterlyReduction": 400,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250617b.pdf",
+            "plan": "The plan reduces monthly purchases by about ¥200bn each quarter from April 2026 through March 2027, with a review in June 2026.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf"
+          },
+          "projections": {
+            "publishedAt": "2026-01-23T03:07:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2601a.pdf",
+            "tablePage": 9,
+            "horizons": {
+              "2025": {
+                "gdp": {
+                  "low": 8,
+                  "median": 9,
+                  "high": 9
+                },
+                "cpi": {
+                  "low": 27,
+                  "median": 27,
+                  "high": 28
+                },
+                "exEnergy": {
+                  "low": 29,
+                  "median": 30,
+                  "high": 31
+                }
+              },
+              "2026": {
+                "gdp": {
+                  "low": 8,
+                  "median": 10,
+                  "high": 10
+                },
+                "cpi": {
+                  "low": 19,
+                  "median": 19,
+                  "high": 20
+                },
+                "exEnergy": {
+                  "low": 20,
+                  "median": 22,
+                  "high": 23
+                }
+              },
+              "2027": {
+                "gdp": {
+                  "low": 8,
+                  "median": 8,
+                  "high": 10
+                },
+                "cpi": {
+                  "low": 19,
+                  "median": 20,
+                  "high": 22
+                },
+                "exEnergy": {
+                  "low": 20,
+                  "median": 21,
+                  "high": 23
+                }
+              }
+            },
+            "growthRisk": "balanced",
+            "priceRisk": "balanced",
+            "fullReport": {
+              "publishedAt": "2026-01-26T05:00:00Z",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2601b.pdf"
+            }
+          },
+          "conference": {
+            "startsAt": "2026-01-23T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 60,
+            "transcriptOn": "2026-01-26",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260126a.htm"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260123.pdf",
+            "publishedAt": "2026-02-01T23:50:00Z",
+            "note": "One view highlighted easy access to credit after December’s hike. Another flagged the interest burden on smaller firms."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260123.pdf",
+            "publishedAt": "2026-03-24T23:50:00Z",
+            "note": "A member favored waiting for more evidence on how tariffs were feeding through to consumer prices."
+          }
+        }
       },
       "activeWindowRevision": null,
       "activePressConferenceWindowRevision": null,
-      "frozenComparisonSet": null
+      "frozenComparisonSet": null,
+      "projectionsScheduled": true
     }
   ]
 }

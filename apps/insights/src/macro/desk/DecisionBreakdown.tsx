@@ -1,22 +1,18 @@
-import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { formatUtc } from '../../utils/format'
-import { statementTopics, type FomcPrior, type FomcReport, type Topic } from '../fomc'
-import { Choice, Segments } from './Controls'
-import { dissentGroups, policyRate, preference, rateChange, target, voteTally, type Meeting } from './fedFormat'
+import { statementTopics, type FomcPrior, type FomcReport } from '../fomc'
+import { Segments } from './Controls'
+import { dissentGroups, preference, target, voteTally, type Meeting } from './fedFormat'
+import { policyRate, rateChange } from './policyFormat'
 import { dateLabel } from './format'
 import { changeParams } from './selection'
+import { Source, StatementComparison } from './StatementComparison'
 import { SepComparison } from './SepComparison'
 import './report.css'
 import './fomc.css'
 
 const views = ['Decision', 'Votes', 'Statement', 'Dot plot', 'Projections'] as const
 const viewKey = (name: typeof views[number]) => name === 'Dot plot' ? 'dots' : name.toLowerCase()
-const topics = Object.keys(statementTopics) as Topic[]
-
-function Source({ url, children }: { url: string; children: ReactNode }) {
-  return <a className="md-link" href={url} target="_blank" rel="noopener noreferrer">{children} ↗</a>
-}
 
 export function PriorProjections({ prior }: { prior?: FomcPrior }) {
   if (!prior?.projections) return null
@@ -156,56 +152,6 @@ function Votes({ meetings }: { meetings: Meeting[] }) {
   )
 }
 
-function Statements({ meetings, prior, history }: { meetings: Meeting[]; prior?: FomcPrior; history: boolean }) {
-  const [params, setParams] = useSearchParams()
-  const topic = topics.find(id => id === params.get('topic')) ?? 'guidance'
-  const onlyChanges = params.get('changes') === 'only'
-  const statements = meetings.map(m => m.report)
-  const pair = prior?.statement ? [prior.statement, ...statements] : statements
-  const first = pair[0]
-  const changed = topics.filter(id => pair.length > 1 && first.topics[id] !== pair[1].topics[id])
-  return (
-    <>
-      <div className="md-between report-history-options">
-        <h3>{history ? 'Statement history' : 'Statement changes'}</h3>
-        {history ? (
-          <Choice label="Statement topic" value={topic}
-            onChange={value => { setParams(changeParams(params, { topic: value }), { replace: true }) }}>
-            {topics.map(id => <option key={id} value={id}>{statementTopics[id]}</option>)}
-          </Choice>
-        ) : pair.length > 1 && <Segments label="Statement coverage" options={['All topics', 'Changes only']}
-          value={onlyChanges ? 'Changes only' : 'All topics'} onChange={value => {
-            setParams(changeParams(params, { changes: value === 'Changes only' ? 'only' : null }), { replace: true })
-          }} />}
-      </div>
-      <p className="md-note">{history ? 'Changes compare consecutive meetings in this selection.' :
-        pair.length > 1 ? String(changed.length) + ' of ' + String(topics.length) + ' topics changed.' : 'Earlier statement unavailable.'}
-        {' '}These are reviewed summaries. Follow the dates to read the original statements.</p>
-      {history ? (
-        <ol className="fed-chronology">
-          {statements.map((r, i) => <li key={r.publishedAt}>
-            <Source url={r.sourceUrl}>{dateLabel(r.publishedAt, true)}</Source>
-            <p>{r.topics[topic]} {i > 0 && statements[i - 1].topics[topic] === r.topics[topic] && <small>Unchanged</small>}</p>
-          </li>)}
-        </ol>
-      ) : (
-        <div className="fed-statements">
-          <div className="fed-topic fed-dates">
-            <h4>Topic</h4>
-            {pair.map(r => <Source key={r.publishedAt} url={r.sourceUrl}>{dateLabel(r.publishedAt, true)}</Source>)}
-          </div>
-          {topics.filter(id => !onlyChanges || pair.length === 1 || changed.includes(id)).map(id => (
-            <div key={id} className="fed-topic">
-              <h4>{statementTopics[id]}{pair.length > 1 && <small>{changed.includes(id) ? 'Changed' : 'Unchanged'}</small>}</h4>
-              {pair.map(r => <p key={r.publishedAt}>{r.topics[id]}</p>)}
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  )
-}
-
 export function DecisionBreakdown({ meetings, prior, history = false, total = 1 }: {
   meetings: Meeting[]
   prior?: FomcPrior
@@ -228,7 +174,8 @@ export function DecisionBreakdown({ meetings, prior, history = false, total = 1 
       {view === 'Decision' || view === 'Votes' ? history ?
         <DecisionHistory meetings={meetings} votes={view === 'Votes'} /> :
         view === 'Votes' ? <Votes meetings={meetings} /> : <Operations meetings={meetings} /> :
-        view === 'Statement' ? <Statements meetings={meetings} prior={prior} history={history} /> : <>
+        view === 'Statement' ? <StatementComparison statements={meetings.map(m => m.report)}
+          prior={prior?.statement} history={history} labels={statementTopics} defaultTopic="guidance" /> : <>
           {noSep.length > 0 && (
             <div className="fed-missing">
               <p>No new projections {history ? 'at ' + String(noSep.length) + ' of ' + String(meetings.length) + ' meetings' :

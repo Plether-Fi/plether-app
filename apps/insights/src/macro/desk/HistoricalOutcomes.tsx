@@ -75,14 +75,15 @@ export function HistoricalOutcomes({ paths, window, group, onSelect, actual, byP
           ))}
           {byPolicy && <p className="md-note">{paths.length === 1
             ? 'The decision matched the forecast.' : 'All ' + String(paths.length) + ' decisions matched forecasts.'}</p>}
-          {!byPolicy && !rows.length && <p className="md-note">No verified forecasts for these releases.</p>}
+          {!byPolicy && !rows.length && <p className="md-note">No recorded forecasts for these releases.</p>}
         </div>
       ) : <p className="md-note">No prior releases with a complete price path for this window.</p>}
     </section>
   )
 }
 
-export function EarlyRisk({ catalyst, paths, current, basis, window }: {
+export function EarlyRisk({ catalyst, paths, current, basis, window, conference = false }: {
+  conference?: boolean
   catalyst: MacroCatalyst
   paths: ReleasePath[]
   current?: MacroEarlyExcursion | null
@@ -114,7 +115,7 @@ export function EarlyRisk({ catalyst, paths, current, basis, window }: {
     <section className="md-early-risk" aria-label="First five minutes">
       <div className="md-between">
         <h2>{historical ? 'Worst first 5m' : 'First 5m risk'}</h2>
-        {catalyst.key !== 'boj' && (
+        {!conference && (
           <Link className="md-link" to={scannerLink(catalyst.key, { side: 'long', start, end, limit: 0.15 })}>Risk scanner →</Link>
         )}
       </div>

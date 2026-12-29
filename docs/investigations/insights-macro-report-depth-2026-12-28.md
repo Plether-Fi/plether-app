@@ -6,7 +6,9 @@ Plether Insights · NFP, CPI, PPI, FOMC, ECB and Bank of Japan
 
 > **Implementation update · 29 December 2026**
 >
-> The findings below describe the archive before the backfill. The [Insights guide](../../apps/insights/README.md#first-release-payrolls-and-cpi) now covers 12 payrolls reports, 12 CPI reports, 13 PPI reports and eight FOMC decisions. The new views compare the figures available in each release. Historical forecasts and PLXY windows still require independent evidence. The ECB and Bank of Japan sections remain proposals.
+> The findings below describe the archive before the backfill. The [Insights guide](../../apps/insights/README.md#first-release-payrolls-and-cpi) now covers 12 payrolls reports, 12 CPI reports, 13 PPI reports, eight FOMC decisions and [eight ECB decisions](../../apps/insights/README.md#ecb-decisions-and-staff-projections). ECB comparisons include all three rates, four staff projection rounds, statement summaries, eight briefings and seven later accounts. The December 2025 baseline supplies earlier comparisons. The February and March 2026 decisions lack verified deposit rate consensus estimates and PLXY windows.
+>
+> The [BoJ archive](../../apps/insights/README.md#boj-decisions-and-outlook-reports) now covers all eight 2026 decisions and four Outlook rounds. It includes policy and facility rates, named votes, absences, other motions, statement summaries, press transcripts, eight summaries of opinions and seven sets of minutes. The six timed reconstructions below are now separate price revisions. January and March have no verified consensus or price windows. Upcoming meetings remain day-only until the Bank confirms a time.
 
 [Archive findings](#what-insights-already-has) · [Related releases](#bring-related-releases-together) · [Product design](#where-the-detail-belongs-in-insights) · [Data requirements](#evidence-and-implementation) · [16 prioritized improvements](#prioritized-backlog)
 

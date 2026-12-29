@@ -1,0 +1,351 @@
+{
+  "schemaVersion": 1,
+  "publicationId": "macro-2026-12-29-r5",
+  "asOf": "2026-12-29T11:29:30Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "nfp",
+    "title": "US Nonfarm Payrolls (NFP)",
+    "shortTitle": "US Payrolls (NFP)",
+    "currency": "USD",
+    "category": "data_release",
+    "importance": "tier1",
+    "valueDisplayMode": "signed_change",
+    "windowPostMinutes": 60,
+    "secondaryHorizon": "60m",
+    "defaultCohortMonths": 12,
+    "expectationMethod": "economist_survey",
+    "supportsStatementPresserReversal": false,
+    "reporter": "U.S. Bureau of Labor Statistics (BLS)",
+    "seriesDefinition": "First reported seasonally adjusted monthly change in total nonfarm payroll employment, in thousands of jobs.",
+    "reportingUnit": "thousands of jobs",
+    "unitShort": "k",
+    "decimalScale": 0,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.bls.gov/schedule/2027/01_sched.htm",
+    "archiveUrl": "https://www.bls.gov/bls/news-release/empsit.htm",
+    "surpriseLabels": {
+      "positive": "Above consensus",
+      "zero": "In line",
+      "negative": "Below consensus"
+    },
+    "consensusPolicy": "Reuters poll of economists (median monthly payroll change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
+    "eventBrief": {
+      "whatItMeasures": "NFP tracks monthly changes in US jobs outside farming.",
+      "whyItMovesUsd": "A surprise can shift Fed rate expectations.",
+      "whipsawLead": "The dollar’s first move can reverse",
+      "whipsawDrivers": "if wages, unemployment or payroll revisions point the other way.",
+      "companionReleases": [
+        "Unemployment rate (U-3)",
+        "Prior-month payroll revisions",
+        "Average hourly earnings (m/m)"
+      ]
+    }
+  },
+  "event": {
+    "slug": "nfp-2026-02-06",
+    "catalyst": "nfp",
+    "referencePeriod": "2026-01",
+    "originalScheduledAt": "2026-02-06T13:30:00Z",
+    "effectiveAt": "2026-02-11T13:30:00Z",
+    "schedulingStatus": "released",
+    "scheduleNotice": "BLS released the January report on February 11 after rescheduling the February 6 publication.",
+    "scheduleHistory": [
+      {
+        "changedAt": "2026-12-29T06:18:28Z",
+        "previousEffectiveAt": "2026-02-06T13:30:00Z",
+        "newEffectiveAt": "2026-02-11T13:30:00Z",
+        "status": "rescheduled",
+        "reason": "Archive correction to the time shown on the BLS release. The original link is unchanged.",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_02112026.htm"
+      }
+    ],
+    "scheduleSource": {
+      "label": "BLS 2026 Release Schedule",
+      "url": "https://www.bls.gov/schedule/2026/02_sched.htm"
+    },
+    "checkedAt": "2026-12-29T06:18:28Z",
+    "contentRevision": 2,
+    "supersededRevision": 1,
+    "published": true,
+    "network": "all",
+    "liveEnabled": false,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 50,
+        "sourceLabel": "BLS Employment Situation (Dec 2025)",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_01092026.htm",
+        "publishedAt": "2026-01-09T13:30:00Z",
+        "capturedAt": "2026-12-29T06:18:28Z"
+      },
+      "consensus": null,
+      "firstActual": {
+        "scaledInt": 130,
+        "sourceLabel": "BLS Employment Situation (Jan 2026)",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_02112026.htm",
+        "publishedAt": "2026-02-11T13:30:00Z",
+        "capturedAt": "2026-12-29T06:18:28Z",
+        "verifiedAt": "2026-12-29T06:18:28Z"
+      },
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": [],
+      "report": {
+        "schemaVersion": 1,
+        "kind": "nfp",
+        "referencePeriod": "2026-01",
+        "publishedAt": "2026-02-11T13:30:00Z",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_02112026.htm",
+        "capturedAt": "2026-12-29T06:18:28Z",
+        "verifiedAt": "2026-12-29T06:18:28Z",
+        "headline": 130,
+        "note": "In the annual benchmark update, BLS lowered estimated 2025 job growth from 584,000 to 181,000. The two monthly revisions are part of that update.",
+        "private": 172000,
+        "goods": 36000,
+        "services": 136000,
+        "industries": {
+          "mining": -2000,
+          "construction": 33000,
+          "manufacturing": 5000,
+          "wholesale": -400,
+          "retail": 1200,
+          "transportation": -11200,
+          "utilities": 1000,
+          "information": -12000,
+          "finance": -22000,
+          "professional": 34000,
+          "educationHealth": 137000,
+          "leisure": 1000,
+          "other": 7000,
+          "government": -42000,
+          "durable": 9000,
+          "nondurable": -4000,
+          "auto": 900,
+          "temp": 9100,
+          "healthSocial": 123500,
+          "education": 13200,
+          "health": 81900,
+          "ambulatory": 50300,
+          "hospitals": 18300,
+          "nursing": 13300,
+          "social": 41600,
+          "federal": -34000,
+          "state": -18000,
+          "local": 10000,
+          "restaurants": 27800,
+          "stateEducation": -7300,
+          "stateOther": -10300,
+          "localEducation": -100,
+          "localOther": 9700
+        },
+        "revisions": [
+          {
+            "period": "2025-11",
+            "before": 56000,
+            "after": 41000
+          },
+          {
+            "period": "2025-12",
+            "before": 50000,
+            "after": 48000
+          }
+        ],
+        "threeMonthAverage": 73000,
+        "privateDiffusion": 550,
+        "manufacturingDiffusion": 507,
+        "pay": {
+          "hourly": 3717,
+          "previousHourly": 3702,
+          "monthly": 4,
+          "annual": 37,
+          "productionHourly": 3195,
+          "weekly": 127493,
+          "hours": 343,
+          "previousHours": 342,
+          "aggregateHoursIndex": 1165,
+          "aggregateHoursChange": 4
+        },
+        "households": {
+          "unemployment": 43,
+          "previousUnemployment": 44,
+          "underutilization": 80,
+          "participation": 625,
+          "previousParticipation": 624,
+          "employmentPopulation": 598,
+          "employedChange": 528000,
+          "partTimeChange": -453000
+        }
+      }
+    },
+    "activeWindowRevision": null,
+    "frozenComparisonSet": null,
+    "priorPrints": [
+      {
+        "contentRevision": 1,
+        "effectiveAt": "2026-02-06T13:30:00Z",
+        "overlappingReleases": [],
+        "values": {
+          "firstActual": null,
+          "previousAsKnown": null,
+          "consensus": null
+        }
+      }
+    ]
+  },
+  "policyAction": null,
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": "+130k",
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 1,
+    "eligiblePriceCount": 0,
+    "eligibleSurpriseCount": 0,
+    "eligibleExcursionCount": 0,
+    "completeOverlayCount": 0,
+    "excludedCount": 1,
+    "overlapCount": 0,
+    "dateRange": null,
+    "rangeBasis": "unavailable",
+    "rangeBasisLabel": "Unavailable",
+    "medianAbs15mPct": null,
+    "medianFirst5mRangePct": null,
+    "referenceDisplayClose": null,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Above consensus",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "In line",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "negative",
+        "label": "Below consensus",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": null,
+    "statementPresserStats": null,
+    "exclusions": [
+      {
+        "slug": "nfp-2026-01-09",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      }
+    ]
+  },
+  "peers": [
+    {
+      "slug": "nfp-2026-01-09",
+      "catalyst": "nfp",
+      "referencePeriod": "2025-12",
+      "effectiveAt": "2026-01-09T13:30:00Z",
+      "originalScheduledAt": "2026-01-09T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+64k",
+      "consensusText": null,
+      "firstActualText": "+50k",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "+50k",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    }
+  ],
+  "nextEventSlug": "cpi-2026-02-13",
+  "previousEventSlug": "nfp-2026-01-09"
+}

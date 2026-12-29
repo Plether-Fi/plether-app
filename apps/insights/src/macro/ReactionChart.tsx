@@ -23,6 +23,8 @@ export interface ReactionChartProps {
   maxOffset?: 15 | 60 | 90
   markers?: readonly MacroEventMarker[]
   hideReleaseMarker?: boolean
+  sessionReleaseOffset?: number
+  primaryMarker?: 'decision' | 'press_conference'
   height?: number
   compact?: boolean
 }
@@ -44,7 +46,7 @@ function formatUtcClockShort(iso: string | null): string {
 
 function markerColor(kind: MacroEventMarker['kind']): string {
   if (kind === 'press_conference') return 'var(--color-chart-blue, #6ee7ff)'
-  if (kind === 'overlap') return 'var(--color-brand-yellow, #f7d977)'
+  if (kind === 'overlap') return 'var(--color-chart-violet)'
   return 'var(--color-brand-peach, #ffab96)'
 }
 
@@ -78,6 +80,8 @@ export function ReactionChart({
   maxOffset = 60,
   markers = [],
   hideReleaseMarker = false,
+  sessionReleaseOffset,
+  primaryMarker,
   height = 290,
   compact = false,
 }: ReactionChartProps) {
@@ -87,9 +91,10 @@ export function ReactionChart({
 
   const width = Math.max(compact ? 232 : 280, containerWidth)
   const narrow = compact && width < 450
-  const padLeft = narrow ? 49 : 58
+  // Compact charts use the desk's 12px monospace labels, including signs.
+  const padLeft = compact && mode === 'raw_plxy' ? 68 : 58
   const padRight = compact ? 8 : 18
-  const padTop = compact ? 32 : 20
+  const padTop = compact ? (markers.some(m => m.kind === 'overlap') ? 42 : 32) : 20
   const padBottom = 32
   const plotW = Math.max(160, width - padLeft - padRight)
   const plotH = Math.max(120, height - padTop - padBottom)
@@ -106,6 +111,7 @@ export function ReactionChart({
     ? Math.max(activePoints.at(-1)?.offsetMinutes ?? 60, 1)
     : maxOffset
   const spanOffset = Math.max(effectiveMaxOffset - minOffset, 1)
+  const releaseOffset = isSessionRawMode ? sessionReleaseOffset : 0
 
   const filteredActive = useMemo(
     () =>
@@ -262,11 +268,14 @@ export function ReactionChart({
         : effectiveMaxOffset === 90
           ? [-15, 0, 15, 30, 45, 60, 75, 90]
           : [-15, 0, 15, 30, 45, 60]
-    return offsets.map((tick) => ({
+    // The final label is right-aligned. Leave room for it and half a centered tick.
+    const ticks = narrow ? offsets.filter(tick =>
+      tick === effectiveMaxOffset || toX(effectiveMaxOffset) - toX(tick) >= 48) : offsets
+    return ticks.map((tick) => ({
       offset: tick,
       label: tick === 0 ? '0m' : tick > 0 ? `+${String(tick)}m` : `−${String(Math.abs(tick))}m`,
     }))
-  }, [effectiveMaxOffset, filteredActive, isSessionRawMode, narrow])
+  }, [effectiveMaxOffset, filteredActive, isSessionRawMode, narrow, toX])
 
   const secondaryMarkers = useMemo(
     () =>
@@ -466,12 +475,12 @@ export function ReactionChart({
             ) : null}
 
             {/* Vertical release instant T marker (omitted for unscheduled day-only raw sessions) */}
-            {!isSessionRawMode ? (
-              <g data-marker-kind="statement">
+            {releaseOffset != null ? (
+              <g data-marker-kind={primaryMarker === 'press_conference' ? 'press_conference' : 'statement'}>
                 <line
-                  x1={toX(0)}
+                  x1={toX(releaseOffset)}
                   y1={padTop}
-                  x2={toX(0)}
+                  x2={toX(releaseOffset)}
                   y2={padTop + plotH}
                   stroke="var(--color-brand-yellow, #f7d977)"
                   strokeOpacity={0.75}
@@ -479,14 +488,15 @@ export function ReactionChart({
                   strokeDasharray="3 3"
                 />
                 <text
-                  x={toX(0) + 5}
+                  x={toX(releaseOffset) + 5}
                   y={compact ? 17 : padTop + 12}
                   fill="var(--color-brand-yellow, #f7d977)"
                   fontSize={10}
                   fontWeight={700}
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                 >
-                  {compact ? 'Release' : 'T (0m)'}
+                  {primaryMarker === 'press_conference' ? 'Conference' : primaryMarker === 'decision' ? 'Decision' :
+                    compact ? 'Release' : 'T (0m)'}
                 </text>
               </g>
             ) : null}
@@ -508,13 +518,13 @@ export function ReactionChart({
                     x2={mx}
                     y2={padTop + plotH}
                     stroke={stroke}
-                    strokeOpacity={0.72}
+                    strokeOpacity={marker.kind === 'overlap' ? 1 : 0.72}
                     strokeWidth={1.3}
                     strokeDasharray="4 3"
                   />
                   <text
                     x={alignRight ? mx - 5 : mx + 5}
-                    y={compact ? 17 : padTop + 12}
+                    y={compact ? (marker.kind === 'overlap' ? 32 : 17) : padTop + 12}
                     textAnchor={alignRight ? 'end' : 'start'}
                     fill={stroke}
                     fontSize={10}

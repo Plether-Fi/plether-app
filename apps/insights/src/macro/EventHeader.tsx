@@ -119,8 +119,8 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
         <div className="md-companions">
           {action && <b className="capitalize">{action}</b>}
           {vm.surprise.direction !== 'unclassified' && (
-            <b>{vm.surprise.label}{vm.surprise.formattedDelta && ' · ' + (event.catalyst === 'ppi'
-              ? vm.surprise.formattedDelta.replace('%', ' pp') + ' vs forecast' : vm.surprise.formattedDelta)}</b>
+            <b>{vm.surprise.label}{vm.surprise.formattedDelta && ' · ' + vm.surprise.formattedDelta}
+              {vm.surprise.formattedDelta && (event.catalyst === 'cpi' || event.catalyst === 'ppi') && ' vs forecast'}</b>
           )}
           {overlappingReleases.length > 0 && <span className="md-warning">Overlap · {overlappingReleases.join(', ')}</span>}
           {companions.map(item => <span key={item.label}>{item.label} <strong>{item.value}</strong></span>)}
@@ -151,15 +151,17 @@ export function EventSources({ snapshot }: { snapshot: MacroEventSnapshot }) {
         {brief && brief.companionReleases.length > 0 && <p>Related releases · {brief.companionReleases.join(', ')}</p>}
         <p>{catalyst.consensusPolicy}</p>
         {consensus && (
-          <p>Forecast · {consensus.pollDefinition}{' '}
+          <p>Recorded forecast · {consensus.pollDefinition}{' '}
             <a className="md-link" href={consensus.sourceUrl} target="_blank" rel="noopener noreferrer">{consensus.sourceLabel} ↗</a>
+            {consensus.vintageAt && <> · As of {formatUtc(consensus.vintageAt)}</>}
+            {!consensus.publishedAt && <> · Source publication time unavailable</>}
           </p>
         )}
         {event.effectiveAt && <p>Local time · {localTime(event.effectiveAt)}</p>}
         {event.timingPrecision !== 'day_only' && (
           <p>
             {cohort.eligiblePriceCount} of {cohort.totalPriors} prior releases have an eligible 15-minute move.
-            {' '}{cohort.eligibleSurpriseCount} have a verified surprise.
+            {' '}{cohort.eligibleSurpriseCount} have a recorded forecast and actual.
             {' '}Comparisons require complete minute closes through the selected end. Medians require five observations.
           </p>
         )}

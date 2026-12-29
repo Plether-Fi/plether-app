@@ -1,5 +1,6 @@
 import { indexCurrencies } from '../../hedge/reference'
 import { buildCohortComparisonFromRows, formatScaledValue, subtractUtcMonthsMs } from '../math'
+import { isBlsReport } from '../report'
 import type { MacroCatalyst, MacroCohortHorizonKey, MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
 import { overlaps, releasePaths, type ReleasePath } from './analysis'
 import { dateLabel, minute, percent } from './format'
@@ -29,7 +30,9 @@ export function horizonLabel(end: Horizon) {
 export function breakdown(item: Observation, end: Horizon) {
   const { context } = item.row
   const archived = reaction(item, end)
-  const data = end === 'Conference' ? context?.conference?.currencies : context?.currencies
+  const data = end === 'Conference' ? context?.conference?.currencies
+    : end === 'Tokyo' ? context?.session?.currencies ?? (!item.row.effectiveAt ? context?.currencies : undefined)
+      : context?.currencies
   const offset = end === 'Tokyo' ? context?.session?.minutesBetween : end === 'Conference' ? 60 : end
   if (archived == null || !data || !offset || !Number.isSafeInteger(data.start) || data.start <= 0) return null
   const changes = data.changes[offset]
@@ -65,15 +68,18 @@ function observations(snapshot: MacroSeriesSnapshot) {
 }
 
 const policies = ['hike', 'hold', 'cut'] as const
-const meetings = ['split', 'unanimous', 'sep'] as const
+const fedFilters = { split: 'Split votes', unanimous: 'Unanimous votes', sep: 'With projections' }
+const ecbFilters = { projections: 'With projections', interim: 'Without projections' }
+const bojFilters = { ...ecbFilters, split: 'Split votes', higher: 'Dissent for higher rate', lower: 'Dissent for lower rate' }
 const timed: Horizon[] = [1, 15, 60]
 const sessions: Horizon[] = ['Tokyo', 'Conference']
 export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchParams, related?: MacroSeriesSnapshot) {
   const { catalyst } = snapshot
-  const horizons: Horizon[] = catalyst.key === 'boj' ? sessions :
+  const hasTimed = snapshot.releases.some(r => r.effectiveAt && r.timingPrecision === 'confirmed_minute' && r.eligibleForPrice)
+  const horizons: Horizon[] = catalyst.key === 'boj' ? hasTimed ? [...timed, ...sessions] : sessions :
     catalyst.windowPostMinutes === 90 ? [...timed, 90] : timed
   const end = horizons.find(value => String(value).toLowerCase() === params.get('end')) ??
-    (catalyst.key === 'boj' ? 'Tokyo' : 15)
+    (horizons.includes(15) ? 15 : 'Tokyo')
   const months = ([12, 24, 36] as const).filter(n => snapshot.cohortsByHorizon?.[(String(n) + 'm') as MacroCohortHorizonKey].available)
   const period = months.find(n => String(n) === params.get('months')) ?? snapshot.defaultHorizonMonths ?? months.at(0) ?? 12
   const cutoff = subtractUtcMonthsMs(Date.parse(snapshot.asOf), period)
@@ -83,19 +89,29 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const decisions = catalyst.category === 'central_bank'
     ? policies.filter(p => archive.some(item => item.row.policyAction === p)) : []
   const policy = decisions.find(p => params.get('policy') === p)
-  const fed = archive.filter(({ row }) => row.context?.report?.kind === 'fomc')
-  const meeting = fed.length ? meetings.find(m => params.get('meeting') === m) : undefined
+  const filters = catalyst.key === 'fomc' ? fedFilters : catalyst.key === 'ecb' ? ecbFilters :
+    catalyst.key === 'boj' ? bojFilters : undefined
+  const meetingOptions = filters && archive.some(({ row }) => row.context?.report?.kind === catalyst.key)
+    ? Object.entries(filters) : []
+  const meeting = meetingOptions.find(([key]) => params.get('meeting') === key)?.[0]
   const candidates = archive.filter(({ row }) => {
     if ((policy && row.policyAction !== policy) || (exclude && overlaps(row).length)) return false
     if (!meeting) return true
     const r = row.context?.report
+    if (r?.kind === 'ecb') return !!r.projections === (meeting === 'projections')
+    if (r?.kind === 'boj') {
+      if (meeting === 'split') return r.vote.against.length > 0
+      if (meeting === 'higher') return r.vote.against.some(d => d.preferred > r.headline)
+      if (meeting === 'lower') return r.vote.against.some(d => d.preferred < r.headline)
+      return !!r.projections === (meeting === 'projections')
+    }
     if (r?.kind !== 'fomc') return false
     if (meeting === 'sep') return !!r.projections
     return (r.vote.dissenters.length === 0) === (meeting === 'unanimous')
   })
   const reports = candidates.flatMap(item => {
     const report = item.row.context?.report
-    return report && report.kind !== 'fomc' ? [{ item, report }] : []
+    return isBlsReport(report) ? [{ item, report }] : []
   })
   const opposed = reports.filter(({ report: r }) =>
     r.kind === 'nfp' ? r.private * r.headline < 0 :
@@ -124,12 +140,19 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const stats = catalyst.supportsStatementPresserReversal
     ? buildCohortComparisonFromRows(catalyst, items.map(item => item.row)).statementPresserStats : null
   return { catalyst, archive: filtered, items, horizons, end, period, months, decisions, policy, count, exclude, stats,
-    meeting, fedCount: fed.length,
+    meeting, meetingOptions,
     ppiEditions: catalyst.key === 'ppi' ? archive.map(item => item.row) : undefined,
     opposedOnly, opposedCount: opposed.length, reportCount: reports.length, cpiIndexes: snapshot.cpiIndexes }
 }
 
 export type Study = ReturnType<typeof seriesStudy>
+
+export function releaseLink({ row }: Observation, end: Horizon) {
+  const path = '/macro/' + row.slug
+  if (end === 'Conference' && row.context?.conference) return path + '?window=press_conference'
+  if (end === 'Tokyo' && row.effectiveAt && row.context?.session) return path + '?window=tokyo'
+  return path
+}
 
 // An exact comparison is determined by the economic print, never by the two
 // returns. Otherwise pair the latest with a similar surprise or policy action.
@@ -194,22 +217,27 @@ export function seriesTakeaway({ items, end, catalyst, stats, opposedOnly, repor
     })
     if (matched.length) return `The ${duration} PLXY move was larger after PPI than CPI in ${String(matched.filter(Boolean).length)} of ${String(matched.length)} matched months.`
   }
-  if (catalyst.key === 'fomc' && stats?.directionalStatementCount) {
+  if (catalyst.key === 'fomc' && end === 90 && stats?.directionalStatementCount) {
     const opposite = stats.fullReversalCount + stats.fadeCount
     const n = stats.directionalStatementCount
-    return `During the press conference, ${String(opposite)} of ${String(n)} initial PLXY moves of at least ${String(stats.noiseFloorPct)}% faded or reversed.`
+    return `By +90m, ${String(opposite)} of ${String(n)} initial PLXY moves of at least ${String(stats.noiseFloorPct)}% faded or reversed during the press conference.`
   }
+  let context = ''
   if (catalyst.key === 'ecb') {
     const latest = items.at(-1)
     if (latest?.actual != null && latest.related?.actual != null) {
       const gap = latest.related.actual - latest.actual
-      return `On ${dateLabel(latest.date)}, the Fed upper bound was ${gap === 0 ? 'level with' : String(Math.abs(gap)) + ' bp ' + (gap > 0 ? 'above' : 'below')} the ECB deposit rate.`
+      context = ` On ${dateLabel(latest.date)}, the Fed upper bound was ${gap === 0 ? 'level with' : String(Math.abs(gap)) + ' bp ' + (gap > 0 ? 'above' : 'below')} the ECB deposit rate.`
     }
   }
-  if (catalyst.key === 'boj') {
-    const pairs = items.filter(item => item.row.context?.session && item.row.context.conference)
-    const opposite = pairs.filter(item => (reaction(item, 'Tokyo') ?? 0) * (reaction(item, 'Conference') ?? 0) < 0)
-    if (pairs.length) return `PLXY moved in opposite directions during the Tokyo session and press conference on ${String(opposite.length)} of ${String(pairs.length)} dates.`
+  if (catalyst.category === 'central_bank') {
+    const up = priced.filter(({ value }) => value > 0).length
+    const down = priced.filter(({ value }) => value < 0).length
+    const flat = total - up - down
+    const window = end === 'Tokyo' ? 'during the Tokyo session' :
+      end === 'Conference' ? 'in the first hour of the press conference' : 'by ' + time
+    const counts = [String(up) + ' up', String(down) + ' down', ...(flat ? [String(flat) + ' flat'] : [])]
+    return `PLXY ${window} · ${counts.join(', ')} across ${String(total)} recorded decisions.` + context
   }
   const biggest = priced.reduce((a, b) => Math.abs(a.value) >= Math.abs(b.value) ? a : b)
   const inline = biggest.item.row.surprise.direction === 'zero'

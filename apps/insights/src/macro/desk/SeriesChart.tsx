@@ -5,7 +5,7 @@ import { useContainerWidth } from '../../hooks/useContainerWidth'
 import { formatScaledValue } from '../math'
 import { percentScale } from './chartScale'
 import { dateLabel, percent, returnColor, timeLabel } from './format'
-import { horizonLabel, reaction, type Study } from './series'
+import { horizonLabel, reaction, releaseLink, type Study } from './series'
 
 const labels = {
   cpi: 'CPI · m/m', ppi: 'PPI · m/m', nfp: 'Payroll change',
@@ -74,7 +74,7 @@ export function SeriesChart({ study, index, select }: ChartProps) {
     'Forecast ' + (current.forecast != null ? current.row.consensusText ?? '' : 'unavailable'),
     'PLXY ' + horizonLabel(end) + ' ' + (values[index] == null ? 'unavailable' : percent(values[index], 3, true))]
   const inspect = chartInspection({ count: items.length, index, width, xAt: x, select, valueText: details.join(', ') })
-  const replay = () => { void navigate('/macro/' + current.row.slug); }
+  const replay = () => { void navigate(releaseLink(current, end)); }
   const years = items[0].date.slice(0, 4) !== items[items.length - 1].date.slice(0, 4)
   // Two reports can land in the same calendar month after a delay.
   const repeatedMonth = items.some((item, i) => i > 0 && item.date.slice(0, 7) === items[i - 1].date.slice(0, 7))

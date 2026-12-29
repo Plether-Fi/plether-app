@@ -197,14 +197,14 @@
       },
       "consensusPolicy": "Pre-release EUR OIS / Reuters modal deposit facility rate locked prior to the 14:15 CET/CEST announcement. Note EUR/USD makes up 57.6% of PLXY (inverse USD polarity).",
       "eventBrief": {
-        "whatItMeasures": "The ECB sets the deposit facility rate.",
-        "whyItMovesUsd": "A stronger euro weighs on PLXY through its EUR/USD component.",
-        "whipsawLead": "Watch the press conference.",
-        "whipsawDrivers": "Guidance on future rates and nearby US releases can change the initial reaction.",
+        "whatItMeasures": "The ECB steers short-term rates through its deposit facility. Compare the rate banks earn on deposits with the two rates they pay to borrow.",
+        "whyItMovesUsd": "Changes in the gap between US and euro area rates can move EUR/USD. A stronger euro weighs on PLXY.",
+        "whipsawLead": "Separate the decision from the press conference 30 minutes later.",
+        "whipsawDrivers": "A shift in the inflation outlook, new guidance or a nearby US release can reverse the initial move.",
         "companionReleases": [
-          "Main Refinancing Operations (MRO) rate",
-          "Quarterly Eurosystem staff projections",
-          "President press conference at T+30m"
+          "Main refinancing and marginal lending rates",
+          "Quarterly ECB or Eurosystem staff projections",
+          "President’s press conference at T+30m"
         ]
       }
     },
@@ -222,7 +222,7 @@
       "expectationMethod": "ois_modal",
       "supportsStatementPresserReversal": false,
       "reporter": "Bank of Japan (BoJ)",
-      "seriesDefinition": "BoJ uncollateralized overnight call rate target in integer basis points (e.g. 150 = 1.50%). Announced within the unscheduled Tokyo midday window (02:30–04:30 UTC), followed by the Governor press conference at 06:30 UTC.",
+      "seriesDefinition": "BoJ target for the uncollateralized overnight call rate, stored in basis points. The decision has no fixed release minute. Historical decisions use the time published by the Bank. The Tokyo session and press conference have separate windows.",
       "reportingUnit": "basis points (displayed as %)",
       "unitShort": "%",
       "decimalScale": 2,
@@ -234,16 +234,16 @@
         "zero": "As expected",
         "negative": "Lower than expected"
       },
-      "consensusPolicy": "Pre-release JPY OIS / Reuters modal policy rate locked by 02:00 UTC before the Tokyo midday window. Decision charts display raw PLXY across 02:30–04:30 UTC without aligning to the largest price move; the 06:30 UTC Governor press conference is tracked in a separate relative window.",
+      "consensusPolicy": "The JPY OIS / Reuters modal rate locks by 02:00 UTC when available. Timed PLXY returns use the official decision minute. The Tokyo session runs from 02:30 to 04:30 UTC. Press conference returns start at 06:30 UTC.",
       "eventBrief": {
-        "whatItMeasures": "The Bank of Japan sets a target for the overnight call rate.",
+        "whatItMeasures": "The Bank of Japan sets a target for the overnight call rate. The vote shows which members preferred a different rate.",
         "whyItMovesUsd": "A stronger yen weighs on PLXY.",
-        "whipsawLead": "The decision has no fixed release minute.",
-        "whipsawDrivers": "Compare the Tokyo session with the separate press conference.",
+        "whipsawLead": "The BoJ has no fixed announcement minute.",
+        "whipsawDrivers": "Compare the initial decision with the wider Tokyo session and the later press conference.",
         "companionReleases": [
           "Policy Board vote split",
           "Quarterly Outlook Report (Jan/Apr/Jul/Oct)",
-          "Governor press conference at 06:30 UTC (15:30 JST)"
+          "Press conference at 06:30 UTC (15:30 JST)"
         ]
       }
     }
