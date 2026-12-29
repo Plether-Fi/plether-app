@@ -397,7 +397,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                   next.set('tab', 'referrals')
                   setSearchParams(next, { replace: true })
                 }}
-                className="inline-flex items-center"
+                className="action-target"
               >
                 <StatusPill
                   tone="live"
@@ -1589,8 +1589,8 @@ function TradingAccountInspector({ address }: { address: string }) {
                           key={code.code}
                           className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 bg-app-bg/60 px-4 py-2.5"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-sm font-semibold text-brand-peach">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="break-all font-mono text-sm font-semibold text-brand-peach">
                               {code.code}
                             </span>
                             <CopyButton value={code.code} />
@@ -1603,8 +1603,8 @@ function TradingAccountInspector({ address }: { address: string }) {
                             {!code.active ? <StatusPill tone="blocked" label="Paused" /> : null}
                           </div>
                           {code.active ? (
-                            <div className="flex items-center gap-2 font-mono text-xs text-content-secondary">
-                              <span className="truncate">{primaryLink.url}</span>
+                            <div className="flex min-w-0 items-center gap-2 font-mono text-xs text-content-secondary">
+                              <span className="truncate" title={primaryLink.url}>{primaryLink.url}</span>
                               <CopyButton value={primaryLink.url} />
                             </div>
                           ) : null}
