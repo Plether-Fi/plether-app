@@ -18,6 +18,7 @@ import {
 } from '../components/PageBreadcrumbBar'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
+import '../components/wallet-activity.css'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
@@ -42,7 +43,7 @@ function utilizationBarClass(bps: number | null): string {
   if (bps == null) return 'bg-brand-border/50'
   if (bps >= 9000) return 'bg-brand-orange'
   if (bps >= 7000) return 'bg-brand-yellow'
-  return 'bg-positive'
+  return 'bg-chart-blue'
 }
 
 function opStatusBadge(op: KernelAccountOperationItem): { label: string; className: string } {
@@ -73,13 +74,13 @@ function opStatusBadge(op: KernelAccountOperationItem): { label: string; classNa
     }
     return {
       label: 'Pending',
-      className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
+      className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
     }
   }
   if (op.status === 'nonce_consumed') {
     return {
       label: op.cancellationHash ? 'Cancelled' : 'Nonce Used',
-      className: 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach',
+      className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
     }
   }
   return {
@@ -250,17 +251,17 @@ export function TradingAccountDetailPage() {
       <header className="min-w-0 border border-brand-border/30 bg-surface-panel p-4 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-3">
-            <AddressAvatar address={normalizedAddress} size={36} className="mt-0.5 shrink-0" />
+            <AddressAvatar address={normalizedAddress} size="detail" className="mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-brand-peach">
+              <p className="font-mono text-xs uppercase tracking-kicker text-brand-detail">
                 ZeroDev Kernel v4 · Smart Wallet Inspector
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <h1 className="font-mono text-lg font-semibold text-content-primary sm:text-xl">
+                <h1 className="wrap-anywhere font-mono text-xl font-semibold text-content-primary sm:text-2xl">
                   {data?.discordUsername ? `@${data.discordUsername}` : shortAddress(normalizedAddress)}
                 </h1>
                 {data?.profile ? (
-                  <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-[11px] text-content-tertiary">
+                  <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-tertiary">
                     {data.profile.deployment} · EP v{data.profile.entryPointVersion}
                   </span>
                 ) : null}
@@ -269,7 +270,7 @@ export function TradingAccountDetailPage() {
               {/* Sender & Owner identity rows */}
               <div className="mt-2.5 flex flex-col gap-1.5 font-mono text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="w-24 text-[11px] uppercase tracking-[0.08em] text-content-tertiary">
+                  <span className="w-24 text-xs uppercase tracking-label text-content-tertiary">
                     Smart Acct
                   </span>
                   <Link
@@ -290,7 +291,7 @@ export function TradingAccountDetailPage() {
                 </div>
                 {data?.ownerAddress ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="w-24 text-[11px] uppercase tracking-[0.08em] text-content-tertiary">
+                    <span className="w-24 text-xs uppercase tracking-label text-content-tertiary">
                       Owner EOA
                     </span>
                     <Link
@@ -317,12 +318,12 @@ export function TradingAccountDetailPage() {
           <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
             <Link
               to={`/wallets/${normalizedAddress}`}
-              className="inline-flex items-center gap-1.5 border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
+              className="inline-flex min-h-touch items-center gap-1.5 border border-brand-peach/50 lg:min-h-control bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
             >
               Open Wallet Page →
             </Link>
             {data?.firstSeenAt || data?.lastActivityAt ? (
-              <div className="flex flex-col items-start gap-0.5 font-mono text-[11px] text-content-tertiary lg:items-end">
+              <div className="flex flex-col items-start gap-0.5 font-mono text-xs text-content-tertiary lg:items-end">
                 {data.firstSeenAt ? <span>First seen: {formatUtc(data.firstSeenAt)}</span> : null}
                 {data.lastActivityAt ? <span>Last active: {formatUtc(data.lastActivityAt)}</span> : null}
               </div>
@@ -372,7 +373,7 @@ export function TradingAccountDetailPage() {
             ) : null}
             {onchain.codeHash ? (
               <span
-                className="inline-flex items-center border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-[11px] text-content-tertiary"
+                className="inline-flex items-center border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-tertiary"
                 title={onchain.codeHash}
               >
                 CodeHash {shortHash(onchain.codeHash)}
@@ -422,12 +423,12 @@ export function TradingAccountDetailPage() {
             <Panel className="overflow-hidden">
               <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-12 lg:items-center">
                 <div className="lg:col-span-5 lg:border-r lg:border-brand-border/20 lg:pr-6">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Smart Account ETH Gas
                   </p>
                   <p
                     className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
-                      lowEthGas ? 'text-brand-orange' : 'text-content-primary'
+                      lowEthGas ? 'text-warning' : 'text-content-primary'
                     }`}
                   >
                     {onchain.ethBalanceWei != null
@@ -447,7 +448,7 @@ export function TradingAccountDetailPage() {
                       <span
                         className={`font-semibold tabular-nums ${
                           sponsorship && (sponsorship.hourlyUtilizationBps ?? 0) >= 9000
-                            ? 'text-brand-orange'
+                            ? 'text-warning'
                             : 'text-content-primary'
                         }`}
                       >
@@ -455,7 +456,7 @@ export function TradingAccountDetailPage() {
                           ? formatBpsPercent(sponsorship.hourlyUtilizationBps)
                           : 'Not configured'}
                         {sponsorship ? (
-                          <span className="ml-2 font-normal text-content-tertiary">
+                          <span className="block font-normal text-content-tertiary xs:ml-2 xs:inline">
                             ({formatSponsoredEthWei(sponsorship.hourlyUsedWei, 4)} /{' '}
                             {formatSponsoredEthWei(sponsorship.hourlyCapWei, 4)} ·{' '}
                             {String(sponsorship.activeReservedCount)} active)
@@ -468,8 +469,8 @@ export function TradingAccountDetailPage() {
                         <div
                           className={
                             (sponsorship.hourlyUtilizationBps ?? 0) >= 9000
-                              ? 'h-full bg-brand-orange'
-                              : 'h-full bg-positive'
+                              ? 'h-full bg-warning'
+                              : 'h-full bg-chart-blue'
                           }
                           style={{
                             width: `${String(Math.min(100, (sponsorship.hourlyUtilizationBps ?? 0) / 100))}%`,
@@ -487,11 +488,11 @@ export function TradingAccountDetailPage() {
                           ? `${sponsoredSharePct.toFixed(0)}% / ${ethSharePct.toFixed(0)}%`
                           : '—'}
                       </dd>
-                      <p className="text-[11px] text-content-tertiary">
+                      <dd className="text-xs text-content-tertiary">
                         Sponsored {summary.sponsoredCount.toLocaleString('en-US')} · ETH-paid{' '}
                         {summary.ethCount.toLocaleString('en-US')} ·{' '}
-                        {formatSponsoredEthWei(summary.totalGasCostWei, 4)}
-                      </p>
+                        <span className="whitespace-nowrap">{formatSponsoredEthWei(summary.totalGasCostWei, 4)}</span>
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-content-tertiary">Execution &amp; Recovery</dt>
@@ -506,11 +507,11 @@ export function TradingAccountDetailPage() {
                       >
                         {formatBpsPercent(summary.successRateBps)}
                       </dd>
-                      <p className="text-[11px] text-content-tertiary">
+                      <dd className="text-xs text-content-tertiary">
                         {summary.includedSucceeded.toLocaleString('en-US')} ok ·{' '}
                         {summary.includedReverted.toLocaleString('en-US')} rev ·{' '}
                         {summary.cancellationsAccepted.toLocaleString('en-US')} ETH cancels
-                      </p>
+                      </dd>
                     </div>
                   </dl>
                 </div>
@@ -521,7 +522,7 @@ export function TradingAccountDetailPage() {
           {/* Active Pending Nonce Lanes */}
           <section id="pending-lanes" aria-labelledby="pending-lanes-title" className="space-y-3 scroll-mt-24">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="pending-lanes-title" className="text-lg font-semibold">
+              <h2 id="pending-lanes-title" className="text-xl font-semibold">
                 Active Pending Nonce Lanes
               </h2>
               <span className="font-mono text-xs text-content-tertiary">
@@ -534,11 +535,11 @@ export function TradingAccountDetailPage() {
             {data.pendingOperations.length > 0 ? (
               <Panel className="border-brand-yellow/40">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[680px] text-left text-sm">
+                  <table className="w-full min-w-2xl text-left text-sm">
                     <caption className="sr-only">
                       Currently pending Kernel UserOperations and nonce lane state
                     </caption>
-                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
+                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
                         <th scope="col" className="py-3 pl-4 pr-2.5">UserOp</th>
                         <th scope="col" className="px-2.5 py-3">Mode</th>
@@ -568,7 +569,7 @@ export function TradingAccountDetailPage() {
                                 }
                               : {
                                   label: 'Pending',
-                                  className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
+                                  className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
                                 }
                         return (
                           <tr
@@ -581,25 +582,25 @@ export function TradingAccountDetailPage() {
                                   ? 'bg-brand-orange/[0.04]'
                                   : p.observedStatus === 'observed_succeeded'
                                     ? 'bg-positive/[0.03]'
-                                    : 'bg-brand-yellow/[0.03]'
+                                    : 'bg-neutral-info/[0.03]'
                             }
                           >
                             <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
                               <div title={p.userOpHash} className="text-content-primary">
                                 {shortAddress(p.userOpHash)}
                               </div>
-                              <div className="text-[10px] tabular-nums text-content-tertiary">
+                              <div className="text-2xs tabular-nums text-content-tertiary">
                                 Nonce #{p.nonce}
                               </div>
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   p.cancellationOnly
-                                    ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+                                    ? 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info'
                                     : p.mode === 'sponsored'
-                                      ? 'border-positive/40 bg-positive/10 text-positive'
-                                      : 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
+                                      ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
+                                      : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                                 }`}
                               >
                                 {p.cancellationOnly
@@ -611,7 +612,7 @@ export function TradingAccountDetailPage() {
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${statusBadge.className}`}
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-2xs font-semibold uppercase ${statusBadge.className}`}
                               >
                                 {statusBadge.label}
                               </span>
@@ -629,7 +630,7 @@ export function TradingAccountDetailPage() {
                                     />
                                   </div>
                                   {p.observedBlockNumber ? (
-                                    <div className="text-[10px] text-content-tertiary">
+                                    <div className="text-2xs text-content-tertiary">
                                       blk #{Number(p.observedBlockNumber).toLocaleString('en-US')}
                                     </div>
                                   ) : null}
@@ -640,7 +641,7 @@ export function TradingAccountDetailPage() {
                                 </span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-brand-yellow">
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-neutral-info">
                               {formatDurationSeconds(p.ageSeconds)}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums">
@@ -650,18 +651,18 @@ export function TradingAccountDetailPage() {
                                   : '—'}
                               </div>
                               {p.sponsorshipValidUntil ? (
-                                <div className="text-[10px] text-content-tertiary">
+                                <div className="text-2xs text-content-tertiary">
                                   {formatUtc(p.sponsorshipValidUntil)}
                                 </div>
                               ) : null}
                             </td>
                             <td className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right">
                               {p.cancellationHash ? (
-                                <span className="border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-peach">
+                                <span className="border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 text-2xs font-semibold uppercase text-brand-peach">
                                   Accepted
                                 </span>
                               ) : p.cancellationPrepared ? (
-                                <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-yellow">
+                                <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 text-2xs font-semibold uppercase text-brand-yellow">
                                   Prepared
                                 </span>
                               ) : (
@@ -689,19 +690,19 @@ export function TradingAccountDetailPage() {
           {sponsorship ? (
             <section aria-labelledby="sponsorship-quota-title" className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="sponsorship-quota-title" className="text-lg font-semibold">
+                <h2 id="sponsorship-quota-title" className="text-xl font-semibold">
                   Per-Account Sponsorship Quota &amp; Gas Spend
                 </h2>
-                <span className="font-mono text-xs text-content-tertiary">
-                  Max cost / op: {formatSponsoredEthWei(sponsorship.maxCostPerOpWei, 4)} · Sponsored
-                  gas: {formatSponsoredEthWei(summary.sponsoredGasCostWei, 4)} · Self-paid ETH:{' '}
-                  {formatSponsoredEthWei(summary.ethGasCostWei, 4)}
-                </span>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-content-tertiary">
+                  <span>Max cost / op: {formatSponsoredEthWei(sponsorship.maxCostPerOpWei, 4)}</span>
+                  <span>Sponsored gas: {formatSponsoredEthWei(summary.sponsoredGasCostWei, 4)}</span>
+                  <span>Self-paid ETH: {formatSponsoredEthWei(summary.ethGasCostWei, 4)}</span>
+                </div>
               </div>
 
-              <Panel className="grid gap-4 p-5 md:grid-cols-2">
+              <Panel className="grid gap-4 p-5 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between font-mono text-xs">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-mono text-xs">
                     <span className="font-semibold text-content-primary">
                       Rolling 1h Sponsorship Cap
                     </span>
@@ -719,14 +720,14 @@ export function TradingAccountDetailPage() {
                       }}
                     />
                   </div>
-                  <p className="text-[11px] text-content-tertiary">
+                  <p className="text-xs text-content-tertiary">
                     Active reserved authorizations plus settled sponsored gas over the last hour.
                     Hitting 100% routes new trades to ETH-Paid mode.
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between font-mono text-xs">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-mono text-xs">
                     <span className="font-semibold text-content-primary">
                       Concurrent Outstanding Cap
                     </span>
@@ -744,7 +745,7 @@ export function TradingAccountDetailPage() {
                       }}
                     />
                   </div>
-                  <p className="text-[11px] text-content-tertiary">
+                  <p className="text-xs text-content-tertiary">
                     {sponsorship.activeReservedCount} currently reserved/signed sponsorship
                     authorization{sponsorship.activeReservedCount === 1 ? '' : 's'} awaiting
                     settlement.
@@ -780,7 +781,7 @@ export function TradingAccountDetailPage() {
             ) : null}
             <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-end">
               <div>
-                <h2 id="account-ops-title" className="text-lg font-semibold">
+                <h2 id="account-ops-title" className="text-xl font-semibold">
                   Kernel Operation &amp; Sponsorship Ledger
                 </h2>
                 <p className="mt-0.5 text-xs text-content-tertiary">
@@ -789,9 +790,9 @@ export function TradingAccountDetailPage() {
                 </p>
               </div>
 
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
                 <SlidingGroup
-                  className="flex flex-wrap items-center gap-1"
+                  className="grid grid-cols-2 gap-1 max-xs:w-full xs:flex xs:flex-wrap xs:items-center"
                   role="group"
                   aria-label="Filter account operation mode"
                 >
@@ -810,7 +811,7 @@ export function TradingAccountDetailPage() {
                       onClick={() => {
                         setModeFilter(id)
                       }}
-                      className={`cursor-pointer whitespace-nowrap border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`cursor-pointer whitespace-nowrap border px-2.5 py-1.5 text-xs font-semibold transition-colors min-h-touch lg:min-h-control ${
                         modeFilter === id
                           ? 'border-transparent text-brand-peach'
                           : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
@@ -827,7 +828,7 @@ export function TradingAccountDetailPage() {
                   onChange={(event) => {
                     setStatusFilter(event.target.value as OpStatusFilter)
                   }}
-                  className="border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 text-xs font-semibold text-content-primary focus:border-brand-peach/70 focus:outline-none"
+                  className="min-h-touch border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 text-xs font-semibold text-content-primary max-xs:w-full lg:min-h-control focus:border-brand-peach/70 focus:outline-none"
                 >
                   <option value="all">All statuses</option>
                   <option value="pending">Pending</option>
@@ -840,11 +841,11 @@ export function TradingAccountDetailPage() {
             <Panel>
               {filteredOperations.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[680px] text-left text-sm">
+                  <table className="wallet-activity w-full sm:min-w-2xl text-left text-sm">
                     <caption className="sr-only">
                       Kernel v4 UserOperations for this smart account
                     </caption>
-                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
+                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
                         <th scope="col" className="py-3 pl-4 pr-2.5">UserOp</th>
                         <th scope="col" className="px-2.5 py-3">Mode</th>
@@ -860,22 +861,22 @@ export function TradingAccountDetailPage() {
                         const badge = opStatusBadge(op)
                         return (
                           <tr key={op.userOpHash} className="hover:bg-brand-peach/[0.03]">
-                            <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
+                            <td data-label="UserOp" className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
                               <div title={op.userOpHash} className="text-content-primary">
                                 {shortAddress(op.userOpHash)}
                               </div>
-                              <div className="text-[10px] tabular-nums text-content-tertiary">
+                              <div className="text-2xs tabular-nums text-content-tertiary">
                                 Nonce #{op.nonce}
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td data-label="Mode" className="max-sm:text-right whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   op.cancellationOnly
-                                    ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+                                    ? 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info'
                                     : op.mode === 'sponsored'
-                                      ? 'border-positive/40 bg-positive/10 text-positive'
-                                      : 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
+                                      ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
+                                      : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                                 }`}
                               >
                                 {op.cancellationOnly
@@ -885,26 +886,26 @@ export function TradingAccountDetailPage() {
                                     : 'ETH-Paid'}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td data-label="Status" className="whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-2xs font-semibold uppercase ${badge.className}`}
                               >
                                 {badge.label}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums">
+                            <td data-label="Gas cost" className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums">
                               <div className="text-content-primary">
                                 {op.actualGasCostWei
                                   ? formatSponsoredEthWei(op.actualGasCostWei, 5)
                                   : '—'}
                               </div>
                               {op.reservedMaxCostWei ? (
-                                <div className="text-[10px] text-content-tertiary">
+                                <div className="text-2xs text-content-tertiary">
                                   max {formatSponsoredEthWei(op.reservedMaxCostWei, 5)}
                                 </div>
                               ) : null}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td data-field="receipt" data-label="Tx" className="whitespace-nowrap px-2.5 py-2.5">
                               {op.txHash ? (
                                 <TxHashLink
                                   txHash={op.txHash}
@@ -917,7 +918,7 @@ export function TradingAccountDetailPage() {
                                 <span className="text-content-tertiary">—</span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-content-tertiary">
+                            <td data-label="Cancel" className="max-sm:text-right whitespace-nowrap px-2.5 py-2.5 text-content-tertiary">
                               {op.cancellationHash ? (
                                 <span title={op.cancellationHash} className="text-brand-yellow">
                                   {shortAddress(op.cancellationHash)}
@@ -926,7 +927,7 @@ export function TradingAccountDetailPage() {
                                 '—'
                               )}
                             </td>
-                            <td className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right tabular-nums text-content-tertiary">
+                            <td data-label="Created" className="max-sm:col-span-full max-sm:text-left whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right tabular-nums text-content-tertiary">
                               {formatUtc(op.createdAt)}
                             </td>
                           </tr>
@@ -955,7 +956,7 @@ export function TradingAccountDetailPage() {
           {/* Cancellations & Unsubmitted Preparations Audit Trail */}
           <section aria-label="Cancellations and unsubmitted preparations" className="grid gap-4 xl:grid-cols-2">
             <div className="min-w-0 space-y-2.5">
-              <div className="flex items-baseline justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h2 className="text-base font-semibold">ETH Nonce Cancellations</h2>
                 <span className="font-mono text-xs text-content-tertiary">
                   {summary.cancellationsAccepted} accepted / {summary.cancellationsPrepared} prepared
@@ -968,7 +969,7 @@ export function TradingAccountDetailPage() {
                       <caption className="sr-only">
                         ETH nonce-cancellation recoveries for this smart account
                       </caption>
-                      <thead className="border-b border-brand-border/25 uppercase tracking-[0.08em] text-content-tertiary">
+                      <thead className="border-b border-brand-border/25 uppercase tracking-label text-content-tertiary">
                         <tr>
                           <th scope="col" className="py-2.5 pl-4 pr-2">Original Op</th>
                           <th scope="col" className="px-2 py-2.5 text-right">Nonce</th>
@@ -989,7 +990,7 @@ export function TradingAccountDetailPage() {
                             </td>
                             <td className="whitespace-nowrap px-2 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   c.accepted
                                     ? 'border-positive/40 bg-positive/10 text-positive'
                                     : 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
@@ -1016,7 +1017,7 @@ export function TradingAccountDetailPage() {
             </div>
 
             <div className="min-w-0 space-y-2.5">
-              <div className="flex items-baseline justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h2 className="text-base font-semibold">Unsubmitted Preparations</h2>
                 <span className="font-mono text-xs text-content-tertiary">
                   {summary.unsubmittedPreparations} of {summary.totalPreparations} total preps
@@ -1025,11 +1026,11 @@ export function TradingAccountDetailPage() {
               <Panel>
                 {data.unsubmittedPreparations.length > 0 ? (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="wallet-activity w-full text-left text-xs">
                       <caption className="sr-only">
                         Prepared Kernel UserOperations that were never submitted
                       </caption>
-                      <thead className="border-b border-brand-border/25 uppercase tracking-[0.08em] text-content-tertiary">
+                      <thead className="border-b border-brand-border/25 uppercase tracking-label text-content-tertiary">
                         <tr>
                           <th scope="col" className="py-2.5 pl-4 pr-2">Prep ID</th>
                           <th scope="col" className="px-2 py-2.5">Mode</th>
@@ -1041,28 +1042,28 @@ export function TradingAccountDetailPage() {
                       <tbody className="divide-y divide-brand-border/15 font-mono">
                         {data.unsubmittedPreparations.map((p) => (
                           <tr key={p.preparationId} className="hover:bg-brand-peach/[0.03]">
-                            <td className="whitespace-nowrap py-2.5 pl-4 pr-2 text-content-primary" title={p.preparationId}>
+                            <td data-label="Prep ID" className="whitespace-nowrap py-2.5 pl-4 pr-2 text-content-primary" title={p.preparationId}>
                               {p.preparationId.length > 16
                                 ? `${p.preparationId.slice(0, 12)}…`
                                 : p.preparationId}
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2.5">
+                            <td data-label="Mode" className="max-sm:text-right whitespace-nowrap px-2 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   p.mode === 'sponsored'
-                                    ? 'border-positive/40 bg-positive/10 text-positive'
-                                    : 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
+                                    ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
+                                    : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                                 }`}
                               >
                                 {p.mode === 'sponsored' ? 'Sponsored' : 'ETH-Paid'}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-content-secondary">
+                            <td data-label="Nonce" className="max-sm:text-left whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-content-secondary">
                               {p.nonce}
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2.5">
+                            <td data-label="State" className="max-sm:text-right whitespace-nowrap px-2 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   p.expired
                                     ? 'border-brand-border/40 bg-app-bg text-content-tertiary'
                                     : 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
@@ -1071,7 +1072,7 @@ export function TradingAccountDetailPage() {
                                 {p.expired ? 'Expired' : 'Open'}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right tabular-nums text-content-tertiary">
+                            <td data-label="Created" className="max-sm:col-span-full max-sm:text-left whitespace-nowrap py-2.5 pl-2 pr-4 text-right tabular-nums text-content-tertiary">
                               {formatUtc(p.createdAt)}
                             </td>
                           </tr>

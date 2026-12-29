@@ -1,4 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { captureEntryAttribution, captureInsightsAttributionOnce } from './attribution'
+import {
+  trackPerpsBridgeEvent,
+  trackPerpsMarginLifecycle,
+  trackPerpsOrderLifecycle,
+  trackPerpsPageViewed,
+  trackVaultsEvent,
+} from './perps'
 import {
   captureAnalyticsEvent,
   captureFrontendLog,
@@ -468,6 +476,134 @@ describe('analytics client', () => {
       $referring_domain: 'plether.com',
       $initial_referrer: 'https://plether.com/',
       $initial_referring_domain: 'plether.com',
+    })
+  })
+
+  it('immediately starts loading analytics on a tagged landing only after consent', async () => {
+    vi.stubEnv('MODE', 'production')
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    window.history.replaceState({}, '', '/?src=insights')
+    captureEntryAttribution()
+    captureInsightsAttributionOnce()
+    setAnalyticsConsentPreference('denied')
+    expect(posthogMock.init).not.toHaveBeenCalled()
+    setAnalyticsConsentPreference('granted')
+    trackPerpsPageViewed()
+    await vi.waitFor(() => expect(posthogMock.init).toHaveBeenCalledOnce())
+    expect(posthogMock.capture).toHaveBeenCalledExactlyOnceWith(
+      'perps page viewed',
+      expect.objectContaining({ arrival_source: 'insights', arrival_destination: 'trade' }),
+    )
+  })
+
+  it('attributes only consented views and conversions to the original Insights destination', async () => {
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    vi.stubEnv('VITE_DEPLOYMENT_ENV', 'mainnet')
+    window.history.replaceState({}, '', '/vaults?src=insights&macro=hub&token=private')
+    captureEntryAttribution()
+    captureInsightsAttributionOnce()
+    trackVaultsEvent('page viewed')
+    expect(posthogMock.capture).not.toHaveBeenCalled()
+
+    setAnalyticsConsentPreference('granted')
+    const loading = initAnalytics()
+    trackVaultsEvent('page viewed')
+    await loading
+    window.history.replaceState({}, '', '/vaults/senior')
+    trackVaultsEvent('deposit queued')
+    window.history.replaceState({}, '', '/?src=x_brand')
+    trackPerpsPageViewed()
+    trackPerpsMarginLifecycle('deposit_succeeded')
+    trackPerpsBridgeEvent('atomic_deposited')
+    trackPerpsBridgeEvent('handoff_deposited')
+    trackPerpsOrderLifecycle('commit_started')
+    trackPerpsOrderLifecycle('executed')
+    setAnalyticsConsentPreference('denied')
+    trackVaultsEvent('deposit queued')
+    trackPerpsOrderLifecycle('executed')
+
+    const attributed = {
+      env: 'mainnet', deployment_name: 'mainnet', src: 'insights',
+      arrival_source: 'insights', arrival_destination: 'vaults', macro_surface: 'hub',
+    }
+    expect(posthogMock.capture.mock.calls).toEqual([
+      ['vaults page viewed', { ...attributed, surface: 'vaults' }],
+      ['vaults deposit queued', { ...attributed, surface: 'vaults' }],
+      ['perps page viewed', { ...attributed, surface: 'perps' }],
+      ['perps margin deposit_succeeded', { ...attributed, surface: 'perps' }],
+      ['perps bridge atomic_deposited', { ...attributed, surface: 'perps' }],
+      ['perps bridge handoff_deposited', { ...attributed, surface: 'perps' }],
+      ['perps order commit_started', { ...attributed, surface: 'perps' }],
+      ['perps order executed', { ...attributed, surface: 'perps' }],
+    ])
+  })
+
+  it('allows only known Insights landing destinations through the final privacy filters', () => {
+    const before = createAnalyticsConfig(0, 'mainnet').before_send
+    if (typeof before !== 'function') throw new Error('missing attribution privacy filter')
+    for (const [properties, expected] of [
+      [{ arrival_destination: 'trade' }, {}],
+      [{ arrival_source: 'insights', arrival_destination: '/vaults/private' }, { arrival_source: 'insights' }],
+      [{ arrival_source: 'insights', arrival_destination: 'trade' }, { arrival_source: 'insights', arrival_destination: 'trade' }],
+    ] as const) {
+      expect(sanitizeAnalyticsProperties(properties)).toEqual(expected)
+      expect(sanitizeFrontendLogAttributes(properties)).toEqual(expected)
+      expect(before({ event: 'perps page viewed', uuid: 'test', properties })?.properties).toEqual(expected)
+    }
+  })
+
+  it('sanitizes coarse Insights & Macro arrival attribution strictly against the allowlist', () => {
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'nfp',
+      utm_source: 'twitter',
+      event_slug: 'nfp-2027-01-08',
+      raw_url: 'https://app.plether.com/?src=insights&macro=nfp',
+    })).toEqual({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'nfp',
+    })
+
+    // Drops macro_surface without arrival_source=insights or with unknown values
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      macro_surface: 'cpi',
+    })).toEqual({ surface: 'perps' })
+
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'nfp-2027-01-08',
+    })).toEqual({ surface: 'perps', arrival_source: 'insights' })
+
+    for (const surface of ['ppi', 'fomc', 'ecb', 'boj'] as const) {
+      expect(sanitizeAnalyticsProperties({
+        surface: 'perps',
+        arrival_source: 'insights',
+        macro_surface: surface,
+      })).toEqual({
+        surface: 'perps',
+        arrival_source: 'insights',
+        macro_surface: surface,
+      })
+    }
+
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'fomc-2027-01-27',
+    })).toEqual({ surface: 'perps', arrival_source: 'insights' })
+
+    expect(sanitizeFrontendLogAttributes({
+      arrival_source: 'insights',
+      macro_surface: 'hub',
+      component: 'perps_trade_ticket',
+    })).toEqual({
+      arrival_source: 'insights',
+      macro_surface: 'hub',
+      component: 'perps_trade_ticket',
     })
   })
 })

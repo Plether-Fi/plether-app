@@ -55,13 +55,13 @@ describe('WalletBalanceChart', () => {
     // Default 30D: baseline from 60d ago (1,000 USDG) -> latest 1,400 USDG (+400.00 USDG, +40.00%)
     expect(screen.getByRole('button', { name: '30D' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/\+400\.00 USDG \(\+40\.00%\)/)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Wallet balance chart over 30d' })).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Wallet balance chart over 30d' })).toBeInTheDocument()
 
     // Switch to 7D: baseline from 15d ago (1,250 USDG) -> latest 1,400 USDG (+150.00 USDG, +12.00%)
     fireEvent.click(screen.getByRole('button', { name: '7D' }))
     expect(screen.getByRole('button', { name: '7D' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/\+150\.00 USDG \(\+12\.00%\)/)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Wallet balance chart over 7d' })).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Wallet balance chart over 7d' })).toBeInTheDocument()
 
     // Switch to 90D: starts at 1,000 USDG -> 1,400 USDG (+400.00 USDG, +40.00%)
     fireEvent.click(screen.getByRole('button', { name: '90D' }))
@@ -72,6 +72,67 @@ describe('WalletBalanceChart', () => {
   it('fails closed cleanly when awaiting backend deploy or when no points exist', () => {
     render(<WalletBalanceChart points={[]} awaitingDeploy />)
     expect(screen.getByText('Wallet balance history awaiting Stage 3 backend')).toBeInTheDocument()
+  })
+
+  it('uses the sign of each fill even when the worst close is profitable', () => {
+    render(
+      <WalletBalanceChart
+        points={SAMPLE_POINTS}
+        observedAt={OBSERVED}
+        activity={['250000000', '50000000'].map((pnlAssets, i) => ({
+          id: `0x1:${i}`,
+          activityType: 'Close',
+          side: 'short',
+          pnlAssets,
+          txHash: `0x${'a'.repeat(64)}`,
+          blockNumber: SAMPLE_POINTS[i + 1].blockNumber,
+          occurredAt: SAMPLE_POINTS[i + 1].occurredAt,
+        }))}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cumulative PnL' }))
+    expect(screen.getByText('+250.00 USDG')).toHaveClass('text-positive')
+    expect(screen.getByText('+50.00 USDG')).toHaveClass('text-positive')
+  })
+
+  it('keeps fill colors on hover, keyboard and touch, independent of the period total', () => {
+    render(
+      <WalletBalanceChart
+        points={SAMPLE_POINTS}
+        observedAt={OBSERVED}
+        activity={['1700000', '0', '-16140000'].map((pnlAssets, i) => ({
+          id: `0x1:${i}`,
+          activityType: 'Close',
+          pnlAssets,
+          txHash: `0x${'a'.repeat(64)}`,
+          blockNumber: SAMPLE_POINTS[i + 1].blockNumber,
+          occurredAt: SAMPLE_POINTS[i + 1].occurredAt,
+        }))}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cumulative PnL' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ALL' }))
+    const chart = screen.getByRole('slider', { name: /Cumulative realized PnL chart over all/ })
+    chart.getBoundingClientRect = () => new DOMRect(100, 0, 360, 276)
+    const marker = () => chart.querySelector('circle:last-of-type')
+    expect(screen.getByText('-14.44 USDG')).toHaveClass('text-brand-orange')
+    expect(chart.querySelector('circle')).toHaveAttribute('fill', 'var(--color-positive-dark)')
+    expect(marker()).toHaveAttribute('fill', 'var(--color-negative)')
+
+    fireEvent.pointerMove(chart, { pointerType: 'mouse', clientX: 104 })
+    expect(chart.getAttribute('aria-valuetext')).toContain('fill +1.70 USDG, cumulative +1.70 USDG')
+    expect(marker()).toHaveAttribute('fill', 'var(--color-positive-dark)')
+    fireEvent.pointerLeave(chart, { pointerType: 'mouse' })
+    expect(chart).toHaveAttribute('aria-valuenow', '2')
+
+    fireEvent.pointerDown(chart, { pointerType: 'touch', clientX: 104 })
+    fireEvent.pointerLeave(chart, { pointerType: 'touch' })
+    expect(chart).toHaveAttribute('aria-valuenow', '0')
+    expect(marker()).toHaveAttribute('fill', 'var(--color-positive-dark)')
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    expect(marker()).toHaveAttribute('fill', 'var(--color-neutral-info)')
+    fireEvent.keyDown(chart, { key: 'Escape' })
+    expect(marker()).toHaveAttribute('fill', 'var(--color-negative)')
   })
 
   it('toggles cleanly between Balance and Cumulative PnL views with win rate stats', () => {
@@ -105,8 +166,15 @@ describe('WalletBalanceChart', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cumulative PnL' }))
     expect(screen.getByRole('button', { name: 'Cumulative PnL' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('img', { name: 'Cumulative realized PnL chart over 30d' })).toBeInTheDocument()
+    const chart = screen.getByRole('slider', { name: 'Cumulative realized PnL chart over 30d' })
+    expect(chart).toHaveAttribute('tabindex', '0')
     expect(screen.getByText('+200.00 USDG')).toBeInTheDocument()
     expect(screen.getByText(/1W \/ 1L \(50\.0%\)/)).toBeInTheDocument()
+
+    // A losing close stays negative even when the running and final totals are positive.
+    fireEvent.keyDown(chart, { key: 'Home' })
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    expect(chart.getAttribute('aria-valuetext')).toContain('fill -50.00 USDG, cumulative +200.00 USDG')
+    expect(chart.querySelector('circle:last-of-type')).toHaveAttribute('fill', 'var(--color-negative)')
   })
 })

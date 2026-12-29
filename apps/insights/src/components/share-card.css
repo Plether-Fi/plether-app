@@ -1,0 +1,49 @@
+.share-card {
+  display: grid;
+  gap: var(--space-16);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.share-card-choices,
+.share-card-actions { container-type: inline-size; }
+.share-card-preview {
+  align-self: start;
+  justify-self: center;
+  max-width: calc((var(--spacing-modal-mobile) - var(--space-32) * 3) * 1200 / 630);
+}
+.share-card-buttons > :last-child:nth-child(odd) { grid-column: span 2; }
+
+@container (width < 40rem) {
+  .share-card-choices :is([data-count="5"], [data-count="6"]) button { flex-basis: calc(100% / 3); }
+}
+
+@container (width < 28rem) {
+  .share-card-choices [data-count="4"] button { flex-basis: 50%; }
+}
+
+@container (width < 20rem) {
+  .share-card-choices [data-count="6"] button { flex-basis: 50%; }
+  .share-card-choices button, .share-card-styles button, .share-card-buttons > * { font-size: var(--text-xs); }
+}
+
+/* A zoomed window may be too narrow for actions next to the image. */
+@media (width < 30rem) and (aspect-ratio >= 2/3) {
+  .share-card-preview { grid-row: 1; }
+}
+
+/* Keep the entire image beside the scrollable choices on short screens. */
+@media (orientation: landscape) and (width >= 30rem) and (height <= 40rem) {
+  .share-card:has(.share-card-preview) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .share-card-preview {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .share-card:has(.share-card-preview) :is(.share-card-choices, .share-card-actions) { grid-column: 2; }
+  .share-card-actions { display: flex; flex-direction: column; gap: var(--space-12); }
+  .share-card-actions > * { margin-block: 0; }
+  .share-card-styles { order: -2; }
+  .share-card-buttons { display: grid; order: -1; }
+  .share-card-buttons > * { font-size: var(--text-xs); }
+}

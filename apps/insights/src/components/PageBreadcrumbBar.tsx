@@ -18,7 +18,7 @@ export interface PageBreadcrumbBarProps {
  */
 export function PageBreadcrumbBar({ items, rightSlot }: PageBreadcrumbBarProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-brand-border/25 pb-4 text-[13px]">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-brand-border/25 pb-4 text-sm">
       <nav aria-label="Breadcrumb" className="min-w-0">
         <ol className="flex flex-wrap items-center gap-2 font-mono">
           {items.map((item, idx) => {
@@ -76,7 +76,7 @@ export function BreadcrumbActionLink({
   return (
     <Link
       to={to}
-      className="inline-flex h-7 items-center gap-1.5 border border-brand-border/35 bg-app-bg px-3 font-mono text-xs font-semibold leading-none text-content-secondary transition-colors hover:border-brand-peach/70 hover:bg-surface-panel hover:text-brand-peach"
+      className="inline-flex min-h-touch items-center gap-1.5 lg:min-h-control border border-brand-border/35 bg-app-bg px-3 font-mono text-xs font-semibold leading-none text-content-secondary transition-colors hover:border-brand-peach/70 hover:bg-surface-panel hover:text-brand-peach"
     >
       {children}
     </Link>
@@ -112,7 +112,7 @@ export function WalletPerspectiveSwitcher({
   return (
     <SlidingGroup
       indicatorClassName="selected-control"
-      className="inline-flex items-center border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
+      className="inline-flex max-w-full flex-wrap items-center border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
       role="navigation"
       aria-label="Account views"
     >
@@ -122,7 +122,7 @@ export function WalletPerspectiveSwitcher({
           <span
             key={item.id}
             aria-current="page"
-            className="px-2.5 py-1 font-semibold text-brand-peach"
+            className="inline-flex min-h-touch items-center px-2.5 py-1 lg:min-h-control font-semibold text-brand-peach"
           >
             {item.label}
           </span>
@@ -130,7 +130,7 @@ export function WalletPerspectiveSwitcher({
           <Link
             key={item.id}
             to={item.to}
-            className="px-2.5 py-1 text-content-secondary transition-colors hover:text-content-primary"
+            className="inline-flex min-h-touch items-center px-2.5 py-1 lg:min-h-control text-content-secondary transition-colors hover:text-content-primary"
           >
             {item.label}
           </Link>

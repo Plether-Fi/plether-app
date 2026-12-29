@@ -18,7 +18,7 @@ import {
 } from '../api'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
-import { EmptyState, Panel } from '../components/ui'
+import { DashboardHeading, EmptyState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatUtc } from '../utils/format'
@@ -83,7 +83,7 @@ function ActionReadinessCell({ action }: { action: InfraActionReadiness }) {
         <span className="text-xs font-semibold text-content-primary">{action.label}</span>
         <StatusPill tone={tone} label={infraHealthLabel(action.status)} />
       </div>
-      <p className="text-[11px] leading-4 text-content-tertiary">{formatInfraReason(action.reason)}</p>
+      <p className="text-xs leading-4 text-content-tertiary">{formatInfraReason(action.reason)}</p>
     </div>
   )
 }
@@ -124,7 +124,7 @@ function ConnectionPoolBar({
         <div className={barColor} style={{ width: `${activePct.toFixed(2)}%` }} />
         <div className="bg-brand-peach/45" style={{ width: `${idlePct.toFixed(2)}%` }} />
       </div>
-      <div className="flex items-center gap-3 font-mono text-[11px] text-content-tertiary">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-content-tertiary">
         <span>{active ?? 0} active</span>
         <span>·</span>
         <span>{idle ?? 0} idle</span>
@@ -143,10 +143,10 @@ function ServiceFleetStrip({
   onSelectCategory: (cat: InfraServiceCategory) => void
 }) {
   return (
-    <div className="border border-brand-border/25 bg-app-bg p-3.5">
+    <div className="border border-brand-border/25 bg-app-bg p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-medium text-content-secondary">Fleet heartbeat strip</span>
-        <div className="flex items-center gap-3 font-mono text-[11px] text-content-tertiary">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-content-tertiary">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 bg-positive" /> Healthy
           </span>
@@ -162,8 +162,7 @@ function ServiceFleetStrip({
         </div>
       </div>
       <div
-        className="mt-2.5 grid gap-1.5"
-        style={{ gridTemplateColumns: `repeat(${String(Math.max(1, services.length))}, minmax(0, 1fr))` }}
+        className="mt-2.5 grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none"
       >
         {services.map((svc) => {
           const dimmed = selectedCategory !== 'all' && svc.category !== selectedCategory
@@ -183,12 +182,12 @@ function ServiceFleetStrip({
               }}
               title={`${svc.name} · ${infraHealthLabel(svc.status)} · ${ecsText}`}
               aria-label={`${svc.name}: ${infraHealthLabel(svc.status)}`}
-              className={`group flex flex-col gap-1 text-left transition-opacity ${
+              className={`group flex min-h-touch min-w-0 flex-col gap-1 text-left lg:min-h-control transition-opacity ${
                 dimmed ? 'opacity-35 hover:opacity-80' : 'opacity-100'
               }`}
             >
               <span className={`block h-3 w-full ${blockBgForStatus(svc.status)}`} />
-              <span className="hidden truncate font-mono text-[10px] text-content-tertiary group-hover:text-content-primary md:block">
+              <span className="block w-full wrap-anywhere font-mono text-2xs text-content-tertiary group-hover:text-content-primary">
                 {svc.name.replace(/ Worker| Indexer| Keeper/g, '')}
               </span>
             </button>
@@ -229,6 +228,7 @@ export function InfraPage() {
   return (
     <div className="space-y-6 sm:space-y-8">
       <DataFreshnessBanner
+        detailed
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={releaseVersion}
@@ -240,19 +240,14 @@ export function InfraPage() {
       />
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="max-w-3xl space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-            Infrastructure &amp; Reliability
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            AWS Stack, Keepers, Database, Alto &amp; RPC Health
-          </h1>
-          <p className="text-sm leading-6 text-content-secondary">
-            Live runtime probes paired with scoped read-only AWS ECS, RDS, and EC2 control-plane
-            health—translated into user action readiness across trading, settlement, and gasless
-            execution.
-          </p>
-        </div>
+        <DashboardHeading
+          label="Infrastructure &amp; Reliability"
+          title="AWS Stack, Keepers, Database, Alto &amp; RPC Health"
+        >
+          Live runtime probes paired with scoped read-only AWS ECS, RDS, and EC2 control-plane
+          health—translated into user action readiness across trading, settlement, and gasless
+          execution.
+        </DashboardHeading>
         {data && (
           <div className="shrink-0">
             <StatusPill
@@ -269,7 +264,7 @@ export function InfraPage() {
 
       {isPendingBackend && (
         <Panel className="p-6">
-          <h2 className="text-lg font-semibold">Stage 6 backend endpoint awaiting deployment</h2>
+          <h2 className="text-xl font-semibold">Stage 6 backend endpoint awaiting deployment</h2>
           <p className="mt-2 text-sm leading-6 text-content-secondary">
             This environment does not yet serve{' '}
             <code className="font-mono text-xs text-content-primary">
@@ -327,7 +322,7 @@ export function InfraPage() {
                     <span className="text-xs font-semibold text-content-primary">{item.label}</span>
                     <StatusPill tone="unknown" label="Unavailable" />
                   </div>
-                  <p className="text-[11px] text-content-tertiary">{item.detail}</p>
+                  <p className="text-xs text-content-tertiary">{item.detail}</p>
                 </div>
               ))}
             </div>
@@ -335,11 +330,12 @@ export function InfraPage() {
         </Panel>
       </section>
 
+      {infraQuery.isLoading && !data && <LoadingState />}
       {data && (
         <>
           <section aria-labelledby="aws-core-title" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="aws-core-title" className="text-lg font-semibold">
+              <h2 id="aws-core-title" className="text-xl font-semibold">
                 AWS core infrastructure
               </h2>
               <p className="font-mono text-xs text-content-tertiary">
@@ -350,9 +346,9 @@ export function InfraPage() {
             <div className="grid gap-4 lg:grid-cols-2">
               {/* Backend API */}
               <Panel className="flex flex-col justify-between gap-4 p-5">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-3 [&>span]:shrink-0">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brand-peach">
+                    <p className="font-mono text-xs uppercase tracking-kicker text-brand-detail">
                       AWS ECS · plether-api
                     </p>
                     <h3 className="mt-1 text-base font-semibold">Backend API Service</h3>
@@ -384,7 +380,7 @@ export function InfraPage() {
                   </div>
                 </dl>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 font-mono text-[11px] text-content-tertiary">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 font-mono text-xs text-content-tertiary">
                   <span>
                     Rollout:{' '}
                     <span className="text-content-secondary">
@@ -402,9 +398,9 @@ export function InfraPage() {
 
               {/* PostgreSQL RDS */}
               <Panel className="flex flex-col justify-between gap-4 p-5">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-3 [&>span]:shrink-0">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brand-peach">
+                    <p className="font-mono text-xs uppercase tracking-kicker text-brand-detail">
                       AWS RDS · PostgreSQL
                     </p>
                     <h3 className="mt-1 text-base font-semibold">Primary Database</h3>
@@ -457,7 +453,7 @@ export function InfraPage() {
                 </dl>
 
                 {data.aws.database.rds && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-[11px] text-content-tertiary">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-xs text-content-tertiary">
                     {data.aws.database.rds.engineVersion && (
                       <span>PG {data.aws.database.rds.engineVersion}</span>
                     )}
@@ -478,9 +474,9 @@ export function InfraPage() {
 
               {/* Arbitrum Nitro Node & RPC Gateway */}
               <Panel className="flex flex-col justify-between gap-4 p-5">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-3 [&>span]:shrink-0">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brand-peach">
+                    <p className="font-mono text-xs uppercase tracking-kicker text-brand-detail">
                       AWS EC2 + ECS · Arbitrum Nitro &amp; Gateway
                     </p>
                     <h3 className="mt-1 text-base font-semibold">Self-Hosted RPC Node</h3>
@@ -541,20 +537,20 @@ export function InfraPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] text-content-tertiary">EC2 node:</span>
+                    <span className="font-mono text-xs text-content-tertiary">EC2 node:</span>
                     <StatusPill
                       tone={infraHealthTone(data.aws.node.ec2?.instanceState)}
                       label={data.aws.node.ec2?.instanceState ?? 'Unverified'}
                     />
                     {data.aws.node.ec2?.systemStatus && (
-                      <span className="font-mono text-[11px] text-content-tertiary">
+                      <span className="font-mono text-xs text-content-tertiary">
                         sys:{data.aws.node.ec2.systemStatus} · inst:
                         {data.aws.node.ec2.instanceStatus ?? 'n/a'}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] text-content-tertiary">Gateway:</span>
+                    <span className="font-mono text-xs text-content-tertiary">Gateway:</span>
                     <StatusPill tone={gatewayEcs.tone} label={gatewayEcs.label} />
                   </div>
                 </div>
@@ -562,9 +558,9 @@ export function InfraPage() {
 
               {/* Alto ERC-4337 Bundler */}
               <Panel className="flex flex-col justify-between gap-4 p-5">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-3 [&>span]:shrink-0">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brand-peach">
+                    <p className="font-mono text-xs uppercase tracking-kicker text-brand-detail">
                       AWS ECS · plether-alto
                     </p>
                     <h3 className="mt-1 text-base font-semibold">Alto ERC-4337 Bundler</h3>
@@ -618,8 +614,8 @@ export function InfraPage() {
                   </div>
                 </dl>
 
-                <div className="flex items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 text-xs">
-                  <span className="font-mono text-[11px] text-content-tertiary">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 text-xs">
+                  <span className="font-mono text-xs text-content-tertiary">
                     {altoFunding.title}
                   </span>
                   <Link
@@ -637,7 +633,7 @@ export function InfraPage() {
           <section aria-labelledby="workers-fleet-title" className="space-y-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 id="workers-fleet-title" className="text-lg font-semibold">
+                <h2 id="workers-fleet-title" className="text-xl font-semibold">
                   ECS Keepers, Workers &amp; Indexers
                 </h2>
                 <p className="text-xs text-content-secondary">
@@ -657,7 +653,7 @@ export function InfraPage() {
                       onClick={() => {
                         setCategoryFilter(tab.key)
                       }}
-                      className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`min-h-touch lg:min-h-control border px-2.5 py-1 text-xs font-semibold transition-colors ${
                         active
                           ? 'border-transparent text-brand-peach'
                           : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
@@ -677,9 +673,9 @@ export function InfraPage() {
             />
 
             <Panel className="overflow-x-auto">
-              <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+              <table className="w-full min-w-3xl border-collapse text-left text-xs [&_td]:whitespace-nowrap [&_td:first-child]:whitespace-normal">
                 <thead>
-                  <tr className="border-b border-brand-border/25 text-[11px] uppercase tracking-[0.12em] text-content-tertiary">
+                  <tr className="border-b border-brand-border/25 text-xs uppercase tracking-kicker text-content-tertiary">
                     <th className="px-4 py-3 font-semibold">Service</th>
                     <th className="px-4 py-3 font-semibold">Health</th>
                     <th className="px-4 py-3 font-semibold">AWS ECS</th>
@@ -696,7 +692,7 @@ export function InfraPage() {
                       <tr key={svc.key} className="hover:bg-brand-border/10">
                         <td className="px-4 py-3">
                           <div className="font-semibold text-content-primary">{svc.name}</div>
-                          <div className="mt-0.5 font-mono text-[11px] capitalize text-content-tertiary">
+                          <div className="mt-0.5 font-mono text-xs capitalize text-content-tertiary">
                             {svc.category}
                           </div>
                         </td>
@@ -710,7 +706,7 @@ export function InfraPage() {
                           <div className="flex flex-col gap-1">
                             <StatusPill tone={ecs.tone} label={ecs.label} />
                             {svc.ecs?.rolloutState && (
-                              <span className="font-mono text-[10px] text-content-tertiary">
+                              <span className="font-mono text-2xs text-content-tertiary">
                                 {svc.ecs.rolloutState}
                               </span>
                             )}
@@ -722,7 +718,7 @@ export function InfraPage() {
                               <div className="text-content-primary">
                                 {Number(svc.lastBlock).toLocaleString('en-US')}
                               </div>
-                              <div className="text-[11px] text-content-tertiary">
+                              <div className="text-xs text-content-tertiary">
                                 {svc.blocksBehind != null
                                   ? svc.blocksBehind === 0
                                     ? 'At head'
@@ -738,7 +734,7 @@ export function InfraPage() {
                           <div className="text-content-primary">
                             {formatAgeDuration(svc.heartbeatAgeSeconds)}
                           </div>
-                          <div className="text-[11px] text-content-tertiary">
+                          <div className="text-xs text-content-tertiary">
                             Limit {svc.freshThresholdSeconds}s
                           </div>
                         </td>
@@ -759,11 +755,11 @@ export function InfraPage() {
 
           {/* Pyth Oracle Pipeline */}
           <section aria-labelledby="oracle-pipeline-title" className="space-y-3">
-            <h2 id="oracle-pipeline-title" className="text-lg font-semibold">
+            <h2 id="oracle-pipeline-title" className="text-xl font-semibold">
               Pyth oracle pipeline
             </h2>
             <Panel className="p-5">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                 <div>
                   <p className="text-xs text-content-tertiary">Latest publish</p>
                   <p className="mt-1 font-mono text-sm font-semibold text-content-primary">

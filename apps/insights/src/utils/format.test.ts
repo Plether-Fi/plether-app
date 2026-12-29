@@ -14,6 +14,9 @@ describe('assets formatting', () => {
     expect(formatSignedAssets('313177984')).toBe('+313.18 USDG')
     expect(formatSignedAssets('0')).toBe('0.00 USDG')
     expect(formatSignedAssets('-1000000')).toBe('-1.00 USDG')
+    expect(formatSignedAssets('-1000')).toBe('-0.001 USDG')
+    expect(formatSignedAssets('1')).toBe('+0.000001 USDG')
+    expect(formatSignedCompactAssets('50')).toBe('+0.00005 USDG')
   })
 
   it('uses compact notation for table values', () => {

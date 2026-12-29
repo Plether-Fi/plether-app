@@ -1,0 +1,3814 @@
+{
+  "schemaVersion": 1,
+  "bojPrior": {
+    "statement": {
+      "publishedAt": "2026-12-18T02:53:00Z",
+      "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
+      "topics": {
+        "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+        "activity": "AI demand helped exports and production grow, while investment rose despite higher construction costs.",
+        "prices": "Higher input costs were clearly reaching consumers. Underlying inflation remained consistent with the 2% target.",
+        "wages": "Firms continued passing higher wage costs into selling prices.",
+        "risks": "The Bank saw a risk that higher inflation expectations could push underlying inflation above target. It flagged developments in AI and the yen.",
+        "guidance": "The Bank expected to keep raising rates while weighing the risk of underlying inflation overshooting 2%.",
+        "operations": "The existing bond purchase and fund sale plans remained in place."
+      }
+    },
+    "projections": {
+      "publishedAt": "2026-10-30T03:02:00Z",
+      "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2610a.pdf",
+      "tablePage": 10,
+      "horizons": {
+        "2026": {
+          "gdp": {
+            "low": 7,
+            "median": 7,
+            "high": 8
+          },
+          "cpi": {
+            "low": 24,
+            "median": 25,
+            "high": 26
+          },
+          "exEnergy": {
+            "low": 24,
+            "median": 24,
+            "high": 25
+          }
+        },
+        "2027": {
+          "gdp": {
+            "low": 6,
+            "median": 7,
+            "high": 8
+          },
+          "cpi": {
+            "low": 24,
+            "median": 26,
+            "high": 27
+          },
+          "exEnergy": {
+            "low": 24,
+            "median": 27,
+            "high": 27
+          }
+        },
+        "2028": {
+          "gdp": {
+            "low": 7,
+            "median": 8,
+            "high": 9
+          },
+          "cpi": {
+            "low": 20,
+            "median": 20,
+            "high": 21
+          },
+          "exEnergy": {
+            "low": 22,
+            "median": 23,
+            "high": 24
+          }
+        }
+      },
+      "growthRisk": "balanced",
+      "priceRisk": "upside",
+      "fullReport": {
+        "publishedAt": "2026-11-02T05:00:00Z",
+        "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2610b.pdf"
+      }
+    },
+    "projectionSlug": "boj-2026-10-30"
+  },
+  "publicationId": "macro-2026-12-29-r6",
+  "asOf": "2026-12-29T13:18:42Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "boj",
+    "title": "Bank of Japan Policy Decision",
+    "shortTitle": "BoJ Rate Decision",
+    "currency": "JPY",
+    "category": "central_bank",
+    "importance": "tier1",
+    "valueDisplayMode": "rate_pct_from_bps",
+    "windowPostMinutes": 60,
+    "secondaryHorizon": "60m",
+    "defaultCohortMonths": 24,
+    "expectationMethod": "ois_modal",
+    "supportsStatementPresserReversal": false,
+    "reporter": "Bank of Japan (BoJ)",
+    "seriesDefinition": "BoJ target for the uncollateralized overnight call rate, stored in basis points. The decision has no fixed release minute. Historical decisions use the time published by the Bank. The Tokyo session and press conference have separate windows.",
+    "reportingUnit": "basis points (displayed as %)",
+    "unitShort": "%",
+    "decimalScale": 2,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+    "archiveUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+    "surpriseLabels": {
+      "positive": "Higher than expected",
+      "zero": "As expected",
+      "negative": "Lower than expected"
+    },
+    "consensusPolicy": "The JPY OIS / Reuters modal rate locks by 02:00 UTC when available. Timed PLXY returns use the official decision minute. The Tokyo session runs from 02:30 to 04:30 UTC. Press conference returns start at 06:30 UTC.",
+    "eventBrief": {
+      "whatItMeasures": "The Bank of Japan sets a target for the overnight call rate. The vote shows which members preferred a different rate.",
+      "whyItMovesUsd": "A stronger yen weighs on PLXY.",
+      "whipsawLead": "The BoJ has no fixed announcement minute.",
+      "whipsawDrivers": "Compare the initial decision with the wider Tokyo session and the later press conference.",
+      "companionReleases": [
+        "Policy Board vote split",
+        "Quarterly Outlook Report (Jan/Apr/Jul/Oct)",
+        "Press conference at 06:30 UTC (15:30 JST)"
+      ]
+    }
+  },
+  "event": {
+    "slug": "boj-2027-01-22",
+    "catalyst": "boj",
+    "referencePeriod": "2027-01",
+    "originalScheduledAt": "2027-01-22T03:00:00Z",
+    "effectiveAt": null,
+    "timingPrecision": "day_only",
+    "sessionWindow": {
+      "startAt": "2027-01-22T02:30:00Z",
+      "endAt": "2027-01-22T04:30:00Z",
+      "label": "Tokyo session (11:30–13:30 JST)"
+    },
+    "pressConferenceWindow": {
+      "scheduledAt": "2027-01-22T06:30:00Z",
+      "startAt": "2027-01-22T06:14:00Z",
+      "endAt": "2027-01-22T07:30:00Z",
+      "label": "Governor press conference (15:30 JST)"
+    },
+    "policyAction": null,
+    "schedulingStatus": "scheduled",
+    "scheduleNotice": "An Outlook Report is due. The Bank sets no fixed decision minute. We track the Tokyo session from 02:30 to 04:30 UTC and the press conference separately at 06:30 UTC.",
+    "scheduleHistory": [],
+    "scheduleSource": {
+      "label": "Bank of Japan MPM Schedule",
+      "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+    },
+    "checkedAt": "2026-12-29T11:29:30Z",
+    "contentRevision": 2,
+    "supersededRevision": 1,
+    "published": true,
+    "network": "all",
+    "liveEnabled": true,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 150,
+        "sourceLabel": "Bank of Japan policy decision (2026-12-18)",
+        "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
+        "publishedAt": "2026-12-18T02:53:00Z",
+        "capturedAt": "2026-12-29T11:29:30Z"
+      },
+      "consensus": null,
+      "firstActual": null,
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": []
+    },
+    "activeWindowRevision": null,
+    "activePressConferenceWindowRevision": null,
+    "frozenComparisonSet": null,
+    "projectionsScheduled": true
+  },
+  "policyAction": null,
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": null,
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 8,
+    "eligiblePriceCount": 6,
+    "eligibleSurpriseCount": 6,
+    "eligibleExcursionCount": 6,
+    "completeOverlayCount": 6,
+    "excludedCount": 2,
+    "overlapCount": 0,
+    "dateRange": {
+      "start": "2026-04-28T03:04:00Z",
+      "end": "2026-12-18T02:53:00Z"
+    },
+    "rangeBasis": "reconstructed_closes",
+    "rangeBasisLabel": "Reconstructed minute closes",
+    "medianAbs15mPct": 0.0463785297812751,
+    "medianFirst5mRangePct": 0.046842184662958725,
+    "referenceDisplayClose": 1.01903908,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Higher than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "As expected",
+        "matchingCount": 6,
+        "eligibleReturnCount": 6,
+        "usdUpCount": 4,
+        "usdDownCount": 2,
+        "usdFlatCount": 0,
+        "summaryText": "USD rose in 4 of 6 releases",
+        "smallSample": false,
+        "median15mPct": 0.006851292386903988,
+        "min15mPct": -0.05965643222732607,
+        "max15mPct": 0.0498398534013418,
+        "individual15mReturns": [
+          {
+            "slug": "boj-2026-12-18",
+            "effectiveAt": "2026-12-18T02:53:00Z",
+            "return15mPct": 0.011162468563688577,
+            "downsideLongUsdPct": 0,
+            "upsideShortUsdPct": 0.05136564228563281
+          },
+          {
+            "slug": "boj-2026-10-30",
+            "effectiveAt": "2026-10-30T03:02:00Z",
+            "return15mPct": -0.04640471113072158,
+            "downsideLongUsdPct": 0.038488397105065006,
+            "upsideShortUsdPct": 0
+          },
+          {
+            "slug": "boj-2026-09-18",
+            "effectiveAt": "2026-09-18T02:54:00Z",
+            "return15mPct": 0.046352348431828616,
+            "downsideLongUsdPct": 0,
+            "upsideShortUsdPct": 0.07866055243055191
+          },
+          {
+            "slug": "boj-2026-07-31",
+            "effectiveAt": "2026-07-31T03:11:00Z",
+            "return15mPct": 0.0498398534013418,
+            "downsideLongUsdPct": 0,
+            "upsideShortUsdPct": 0.042318727040284644
+          },
+          {
+            "slug": "boj-2026-06-16",
+            "effectiveAt": "2026-06-16T03:19:00Z",
+            "return15mPct": 0.002540116210119399,
+            "downsideLongUsdPct": 0.006263516369052182,
+            "upsideShortUsdPct": 0.010728441135908021
+          },
+          {
+            "slug": "boj-2026-04-28",
+            "effectiveAt": "2026-04-28T03:04:00Z",
+            "return15mPct": -0.05965643222732607,
+            "downsideLongUsdPct": 0.05675032584281671,
+            "upsideShortUsdPct": 0
+          }
+        ],
+        "excursionBasis": "reconstructed_closes",
+        "excursionBasisLabel": "Reconstructed minute closes",
+        "medianDownsideLongPct": 0.003131758184526091,
+        "medianUpsideShortPct": 0.02652358408809633,
+        "peerSlugs": [
+          "boj-2026-12-18",
+          "boj-2026-10-30",
+          "boj-2026-09-18",
+          "boj-2026-07-31",
+          "boj-2026-06-16",
+          "boj-2026-04-28"
+        ]
+      },
+      {
+        "direction": "negative",
+        "label": "Lower than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": [
+      {
+        "offsetMinutes": -15,
+        "medianPct": 0.0016732449228035989,
+        "p25Pct": -0.0007004483568765262,
+        "p75Pct": 0.004166472523947118
+      },
+      {
+        "offsetMinutes": -14,
+        "medianPct": 0.005344477788804582,
+        "p25Pct": -0.0003439373744258108,
+        "p75Pct": 0.0075040891397466225
+      },
+      {
+        "offsetMinutes": -13,
+        "medianPct": 0.004439188046380112,
+        "p25Pct": -0.0017343678378595514,
+        "p75Pct": 0.009082871435898206
+      },
+      {
+        "offsetMinutes": -12,
+        "medianPct": 0.0010919322440396274,
+        "p25Pct": -0.004128745392833059,
+        "p75Pct": 0.004343386363515049
+      },
+      {
+        "offsetMinutes": -11,
+        "medianPct": 0.0017648522896102747,
+        "p25Pct": -0.004344563121829424,
+        "p75Pct": 0.0035797956492293536
+      },
+      {
+        "offsetMinutes": -10,
+        "medianPct": 0.00338417082201695,
+        "p25Pct": -0.00871573520069052,
+        "p75Pct": 0.006290839798478164
+      },
+      {
+        "offsetMinutes": -9,
+        "medianPct": 0.005032627642259315,
+        "p25Pct": -0.006991623643055771,
+        "p75Pct": 0.016163996989395052
+      },
+      {
+        "offsetMinutes": -8,
+        "medianPct": -0.001523223889511413,
+        "p25Pct": -0.006211176970448446,
+        "p75Pct": 0.012971557369735813
+      },
+      {
+        "offsetMinutes": -7,
+        "medianPct": 0.002851514543528709,
+        "p25Pct": -0.0017717129712591759,
+        "p75Pct": 0.009667003411725167
+      },
+      {
+        "offsetMinutes": -6,
+        "medianPct": 0.004764708703847029,
+        "p25Pct": 0.0028151014933446867,
+        "p75Pct": 0.007661631498413417
+      },
+      {
+        "offsetMinutes": -5,
+        "medianPct": 0.0037374716193620985,
+        "p25Pct": -0.007172263741587362,
+        "p75Pct": 0.005322356765883375
+      },
+      {
+        "offsetMinutes": -4,
+        "medianPct": 0.0035806179062211805,
+        "p25Pct": -0.005728497546624373,
+        "p75Pct": 0.00570837806261807
+      },
+      {
+        "offsetMinutes": -3,
+        "medianPct": 0.004260380473897103,
+        "p25Pct": 0.0018859759816033704,
+        "p75Pct": 0.00516490579081292
+      },
+      {
+        "offsetMinutes": -2,
+        "medianPct": 0.004803864865390285,
+        "p25Pct": 0.0029624139360841352,
+        "p75Pct": 0.007975005070050382
+      },
+      {
+        "offsetMinutes": -1,
+        "medianPct": 0.0018472200433953408,
+        "p25Pct": 0.001118370468912961,
+        "p75Pct": 0.0037042225781277424
+      },
+      {
+        "offsetMinutes": 0,
+        "medianPct": 0,
+        "p25Pct": 0,
+        "p75Pct": 0
+      },
+      {
+        "offsetMinutes": 1,
+        "medianPct": 0.022832469514131835,
+        "p25Pct": -0.010031575087489697,
+        "p75Pct": 0.04121370829126811
+      },
+      {
+        "offsetMinutes": 2,
+        "medianPct": 0.017132980948548034,
+        "p25Pct": -0.011027872054066854,
+        "p75Pct": 0.042006143580830865
+      },
+      {
+        "offsetMinutes": 3,
+        "medianPct": 0.019975110242217,
+        "p25Pct": -0.016344904778544514,
+        "p75Pct": 0.03886852827705984
+      },
+      {
+        "offsetMinutes": 4,
+        "medianPct": 0.02133539968939519,
+        "p25Pct": -0.017821135677790503,
+        "p75Pct": 0.03899404679303583
+      },
+      {
+        "offsetMinutes": 5,
+        "medianPct": 0.019735002702688742,
+        "p25Pct": -0.026409751047564302,
+        "p75Pct": 0.045935186284334524
+      },
+      {
+        "offsetMinutes": 6,
+        "medianPct": 0.019262254504015006,
+        "p25Pct": -0.028644717787311653,
+        "p75Pct": 0.0420122075147823
+      },
+      {
+        "offsetMinutes": 7,
+        "medianPct": 0.022104122851895277,
+        "p25Pct": -0.02956251652157508,
+        "p75Pct": 0.04728726497697931
+      },
+      {
+        "offsetMinutes": 8,
+        "medianPct": 0.020682550746325582,
+        "p25Pct": -0.021363767566995474,
+        "p75Pct": 0.04523959134218973
+      },
+      {
+        "offsetMinutes": 9,
+        "medianPct": 0.022923195586393247,
+        "p25Pct": -0.02874989877647207,
+        "p75Pct": 0.04382962452118299
+      },
+      {
+        "offsetMinutes": 10,
+        "medianPct": 0.025498268254827004,
+        "p25Pct": -0.038434979192881163,
+        "p75Pct": 0.03988010003997212
+      },
+      {
+        "offsetMinutes": 11,
+        "medianPct": 0.024301178568516282,
+        "p25Pct": -0.03656438907016901,
+        "p75Pct": 0.03889899535135353
+      },
+      {
+        "offsetMinutes": 12,
+        "medianPct": 0.01705537806857681,
+        "p25Pct": -0.037915432856478165,
+        "p75Pct": 0.04089730715665802
+      },
+      {
+        "offsetMinutes": 13,
+        "medianPct": 0.015204122981972552,
+        "p25Pct": -0.04245183894648556,
+        "p75Pct": 0.04211465310448127
+      },
+      {
+        "offsetMinutes": 14,
+        "medianPct": 0.014167997295583016,
+        "p25Pct": -0.029323167307251985,
+        "p75Pct": 0.033465027313501414
+      },
+      {
+        "offsetMinutes": 15,
+        "medianPct": 0.006851292386903988,
+        "p25Pct": -0.03416850429551134,
+        "p75Pct": 0.037554878464793606
+      },
+      {
+        "offsetMinutes": 16,
+        "medianPct": 0.0022127616251419917,
+        "p25Pct": -0.0299695270203377,
+        "p75Pct": 0.031410575309873005
+      },
+      {
+        "offsetMinutes": 17,
+        "medianPct": 0.004617097240747253,
+        "p25Pct": -0.031075595922997405,
+        "p75Pct": 0.037399155544560886
+      },
+      {
+        "offsetMinutes": 18,
+        "medianPct": 0.004805141801905324,
+        "p25Pct": -0.032719997954190394,
+        "p75Pct": 0.035406450120546676
+      },
+      {
+        "offsetMinutes": 19,
+        "medianPct": 0.004704893555724865,
+        "p25Pct": -0.031502773127707356,
+        "p75Pct": 0.03496431272042959
+      },
+      {
+        "offsetMinutes": 20,
+        "medianPct": 0.009030517854920558,
+        "p25Pct": -0.01755911565969054,
+        "p75Pct": 0.03259290116924098
+      },
+      {
+        "offsetMinutes": 21,
+        "medianPct": 0.00993541970411322,
+        "p25Pct": -0.012785264686955022,
+        "p75Pct": 0.02863517216748225
+      },
+      {
+        "offsetMinutes": 22,
+        "medianPct": 0.012380241140021038,
+        "p25Pct": -0.005006734506587139,
+        "p75Pct": 0.030655795439745462
+      },
+      {
+        "offsetMinutes": 23,
+        "medianPct": 0.013822715619755774,
+        "p25Pct": -0.0031818185939218955,
+        "p75Pct": 0.033479088820356426
+      },
+      {
+        "offsetMinutes": 24,
+        "medianPct": 0.01275268195839766,
+        "p25Pct": 0.0010804544736451533,
+        "p75Pct": 0.03378249898176542
+      },
+      {
+        "offsetMinutes": 25,
+        "medianPct": 0.013029654649309077,
+        "p25Pct": 0.0010497268006761456,
+        "p75Pct": 0.031768618367860414
+      },
+      {
+        "offsetMinutes": 26,
+        "medianPct": 0.016230604600807007,
+        "p25Pct": -0.0035301186395735214,
+        "p75Pct": 0.036720135030240846
+      },
+      {
+        "offsetMinutes": 27,
+        "medianPct": 0.016765933520185544,
+        "p25Pct": 0.000012329403897469557,
+        "p75Pct": 0.03369595815246497
+      },
+      {
+        "offsetMinutes": 28,
+        "medianPct": 0.0234309074279596,
+        "p25Pct": 0.005809723102262341,
+        "p75Pct": 0.03706134609019996
+      },
+      {
+        "offsetMinutes": 29,
+        "medianPct": 0.027647167092931295,
+        "p25Pct": 0.0020837212646357666,
+        "p75Pct": 0.04312123604871236
+      },
+      {
+        "offsetMinutes": 30,
+        "medianPct": 0.03142431327098667,
+        "p25Pct": 0.00273683850023278,
+        "p75Pct": 0.04489733931563519
+      },
+      {
+        "offsetMinutes": 31,
+        "medianPct": 0.03033366160492025,
+        "p25Pct": -0.0015434846641836624,
+        "p75Pct": 0.04732492070517581
+      },
+      {
+        "offsetMinutes": 32,
+        "medianPct": 0.027937924081507894,
+        "p25Pct": -0.002943318345464317,
+        "p75Pct": 0.044497264889646046
+      },
+      {
+        "offsetMinutes": 33,
+        "medianPct": 0.030121014220150878,
+        "p25Pct": 0.003023039261633541,
+        "p75Pct": 0.04138442067992688
+      },
+      {
+        "offsetMinutes": 34,
+        "medianPct": 0.024952385537692606,
+        "p25Pct": 0.00093674868765912,
+        "p75Pct": 0.0390207390807872
+      },
+      {
+        "offsetMinutes": 35,
+        "medianPct": 0.026569510834499932,
+        "p25Pct": 0.0018555390556792865,
+        "p75Pct": 0.032012489747238596
+      },
+      {
+        "offsetMinutes": 36,
+        "medianPct": 0.018870817388629956,
+        "p25Pct": 0.0008888806355579976,
+        "p75Pct": 0.026669585073559612
+      },
+      {
+        "offsetMinutes": 37,
+        "medianPct": 0.01817850186230373,
+        "p25Pct": 0.002176850922228359,
+        "p75Pct": 0.03812381637229034
+      },
+      {
+        "offsetMinutes": 38,
+        "medianPct": 0.025173660856443666,
+        "p25Pct": 0.006559001903363096,
+        "p75Pct": 0.035304684459473
+      },
+      {
+        "offsetMinutes": 39,
+        "medianPct": 0.029020191254710438,
+        "p25Pct": 0.009395787923654534,
+        "p75Pct": 0.035018591345345115
+      },
+      {
+        "offsetMinutes": 40,
+        "medianPct": 0.024912977823804597,
+        "p25Pct": 0.01028080950349779,
+        "p75Pct": 0.031941691743161145
+      },
+      {
+        "offsetMinutes": 41,
+        "medianPct": 0.01985001015086424,
+        "p25Pct": 0.00719585184006624,
+        "p75Pct": 0.02455441116414532
+      },
+      {
+        "offsetMinutes": 42,
+        "medianPct": 0.013203281454580721,
+        "p25Pct": 0.0026555939282996697,
+        "p75Pct": 0.030662816175473208
+      },
+      {
+        "offsetMinutes": 43,
+        "medianPct": 0.016489836262141178,
+        "p25Pct": 0.0060790228167052675,
+        "p75Pct": 0.03472350777668796
+      },
+      {
+        "offsetMinutes": 44,
+        "medianPct": 0.01975435733671698,
+        "p25Pct": 0.012306600839663201,
+        "p75Pct": 0.03854323008345936
+      },
+      {
+        "offsetMinutes": 45,
+        "medianPct": 0.019679115618967315,
+        "p25Pct": 0.010731384594338714,
+        "p75Pct": 0.03372021997760896
+      },
+      {
+        "offsetMinutes": 46,
+        "medianPct": 0.024238375182527465,
+        "p25Pct": 0.012065446890118875,
+        "p75Pct": 0.039164033482053655
+      },
+      {
+        "offsetMinutes": 47,
+        "medianPct": 0.02343266675033169,
+        "p25Pct": 0.008660021800265181,
+        "p75Pct": 0.04103814703412079
+      },
+      {
+        "offsetMinutes": 48,
+        "medianPct": 0.027768916823828583,
+        "p25Pct": 0.010073919282858512,
+        "p75Pct": 0.040211201851640906
+      },
+      {
+        "offsetMinutes": 49,
+        "medianPct": 0.02836085360681907,
+        "p25Pct": 0.008854092985275803,
+        "p75Pct": 0.032611397076090586
+      },
+      {
+        "offsetMinutes": 50,
+        "medianPct": 0.027932062699750793,
+        "p25Pct": 0.013235058008817129,
+        "p75Pct": 0.03604512105966368
+      },
+      {
+        "offsetMinutes": 51,
+        "medianPct": 0.030755258119929282,
+        "p25Pct": 0.005319256102495102,
+        "p75Pct": 0.0334233687969708
+      },
+      {
+        "offsetMinutes": 52,
+        "medianPct": 0.03176003011755284,
+        "p25Pct": 0.0065010775023315835,
+        "p75Pct": 0.0332332643932158
+      },
+      {
+        "offsetMinutes": 53,
+        "medianPct": 0.03179441215052097,
+        "p25Pct": 0.00562685059249756,
+        "p75Pct": 0.03585297332407767
+      },
+      {
+        "offsetMinutes": 54,
+        "medianPct": 0.030089490780072493,
+        "p25Pct": 0.005750729434753255,
+        "p75Pct": 0.038903093437987
+      },
+      {
+        "offsetMinutes": 55,
+        "medianPct": 0.028655658352441434,
+        "p25Pct": 0.006736228083466293,
+        "p75Pct": 0.039308070487219245
+      },
+      {
+        "offsetMinutes": 56,
+        "medianPct": 0.0246127220689792,
+        "p25Pct": 0.008346996443821371,
+        "p75Pct": 0.032284169419239075
+      },
+      {
+        "offsetMinutes": 57,
+        "medianPct": 0.022116989693395726,
+        "p25Pct": 0.0021489708549394014,
+        "p75Pct": 0.03280977822037641
+      },
+      {
+        "offsetMinutes": 58,
+        "medianPct": 0.027312303462493373,
+        "p25Pct": 0.0075774471974165356,
+        "p75Pct": 0.031906172640028346
+      },
+      {
+        "offsetMinutes": 59,
+        "medianPct": 0.023562755213675533,
+        "p25Pct": 0.007424565375488672,
+        "p75Pct": 0.027870640660891143
+      },
+      {
+        "offsetMinutes": 60,
+        "medianPct": 0.01862315309095277,
+        "p25Pct": 0.005379949462871505,
+        "p75Pct": 0.025549189565064172
+      }
+    ],
+    "statementPresserStats": null,
+    "exclusions": [
+      {
+        "slug": "boj-2026-03-19",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      },
+      {
+        "slug": "boj-2026-01-23",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      }
+    ]
+  },
+  "peers": [
+    {
+      "slug": "boj-2026-12-18",
+      "catalyst": "boj",
+      "referencePeriod": "2026-12",
+      "effectiveAt": "2026-12-18T02:53:00Z",
+      "originalScheduledAt": "2026-12-18T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.25%",
+      "consensusText": "1.50%",
+      "firstActualText": "1.50%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.50%",
+        "formattedConsensus": "1.50%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": 0.011162468563688577,
+      "return15mHasGap": false,
+      "return60mPct": 0.02759361482540034,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.05136564228563281,
+      "first5mDownsideLongPct": 0,
+      "first5mUpsideShortPct": 0.05136564228563281,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.014631380141738906
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.008206709585941552
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.009755497434129703
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.004819902423939752
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.010513097273122943
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.018896144752623266
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.020597945376174584
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": 0.023960494415252956
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.011659760083618869
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.008287880997262256
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.005413293430835935
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.0029361658784627176
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.005343318076249121
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.008531395231224368
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.0024911226232905803
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.03789865204421849
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.04249836535239174
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.04208411125323779
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.04056331354688437
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.05136564228563281
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.05957141886684654
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": 0.04809732672406468
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": 0.04593648777442386
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": 0.04442315410589303
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.0388363217956818
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": 0.03974226938639908
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.03104013428998289
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": 0.02417135348374122
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.02317490443442499
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": 0.011162468563688577
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": 0.002166436978007763
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": 0.008206709585941552
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.011251104012831876
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": 0.01038994064905015
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.01778493612178466
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.018281294636987126
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": 0.022031040638112537
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": 0.02330179307740908
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.02308160396164257
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": 0.02450723518575793
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": 0.02909575243719728
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": 0.03225490644560998
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": 0.03306848656827267
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": 0.039427846793122334
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": 0.0345277059625897
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": 0.03606996277768308
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": 0.03386340659637888
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": 0.03508937480873986
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": 0.02710098832910917
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": 0.026387239712323665
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.029119077555392888
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": 0.046859229450241985
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.036438499645173636
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.03314499295595426
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.02484125087831899
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": 0.017284845587670895
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": 0.015097882505651
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.022972442408487143
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": 0.02089090886071138
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.025411316767019566
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.026273413135529115
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.021560806255289146
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.024993330648954332
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.025849828989096935
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.025029717833339474
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": 0.030384231966322485
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.03176227994931881
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.0321979931572127
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.03408732773105669
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.035071647718911206
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.02872534956025108
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": 0.027249336080833214
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": 0.030533512722774356
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.02859379589362787
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.02759361482540034
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": [],
+      "context": {
+        "actual": 150,
+        "forecast": 150,
+        "details": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-12",
+          "publishedAt": "2026-12-18T02:53:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
+          "releasePage": 6,
+          "headline": 150,
+          "deposit": 150,
+          "lending": 175,
+          "effectiveOn": "2026-12-21",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Takata Hajime",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Asada Toichiro",
+                "preferred": 125,
+                "reason": "He wanted more time to see how past hikes affected output and prices."
+              },
+              {
+                "member": "Sato Ayano",
+                "preferred": 125,
+                "reason": "She cited greater uncertainty in both directions and wanted to assess the cumulative effect of earlier moves."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-10-30T03:02:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+            "headline": 125,
+            "deposit": 125,
+            "lending": 150,
+            "effectiveOn": "2026-09-24"
+          },
+          "takeaway": "The Bank raised the target to 1.50%. Two members preferred to wait for the full effects of previous hikes.",
+          "topics": {
+            "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+            "activity": "AI demand helped exports and production grow, while investment rose despite higher construction costs.",
+            "prices": "Higher input costs were clearly reaching consumers. Underlying inflation remained consistent with the 2% target.",
+            "wages": "Firms continued passing higher wage costs into selling prices.",
+            "risks": "The Bank saw a risk that higher inflation expectations could push underlying inflation above target. It flagged developments in AI and the yen.",
+            "guidance": "The Bank expected to keep raising rates while weighing the risk of underlying inflation overshooting 2%.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2300,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030c.pdf",
+            "nextEtf": {
+              "from": "2027-01",
+              "annual": 860
+            }
+          },
+          "conference": {
+            "startsAt": "2026-12-18T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 65,
+            "transcriptOn": "2026-12-21",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk261221a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi261218.pdf",
+            "publishedAt": "2026-12-27T23:50:00Z",
+            "note": "One view linked higher interest rates in the US and Europe to downward pressure on the yen."
+          }
+        },
+        "session": {
+          "firstClose": "2026-12-18T02:31:00Z",
+          "lastClose": "2026-12-18T04:30:00Z",
+          "returnPct": 0.03514475216228955,
+          "rangePct": 0.05956090990869203,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-12-18T06:30:00Z",
+          "return60mPct": 0.1388592072471381,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-10-30",
+      "catalyst": "boj",
+      "referencePeriod": "2026-10",
+      "effectiveAt": "2026-10-30T03:02:00Z",
+      "originalScheduledAt": "2026-10-30T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.25%",
+      "consensusText": "1.25%",
+      "firstActualText": "1.25%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.25%",
+        "formattedConsensus": "1.25%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": -0.04640471113072158,
+      "return15mHasGap": false,
+      "return60mPct": 0.019415913784055664,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.038488397105065006,
+      "first5mDownsideLongPct": 0.038488397105065006,
+      "first5mUpsideShortPct": 0,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": -0.001298263891290618
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.007609645133302534
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.007064993441203713
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.00291383818224094
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.0029486649334231024
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.0011473479695012466
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.00043823661904221305
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": -0.0031102223625181346
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.0036887333960440583
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.002504623855850529
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": -0.014913588784006086
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": -0.00861671868832007
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.009866612091857685
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.01166696164602448
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.00410858922974013
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": -0.015964195778001324
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": -0.012615990615738412
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": -0.025369353416695356
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": -0.026556365186154063
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": -0.038488397105065006
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": -0.04150574813109737
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": -0.039200410684789216
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": -0.027890423238381905
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": -0.03959898350387397
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": -0.05530004382849895
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.05283024672383059
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": -0.05157745109102779
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": -0.068135636458636
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": -0.04081791979524966
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": -0.04640471113072158
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": -0.04068151501978619
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": -0.04177662286251419
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": -0.043079723802580114
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": -0.041676979657743
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": -0.023504187408939534
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": -0.017576867839686466
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": -0.007585459889426032
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": -0.005690304179263349
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.0006326859798092878
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": 0.0008822776966147866
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": -0.00582864377423694
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": -0.0004092143263904109
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": 0.013793328287646522
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": 0.01586648739274026
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": 0.028320920579383638
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": 0.024597360432157416
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": 0.0220124415666369
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": 0.025152653631561897
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": 0.02280378274627604
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": 0.0267517819566762
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.01932110762805978
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": 0.021665141464570336
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.03190323890237109
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.03666096007775653
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.04270630363712692
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": 0.043648560738555435
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": 0.047672017909850276
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.05045428836540305
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": 0.04946559559573165
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.04540344203423441
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.0471070506128952
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.04702772301298027
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.05191024004676846
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.051912174866278575
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.05577794424749863
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": 0.05377830828378946
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.046896155286292096
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.042103607359724494
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.040508348673630436
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.04072021140998859
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.033470442705568405
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": 0.03466325893355748
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": 0.03236372594577968
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.02570117496268096
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.019415913784055664
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": [],
+      "context": {
+        "actual": 125,
+        "forecast": 125,
+        "details": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-10",
+          "publishedAt": "2026-10-30T03:02:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+          "releasePage": 3,
+          "headline": 125,
+          "deposit": 125,
+          "lending": 150,
+          "effectiveOn": "2026-09-24",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki",
+              "Asada Toichiro",
+              "Sato Ayano"
+            ],
+            "against": [
+              {
+                "member": "Takata Hajime",
+                "preferred": 150,
+                "reason": "He judged underlying inflation at target and wanted to move faster toward a neutral rate."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-09-18T02:54:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+            "headline": 125,
+            "deposit": 125,
+            "lending": 150,
+            "effectiveOn": "2026-09-24"
+          },
+          "takeaway": "The Bank judged underlying inflation consistent with 2% and raised its FY2027 CPI median to 2.6%. Only Takata voted for a hike.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "AI demand supported exports. Higher costs for energy and materials were still expected to slow FY2026 growth.",
+            "prices": "The Bank now judged underlying inflation consistent with 2%, with longer-term expectations also around 2%.",
+            "wages": "Pay and prices were reinforcing each other. The Bank expected sustained nominal wage growth to support household spending.",
+            "risks": "Growth risks looked balanced and price risks tilted upward. The Bank stressed how firmly inflation expectations were anchored.",
+            "guidance": "The Bank expected to keep raising rates while weighing the risk of underlying inflation overshooting 2%.",
+            "operations": "A unanimous vote increased the planned pace of ETF sales from January 2027."
+          },
+          "operations": {
+            "monthlyJgb": 2300,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030c.pdf",
+            "nextEtf": {
+              "from": "2027-01",
+              "annual": 860
+            },
+            "motion": {
+              "title": "ETF sales",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261030a.pdf",
+              "against": [],
+              "note": "The Board agreed to raise the annual ETF sale pace to about ¥860bn at book value from January 2027."
+            }
+          },
+          "projections": {
+            "publishedAt": "2026-10-30T03:02:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2610a.pdf",
+            "tablePage": 10,
+            "horizons": {
+              "2026": {
+                "gdp": {
+                  "low": 7,
+                  "median": 7,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 24,
+                  "median": 25,
+                  "high": 26
+                },
+                "exEnergy": {
+                  "low": 24,
+                  "median": 24,
+                  "high": 25
+                }
+              },
+              "2027": {
+                "gdp": {
+                  "low": 6,
+                  "median": 7,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 24,
+                  "median": 26,
+                  "high": 27
+                },
+                "exEnergy": {
+                  "low": 24,
+                  "median": 27,
+                  "high": 27
+                }
+              },
+              "2028": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 9
+                },
+                "cpi": {
+                  "low": 20,
+                  "median": 20,
+                  "high": 21
+                },
+                "exEnergy": {
+                  "low": 22,
+                  "median": 23,
+                  "high": 24
+                }
+              }
+            },
+            "growthRisk": "balanced",
+            "priceRisk": "upside",
+            "fullReport": {
+              "publishedAt": "2026-11-02T05:00:00Z",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2610b.pdf"
+            }
+          },
+          "conference": {
+            "startsAt": "2026-10-30T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 75,
+            "transcriptOn": "2026-11-02",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk261102a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi261030.pdf",
+            "publishedAt": "2026-11-09T23:50:00Z",
+            "note": "One view cautioned that the delayed impact of past hikes could weaken activity even as inflation expectations rose."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g261030.pdf",
+            "publishedAt": "2026-12-22T23:50:00Z",
+            "note": "Members discussed whether a firmer yen might offset part of the price pressure from higher oil costs."
+          }
+        },
+        "session": {
+          "firstClose": "2026-10-30T02:31:00Z",
+          "lastClose": "2026-10-30T04:30:00Z",
+          "returnPct": 0.014681310508894593,
+          "rangePct": 0.12390457273922656,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-10-30T06:30:00Z",
+          "return60mPct": -0.023440205236445733,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-09-18",
+      "catalyst": "boj",
+      "referencePeriod": "2026-09",
+      "effectiveAt": "2026-09-18T02:54:00Z",
+      "originalScheduledAt": "2026-09-18T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.00%",
+      "consensusText": "1.25%",
+      "firstActualText": "1.25%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.25%",
+        "formattedConsensus": "1.25%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": 0.046352348431828616,
+      "return15mHasGap": false,
+      "return60mPct": 0.01783039239784987,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.07866055243055191,
+      "first5mDownsideLongPct": 0,
+      "first5mUpsideShortPct": 0.07866055243055191,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.001092998246365749
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": -0.0016257613054111724
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": -0.0029169513343315725
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": -0.0007299736941616851
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.003790172554498104
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.005620993674532653
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.009627018665476416
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": 0.00006377458349530851
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.0020142956910133595
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.005782883001866898
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.002425396467698502
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.006202814105497545
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.0012176039710411978
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.006305834586528428
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.001090054804050581
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.05523271389669073
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.07866055243055191
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.05750799480631566
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.06045045597404535
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.06019241419774895
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.04382295033566084
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": 0.044857079735723226
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": 0.043148902045487346
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": 0.04204903576705288
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.04022802612140222
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": 0.03636917324621686
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.044183031445549734
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": 0.04856581705283502
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.03689506827319356
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": 0.046352348431828616
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": 0.041127738322405266
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": 0.04906227765666003
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.05005127427455651
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": 0.043155770077556076
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.03752888951839309
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.032086464677647294
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": 0.033530713706956435
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": 0.03687152073467221
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.03972469748550848
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": 0.0343548775552035
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": 0.0392615958945887
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": 0.03417630872141664
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": 0.03839229926417572
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": 0.04600207879632361
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": 0.05647582770113005
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": 0.05107657334767339
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": 0.0480418843207351
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": 0.05010621853110631
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": 0.053090869038686754
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": 0.04329705530868414
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.038857363149972284
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": 0.04361004134153035
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.039527486850392216
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.03564312414180873
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.03426068740111812
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": 0.025267489980841232
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": 0.035851127398747275
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.03864052956608823
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": 0.04442733715770869
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.036489854381138755
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.04346090693089517
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.04628268696370297
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.04343343480262026
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.033191236693273715
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.03778202555749754
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": 0.0341890636381157
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.03175778028578686
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.03139083114382924
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.026091653829088297
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.022239668985971663
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.020500094577707323
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": 0.016984643305958242
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": 0.024091094202212386
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.021424335464670104
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.01783039239784987
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": [],
+      "context": {
+        "actual": 125,
+        "forecast": 125,
+        "details": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-09",
+          "publishedAt": "2026-09-18T02:54:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+          "releasePage": 6,
+          "headline": 125,
+          "deposit": 125,
+          "lending": 150,
+          "effectiveOn": "2026-09-24",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Takata Hajime",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Asada Toichiro",
+                "preferred": 100,
+                "reason": "He saw limited evidence of economic strength with recent CPI inflation below 2%."
+              },
+              {
+                "member": "Sato Ayano",
+                "preferred": 100,
+                "reason": "She saw too little acceleration in activity or prices to justify an increase."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-07-31T03:11:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260731a.pdf",
+            "headline": 100,
+            "deposit": 100,
+            "lending": 125,
+            "effectiveOn": "2026-06-17"
+          },
+          "takeaway": "The Bank raised the target to 1.25% despite recent CPI readings below 2%. Asada and Sato both preferred to wait.",
+          "topics": {
+            "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+            "activity": "AI demand and fiscal measures supported growth, though higher construction costs weighed on investment.",
+            "prices": "The Bank saw rising input costs and expectations as a risk that underlying inflation could exceed 2%.",
+            "wages": "Firms continued passing higher wage costs into selling prices.",
+            "risks": "Higher oil costs, AI demand and currency moves could reinforce wage and price increases.",
+            "guidance": "The Bank expected to keep raising rates while weighing the risk of underlying inflation overshooting 2%.",
+            "operations": "The Board unanimously approved a floating rate and lending limits for its climate financing program."
+          },
+          "operations": {
+            "monthlyJgb": 2500,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf",
+            "motion": {
+              "title": "Climate financing",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf",
+              "against": [],
+              "note": "The Board approved floating rates and limits on loans for climate projects."
+            }
+          },
+          "wording": "Takata and Tamura considered underlying inflation already consistent with 2%. Both supported the rate increase.",
+          "conference": {
+            "startsAt": "2026-09-18T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 75,
+            "transcriptOn": "2026-09-24",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260924a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260918.pdf",
+            "publishedAt": "2026-09-30T23:50:00Z",
+            "note": "Supporters of a hike pointed to rising inflation expectations and global monetary tightening."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260918.pdf",
+            "publishedAt": "2026-11-04T23:50:00Z",
+            "note": "The discussion considered several ways to gauge the neutral rate, including estimates based on potential growth."
+          }
+        },
+        "session": {
+          "firstClose": "2026-09-18T02:31:00Z",
+          "lastClose": "2026-09-18T04:30:00Z",
+          "returnPct": -0.002051673562186441,
+          "rangePct": 0.10086561000472834,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-09-18T06:30:00Z",
+          "return60mPct": 0.0424560777226465,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-07-31",
+      "catalyst": "boj",
+      "referencePeriod": "2026-07",
+      "effectiveAt": "2026-07-31T03:11:00Z",
+      "originalScheduledAt": "2026-07-31T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.00%",
+      "consensusText": "1.00%",
+      "firstActualText": "1.00%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.00%",
+        "formattedConsensus": "1.00%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": 0.0498398534013418,
+      "return15mHasGap": false,
+      "return60mPct": 0.0012298018178787174,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.042318727040284644,
+      "first5mDownsideLongPct": 0,
+      "first5mUpsideShortPct": 0.042318727040284644,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.002253491599241449
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.007187421159078889
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.01127825434097713
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.008114925323400827
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.0005810396457974468
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.006514121839793334
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.018342989764034597
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": 0.017274151631815983
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.01725746637171707
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.020502258718011597
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.02006451601188717
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.015818608059657853
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.004629668934504318
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.002849253533361466
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.006634844604038412
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.042318727040284644
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.04052947826614825
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.029221779348525982
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.03428624653149021
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.029643818280439667
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.03657997905214669
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": 0.051962807377456455
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": 0.051699769159426534
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": 0.049006571882284314
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.047731621713549714
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": 0.046573468365507506
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.04732234209818225
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": 0.04809575297806129
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.04472729340985717
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": 0.0498398534013418
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": 0.05016668820210286
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": 0.047129970864100666
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.0434582321564516
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": 0.051494638608798715
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.04628491151438512
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.0407473681333223
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": 0.04395486401586631
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": 0.03923980580909108
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.03734946398847304
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": 0.034189079428561246
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": 0.04229909732252122
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": 0.04099077663358879
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": 0.04415017970761241
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": 0.04435236580057571
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": 0.048353883766650355
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": 0.0541377801056442
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": 0.05721081242150873
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": 0.04348276930365588
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": 0.042993989331346544
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": 0.033766059010759394
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.018420527149200134
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": 0.014691862260037129
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.01844408281051625
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.024895389553466617
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.024984704769290208
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": 0.022415174714057583
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": 0.011308680403510442
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.010007230115795214
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": 0.018617805812722578
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.013946914470915065
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.00868615011031656
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.0043597603152571935
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.005100782160826572
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.0031888476506687575
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.009303504733976347
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": -0.003035735852114025
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": -0.0019178234254868427
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": -0.0029611429246130016
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": -0.0010295786966917596
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.0015684144492978376
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.0042959637325260544
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": -0.0027962532954002124
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": 0.002072898195817918
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.0027579753457615294
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.0012298018178787174
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": [],
+      "context": {
+        "actual": 100,
+        "forecast": 100,
+        "details": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-07",
+          "publishedAt": "2026-07-31T03:11:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260731a.pdf",
+          "releasePage": 2,
+          "headline": 100,
+          "deposit": 100,
+          "lending": 125,
+          "effectiveOn": "2026-06-17",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki",
+              "Asada Toichiro",
+              "Sato Ayano"
+            ],
+            "against": [
+              {
+                "member": "Takata Hajime",
+                "preferred": 125,
+                "reason": "He wanted a quicker response to stronger overseas demand and changes in global financial conditions."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-06-16T03:19:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616a.pdf",
+            "headline": 100,
+            "deposit": 100,
+            "lending": 125,
+            "effectiveOn": "2026-06-17"
+          },
+          "takeaway": "The Bank held at 1.00% after June’s increase. Its FY2026 CPI median fell to 2.5% while the FY2027 median rose to 2.4%.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "Global demand for AI equipment supported activity as the economy absorbed higher oil costs.",
+            "prices": "Government measures lowered the near-term CPI forecast. The Bank still expected inflation above 2% in the second half of FY2026.",
+            "wages": "Strong spring wage gains supported household income. Labor shortages kept pressure on wages and prices.",
+            "risks": "The Bank now saw growth risks as balanced. Risks to CPI remained tilted upward, with AI demand and the yen in focus.",
+            "guidance": "The Bank expected to keep raising rates. The pace would depend on the economy, prices and financial conditions.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2500,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf"
+          },
+          "projections": {
+            "publishedAt": "2026-07-31T03:11:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2607a.pdf",
+            "tablePage": 10,
+            "horizons": {
+              "2026": {
+                "gdp": {
+                  "low": 6,
+                  "median": 6,
+                  "high": 7
+                },
+                "cpi": {
+                  "low": 23,
+                  "median": 25,
+                  "high": 27
+                },
+                "exEnergy": {
+                  "low": 23,
+                  "median": 25,
+                  "high": 26
+                }
+              },
+              "2027": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 22,
+                  "median": 24,
+                  "high": 25
+                },
+                "exEnergy": {
+                  "low": 22,
+                  "median": 26,
+                  "high": 27
+                }
+              },
+              "2028": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 20,
+                  "median": 20,
+                  "high": 22
+                },
+                "exEnergy": {
+                  "low": 21,
+                  "median": 22,
+                  "high": 23
+                }
+              }
+            },
+            "growthRisk": "balanced",
+            "priceRisk": "upside",
+            "fullReport": {
+              "publishedAt": "2026-08-03T05:00:00Z",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2607b.pdf"
+            }
+          },
+          "conference": {
+            "startsAt": "2026-07-31T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 75,
+            "transcriptOn": "2026-08-03",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260803a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260731.pdf",
+            "publishedAt": "2026-08-09T23:50:00Z",
+            "note": "One assessment highlighted a shift from rate cuts to increases abroad and its implications for Japan’s financial conditions."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260731.pdf",
+            "publishedAt": "2026-09-27T23:50:00Z",
+            "note": "A member argued that uncertainty about the exact neutral rate still left room to raise the policy rate."
+          }
+        },
+        "session": {
+          "firstClose": "2026-07-31T02:31:00Z",
+          "lastClose": "2026-07-31T04:30:00Z",
+          "returnPct": 0.03646372573387479,
+          "rangePct": 0.08073886337126474,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-07-31T06:30:00Z",
+          "return60mPct": 0.05844416932215725,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-06-16",
+      "catalyst": "boj",
+      "referencePeriod": "2026-06",
+      "effectiveAt": "2026-06-16T03:19:00Z",
+      "originalScheduledAt": "2026-06-16T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "0.75%",
+      "consensusText": "1.00%",
+      "firstActualText": "1.00%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.00%",
+        "formattedConsensus": "1.00%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": 0.002540116210119399,
+      "return15mHasGap": false,
+      "return60mPct": 0.05881611474572663,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.016991957504960204,
+      "first5mDownsideLongPct": 0.006263516369052182,
+      "first5mUpsideShortPct": 0.010728441135908021,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.004804132832182341
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.003501534418530274
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.001813382651556512
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": -0.005261669292390183
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": -0.005986430711038382
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": -0.012003429590754443
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": -0.009468243730421766
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": -0.009852811013786116
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": -0.00953726862743588
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": -0.009556003956625425
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": -0.010371483811349317
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": -0.00877010620062187
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": -0.007786008383192071
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": -0.008085773650224795
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.0007227892787335091
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.007766286984045181
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": -0.006263516369052182
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.010728441135908021
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.008384552847300174
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.009826187124937815
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.0019445299558833286
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": -0.0006488340319326726
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": -0.0017838005528361773
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": 0.00379735540573362
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.012160214713972215
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": 0.012233183890815708
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.0030706218471707332
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": 0.006236892480203882
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.005161090156741046
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": 0.002540116210119399
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": 0.0022590862722762202
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": 0.0010274848955529557
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": -0.0016408204090212267
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": -0.0009801535376004202
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.0002760995880564564
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.0015895447712393133
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": 0.0027294416419295403
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": 0.004343638162102466
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.0024237599551527496
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": 0.0015520741128602228
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": 0.003365456764416735
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": 0.001276960594761111
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": 0.0031485213738009477
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": -0.0025105341113990645
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": -0.005791188859484173
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": -0.010257099696297355
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": -0.011261904982831389
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": -0.004353498861675911
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": -0.006352262665213187
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": -0.006321694496535507
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": -0.004955001535656048
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": -0.0019948195237078975
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.0025973082676453794
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.004229254047050506
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.005427329045224058
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": 0.0038328539241980217
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": -0.00022876823010392101
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.004769620383675285
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": 0.01020286584864341
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.009659541302146597
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.02220333722952582
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.02530452724537423
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.030544502998702833
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.030871878224541204
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.030834407566162115
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": 0.031126284273536083
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.033723592541181464
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.037071300046365996
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.04720415492803794
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.058065715508187475
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.060862209907216434
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": 0.05634995378240806
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": 0.05435612032865751
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.05459869353816425
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.05881611474572663
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": [],
+      "context": {
+        "actual": 100,
+        "forecast": 100,
+        "details": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-06",
+          "publishedAt": "2026-06-16T03:19:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616a.pdf",
+          "releasePage": 6,
+          "headline": 100,
+          "deposit": 100,
+          "lending": 125,
+          "effectiveOn": "2026-06-17",
+          "vote": {
+            "for": [
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Nakagawa Junko",
+              "Takata Hajime",
+              "Tamura Naoki",
+              "Koeda Junko",
+              "Masu Kazuyuki"
+            ],
+            "against": [
+              {
+                "member": "Asada Toichiro",
+                "preferred": 75,
+                "reason": "He judged the risks to production and jobs from the Middle East shock greater than the risk of higher inflation."
+              }
+            ],
+            "absent": [
+              "Ueda Kazuo"
+            ]
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-04-28T03:04:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260428a.pdf",
+            "headline": 75,
+            "deposit": 75,
+            "lending": 100,
+            "effectiveOn": "2025-12-22"
+          },
+          "takeaway": "Seven of eight participants backed 1.00%. Asada wanted a hold. Tamura opposed the separate bond plan, and Ueda was absent.",
+          "topics": {
+            "decision": "The Board raised the overnight target by 25 bp. Both facility rates rose by the same amount.",
+            "activity": "Alternative supply routes and energy subsidies reduced the risk of a sharp slowdown.",
+            "prices": "Subsidies kept CPI below 2%, but firms were already passing higher oil costs to each other. The Board saw a risk of wider increases.",
+            "wages": "Firms continued passing higher wage costs into selling prices.",
+            "risks": "The Bank watched for a rise in inflation expectations and the effects of oil, AI demand and the yen.",
+            "guidance": "The Bank expected to keep raising rates. The pace would depend on the economy, prices and financial conditions.",
+            "operations": "A separate vote extended the bond purchase plan. The Bank planned about ¥2tn a month from April 2027."
+          },
+          "operations": {
+            "monthlyJgb": 2700,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+            "plan": "The plan brings monthly purchases to about ¥2.1tn in January–March 2027 and ¥2tn from April 2027. The Bank can adjust purchases if markets become unstable.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf",
+            "motion": {
+              "title": "Government bond purchases",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260616b.pdf",
+              "against": [
+                "Tamura Naoki"
+              ],
+              "note": "Tamura wanted the quarterly ¥200bn reductions to run through January–March 2028 to give markets more control over long yields."
+            }
+          },
+          "wording": "Takata and Tamura considered underlying inflation already consistent with 2%. Both supported the rate increase.",
+          "conference": {
+            "startsAt": "2026-06-16T06:30:00Z",
+            "speaker": "Deputy Governor Uchida Shinichi",
+            "duration": 70,
+            "transcriptOn": "2026-06-17",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260617a.pdf"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260616.pdf",
+            "publishedAt": "2026-06-23T23:50:00Z",
+            "note": "Views supporting a hike cited the cost of imports, including the effect of exchange rates, as supply constraints eased."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260616.pdf",
+            "publishedAt": "2026-08-04T23:50:00Z",
+            "note": "Members discussed inflation excluding government relief and the growing number of items with rising prices."
+          }
+        },
+        "session": {
+          "firstClose": "2026-06-16T02:31:00Z",
+          "lastClose": "2026-06-16T04:30:00Z",
+          "returnPct": 0.08568386747362682,
+          "rangePct": 0.11589924473390556,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-06-16T06:30:00Z",
+          "return60mPct": -0.09002382369138079,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-04-28",
+      "catalyst": "boj",
+      "referencePeriod": "2026-04",
+      "effectiveAt": "2026-04-28T03:04:00Z",
+      "originalScheduledAt": "2026-04-28T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 2,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "0.75%",
+      "consensusText": "0.75%",
+      "firstActualText": "0.75%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "0.75%",
+        "formattedConsensus": "0.75%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": -0.05965643222732607,
+      "return15mHasGap": false,
+      "return60mPct": -0.06697603191002512,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.05675032584281671,
+      "first5mDownsideLongPct": 0.05675032584281671,
+      "first5mUpsideShortPct": 0,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": -0.007189996310491078
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": -0.006990606507094209
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": -0.012760947417399584
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": -0.013032117550019325
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": -0.01194943091757433
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": -0.01219767122280343
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": -0.01135724320148563
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": -0.007244828506425217
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": -0.0030337158586833542
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.003746534405827159
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.005049546771025695
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.004225069933979643
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.003891092013289889
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.0033018951442521424
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.0012033174635001013
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": -0.039288763810335955
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": -0.030992154090992253
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": -0.026295527271979018
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": -0.054002734352007864
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": -0.05675032584281671
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": -0.03884113370170998
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": -0.05878709268451572
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": -0.05314436124838434
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": -0.05326000733435453
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": -0.05846009340694486
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.05668452720769575
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": -0.05372857337233717
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": -0.05868141608871538
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": -0.053868146234714975
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": -0.05965643222732607
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": -0.06241897795338968
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": -0.06824116021257824
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": -0.07367453235514292
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": -0.06963688883635633
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": -0.06478573491971051
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": -0.06794307245649993
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": -0.07590271340810291
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": -0.07814086395123276
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": -0.08826687511674274
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": -0.09076822020035645
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": -0.09172329735862744
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": -0.1019131132612244
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": -0.09988930675674619
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": -0.08806648836432887
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": -0.09629032080543272
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": -0.10124216657279395
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": -0.09658043296937516
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": -0.09683465496870616
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": -0.09545986227428475
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": -0.0907841713846282
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": -0.08049266668229883
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": -0.0771897745890297
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": -0.07667734279429975
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": -0.07614198117217916
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": -0.06977048000463222
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": -0.07258387013056204
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": -0.06949731597397851
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": -0.07545707719751091
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": -0.07352399305357828
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": -0.07615494150939996
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": -0.07182718582667093
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": -0.06615155507297905
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": -0.059969474218659155
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": -0.06039716534694543
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": -0.06580760766211946
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": -0.06941157835851786
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": -0.08182857836505784
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": -0.08322430698883593
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": -0.0771130095147219
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": -0.08067112055633903
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": -0.07652680349273511
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": -0.0736884896413807
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": -0.07215019730817385
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": -0.07445514343544164
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": -0.06697603191002512
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": [],
+      "context": {
+        "actual": 75,
+        "forecast": 75,
+        "details": [],
+        "report": {
+          "schemaVersion": 1,
+          "kind": "boj",
+          "referencePeriod": "2026-04",
+          "publishedAt": "2026-04-28T03:04:00Z",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260428a.pdf",
+          "releasePage": 2,
+          "headline": 75,
+          "deposit": 75,
+          "lending": 100,
+          "effectiveOn": "2025-12-22",
+          "vote": {
+            "for": [
+              "Ueda Kazuo",
+              "Himino Ryozo",
+              "Uchida Shinichi",
+              "Koeda Junko",
+              "Masu Kazuyuki",
+              "Asada Toichiro"
+            ],
+            "against": [
+              {
+                "member": "Nakagawa Junko",
+                "preferred": 100,
+                "reason": "She saw upside price risks under easy financial conditions despite uncertainty in the Middle East."
+              },
+              {
+                "member": "Takata Hajime",
+                "preferred": 100,
+                "reason": "He saw the target as largely met and rising overseas costs putting further pressure on domestic prices."
+              },
+              {
+                "member": "Tamura Naoki",
+                "preferred": 100,
+                "reason": "He wanted the rate closer to neutral as the risk of an inflation overshoot increased."
+              }
+            ],
+            "absent": []
+          },
+          "capturedAt": "2026-12-29T11:29:30Z",
+          "verifiedAt": "2026-12-29T11:29:30Z",
+          "previous": {
+            "publishedAt": "2026-03-19T02:46:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260319a.pdf",
+            "headline": 75,
+            "deposit": 75,
+            "lending": 100,
+            "effectiveOn": "2025-12-22"
+          },
+          "takeaway": "Three members wanted 1.00%. Higher oil costs pushed the FY2026 inflation forecast up 0.9 pp and the growth forecast down 0.5 pp.",
+          "topics": {
+            "decision": "The Board kept the overnight target and both facility rates unchanged.",
+            "activity": "The higher cost of imported oil was expected to squeeze incomes and halve FY2026 growth to 0.5%.",
+            "prices": "Oil and goods prices lifted the FY2026 CPI median to 2.8%. Underlying inflation was expected near 2% between late FY2026 and FY2027.",
+            "wages": "Spring pay settlements supported nominal incomes, but rising prices weighed on household purchasing power.",
+            "risks": "Especially in FY2026, the risk was weaker growth alongside stronger inflation. The Bank highlighted oil supplies and the yen.",
+            "guidance": "The Bank expected to keep raising rates. The pace would depend on the economy, prices and financial conditions.",
+            "operations": "The existing bond purchase and fund sale plans remained in place."
+          },
+          "operations": {
+            "monthlyJgb": 2700,
+            "quarterlyReduction": 200,
+            "planUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250617b.pdf",
+            "plan": "The plan reduces monthly purchases by about ¥200bn each quarter from April 2026 through March 2027, with a review in June 2026.",
+            "annualEtf": 330,
+            "annualReit": 5,
+            "salesUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2025/k250919a.pdf"
+          },
+          "projections": {
+            "publishedAt": "2026-04-28T03:04:00Z",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2604a.pdf",
+            "tablePage": 10,
+            "horizons": {
+              "2025": {
+                "gdp": {
+                  "low": 10,
+                  "median": 10,
+                  "high": 10
+                },
+                "cpi": {
+                  "actual": 27
+                },
+                "exEnergy": {
+                  "actual": 30
+                }
+              },
+              "2026": {
+                "gdp": {
+                  "low": 4,
+                  "median": 5,
+                  "high": 7
+                },
+                "cpi": {
+                  "low": 28,
+                  "median": 28,
+                  "high": 30
+                },
+                "exEnergy": {
+                  "low": 25,
+                  "median": 26,
+                  "high": 27
+                }
+              },
+              "2027": {
+                "gdp": {
+                  "low": 6,
+                  "median": 7,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 23,
+                  "median": 23,
+                  "high": 24
+                },
+                "exEnergy": {
+                  "low": 26,
+                  "median": 26,
+                  "high": 27
+                }
+              },
+              "2028": {
+                "gdp": {
+                  "low": 7,
+                  "median": 8,
+                  "high": 8
+                },
+                "cpi": {
+                  "low": 20,
+                  "median": 20,
+                  "high": 22
+                },
+                "exEnergy": {
+                  "low": 21,
+                  "median": 22,
+                  "high": 24
+                }
+              }
+            },
+            "growthRisk": "downside",
+            "priceRisk": "upside",
+            "fullReport": {
+              "publishedAt": "2026-04-30T05:00:00Z",
+              "sourceUrl": "https://www.boj.or.jp/en/mopo/outlook/gor2604b.pdf"
+            }
+          },
+          "conference": {
+            "startsAt": "2026-04-28T06:30:00Z",
+            "speaker": "Governor Ueda Kazuo",
+            "duration": 65,
+            "transcriptOn": "2026-04-30",
+            "sourceUrl": "https://www.boj.or.jp/about/press/kaiken_2026/kk260430a.htm"
+          },
+          "opinions": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi260428.pdf",
+            "publishedAt": "2026-05-11T23:50:00Z",
+            "note": "The case for waiting cited March CPI below target. Other views emphasized low real rates and the cost of delaying a hike."
+          },
+          "minutes": {
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g260428.pdf",
+            "publishedAt": "2026-06-18T23:50:00Z",
+            "note": "One member cautioned against giving the impression that the Bank would always signal a rate increase in advance."
+          }
+        },
+        "session": {
+          "firstClose": "2026-04-28T02:31:00Z",
+          "lastClose": "2026-04-28T04:30:00Z",
+          "returnPct": -0.060837804158595965,
+          "rangePct": 0.10698192201952626,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-04-28T06:30:00Z",
+          "return60mPct": 0.06785210410403553,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-03-19",
+      "catalyst": "boj",
+      "referencePeriod": "2026-03",
+      "effectiveAt": "2026-03-19T02:46:00Z",
+      "originalScheduledAt": "2026-03-19T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "0.75%",
+      "consensusText": null,
+      "firstActualText": "0.75%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "0.75%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    },
+    {
+      "slug": "boj-2026-01-23",
+      "catalyst": "boj",
+      "referencePeriod": "2026-01",
+      "effectiveAt": "2026-01-23T03:07:00Z",
+      "originalScheduledAt": "2026-01-23T03:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "0.75%",
+      "consensusText": null,
+      "firstActualText": "0.75%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "0.75%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    }
+  ],
+  "nextEventSlug": "fomc-2027-01-27",
+  "previousEventSlug": "boj-2026-12-18"
+}

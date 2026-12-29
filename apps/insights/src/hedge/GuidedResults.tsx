@@ -13,7 +13,7 @@ interface Trade {
 
 function WarningIcon() {
   return (
-    <svg className="guide-alert-icon" width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+    <svg className="guide-alert-icon size-4" viewBox="0 0 20 20" aria-hidden="true">
       <path d="M8.7 3.2a1.5 1.5 0 0 1 2.6 0l7 12.1a1.5 1.5 0 0 1-1.3 2.2H3a1.5 1.5 0 0 1-1.3-2.2zM10 7.5v4M10 14.3v.1" />
     </svg>
   )
@@ -137,7 +137,7 @@ export function RateExplorer({ rates, belowMinimum, value, change, label, displa
       <div className="lab-pair">
         <h3 className="lab-heading">Explore other rates</h3>
         <span className="guide-hint">
-          <svg width="16" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 7h16M5 3 1 7l4 4M13 3l4 4-4 4" /></svg>
+          <svg className="size-4" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 7h16M5 3 1 7l4 4M13 3l4 4-4 4" /></svg>
           Tap or drag
         </span>
       </div>

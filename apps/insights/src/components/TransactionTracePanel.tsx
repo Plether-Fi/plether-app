@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { trackInteraction } from '../analytics/client'
 import { useProtocolManifest, useTransactionTrace } from '../api'
 import { useContractAbiBundle } from '../contracts/registry'
 import { shortAddress } from '../utils/format'
@@ -79,22 +80,24 @@ function TraceFrameRow({
               ? 'bg-brand-orange/[0.04] border-l-2 border-l-brand-orange/50'
               : 'hover:bg-brand-peach/[0.03]'
         }`}
-        style={{ paddingLeft: `${String(12 + node.depth * 18)}px` }}
+        style={{ paddingLeft: `calc(var(--space-12) + ${String(node.depth)} * var(--space-16))` }}
       >
         <div className="flex min-w-0 flex-1 items-start gap-2">
           {hasChildren ? (
             <button
               type="button"
+              aria-expanded={isTreeOpen}
+              data-insights-expand="trace_calls"
               onClick={() => {
                 onToggleTree(node.id)
               }}
               aria-label={isTreeOpen ? 'Collapse child calls' : 'Expand child calls'}
-              className="mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border border-brand-border/35 bg-app-bg font-mono text-[10px] text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+              className="mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border border-brand-border/35 bg-app-bg font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
             >
               {isTreeOpen ? '−' : '+'}
             </button>
           ) : (
-            <span className="mt-0.5 inline-block h-4 w-4 shrink-0 text-center font-mono text-[10px] text-content-tertiary">
+            <span className="mt-0.5 inline-block h-4 w-4 shrink-0 text-center font-mono text-2xs text-content-tertiary">
               ·
             </span>
           )}
@@ -102,7 +105,7 @@ function TraceFrameRow({
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
               <span
-                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${callTypeBadgeClass(node.type)}`}
+                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${callTypeBadgeClass(node.type)}`}
               >
                 {node.type}
               </span>
@@ -126,6 +129,8 @@ function TraceFrameRow({
               {hasInspectableData ? (
                 <button
                   type="button"
+                  aria-expanded={isDetailOpen}
+                  data-insights-expand="trace_detail"
                   onClick={() => {
                     onToggleDetail(node.id)
                   }}
@@ -148,7 +153,7 @@ function TraceFrameRow({
               )}
 
               {node.isError ? (
-                <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-orange">
+                <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 text-2xs font-semibold uppercase text-brand-orange">
                   Revert
                 </span>
               ) : null}
@@ -159,7 +164,7 @@ function TraceFrameRow({
                 {node.isDeepestError &&
                 (node.revertMessage || node.contractError || node.revertSelector) ? (
                   <div className="space-y-2 border border-brand-orange/35 bg-brand-orange/[0.06] p-3">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-orange">
+                    <p className="font-mono text-2xs font-semibold uppercase tracking-kicker text-brand-orange">
                       Revert Root Cause
                     </p>
                     <RevertReasonSummary
@@ -169,14 +174,14 @@ function TraceFrameRow({
                     />
                     {node.decodedRevertArgs.length > 0 ? (
                       <div className="border-t border-brand-orange/20 pt-2">
-                        <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                        <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
                           Decoded Revert Arguments
                         </p>
-                        <dl className="grid gap-1 font-mono text-[11px]">
+                        <dl className="grid gap-1 font-mono text-xs">
                           {node.decodedRevertArgs.map((arg, idx) => (
                             <div key={`${arg.name}-${String(idx)}`} className="flex flex-wrap gap-x-2">
                               <dt className="text-content-tertiary">
-                                {arg.name} <span className="text-[10px]">({arg.type})</span>:
+                                {arg.name} <span className="text-2xs">({arg.type})</span>:
                               </dt>
                               <dd className="text-content-primary break-all">{arg.value}</dd>
                             </div>
@@ -189,14 +194,14 @@ function TraceFrameRow({
 
                 {node.decodedInputs.length > 0 ? (
                   <div>
-                    <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                    <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
                       Call Inputs
                     </p>
-                    <dl className="grid gap-1 font-mono text-[11px]">
+                    <dl className="grid gap-1 font-mono text-xs">
                       {node.decodedInputs.map((arg, idx) => (
                         <div key={`${arg.name}-${String(idx)}`} className="flex flex-wrap gap-x-2">
                           <dt className="text-content-tertiary">
-                            {arg.name} <span className="text-[10px]">({arg.type})</span>:
+                            {arg.name} <span className="text-2xs">({arg.type})</span>:
                           </dt>
                           <dd className="text-content-secondary break-all">{arg.value}</dd>
                         </div>
@@ -207,17 +212,17 @@ function TraceFrameRow({
 
                 {node.decodedInputs.length === 0 && node.input && node.input !== '0x' ? (
                   <div>
-                    <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                    <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
                       Raw Calldata
                     </p>
-                    <code className="block break-all border border-brand-border/25 bg-surface-panel/60 px-2 py-1 font-mono text-[10px] text-content-secondary">
+                    <code className="block break-all border border-brand-border/25 bg-surface-panel/60 px-2 py-1 font-mono text-2xs text-content-secondary">
                       {node.input.length > 260 ? `${node.input.slice(0, 260)}…` : node.input}
                     </code>
                   </div>
                 ) : null}
 
                 {node.to ? (
-                  <p className="font-mono text-[10px] text-content-tertiary">
+                  <p className="font-mono text-2xs text-content-tertiary">
                     Target: <span className="text-content-secondary">{node.to}</span>
                     {node.from ? (
                       <>
@@ -231,7 +236,7 @@ function TraceFrameRow({
           </div>
         </div>
 
-        <div className="shrink-0 text-right font-mono text-[11px] tabular-nums text-content-tertiary">
+        <div className="shrink-0 text-right font-mono text-xs tabular-nums text-content-tertiary">
           {node.gasUsed != null ? `${node.gasUsed.toLocaleString('en-US')} gas` : '—'}
         </div>
       </div>
@@ -315,6 +320,7 @@ export function TransactionTracePanel({
 
   const handleExpandAll = () => {
     if (!decoded) return
+    trackInteraction('expand', 'trace_calls')
     const all = new Set<string>()
     collectAllIds(decoded.root, all)
     setCustomExpandedTreeIds(all)
@@ -325,14 +331,14 @@ export function TransactionTracePanel({
   }
 
   return (
-    <Panel className="space-y-4 p-5 sm:p-6">
+    <Panel className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-content-secondary">
+          <h2 className="text-sm font-semibold uppercase tracking-kicker text-content-secondary">
             Execution Call Trace
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
-            Archive <code className="font-mono text-[11px]">debug_traceTransaction</code> call tree
+            Archive <code className="font-mono text-xs">debug_traceTransaction</code> call tree
             decoded against pinned Core v2.2.0 contract ABIs
           </p>
         </div>
@@ -352,7 +358,7 @@ export function TransactionTracePanel({
                 <button
                   type="button"
                   onClick={handleFocusRevert}
-                  className="cursor-pointer border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-[11px] text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+                  className="min-h-touch cursor-pointer lg:min-h-control border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
                 >
                   Revert path
                 </button>
@@ -360,7 +366,7 @@ export function TransactionTracePanel({
               <button
                 type="button"
                 onClick={handleExpandAll}
-                className="cursor-pointer border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-[11px] text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+                className="min-h-touch cursor-pointer lg:min-h-control border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
               >
                 Expand all
               </button>
@@ -369,9 +375,10 @@ export function TransactionTracePanel({
             <button
               type="button"
               onClick={() => {
+                trackInteraction('expand', 'execution_trace')
                 setRequested(true)
               }}
-              className="cursor-pointer border border-brand-peach/45 bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach hover:bg-brand-peach/20"
+              className="min-h-touch cursor-pointer lg:min-h-control border border-brand-peach/45 bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach hover:bg-brand-peach/20"
             >
               Load execution trace
             </button>
@@ -399,8 +406,8 @@ export function TransactionTracePanel({
       ) : decoded ? (
         <div className="space-y-3">
           {decoded.revertPath.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5 border border-brand-orange/30 bg-brand-orange/[0.05] px-3 py-2 font-mono text-[11px]">
-              <span className="font-semibold uppercase tracking-[0.08em] text-brand-orange">
+            <div className="flex flex-wrap items-center gap-1.5 border border-brand-orange/30 bg-brand-orange/[0.05] px-3 py-2 font-mono text-xs">
+              <span className="font-semibold uppercase tracking-label text-brand-orange">
                 Failing path:
               </span>
               {decoded.revertPath.map((step, idx) => (
@@ -426,7 +433,7 @@ export function TransactionTracePanel({
           </div>
 
           {traceQuery.data?.truncated ? (
-            <p className="font-mono text-[11px] text-content-tertiary">
+            <p className="font-mono text-xs text-content-tertiary">
               Trace output was truncated at the frame/depth safety limit.
             </p>
           ) : null}

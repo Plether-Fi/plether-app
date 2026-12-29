@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Button } from '../components/ui'
+import { Button } from '../components/ui/Button'
 import { useSettingsStore } from '../stores/settingsStore'
 
 export function Privacy() {
@@ -68,8 +68,13 @@ export function Privacy() {
         <p className="text-xs leading-relaxed">
           Optional frontend product analytics, sanitized crash diagnostics, structured frontend error logs, and
           sampled masked session replay (PostHog EU Cloud) remain <span className="text-content-primary">off by default</span>{' '}
-          until you opt in. You may enable or opt out at any time below. Opting out immediately stops session
-          recording and disables all client-side PostHog capture in this browser.
+          until you opt in. The controls below apply to the trading app. Opting out immediately stops session
+          recording and disables client-side PostHog capture here.
+        </p>
+        <p className="text-xs leading-relaxed">
+          Plether Insights asks separately. Use <span className="text-content-primary">Analytics settings</span>{' '}
+          in the Insights footer to change your choice or turn off collection and clear the Insights analytics
+          identifiers from this browser.
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
           <Button
@@ -139,7 +144,7 @@ export function Privacy() {
           </li>
           <li>
             <span className="text-content-primary">Opt-In Product Telemetry &amp; Crash Diagnostics:</span>{' '}
-            Only when you explicitly opt in above, our frontend sends strictly allowlisted, redacted interaction
+            Only when you explicitly opt in above, the trading app sends strictly allowlisted, redacted interaction
             events, sanitized structured error logs, sanitized React crash reports, random support/attempt UUIDs,
             Cloudflare Ray IDs (<span className="font-mono">cf_ray</span>), and 5%-sampled fully masked session
             replay to PostHog EU Cloud. Wallet addresses, transaction hashes, order IDs, exact amounts,
@@ -147,6 +152,14 @@ export function Privacy() {
             Separately, backend services forward strictly allowlisted, non-identifying operational counters
             (containing no user identifiers, addresses, or payloads) to PostHog EU Cloud for infrastructure
             reliability monitoring.
+          </li>
+          <li>
+            <span className="text-content-primary">Optional Insights analytics.</span>{' '}
+            If you opt in on Insights, PostHog EU Cloud measures visits, page types, time spent, feature use,
+            referring domains, device types, estimated country and clicks through to the trading app. Insights
+            excludes search text, wallet addresses, transaction hashes and session replay. Independently,
+            if you opt in on the trading app, it can record that a visit, deposit or trade came from an
+            Insights link, including the broad Macro category. The two sites do not share an analytics identifier.
           </li>
         </ul>
       </section>
@@ -187,8 +200,9 @@ export function Privacy() {
           3. Cookies, Local Storage &amp; IndexedDB
         </h2>
         <p>
-          We do not use advertising or cross-site tracking cookies. Our Services use minimal first-party
-          storage strictly necessary for operation and recovery:
+          We do not use advertising or cross-site tracking cookies. We use minimal first-party storage for
+          essential operation, smart-account recovery, preferences, optional analytics, and functional
+          referral attribution when you arrive via a Plether referral link:
         </p>
         <ul className="list-disc list-inside space-y-1.5 ml-2">
           <li>
@@ -197,6 +211,18 @@ export function Privacy() {
             our backend sets a short-lived <span className="font-mono">HttpOnly; Secure; SameSite=Lax</span>{' '}
             cookie (<span className="font-mono">__Host-plether_divisions</span>) solely to secure the
             registration and OAuth flow.
+          </li>
+          <li>
+            <span className="text-content-primary">Functional Referral Attribution Cookie (*.plether.com):</span>{' '}
+            When you visit a valid Plether referral link across{' '}
+            <span className="text-content-primary">plether.com</span>,{' '}
+            <span className="text-content-primary">app.plether.com</span>, or{' '}
+            <span className="text-content-primary">insights.plether.com</span>, our edge proxy stores the
+            verified referral code in a first-party cookie (<span className="font-mono">plether_ref</span> on{' '}
+            <span className="font-mono">Domain=plether.com; Secure; SameSite=Lax</span>, up to 30 days) so the
+            code persists across Plether subdomains until you sign Terms or click{' '}
+            <span className="text-content-primary">Remove referral</span> in the Terms modal. This cookie is not
+            used for advertising or cross-site tracking and is cleared once Terms acceptance completes.
           </li>
           <li>
             <span className="text-content-primary">Browser localStorage:</span> Stores your slippage and UI
@@ -216,11 +242,17 @@ export function Privacy() {
             interrupted submissions can be reconciled safely across reloads, alongside wallet SDK caches.
           </li>
           <li>
-            <span className="text-content-primary">PostHog &amp; Self-Hosted Fonts:</span> PostHog is
-            configured with browser persistence disabled (<span className="font-mono">disable_persistence: true</span>),
-            no person profiles, and full text/input masking, and does not initialize unless you opt in. All
-            interface fonts (Uncut Sans and Material Symbols) are self-hosted — no requests are sent to Google
-            Fonts.
+            <span className="text-content-primary">Optional Insights storage.</span> Insights remembers your
+            analytics choice in local storage. With permission it also stores a random browser identifier for
+            repeat visits and a short-lived session identifier. Insights stops reusing the browser identifier
+            after 90 days. Neither identifier is linked to a wallet or login.
+          </li>
+          <li>
+            <span className="text-content-primary">PostHog &amp; Self-Hosted Fonts:</span> The trading app
+            initializes PostHog only after you opt in. It disables PostHog browser persistence
+            (<span className="font-mono">disable_persistence: true</span>) and person profiles, and masks all
+            text and inputs. We self-host interface fonts (Uncut Sans and Material Symbols), so the browser
+            sends no requests to Google Fonts.
           </li>
           <li>
             <span className="text-content-primary">Third-Party Cookies / Storage:</span> Integrated providers
@@ -315,9 +347,15 @@ export function Privacy() {
             Divisions registration sessions and cookies expire automatically (typically within 30 minutes).
           </li>
           <li>
-            <span className="text-content-primary">Signed Terms Acceptance Records:</span> Retained for legal
-            compliance, version tracking, and dispute-resolution auditability while the Services operate and as
-            required by applicable law.
+            <span className="text-content-primary">Signed Terms Acceptance &amp; Referral Attribution Records:</span>{' '}
+            Signed Terms acceptances are retained for legal compliance, version tracking, and dispute-resolution
+            auditability while the Services operate and as required by applicable law. When you sign Terms with an
+            active referral code and verification succeeds, the resulting Trading Account referral connection is
+            retained permanently for program integrity and displayed publicly on{' '}
+            <span className="text-content-primary">insights.plether.com</span> (alongside your Trading Account
+            address, any voluntarily linked public Discord handle, and Divisions badge; owner wallets are not
+            published on public referral tables). Unverified or rejected referral attempts are not publicly
+            displayed.
           </li>
           <li>
             <span className="text-content-primary">Passkey Labels &amp; Divisions Links:</span> Passkey labels
@@ -359,8 +397,8 @@ export function Privacy() {
           </li>
           <li>Request restriction of processing, object to legitimate-interest processing, or request portability;</li>
           <li>
-            Withdraw consent at any time — including opting out of PostHog analytics above or unsubscribing
-            from optional emails — without affecting prior lawful processing;
+            Withdraw consent at any time using the trading app controls above, Analytics settings in the
+            Insights footer or the unsubscribe option in emails, without affecting prior lawful processing;
           </li>
           <li>
             Lodge a complaint with the British Virgin Islands Office of the Information Commissioner or your

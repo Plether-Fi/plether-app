@@ -314,15 +314,22 @@ describe('LiquidityOpsPage (Stage 1 LP Ops)', () => {
     expect(within(auditTable).getByText('+0.2997%')).toBeInTheDocument()
     expect(screen.getByText('Epoch settlement continuity')).toBeInTheDocument()
     expect(screen.getByText('Pool Capital Efficiency & Open Interest')).toBeInTheDocument()
+    expect(screen.getByText(/^7d avg .* · 30d /)).toHaveRole('definition')
     expect(screen.getByText('254.2×')).toBeInTheDocument()
     expect(screen.getByText('78.0%')).toBeInTheDocument()
     expect(screen.getByText('60.0%')).toBeInTheDocument()
-    expect(
-      screen.getByRole('img', { name: /Pool turnover multiple and traded volume over time/i }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('img', { name: /Open interest and HousePool skew over time/i }),
-    ).toBeInTheDocument()
+    const turnover = screen.getByRole('slider', { name: /Pool turnover multiple and traded volume over time/i })
+    const skew = screen.getByRole('slider', { name: /Open interest and HousePool skew over time/i })
+    const firstBar = turnover.querySelector('rect')
+    expect(firstBar).toHaveAttribute('fill-opacity', '0.8')
+    expect(firstBar).toHaveAttribute('fill', 'var(--color-chart-accent)')
+    expect(screen.getByText('Volume').firstElementChild).toHaveClass('bg-chart-accent/80')
+    fireEvent.keyDown(turnover, { key: 'Home' })
+    expect(firstBar).toHaveAttribute('fill-opacity', '1')
+    expect(screen.getByText(/^Vol 52/)).toHaveClass('text-chart-accent')
+    expect(skew).toHaveAttribute('aria-valuenow', '1')
+    fireEvent.keyDown(skew, { key: 'ArrowLeft' })
+    expect(skew).toHaveAttribute('aria-valuenow', '0')
 
     // Toggle to 30D daily view
     fireEvent.click(screen.getByRole('button', { name: '30D' }))

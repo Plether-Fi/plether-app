@@ -1,17 +1,19 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useHydrated } from '../hooks/useHydrated'
 import { isLegalTermsGateBlocking, useLegalTermsGateStore } from '../stores/legalTermsGateStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSponsoredTransactionsPromptStore } from '../stores/sponsoredTransactionsPromptStore'
-import { Button } from './ui'
+import { Button } from './ui/Button'
 
 export function AnalyticsConsentBanner() {
   const location = useLocation()
+  const hydrated = useHydrated()
   const analyticsConsent = useSettingsStore((s) => s.analyticsConsent)
   const legalGateBlocking = useLegalTermsGateStore(isLegalTermsGateBlocking)
   const sponsoredPromptOpen = useSponsoredTransactionsPromptStore((s) => s.isOpen)
   const setAnalyticsConsent = useSettingsStore((s) => s.setAnalyticsConsent)
 
-  if (analyticsConsent !== 'unset') return null
+  if (!hydrated || analyticsConsent !== 'unset') return null
   if (legalGateBlocking || sponsoredPromptOpen) return null
   if (location.pathname === '/privacy') return null
 

@@ -55,12 +55,12 @@ export function StressPanel({ result, scenario, onChange, metric }: Props) {
         New hedge at {prettyDate(hedge.start.date)} rates. One move after {days} days. Only the final price is tested.
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-sm text-content-secondary">Horizon
+        <label className="flex w-full items-center justify-between gap-2 text-sm text-content-secondary xs:w-auto">Horizon
           <select className="lab-select" value={days} onChange={e => { onChange({ ...scenario, days: Number(e.target.value) }); }}>
             {[0, 7, 30, 90, 180, 365].map(d => <option key={d} value={d}>{d === 0 ? 'Immediate' : String(d) + ' days'}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-sm text-content-secondary">Exit
+        <label className="flex w-full items-center justify-between gap-2 text-sm text-content-secondary xs:w-auto">Exit
           <select className="lab-select" value={frozen ? 'frozen' : 'live'} onChange={e => { onChange({ ...scenario, frozen: e.target.value === 'frozen' }); }}>
             <option value="live">Normal market</option>
             <option value="frozen">Frozen market</option>

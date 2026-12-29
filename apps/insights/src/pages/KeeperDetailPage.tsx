@@ -102,21 +102,21 @@ export function KeeperDetailPage() {
       />
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-start gap-3.5">
-          {validAddress ? <AddressAvatar address={normalized} size={44} /> : null}
+        <div className="flex items-start gap-3">
+          {validAddress ? <AddressAvatar address={normalized} size="detail" /> : null}
           <div className="min-w-0 space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               Permissionless Keeper Profile
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-mono text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="wrap-anywhere font-mono text-xl font-semibold tracking-tight xs:text-2xl sm:text-3xl">
                 {validAddress ? shortAddress(normalized) : (address ?? 'Invalid address')}
               </h1>
               {validAddress ? (
-                <>
+                <span className="inline-flex gap-2">
                   <CopyButton value={normalized} />
                   <ArbiscanButton kind="address" value={normalized} chainId={chainId} />
-                </>
+                </span>
               ) : null}
             </div>
             {validAddress ? (
@@ -125,7 +125,7 @@ export function KeeperDetailPage() {
           </div>
         </div>
 
-        {keeper ? (
+        {keeper && (keeper.roles.length > 0 || keeper.ethBalanceWei != null) ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {keeper.roles.map((role) => (
               <span
@@ -168,17 +168,13 @@ export function KeeperDetailPage() {
               Keeper 24h summary
             </h2>
             <Panel className="overflow-hidden">
-              <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
+              <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-6">
                 <div className="min-w-0 flex-1 space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     24h Executions &amp; Fleet Share
                   </p>
                   <div className="flex flex-wrap items-baseline gap-3">
-                    <span
-                      className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
-                        keeper.executions24h > 0 ? 'text-positive' : 'text-content-primary'
-                      }`}
-                    >
+                    <span className="font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
                       {keeper.executions24h.toLocaleString('en-US')}
                     </span>
                     {keeper.shareBps != null ? (
@@ -190,7 +186,7 @@ export function KeeperDetailPage() {
                   {keeper.shareBps != null ? (
                     <div className="h-2 max-w-md overflow-hidden border border-brand-border/20 bg-app-bg">
                       <div
-                        className="h-full bg-positive"
+                        className="h-full bg-chart-accent"
                         style={{ width: `${String(Math.min(100, keeper.shareBps / 100))}%` }}
                       />
                     </div>
@@ -201,39 +197,39 @@ export function KeeperDetailPage() {
                   <p className="text-xs text-content-tertiary">Live ETH Balance</p>
                   <p
                     className={`mt-1 text-2xl font-bold tabular-nums ${
-                      lowEth ? 'text-brand-yellow' : 'text-positive'
+                      keeper.ethBalanceWei == null ? 'text-content-tertiary' : 'text-content-primary'
                     }`}
                   >
                     {keeper.ethBalanceWei != null ? formatEthWei(keeper.ethBalanceWei) : 'Unavailable'}
                   </p>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    {lowEth ? 'Below 0.01 ETH gas runway threshold' : 'Live eth_getBalance read'}
+                    {keeper.ethBalanceWei == null ? 'Balance could not be read' : lowEth ? 'Below 0.01 ETH gas runway threshold' : 'Live eth_getBalance read'}
                   </p>
                 </div>
               </div>
 
               <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                <div className="px-4 py-3.5 sm:px-6">
+                <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">Latency (p50 / p95)</dt>
-                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-brand-peach">
+                  <dd className={`mt-1 font-mono text-xl font-bold tabular-nums ${latencyDisplay ? 'text-content-primary' : 'text-content-tertiary'}`}>
                     {latencyDisplay ?? 'Unavailable'}
                   </dd>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {latency && latency.sampleCount > 0
                       ? `p99 ${latency.p99 != null ? `${String(latency.p99)}s` : '—'} · max ${latency.max != null ? `${String(latency.max)}s` : '—'} (${String(latency.sampleCount)} samples)`
                       : 'Commit or trigger → confirmation'}
-                  </p>
+                  </dd>
                 </div>
-                <div className="px-4 py-3.5 sm:px-6">
+                <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">Bounties earned (24h)</dt>
-                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+                  <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                     {formatCompactAssets(keeper.bountiesEarnedAssets)}
                   </dd>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {keeper.lastActiveAt
                       ? `Last active ${formatUtc(keeper.lastActiveAt)}`
                       : 'No executions in last 24h'}
-                  </p>
+                  </dd>
                 </div>
               </dl>
             </Panel>
@@ -242,18 +238,18 @@ export function KeeperDetailPage() {
           {/* Per-Role Breakdown */}
           {data.roleBreakdown.length > 0 ? (
             <section aria-labelledby="keeper-roles-title" className="space-y-3">
-              <h2 id="keeper-roles-title" className="text-lg font-semibold">
+              <h2 id="keeper-roles-title" className="text-xl font-semibold">
                 Role breakdown (24h)
               </h2>
               <Panel className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
+                <table className="w-full min-w-2xl text-left text-sm">
                   <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                     <tr>
                       <th scope="col" className="px-4 py-3">Role</th>
-                      <th scope="col" className="px-4 py-3">Executions</th>
-                      <th scope="col" className="px-4 py-3">Share of keeper</th>
-                      <th scope="col" className="px-4 py-3">Latency (p50 / p95)</th>
-                      <th scope="col" className="px-4 py-3">Bounties earned</th>
+                      <th scope="col" className="px-4 py-3 text-right">Executions</th>
+                      <th scope="col" className="px-4 py-3 text-right">Share of keeper</th>
+                      <th scope="col" className="px-4 py-3 text-right">Latency (p50 / p95)</th>
+                      <th scope="col" className="px-4 py-3 text-right">Bounties earned</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -264,33 +260,31 @@ export function KeeperDetailPage() {
                           key={rb.role}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-3">
                             <span className="border border-brand-border/30 bg-app-bg px-2.5 py-0.5 text-xs font-semibold text-content-primary">
                               {ROLE_LABELS[rb.role] ?? rb.role}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono tabular-nums">
                             {rb.executions24h.toLocaleString('en-US')}
                           </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-2.5">
-                              <span className="font-mono text-xs tabular-nums">
-                                {formatRateBps(rb.shareBps)}
-                              </span>
-                              <div className="h-1.5 w-20 overflow-hidden bg-surface-raised">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
+                            <div className="flex items-center justify-end">
+                              <div className="h-1.5 w-20 shrink-0 overflow-hidden bg-surface-raised">
                                 <div
-                                  className="h-full bg-brand-peach"
+                                  className="h-full bg-chart-accent"
                                   style={{ width: `${pct.toFixed(1)}%` }}
                                 />
                               </div>
+                              <span className="min-w-rate">{formatRateBps(rb.shareBps)}</span>
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {rb.latencyP50Seconds != null || rb.latencyP95Seconds != null
                               ? `${rb.latencyP50Seconds != null ? `${String(rb.latencyP50Seconds)}s` : '—'} / ${rb.latencyP95Seconds != null ? `${String(rb.latencyP95Seconds)}s` : '—'}`
                               : '—'}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {formatCompactAssets(rb.bountiesEarnedAssets)}
                           </td>
                         </tr>
@@ -305,7 +299,7 @@ export function KeeperDetailPage() {
           {/* Recent Executions */}
           <section aria-labelledby="keeper-activity-title" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="keeper-activity-title" className="text-lg font-semibold">
+              <h2 id="keeper-activity-title" className="text-xl font-semibold">
                 Recent on-chain executions ({filteredActivity.length})
               </h2>
               {keeper.roles.length > 1 ? (
@@ -321,7 +315,7 @@ export function KeeperDetailPage() {
                         onClick={() => {
                           setRoleFilter(role)
                         }}
-                        className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        className={`min-h-touch border px-2.5 py-1 text-xs lg:min-h-control font-semibold transition-colors ${
                           active
                             ? 'border-transparent text-brand-peach'
                             : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
@@ -338,15 +332,15 @@ export function KeeperDetailPage() {
             <Panel>
               {filteredActivity.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[700px] text-left text-sm">
+                  <table className="w-full min-w-2xl text-left text-sm">
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="px-4 py-3">Time (UTC)</th>
                         <th scope="col" className="px-4 py-3">Tx</th>
                         <th scope="col" className="px-4 py-3">Role</th>
-                        <th scope="col" className="px-4 py-3">Latency</th>
-                        <th scope="col" className="px-4 py-3">Bounty</th>
-                        <th scope="col" className="px-4 py-3">Block</th>
+                        <th scope="col" className="px-4 py-3 text-right">Latency</th>
+                        <th scope="col" className="px-4 py-3 text-right">Bounty</th>
+                        <th scope="col" className="px-4 py-3 text-right">Block</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -355,10 +349,10 @@ export function KeeperDetailPage() {
                           key={`${item.txHash}-${item.role}-${String(index)}`}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3.5 text-xs text-content-secondary">
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-content-secondary">
                             {formatUtc(item.occurredAt)}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <TxHashLink
                               txHash={item.txHash}
                               state={{
@@ -367,18 +361,18 @@ export function KeeperDetailPage() {
                               }}
                             />
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-3">
                             <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary">
                               {ROLE_LABELS[item.role] ?? item.role}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {item.latencySeconds != null ? `${String(item.latencySeconds)}s` : '—'}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {item.bountyAssets ? formatCompactAssets(item.bountyAssets) : '—'}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             #{Number(item.blockNumber).toLocaleString('en-US')}
                           </td>
                         </tr>

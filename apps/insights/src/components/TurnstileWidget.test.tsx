@@ -55,7 +55,7 @@ describe('TurnstileWidget', () => {
       remove,
     })
     render(
-      <InsightsThemeProvider initial="white">
+      <InsightsThemeProvider initial="ivory">
         <ThemeToggle />
         <TurnstileWidget siteKey="site-key" onToken={vi.fn()} resetKey={0} />
       </InsightsThemeProvider>,

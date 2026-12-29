@@ -175,13 +175,53 @@ wallet for future Divisions roles. Linking does not gate rankings or assign a
 role yet. Historical API and backend records are preserved. Divisions does not
 reuse competition cash-prize eligibility.
 
+## P&L by currency
+
+Open an individual PLXY position at `/wallets/:address/positions/:positionId`
+and select **Explain P&L**. The position detail API includes an optional
+`attribution` object with fills keyed by lifecycle event ID, up to 96 sampled
+Pyth updates, and the current mark for an open position. No additional browser
+requests are needed to replay the position.
+
+The backend matches each execution to its neutral price and oracle publication
+window. All six normalized components must reconstruct the basket. The replay
+multiplies each change in weighted raw price by the size held before the next
+fill, reversing the sign for longs because PLXY displays the cap minus the
+basket. Fill price differences appear separately. Margin additions do not
+change the exposure used for this calculation.
+
+The page distinguishes directional P&L from P&L after fill costs. The latter uses
+settlement and trader claim balance changes, subtracts commitment carry once,
+and includes unrealized P&L on remaining size. It covers executed orders only.
+Missing receipts leave net P&L unavailable. Pending settlement explanations and
+unexplained differences remain visible. Missing fill prices stop replay at the
+last verified point, including before a liquidation without a matching order.
+
 ## Insights themes
 
 Use the sun or moon at the top right of the header on any Insights page to
-switch between Plum (the default) and White. The setting is shared across
+switch between Plum (the default) and Ivory. The setting is shared across
 routes, dialogs and charts. The browser remembers it under
 `plether.insights.theme.v1`. Until a new choice is saved, the existing
-`plether.insights.hedge.theme.v1` preference is honored.
+`plether.insights.hedge.theme.v1` preference is honored. An existing `white`
+preference opens Ivory on the first paint. New choices use `plum` or `ivory`.
+
+## Social share cards
+
+Every share dialog opens with **Orange** first and **Plum** second. Orange
+puts dark type over color highlights for gains, losses and other key details.
+The card style is independent of the interface theme. Switching between cards
+keeps the selected style until the dialog closes. Shared Insights links with
+`style=plum` reopen in Plum and use the same style for their link preview.
+Image-only cards stay private to the export.
+
+Both command-line renderers default to Orange and accept `--style orange`
+or `--style plum`.
+
+```sh
+node scripts/render-social-card.mjs --preset trading-summary --out volume.png
+npm run macro:card -- --slug nfp-2026-12-04 --variant matrix --style plum --out payrolls.png
+```
 
 ## FX Sandbox
 
@@ -307,6 +347,454 @@ node scripts/refresh-hedge-rates.mjs
 npm test -- src/hedge src/pages/FxSandboxPage.test.tsx
 ```
 
+## Macro category data
+
+The category views read the same published releases and price windows as the
+event pages. Optional currency attribution is stored in
+`data/macro/currency-moves.json`, keyed by release, window part and revision.
+Each entry includes the source window digest, reconstructed starting PLXY and
+six signed changes in 1e-8 display units. A missing or stale entry leaves the
+currency breakdown unavailable. The archived return stays intact.
+
+For new or revised price windows, run the following from `apps/insights` with
+`PYTH_API_KEY` set in the shell for the first command only. A single release
+can be refreshed with `npm run macro:currencies -- --slug cpi-2026-10-14`.
+
+```sh
+npm run macro:currencies
+npm run macro:build
+npm run macro:check -- --verify-built
+```
+
+Only the first command contacts Pyth. It fetches complete synchronized FX
+minute closes for the six dxy-v1 components and skips unchanged window
+digests. Reconstructed windows must reproduce every archived close exactly.
+Observed or sampled windows can have different price timestamps. Category
+views label their independent minute-close calculation separately. Review
+and commit the derived archive and rebuilt public snapshots together. Builds
+and browser requests need no Pyth credential.
+
+### AI summaries and pair comparisons
+
+The checked-in backfill covers 61 published reports and all 294 same-series
+pairs. Codex wrote the individual narratives from dated report fields. The
+archive is `data/macro/summaries.json`. Its keys are a release slug or two
+slugs joined by `|` in publication order. The browser reads the final text,
+model, UTC generation time and source references from the regular event and
+series assets. Open **Sources and method** for the original publications.
+The comparison text is chronological. The signed difference uses the second
+selection minus the first, so it reverses on swap.
+
+`summaryFacts.ts` admits only published reports whose headline and period
+match the first actual. It omits prices of PLXY, predictions from polls,
+later press conferences, minutes and later revisions. PPI can include a
+revision **announced in** that report. A projection change uses the same
+measure and forecast year in two dated rounds. BoJ fiscal years and realized
+figures remain distinct. The publisher inserts formatted numbers and dates
+into the model’s prose. Each draft is bound to the exact input digest,
+including the report revision and relevant prior forecast values.
+
+Ordinary builds, actual publication, browser requests and checks run offline
+for this feature. A missing, stale or rejected entry leaves the existing
+report lead and comparison data available. `macro:check` warns about rejected
+entries. The stricter coverage audit also detects missing summaries.
+
+```sh
+npm run macro:summaries -- --check
+npm run macro:summaries -- --facts nfp-2026-08-07
+npm run macro:summaries -- --facts ecb-2026-12-17 --compare ecb-2026-09-10
+```
+
+Only `--draft` makes model requests. It uses the OpenAI Responses API with
+[structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+and requires `OPENAI_API_KEY` and `OPENAI_MODEL` in the publisher shell. Use a
+model that supports the schema. Keep credentials out of Vite variables, data
+files and the client. One invocation with a slug makes one request.
+`--compare SLUG` generates only the selected pair. `--with-comparisons`
+generates the release and one pair per other published report in that series,
+including pairs with later reports when correcting old data. Use a new output
+file. Completed drafts remain available there if a later request fails.
+
+```sh
+npm run macro:summaries -- --draft ecb-2026-12-17 --with-comparisons --out /tmp/ecb-drafts.json
+npm run macro:summaries -- --review /tmp/ecb-drafts.json
+```
+
+Read each rendered draft against the linked publications before accepting it.
+Check the direction of changes, attribution, vote reasons and forecast years.
+Validation can catch wrong field names, literal figures and stale inputs.
+It cannot verify all natural-language interpretations. For a draft written
+from the offline facts, use the same archive shape with its exact `basis`,
+model name, UTC `generatedAt` and `template`. Use `{headline}` and supporting
+fields for a release. Include `{a.date}`, `{b.date}` and evidence from both
+dates for a comparison.
+
+After review, apply the selected drafts locally. This advances the publication
+revision and leaves the economic records and price windows intact. Rebuild and
+commit the archive, catalog header and public assets together. These commands
+do not promote anything to a live environment.
+
+```sh
+npm run macro:summaries -- --apply /tmp/ecb-drafts.json
+npm run macro:summaries -- --check
+npm run macro:build
+npm run macro:check -- --verify-built
+```
+
+### First-release payrolls and CPI
+
+The 2026 payrolls and CPI archive covers the December 2025 through November 2026 reference
+months. Each published event in `data/macro/events.json` can carry an optional
+`values.report`. Start with the same kind of dated BLS archive and the same
+schema as the latest reviewed report. The human-reviewed inputs live in the
+catalog so local builds and readers never need to fetch BLS.
+
+- Use the release URL and original publication time, reference month and
+  headline from that event. Record the actual capture and verification times
+  in UTC. Keep later revisions in the report that announced them.
+- For payrolls use Summary A, A-15, Summary B and B-1 through B-4 and B-8.
+  The headline is in thousands. Store industry changes and revisions in jobs,
+  household changes in people, pay in cents and hours, rates and indexes in
+  tenths. Retain the published monthly earnings precision with `not_stated`
+  when the change was given only in cents.
+- For CPI use Tables 1 and 6. Enter rates in tenths of a percent, prior
+  relative importance in thousandths of a percent and published monthly
+  effects in thousandths of a percentage point. Preserve `missing_base` for
+  omitted annual rates and `unavailable` for unpublished monthly rates.
+  Attach Real Earnings only for a matching publication time. Check row
+  definitions, seasonal flags and footnotes against `src/macro/report.ts`
+  and the display labels before importing a new vintage.
+- The builder finds the jobs report by reference month among published
+  payrolls. The CPI view shows nominal pay only if there is one matching
+  report and it was published by the time CPI came out. The original jobs
+  page contains no later inflation or real earnings observations.
+- For the CPI series comparison, `cpiIndexes` in the catalog contains a
+  separate vintage of seasonally adjusted [all items](https://fred.stlouisfed.org/data/CPIAUCSL)
+  and [core](https://fred.stlouisfed.org/data/CPILFESL) indexes from BLS via
+  FRED. Both tables were updated on December 10, 2026. Use the later update
+  time as `asOf`. Refresh both full series together in thousandths of an
+  index point, keeping the original dated BLS reports intact. Omit months
+  with missing observations. A three- or six-month annualized rate requires
+  every index level from start to finish, including intermediate months.
+  The December 2026 vintage agrees with all 24 original monthly rates at
+  published precision. If seasonal factors change, review differences
+  against the new vintage before updating that regression check.
+- Detail can follow a verified headline. Save just the report object in a
+  JSON file and supply the event's current content revision. A different
+  report needs a newer verification time. An identical retry is a no-op.
+  For a local review, use an offline dry run from `apps/insights` as below.
+  The slug, path and revision are examples.
+
+```sh
+npm run macro:publish-actual -- --slug nfp-2026-08-07 --report /tmp/payrolls.json --expected-revision 2 --dry-run
+```
+
+Add `--write-event` to that dry run to update the local catalog. Use the
+existing headline correction flow for an incorrect first actual. A change to
+that number clears incompatible detail. The publisher keeps historical inputs
+needed by frozen comparisons in `priorPrints`. Never manufacture observations
+for an absent survey or market window. Review the rebuilt catalog and assets
+together after running these checks.
+
+```sh
+npm run macro:build
+npm run macro:check -- --verify-built
+npm test -- src/macro
+```
+
+### First-release PPI and revision history
+
+The [BLS PPI archive](https://www.bls.gov/bls/news-release/ppi.htm) has 13
+publications in 2026. They cover November 2025 through November 2026.
+[January 14](https://www.bls.gov/news.release/archives/ppi_01142026.htm)
+also published the first October 2025 estimates after the shutdown. The
+January 30 report covers December. The February 12 and March 12 route IDs
+are stable, with the corrected BLS dates February 27 and March 18 in
+`effectiveAt`. The first four events lack verified consensus and price windows.
+
+The `ppi` report binds to the published monthly final demand headline.
+[ppi.ts](src/macro/ppi.ts) maps the BLS group and item codes to the displayed
+rows. Rates use tenths of a percent. Annual rates are unadjusted. The Table 1
+weights are that edition’s December relative importance in thousandths of a
+percent. The exclusion indexes overlap the main sectors. Product prices,
+distributor margins and intermediate demand are separate measures. Source
+any quantitative attribution in `drivers` directly from the release narrative.
+
+Table A has ten monthly series. The importer matches 12 earlier months to the
+preceding edition by reference period. A value first reported after a gap gets
+`first_published`. Keep unchanged rates and zeroes. A later edition can change
+the preceding four months and older rates during a seasonal update. Leave
+the original headline and archived surprise intact. Economic revisions to
+other months live in `values.report.revisions`, separate from editorial
+corrections. In **Revisions → All months**, open a reference month to inspect
+every available edition. Filters select first releases and retain the subsequent
+updates. The latest CPI in the event is limited to already published first
+prints. The series also offers a retrospective same-month match.
+
+#### Prepare an offline PPI candidate
+
+1. Record the verified first actual. Use the dated BLS archive URL for each
+   edition. Check the publication times, product definitions, Table 1 weight
+   date and Table 2 footnotes.
+2. Save the current edition’s Tables A, 1 and 2 as one tab-separated file
+   with one row per line and their `Table A.`, `Table 1.` and `Table 2.`
+   headings. Save the previous edition’s Table A separately. Keep the year
+   separators, all 13 months, group and item columns as strings, leading
+   zeros, published decimal precision, final-demand category rows and the
+   `(2)` suffix for unadjusted products. Pipe-separated cells also work.
+   The [December](src/macro/__fixtures__/ppi-2026-12-15.tsv) and
+   [November](src/macro/__fixtures__/ppi-2026-11-13-a.tsv) test files show
+   the required rows with shortened labels.
+3. Prepare the human-reviewed metadata. The example below reproduces the
+   [December 15 release](https://www.bls.gov/news.release/archives/ppi_12152026.htm)
+   from its reviewed inputs. For a new release, replace the dates, both
+   sources, the optional count of unadjusted products, the narrative and
+   any optional `note`. Use the actual UTC capture and verification times.
+
+```json
+{
+  "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm",
+  "capturedAt": "2026-12-29T08:21:26Z",
+  "verifiedAt": "2026-12-29T08:21:26Z",
+  "weightsAsOf": "2025-12",
+  "unadjustedProductCount": 19,
+  "drivers": "Gasoline fell 15.6% while fuel and lubricant retail margins rose 27.4%. BLS attributed over 80% of the goods decline to gasoline.",
+  "previousRelease": {
+    "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm",
+    "publishedAt": "2026-11-13T13:30:00Z",
+    "referencePeriod": "2026-10"
+  }
+}
+```
+
+Save that JSON to `/tmp/ppi-review.json`. From `apps/insights`, generate and
+review the candidate before using the existing report publisher. These
+commands only create a local candidate and run a dry check.
+
+```sh
+node scripts/prepare-ppi-report.mjs --slug ppi-2026-12-15 \
+  --review /tmp/ppi-review.json --current src/macro/__fixtures__/ppi-2026-12-15.tsv \
+  --previous src/macro/__fixtures__/ppi-2026-11-13-a.tsv > /tmp/ppi-report.json
+npm run macro:publish-actual -- --slug ppi-2026-12-15 --report /tmp/ppi-report.json --expected-revision 2 --dry-run
+```
+
+The importer checks overlapping months in Tables A and 1 and the parent
+indexes in Tables 1 and 2. When the preceding PPI edition is in the archive,
+the publisher also checks its publication time and every matching Table A
+value across all ten series. Compare the output with Tables B and C for
+intermediate demand and verify each product’s adjustment flag. On a
+changed BLS layout or footnote convention, review the mapping and tests
+before importing. Follow the local build and verification steps above.
+
+### FOMC decisions and projections
+
+The archive covers all eight [2026 policy statements](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm).
+The December 2025 statement and projections in `fomcBaseline` supply the
+comparison for the first 2026 statement and first 2026 SEP. They add no
+extra observation to the reaction study. January and March 2026 have
+official upper bounds, with no verified consensus or PLXY window. Existing
+frozen cohorts retain their original inputs. The apparent disagreement in
+April illustrates why a policy tally, a preferred rate action and a Board
+vote need separate fields.
+
+- Set `projectionsScheduled` from the Fed meeting calendar. Check the
+  statement date and time, both bounds of the previous and new ranges and
+  the implementation note. Store rate levels and changes in basis points.
+  The surprise calculation still uses the first upper bound. Only a
+  published decision can carry a report.
+- Match the `FomcReport` schema in [fomc.ts](src/macro/fomc.ts). Include
+  statement supporters only if the statement names them. Record the
+  preferred change from the prior range for every dissenter. A member can
+  support the rate action and oppose the guidance. Keep a later roll call
+  under `minutes`, with its release date. A conference note needs a dated
+  transcript, speaker, page and preliminary status. Omit follow-ups until
+  available. Refresh verification time on each update.
+- Write a short takeaway and summaries for all six statement topics.
+  Compare the original with the previous statement, retaining the exact
+  earlier summary when the substance is unchanged. The UI compares
+  summaries by topic and links to the statements for exact wording.
+- In projection months use the [Fed’s accessible tables](https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm).
+  Preserve Table 1 medians, central tendencies and ranges in tenths of a
+  percent. Use Figure 2 counts at exact levels in thousandths. Figure 3
+  bins span two tenths. Retain the current edition only and match years
+  by label, especially in September. Cross-check prior columns against the
+  preceding edition. The longer run has no core PCE. Some horizons have
+  fewer participants. The builder carries forward only a dated reference
+  to the last actual projections and a separate prior statement.
+
+#### Prepare an offline Fed candidate
+
+Save the statement and implementation note as visible text with their
+publication dates. Include the statement release time in Eastern time.
+Use the [December example](src/macro/__fixtures__/fomc-2026-12-09.tsv)
+for the normalized SEP file. Omit `--sep` on other dates. The review JSON
+contains `sourceUrl`, `capturedAt`, `verifiedAt`, `previousLower`, `takeaway`,
+`topics`, `vote`, `purchases`, `reinvestment` and optional `minutes` and
+`conference`. The two balance-sheet summaries are top-level review fields.
+The importer places them under `implementation` alongside the parsed rates.
+
+```sh
+node scripts/prepare-fomc-report.mjs --slug fomc-2026-12-09 \
+  --review /tmp/review.json --statement /tmp/statement.txt \
+  --implementation /tmp/implementation.txt --sep /tmp/sep.tsv > /tmp/decision.json
+npm run macro:publish-actual -- --slug fomc-2026-12-09 --report /tmp/decision.json --expected-revision 2 --dry-run
+```
+
+The offline importer checks both 2026 statement formats. A new layout,
+unexpected dissent explanation or split Board vote needs manual review.
+Verify the dated sources and use the local build steps above. Calendar
+and report changes require refreshed snapshots together with the catalog.
+Compare two decisions at `/macro/fomc?a=fomc-2026-04-29&b=fomc-2026-07-29&breakdown=votes#compare`
+or all projection releases at `/macro/fomc?meeting=sep&breakdown=dots&year=2027&history=all#decision`.
+For one edition’s full rate path use `/macro/fomc-2026-12-09?breakdown=dots&plot=path`.
+
+### ECB decisions and staff projections
+
+The archive covers all eight [2026 Governing Council decisions](https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html).
+`ecbBaseline` holds the December 2025 statement and projections for the first comparisons.
+February and March have dated decisions but no verified consensus or price window.
+The six covered decisions keep their original first prints, forecasts and PLXY evidence.
+Frozen peer sets retain the historical inputs. Upcoming meetings can link to the latest
+published forecasts without receiving a report.
+
+1. Verify the decision time in Frankfurt, the previous release, all three rates and the
+   [date the rates took effect](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html).
+   Store rates in integer basis points. A hold retains the original effective date.
+   The announced deposit facility rate drives the forecast surprise and the gap to the
+   last known Fed upper bound. Set `projectionsScheduled` on the event.
+2. Save the visible English decision text including its date, interest rate paragraph and
+   press conference time. Prepare review JSON matching [EcbReport](src/macro/ecb.ts)
+   with `sourceUrl`, `capturedAt`, `verifiedAt`, `previous`, `takeaway` and `topics`.
+   Compare all seven summaries with the previous decision and keep the same text where
+   the substance is unchanged. The importer parses the new rates and effective date.
+3. For a [staff projection round](https://www.ecb.europa.eu/press/projections/html/index.en.html)
+   include `projections.sourceUrl`, `assumptionsAsOf` and, when alternatives are published,
+   `scenarioNote` in the projection block. Use [the December TSV](src/macro/__fixtures__/ecb-2026-12-17.tsv)
+   for row names, precision and order of horizons. Omit the projection block and
+   `--projections` on other dates. Match the ECB staff edition in March and September
+   and the Eurosystem staff edition in June and December.
+4. Transcribe the final baseline from the activity, price and technical assumption tables.
+   Use unmodified real GDP and GDP per employee. Match the years in the scenario table
+   and check its baseline against the headline forecasts. Exclude revision columns,
+   prior annual outturns and preliminary cutoffs. The importer stores percentage rates,
+   oil in USD/barrel and gas in EUR/MWh in tenths, and USD per EUR in cents.
+   Keep `NA` for unpublished rows or years, including March services, goods and unit profits
+   and December’s missing 2026 alternatives. Use the original release levels to compute
+   comparisons. Rounding can affect the last decimal.
+5. Add `briefing` only after checking the dated transcript. Record credit rates and annual
+   loan growth in tenths and keep their reference months separate. Include Council
+   support only when explicit. Attach the [meeting account](https://www.ecb.europa.eu/press/accounts/html/index.en.html)
+   later under `account` with its publication date. Update the verification time on each pass.
+6. For selected US releases, check the exact US publication instant against the source.
+   Optional `nearby` entries cover US PPI and simultaneous advance GDP and income releases.
+   Match a release during the window to an `overlap` marker on the event. Include outside
+   releases in `overlappingReleases` when they actually overlap. The builder already detects
+   the in-catalog PPI pairs. October's 08:30 EDT announcement preceded the decision by
+   45 minutes and stays out of that filter.
+
+Use the importer after publishing the deposit rate. It prints a candidate and makes
+no network requests or catalog changes. Use the current revision for each dry run.
+
+```sh
+node scripts/prepare-ecb-report.mjs --slug ecb-2026-12-17 \
+  --review /tmp/review.json --decision /tmp/decision.txt \
+  --projections /tmp/projections.tsv > /tmp/meeting.json
+npm run macro:publish-actual -- --slug ecb-2026-12-17 --report /tmp/meeting.json --expected-revision 2 --dry-run
+```
+
+Follow the local build and verification steps above. Recheck the parser and the dated
+permalink rules when source layouts change. Example views include
+`/macro/ecb-2026-12-17?breakdown=projections&year=2027`,
+`/macro/ecb?a=ecb-2026-09-10&b=ecb-2026-12-17&breakdown=scenarios&year=2027#decision`
+and `/macro/ecb?history=all&breakdown=statement&topic=inflation#decision`.
+
+### BoJ decisions and Outlook Reports
+
+The archive covers all eight [2026 policy decisions](https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/index.htm)
+and four quarterly [Outlook Reports](https://www.boj.or.jp/en/mopo/outlook/index.htm).
+The December 2025 decision and October 2025 Outlook supply the first comparisons.
+January and March 2026 have no verified consensus or price archive. The six remaining
+meetings retain their existing forecast locks, original Tokyo sessions and separate
+press conferences. Each has a second decision revision aligned to the minute the
+Bank confirmed on the final reference page of its decision.
+
+1. Keep scheduled meetings at `day_only` with a null `effectiveAt`. After release, check the
+   decision's publication time in JST against the date on the cover. Record that instant
+   in UTC as both `effectiveAt` and `firstActual.publishedAt`, with `confirmed_minute`
+   precision and the dated decision PDF as the source. Keep the original schedule.
+   The end of the meeting, capture time and date the new rate takes effect are different.
+2. Record the overnight target and the previous decision in basis points. Use
+   [BojReport](src/macro/boj.ts) for the review JSON. Supply `previous` with all three rates,
+   effective date, prior publication instant and source URL. Put the rate dissenters in
+   `against` in the order printed, family name first, with their preferred rate and a
+   short reason. The importer verifies the tally and the named roll call. Keep objections
+   to wording in `wording` and separate motions in `operations.motion`. Record approximate
+   monthly JGB purchases, quarterly reductions and annual ETF and J-REIT disposal plans
+   in ¥ billion. Use only plans public by the decision and give dates for future changes.
+3. Include reviewed `topics`, `takeaway`, `capturedAt` and `verifiedAt`. Summarize the
+   statement and any same-day Bank’s View. For a forecast meeting supply
+   `projections.growthRisk`, `projections.priceRisk` and, once public, `projections.fullReport`.
+   Save the English decision and Bank’s View PDFs separately and use
+   `pdftotext -layout` to preserve table rows and page breaks. The importer reads the
+   majority ranges and bracketed medians in tenths of a percentage point and skips
+   the earlier edition printed between rows. Fiscal years begin in April. Realized CPI
+   readings in April are distinct from the GDP projection for the year just ended.
+4. Add the [Japanese transcript](https://www.boj.or.jp/about/press/kaiken_2026/index.htm)
+   under `conference` after verifying its date, speaker, start time and approximate duration.
+   Add `opinions` and `minutes` from the [meeting archive](https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm)
+   only when published. An 08:50 JST release is at 23:50 UTC on the preceding day.
+   Update the verification timestamp on each pass. Do not assign anonymous opinions to voters.
+
+The offline importer prints a candidate for a released meeting. It reads the local
+catalog and leaves all files unchanged. Omit `--outlook` between quarterly reports.
+For a round trip, use the archived report as the review with `vote.against` copied
+to the top-level `against` field. Only the time, rates, votes and table values
+read from the source documents populate their corresponding imported fields.
+
+```sh
+node scripts/prepare-boj-report.mjs --slug boj-2026-04-28 \
+  --review /tmp/boj-review.json --decision /tmp/decision.txt \
+  --outlook /tmp/banks-view.txt > /tmp/boj-report.json
+npm run macro:publish-actual -- --slug boj-2026-04-28 \
+  --report /tmp/boj-report.json --expected-revision 2 --dry-run
+```
+
+For a historical session add `--session data/macro/windows/boj-2026-04-28/1.json`
+to the importer to print the aligned price revision instead. Retain the original
+file and point `sessionWindow.archiveRevision` at it. Set `activeWindowRevision`
+to the new revision. A valid window contains all 76 final one-minute candles
+in `[T−16m, T+60m)`. The close at T is offset zero. Validation derives every candle
+again from the pinned session, including the original source digest. Session changes
+use the first and last closes (02:31–04:30 UTC). Press conference changes use a
+separate 06:30 UTC reference. Currency contributions stay with the exact archived
+window. The new decision revisions have no independently verified currency splits.
+
+Use the local build and verification steps above. Recheck document formats when
+the release layout or voting convention changes. Example views include
+`/macro/boj-2026-06-16?breakdown=votes&window=tokyo`,
+`/macro/boj?a=boj-2026-07-31&b=boj-2026-10-30&breakdown=projections&year=2027#decision`
+and `/macro/boj?history=all&breakdown=statement&topic=guidance#decision`.
+
+## Optional analytics
+
+The [mainnet dashboard and rollout guide](../../docs/operations/insights-dashboard.md)
+cover traffic, engagement, feature use and trading app referrals. Analytics
+is off until the visitor opts in. The footer's **Analytics settings** control
+lets them change their choice and remove the browser and session identifiers.
+
+The Insights workflow passes the existing public ingestion token
+(`VITE_POSTHOG_KEY`) and `VITE_DEPLOYMENT_ENV`. The client checks the hostname
+and chain before enabling the consent controls. It sends events only to the EU
+ingestion endpoint. Local development requires an explicit `development`
+environment and a test project key. Leave the key blank for everyday development.
+
+Add new page categories in [pages.ts](src/analytics/pages.ts) and new control
+categories in [interactionTypes.ts](src/analytics/interactionTypes.ts).
+Use `trackInteraction` for actions outside the shared handlers. Do not send
+raw URLs, DOM text, search terms, wallet or transaction identifiers.
+Run `npm test -- src/analytics` to check the event contract and SDK payloads
+without submitting data to PostHog.
+
 ## Local development
 
 ```sh
@@ -414,11 +902,26 @@ ID, secret, and callback are provisioned.
 
 ## Validation
 
+For frontend work, first read [DESIGN.md](DESIGN.md) and follow the
+[Insights frontend skill](.agents/skills/insights-frontend-design/SKILL.md).
+`npm run design:check` includes lint, all ten consistency checks and the
+Chromium screenshot review. Install Chromium with `npx playwright install chromium`
+if needed. Inspect the screenshots and cover any changed states outside the default matrix.
+
 ```sh
 npm test
-npm run lint
+npm run design:check
 npm run build
 ```
+
+### Lighthouse
+
+After building, start `npm run preview -- --host 127.0.0.1` with the same
+`VITE_API_PROXY_TARGET` as your development server. Open
+`http://127.0.0.1:4174/macro` in a clean Chrome profile and check that the
+release history and chart load. Run the Lighthouse desktop navigation audit.
+The development server serves uncompressed modules, source maps and hot
+reload code, so its score measures a different workload.
 
 ## Deployment
 

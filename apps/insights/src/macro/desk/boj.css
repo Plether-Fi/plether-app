@@ -1,0 +1,24 @@
+.boj-summary.report-mix dl > div { grid-template-columns: minmax(0, 1fr) auto; }
+.boj-summary.report-mix dd { display: flex; }
+.boj-summary.report-mix dd span { min-width: 8ch; }
+.boj-ballot.fed-ballot { padding: 0; border: 0; }
+.boj-ballot .fed-seats { gap: var(--space-2); margin-block: var(--space-6); max-width: var(--container-xs); }
+.boj-ballot .fed-seats i { height: var(--space-8); }
+.boj-ballot i[data-reason=absent] { background: transparent; border: var(--hairline) solid var(--md-muted); }
+.boj-log li { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: start; padding-block: var(--space-12); }
+.boj-log p + p { margin-top: var(--space-6); }
+.boj-log b, .boj-log strong { font-weight: 600; color: var(--md-ink); }
+.boj-log small { margin-top: var(--space-8); }
+.md-playbook .boj-voters { margin-top: var(--space-12); }
+.boj-voters td { overflow-wrap: normal; text-wrap: balance; }
+.md-playbook .boj-forecasts small { white-space: normal; overflow-wrap: normal; }
+@container macro (width < 40rem) {
+  .boj-detail .report-controls .md-segments { flex-wrap: wrap; }
+  .boj-log li { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .boj-log li > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-12); }
+  .boj-log .boj-ballot { flex-basis: 100%; }
+  .boj-log .md-link, .boj-voters, .boj-forecasts .md-link { font-size: var(--text-xs); }
+  .md-playbook .boj-forecasts .md-mono { white-space: normal; overflow-wrap: normal; }
+  .md-playbook .boj-forecasts th:first-child, .md-playbook .boj-voters th:first-child { width: 34%; }
+  .md-playbook .boj-operations th:first-child { width: 33%; }
+}

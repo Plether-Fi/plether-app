@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   accountActivityToProtocolTrade,
+  buildAffiliateLinks,
   enrichBalanceHistory,
   extractLatestVaultSharePrices,
   formatDurationCompact,
@@ -13,8 +14,10 @@ import {
   useMarketFadRisk,
   useProtocolManifest,
   useEventCursorPagination,
+  useTransaction,
   useWalletEvents,
   useWalletExposure,
+  useWalletReferrals,
   useWalletSummary,
   vaultSharesToAssets,
   type AccountActivityRecord,
@@ -27,6 +30,7 @@ import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
+import { TraderIdentity } from '../components/TraderIdentity'
 import {
   PageBreadcrumbBar,
   WalletPerspectiveSwitcher,
@@ -43,9 +47,13 @@ import {
   normalizeAccountProtection,
   protectionLifecycleTone,
 } from '../utils/orderProtections'
-import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
+import { walletCards, walletFill, selectTransactionEvent } from '../share/receipts'
+import { isValidTradeIdParam } from '../utils/transactionPath'
+import { SharedSelection } from '../components/SharedSelection'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
+import { VpiImpact } from '../components/VpiImpact'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { LpPositionValueChart } from '../components/LpPositionValueChart'
 import { WalletBalanceChart } from '../components/WalletBalanceChart'
@@ -64,9 +72,10 @@ import {
   isWalletAddress,
   shortAddress,
 } from '../utils/format'
+import '../components/wallet-activity.css'
 import { SlidingGroup } from '../components/SlidingGroup'
 
-type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions'
+type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions' | 'referrals'
 type ActivityFilter = 'all' | 'Open' | 'Close' | 'Liquidated' | 'other'
 
 const WALLET_EVENT_SOURCE_TABS: readonly { id: WalletEventSourceFilter; label: string }[] = [
@@ -81,9 +90,7 @@ function isEndpointNotDeployed(error: unknown): boolean {
 }
 
 function activityTone(activityType: string): StatusTone {
-  if (activityType === 'Open') return 'live'
-  if (activityType === 'Liquidated') return 'blocked'
-  return 'unknown'
+  return activityType === 'Liquidated' ? 'blocked' : 'info'
 }
 
 function trancheLabel(tranche: 'senior' | 'junior' | 'unknown'): string {
@@ -121,7 +128,7 @@ function VaultShareAmount({
       {formattedAssets ? (
         <div
           title={valueTooltip}
-          className={`mt-0.5 text-[11px] font-normal tabular-nums ${
+          className={`mt-0.5 text-xs font-normal tabular-nums ${
             emphasizeValue ? 'text-content-secondary' : 'text-content-tertiary'
           }`}
         >
@@ -140,6 +147,7 @@ const VALID_TABS: readonly InspectorTab[] = [
   'lp',
   'events',
   'divisions',
+  'referrals',
 ]
 
 function parseTabParam(raw: string | null): InspectorTab {
@@ -238,94 +246,16 @@ function TradingAccountInspector({ address }: { address: string }) {
       : null
   const divisionsHistory = summary?.divisionsHistory ?? []
 
-  const latestClosedTrade = (summary?.activity ?? []).find(
-    (row) => row.activityType === 'Close' && row.pnlAssets != null,
-  )
-
   const enrichedBalanceHistory = enrichBalanceHistory(
     summary?.balanceHistory ?? [],
     summary?.activity ?? [],
   )
 
-  const shareCards: ShareCardOption[] = []
-  if (summary) {
-    const balanceHistory = enrichedBalanceHistory
-    const latestHistoryBalance = balanceHistory[balanceHistory.length - 1]?.balanceAssets ?? null
-    const accountBalanceAssets =
-      ledger?.settlementBalanceAssets ??
-      (ledger?.accountEquityAssets && ledger.accountEquityAssets !== '0' ? ledger.accountEquityAssets : null) ??
-      latestHistoryBalance
-    shareCards.push({
-      id: 'account-summary',
-      label: 'Account Overview',
-      data: {
-        kind: 'account',
-        traderLabel,
-        account: address,
-        networkName: chain.name,
-        releaseVersion,
-        netEquityAssets: ledger?.accountEquityAssets ?? null,
-        accountBalanceAssets,
-        realizedPnlAssets: perf?.realizedPnlAssets ?? null,
-        volumeAssets: perf?.volumeAssets ?? null,
-        totalTrades: perf?.totalTrades ?? null,
-        activeDays: perf?.activeDays ?? null,
-        firstActivityAt: perf?.firstActivityAt ?? null,
-        tier: awarded?.tier ?? null,
-        balancePoints: balanceHistory.map((pt) => ({
-          timestamp: pt.timestamp,
-          balanceAssets: pt.balanceAssets,
-        })),
-        sparklineValues: balanceHistory
-          .map((pt) => Number(pt.balanceAssets) / 1_000_000)
-          .filter((v) => Number.isFinite(v)),
-      },
-    })
-  }
-  if (position) {
-    shareCards.push({
-      id: 'open-position',
-      label: 'Open Position',
-      data: {
-        kind: 'position',
-        traderLabel,
-        account: address,
-        networkName: chain.name,
-        releaseVersion,
-        market: position.market,
-        side: position.side,
-        size: position.size,
-        entryPrice: position.entryPrice,
-        marginAssets: position.marginAssets,
-        unrealizedPnlAssets: position.unrealizedPnlAssets,
-        liquidatable: position.liquidatable,
-      },
-    })
-  }
-  if (latestClosedTrade?.pnlAssets) {
-    shareCards.push({
-      id: `trade-${latestClosedTrade.id}`,
-      label: 'Latest Closed PnL',
-      data: {
-        kind: 'trade',
-        traderLabel,
-        account: address,
-        networkName: chain.name,
-        releaseVersion,
-        market: 'PLXY-PERP',
-        side:
-          latestClosedTrade.side === 'long' || latestClosedTrade.side === 'short'
-            ? latestClosedTrade.side
-            : null,
-        realizedPnlAssets: latestClosedTrade.pnlAssets,
-        price: latestClosedTrade.price,
-        sizeDelta: latestClosedTrade.sizeDelta,
-        notionalAssets: latestClosedTrade.amountAssets,
-        occurredAt: latestClosedTrade.occurredAt,
-        txHash: latestClosedTrade.txHash,
-      },
-    })
-  }
+  const linkedPosition = searchParams.get('card') === 'position'
+  const requestedPosition = searchParams.get('position')
+  const activeId = exposure?.activeExposure?.positionId
+  const shareCards = walletCards(summary, activeId)
+  const positionOption = shareCards.find(card => card.id === 'open-position')
 
   const filteredActivity: AccountActivityRecord[] = (summary?.activity ?? []).filter((row) => {
     if (activityFilter === 'all') return true
@@ -361,6 +291,13 @@ function TradingAccountInspector({ address }: { address: string }) {
           : 'Live ledger RPC unavailable'
         : 'Loading Trading Account'
 
+  const [referralPage, setReferralPage] = useState(0)
+  const walletReferralsQuery = useWalletReferrals(address, {
+    limit: 25,
+    offset: referralPage * 25,
+  })
+  const walletReferrals = walletReferralsQuery.data
+
   const tabs: { id: InspectorTab; label: string; count?: number }[] = [
     { id: 'overview', label: 'Overview' },
     {
@@ -381,6 +318,11 @@ function TradingAccountInspector({ address }: { address: string }) {
       count: walletEventsQuery.data?.events.length,
     },
     { id: 'divisions', label: 'Divisions', count: divisionsHistory.length || (awarded ? 1 : 0) },
+    {
+      id: 'referrals',
+      label: 'Referrals',
+      count: walletReferrals?.affiliate.totalReferred,
+    },
   ]
 
   const linkedSmartWallet =
@@ -394,6 +336,19 @@ function TradingAccountInspector({ address }: { address: string }) {
       ? summary.identity.ownerAddress.toLowerCase()
       : null
   const walletTokenBalance = summary?.walletSettlementBalanceAssets ?? null
+
+  if (linkedPosition && (!positionOption || (requestedPosition != null && activeId !== requestedPosition))) {
+    if (summaryQuery.isLoading || (requestedPosition && exposureQuery.isLoading)) return <LoadingState rows={3} />
+    return (
+      <Panel>
+        <EmptyState pageHeading title="Open position unavailable" message="The selected position is closed or unavailable." />
+        {requestedPosition && /^[a-zA-Z0-9_:-]{1,100}$/.test(requestedPosition) && (
+          <Link className="action-target px-4 text-interactive underline"
+            to={`/wallets/${address}/positions/${encodeURIComponent(requestedPosition)}`}>View position lifecycle →</Link>
+        )}
+      </Panel>
+    )
+  }
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -425,7 +380,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       <header className="flex flex-col items-start justify-between gap-4 border border-brand-border/25 bg-surface-panel p-4 sm:flex-row sm:p-6">
         <div className="min-w-0 max-w-full">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               Public Trading Account Inspector
             </p>
             <span className="border border-brand-border/25 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-secondary">
@@ -434,9 +389,25 @@ function TradingAccountInspector({ address }: { address: string }) {
             {summary?.identity.isDivisionsLinked ? (
               <StatusPill tone="live" label="Discord linked" />
             ) : null}
+            {walletReferrals && (walletReferrals.affiliate.codes.length > 0 || walletReferrals.affiliate.totalReferred > 0) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams)
+                  next.set('tab', 'referrals')
+                  setSearchParams(next, { replace: true })
+                }}
+                className="action-target"
+              >
+                <StatusPill
+                  tone="live"
+                  label={`Referrer · ${String(walletReferrals.affiliate.totalReferred)} referred`}
+                />
+              </button>
+            ) : null}
           </div>
           <div className="mt-3 flex items-center gap-3">
-            <AddressAvatar address={address} size={40} className="shrink-0" />
+            <AddressAvatar address={address} size="detail" className="shrink-0" />
             <h1 className="break-all text-2xl font-semibold sm:text-4xl">
               {handle ? `@${handle.replace(/^@/, '')}` : shortAddress(address)}
             </h1>
@@ -460,13 +431,13 @@ function TradingAccountInspector({ address }: { address: string }) {
               <CopyButton value={linkedSmartWallet} />
               <Link
                 to={`/wallets/${linkedSmartWallet}`}
-                className="border border-brand-border/30 px-2 py-0.5 text-[11px] text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
+                className="border border-brand-border/30 px-2 py-0.5 text-xs text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
               >
                 Margin ledger
               </Link>
               <Link
                 to={`/trading-accounts/${linkedSmartWallet}`}
-                className="border border-brand-border/30 px-2 py-0.5 text-[11px] text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
+                className="border border-brand-border/30 px-2 py-0.5 text-xs text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
               >
                 Kernel v4 ops
               </Link>
@@ -484,10 +455,31 @@ function TradingAccountInspector({ address }: { address: string }) {
               <CopyButton value={linkedOwner} />
             </div>
           ) : null}
+          {walletReferrals?.referredBy ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-content-tertiary">
+              <span>Referred by:</span>
+              <Link
+                to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
+                className="font-semibold text-brand-peach hover:underline"
+              >
+                {walletReferrals.referredBy.partnerLabel ??
+                  (walletReferrals.referredBy.discordUsername
+                    ? `@${walletReferrals.referredBy.discordUsername.replace(/^@/, '')}`
+                    : shortAddress(walletReferrals.referredBy.tradingAccount))}
+              </Link>
+              <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-content-secondary">
+                {walletReferrals.referredBy.code}
+              </span>
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} />
+            <ShareCardModal
+              cards={shareCards}
+              initialCardId={linkedPosition ? positionOption?.id : undefined}
+              referralCodes={walletReferrals?.affiliate.codes}
+            />
           ) : null}
           <div className="space-y-1 sm:text-right">
             <p className="text-xs text-content-tertiary">Current Divisions badge</p>
@@ -499,6 +491,7 @@ function TradingAccountInspector({ address }: { address: string }) {
           </div>
         </div>
       </header>
+      {linkedPosition && <SharedSelection card={positionOption} unavailable="The selected position is no longer open." />}
 
       {pinnedContract ? (
         <div
@@ -530,7 +523,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             Divisions Scorecard
           </Link>{' '}
           for weekly competition standings, or deploy the updated backend containing{' '}
-          <code className="font-mono text-xs">/api/insights/v1/wallets/:address/summary</code> to
+          <code className="wrap-anywhere font-mono text-xs">/api/insights/v1/wallets/:address/summary</code> to
           hydrate live on-chain margin health, trade receipts, TP/SL protections, and attributed LP
           vault activity.
         </div>
@@ -549,7 +542,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             <>
               <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Net Account Equity
                   </p>
                   <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
@@ -577,7 +570,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                       position?.liquidatable
                         ? 'text-brand-orange'
                         : position
-                          ? 'text-positive'
+                          ? position.side === 'long' ? 'text-chart-blue' : 'text-chart-violet'
                           : 'text-content-secondary'
                     }`}
                   >
@@ -598,31 +591,31 @@ function TradingAccountInspector({ address }: { address: string }) {
               </div>
 
               <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                <div className="px-4 py-3.5 sm:px-6">
+                <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">
-                    Realized PnL ({releaseVersion ?? 'current'})
+                    Directional realized PnL ({releaseVersion ?? 'current'})
                   </dt>
-                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums">
+                  <dd className="mt-1 font-mono text-xl font-bold tabular-nums">
                     {perf ? <Pnl value={perf.realizedPnlAssets} /> : <span className="text-sm font-normal text-content-tertiary">Unavailable</span>}
                   </dd>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {perf
                       ? `${String(perf.totalTrades)} fills (${String(perf.opensCount)} open / ${String(perf.closesCount)} close / ${String(perf.liquidationsCount)} liq)`
                       : 'Release-scoped realized PnL'}
-                  </p>
+                  </dd>
                 </div>
-                <div className="px-4 py-3.5 sm:px-6">
+                <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">
                     Trading Volume ({releaseVersion ?? 'current'})
                   </dt>
-                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+                  <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                     {perf ? formatCompactAssets(perf.volumeAssets) : <span className="text-sm font-normal text-content-tertiary">Unavailable</span>}
                   </dd>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {perf
-                      ? `${String(perf.activeDays)} active days · ${String(lpBalances.length)} attributed LP vault${lpBalances.length === 1 ? '' : 's'}${totalAttributedLpAssets && BigInt(totalAttributedLpAssets) > 0n ? ` (≈ ${formatCompactAssets(totalAttributedLpAssets)})` : ''}`
+                      ? `${String(perf.activeDays)} active day${perf.activeDays === 1 ? '' : 's'} · ${String(lpBalances.length)} attributed LP vault${lpBalances.length === 1 ? '' : 's'}${totalAttributedLpAssets && BigInt(totalAttributedLpAssets) > 0n ? ` (≈ ${formatCompactAssets(totalAttributedLpAssets)})` : ''}`
                       : 'Notional volume & LP vault holdings'}
-                  </p>
+                  </dd>
                 </div>
               </dl>
             </>
@@ -633,7 +626,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       {walletFadRisk && walletFadRisk.dangerStatus !== 'safe' && fadCalendar && fadThresholds ? (
         <div
           role="alert"
-          className={`border px-4 py-3.5 text-sm sm:px-5 ${
+          className={`border px-4 py-3 text-sm sm:px-5 ${
             walletFadRisk.dangerStatus === 'liquidatable_now' ||
             walletFadRisk.dangerStatus === 'would_liquidate_at_fad'
               ? 'border-brand-orange/55 bg-brand-orange/10 text-content-primary'
@@ -711,9 +704,12 @@ function TradingAccountInspector({ address }: { address: string }) {
               key={tab.id}
               type="button"
               role="tab"
+              data-insights-tab={`wallet_${tab.id}`}
               aria-selected={isSelected}
               onClick={() => {
                 const next = new URLSearchParams(searchParams)
+                next.delete('card')
+                next.delete('position')
                 if (tab.id === 'overview') {
                   next.delete('tab')
                 } else {
@@ -721,10 +717,10 @@ function TradingAccountInspector({ address }: { address: string }) {
                 }
                 setSearchParams(next, { replace: true })
               }}
-              className={`shrink-0 whitespace-nowrap border px-4 py-2.5 text-sm font-semibold transition-colors ${
+              className={`min-h-touch shrink-0 whitespace-nowrap border px-4 py-2.5 text-sm font-semibold transition-colors ${
                 isSelected
                   ? 'border-transparent text-brand-peach'
-                  : 'border-brand-border/25 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                  : 'border-brand-border/25 text-content-secondary hover:border-interactive/50 hover:text-content-primary'
               }`}
             >
               {tab.label}
@@ -754,9 +750,9 @@ function TradingAccountInspector({ address }: { address: string }) {
               </h2>
               <Link
                 to="/protocol/contracts/cfdEngineAccountLens?tab=read"
-                className="font-mono text-xs text-content-tertiary transition-colors hover:text-brand-peach hover:underline"
+                className="wrap-anywhere font-mono text-xs text-content-tertiary transition-colors hover:text-brand-peach hover:underline"
               >
-                CfdEngineAccountLens.getAccountLedgerSnapshot
+                CfdEngineAccountLens.<wbr />getAccountLedgerSnapshot
               </Link>
             </div>
 
@@ -785,7 +781,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                       parseUnsignedBigInt(ledger.otherLockedMarginAssets)
                     }
                   />
-                  <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0">
+                  <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0 sm:[&>div:nth-child(even)]:border-l">
                     <Metric label="Settlement balance">
                       {formatAssets(ledger.settlementBalanceAssets)}
                     </Metric>
@@ -816,12 +812,13 @@ function TradingAccountInspector({ address }: { address: string }) {
                       {position ? (
                         <>
                           <StatusPill
-                            tone={position.liquidatable ? 'blocked' : 'live'}
+                            tone={position.liquidatable ? 'blocked' : 'info'}
                             label={position.liquidatable ? 'Liquidatable' : `${position.side.toUpperCase()} active`}
                           />
                           <ShareCardModal
                             cards={shareCards}
                             initialCardId="open-position"
+                            referralCodes={walletReferrals?.affiliate.codes}
                           />
                         </>
                       ) : (
@@ -831,7 +828,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                   </div>
                   {position ? (
                     <>
-                      <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0">
+                      <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0 sm:[&>div:nth-child(even)]:border-l">
                         <Metric label="Market">{position.market}</Metric>
                         <Metric label="Size">{formatPlxyQuantity(position.size)}</Metric>
                         <Metric label="Entry price">{formatPrice(position.entryPrice)}</Metric>
@@ -903,11 +900,10 @@ function TradingAccountInspector({ address }: { address: string }) {
                 Account activity &amp; trade receipts
               </h2>
               <p className="mt-1 text-xs text-content-tertiary">
-                Canonical {releaseVersion} fills, liquidations, and transfers with full execution
-                receipt reconciliation
+                Directional realized PnL excludes fees, VPI and adjustments. Open a transaction to see the account change.
               </p>
             </div>
-            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Filter account activity">
+            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" data-insights-filter="account_activity" aria-label="Filter account activity">
               {([
                 ['all', 'All'],
                 ['Open', 'Opens'],
@@ -922,10 +918,10 @@ function TradingAccountInspector({ address }: { address: string }) {
                   onClick={() => {
                     setActivityFilter(option)
                   }}
-                  className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-touch min-w-touch border px-3 py-1.5 text-xs font-semibold transition-colors lg:min-h-control lg:min-w-control ${
                     activityFilter === option
                       ? 'border-transparent text-brand-peach'
-                      : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                      : 'border-brand-border/30 text-content-secondary hover:border-interactive/50 hover:text-content-primary'
                   }`}
                 >
                   {label}
@@ -939,19 +935,19 @@ function TradingAccountInspector({ address }: { address: string }) {
               <LoadingState rows={4} />
             ) : filteredActivity.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[800px] text-left text-sm">
+                <table className="wallet-activity w-full sm:min-w-3xl text-left text-sm">
                   <caption className="sr-only">Trading Account activity and receipts</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
-                      <th scope="col" className="px-4 py-3.5">Tx</th>
-                      <th scope="col" className="px-4 py-3.5">Type</th>
-                      <th scope="col" className="px-4 py-3.5">Side</th>
-                      <th scope="col" className="px-4 py-3.5">Price</th>
-                      <th scope="col" className="px-4 py-3.5">Amount</th>
-                      <th scope="col" className="px-4 py-3.5">Realized PnL</th>
-                      <th scope="col" className="px-4 py-3.5">VPI / Spread</th>
-                      <th scope="col" className="px-4 py-3.5">Protections</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3">Time (UTC)</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3">Tx</th>
+                      <th scope="col" className="px-4 py-3">Type</th>
+                      <th scope="col" className="px-4 py-3">Side</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Price</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Realized PnL</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">VPI / Spread</th>
+                      <th scope="col" className="px-4 py-3">Protections</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -966,23 +962,23 @@ function TradingAccountInspector({ address }: { address: string }) {
                       }
                       return (
                         <tr key={row.id} className="border-b border-brand-border/15 last:border-0">
-                          <td className="px-4 py-3.5 text-xs text-content-secondary">
+                          <td data-field="time" className="px-4 py-3 text-xs text-content-secondary whitespace-nowrap">
                             {formatUtc(row.occurredAt)}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5">
+                          <td data-field="tx" className="whitespace-nowrap px-4 py-3">
                             <TxHashLink txHash={row.txHash} eventId={row.id} state={txState} />
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-3">
                             <StatusPill tone={activityTone(row.activityType)} label={row.activityType} />
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs uppercase">
+                          <td className="px-4 py-3 font-mono text-xs uppercase max-sm:text-right">
                             {row.side ? (
                               <span
                                 className={
                                   row.side === 'long'
-                                    ? 'text-positive'
+                                    ? 'text-chart-blue'
                                     : row.side === 'short'
-                                      ? 'text-brand-orange'
+                                      ? 'text-chart-violet'
                                       : 'text-content-tertiary'
                                 }
                               >
@@ -992,23 +988,19 @@ function TradingAccountInspector({ address }: { address: string }) {
                               '—'
                             )}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td data-label="Price" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap max-sm:text-left">
                             {row.price ? formatPrice(row.price) : '—'}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td data-label="Amount" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap">
                             {formatCompactAssets(row.amountAssets)}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs">
+                          <td data-label="Realized PnL" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap max-sm:text-left">
                             {row.pnlAssets != null ? <Pnl value={row.pnlAssets} /> : '—'}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                            {row.vpiAssets != null
-                              ? formatCompactAssets(row.vpiAssets)
-                              : row.frozenCloseSpreadAssets != null
-                                ? `Spread ${formatCompactAssets(row.frozenCloseSpreadAssets)}`
-                                : '—'}
+                          <td data-label="VPI / Spread" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap">
+                            <VpiImpact vpiAssets={row.vpiAssets} frozenCloseSpreadAssets={row.frozenCloseSpreadAssets} />
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td data-field="protections" data-label="Protections" className={`px-4 py-3 ${row.activityType === 'Open' ? '' : 'max-sm:hidden'}`}>
                             {row.activityType === 'Open' ? (
                               <OrderProtectionsInlineChecklist protections={row.orderProtections} />
                             ) : (
@@ -1054,17 +1046,17 @@ function TradingAccountInspector({ address }: { address: string }) {
               <LoadingState rows={3} />
             ) : protections.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] text-left text-sm">
+                <table className="w-full min-w-3xl text-left text-sm">
                   <caption className="sr-only">TP/SL protections for this Trading Account</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3.5">Protection ID</th>
-                      <th scope="col" className="px-4 py-3.5">Status</th>
-                      <th scope="col" className="px-4 py-3.5">Open Order</th>
-                      <th scope="col" className="px-4 py-3.5">Take Profit (TP)</th>
-                      <th scope="col" className="px-4 py-3.5">Stop Loss (SL)</th>
-                      <th scope="col" className="px-4 py-3.5">Triggered leg</th>
-                      <th scope="col" className="px-4 py-3.5">Updated block</th>
+                      <th scope="col" className="px-4 py-3">Protection ID</th>
+                      <th scope="col" className="px-4 py-3">Status</th>
+                      <th scope="col" className="px-4 py-3">Open Order</th>
+                      <th scope="col" className="px-4 py-3">Take Profit (TP)</th>
+                      <th scope="col" className="px-4 py-3">Stop Loss (SL)</th>
+                      <th scope="col" className="px-4 py-3">Triggered leg</th>
+                      <th scope="col" className="px-4 py-3">Updated block</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1075,14 +1067,14 @@ function TradingAccountInspector({ address }: { address: string }) {
                           key={`${p.protectionId}-${String(idx)}`}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3.5 font-mono text-xs">#{p.protectionId}</td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-3 font-mono text-xs">#{p.protectionId}</td>
+                          <td className="px-4 py-3">
                             <StatusPill tone={protectionLifecycleTone(p.status)} label={p.status} />
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                          <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                             {p.parentOrderId ? `#${p.parentOrderId}` : 'Standalone'}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 font-mono text-xs tabular-nums">
                             {p.takeProfitTriggerPrice ? (
                               <span className="text-positive">
                                 ✓ {formatPrice(p.takeProfitTriggerPrice)}
@@ -1091,16 +1083,16 @@ function TradingAccountInspector({ address }: { address: string }) {
                               <span className="text-content-tertiary">○ Not set</span>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 font-mono text-xs tabular-nums">
                             {p.stopLossTriggerPrice ? (
-                              <span className="text-brand-peach">
+                              <span className="text-negative">
                                 ✓ {formatPrice(p.stopLossTriggerPrice)}
                               </span>
                             ) : (
                               <span className="text-content-tertiary">○ Not set</span>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs">
+                          <td className="px-4 py-3 font-mono text-xs">
                             {p.triggeredLeg ? (
                               <span className="text-content-primary">
                                 {p.triggeredLeg}
@@ -1110,7 +1102,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                               <span className="text-content-tertiary">—</span>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 font-mono text-xs tabular-nums">
                             {p.updatedBlock ? Number(p.updatedBlock).toLocaleString('en-US') : '—'}
                           </td>
                         </tr>
@@ -1173,7 +1165,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               {lpValuationSnapshot ? (
                 <span
                   title={`Latest hourly vault snapshot · ${formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString())}`}
-                  className="font-mono text-[11px] tabular-nums text-content-tertiary"
+                  className="font-mono text-xs tabular-nums text-content-tertiary"
                 >
                   {lpBalances.length > 1 && totalAttributedLpAssets !== null ? (
                     <>
@@ -1188,23 +1180,23 @@ function TradingAccountInspector({ address }: { address: string }) {
                   {Number(lpValuationSnapshot.blockNumber).toLocaleString('en-US')}
                 </span>
               ) : attributionQuery.isError && lpBalances.length > 0 ? (
-                <span className="font-mono text-[11px] text-content-tertiary">
+                <span className="font-mono text-xs text-content-tertiary">
                   Share price unavailable
                 </span>
               ) : null}
             </div>
             {lpBalances.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <table className="w-full min-w-2xl text-left text-sm">
                   <caption className="sr-only">Attributed Senior and Junior vault share balances</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3.5">Tranche</th>
-                      <th scope="col" className="px-4 py-3.5">Held shares</th>
-                      <th scope="col" className="px-4 py-3.5">Unclaimed deposit</th>
-                      <th scope="col" className="px-4 py-3.5">Withdrawal escrow</th>
-                      <th scope="col" className="px-4 py-3.5">Total attributed</th>
-                      <th scope="col" className="px-4 py-3.5">Observed block</th>
+                      <th scope="col" className="px-4 py-3">Tranche</th>
+                      <th scope="col" className="px-4 py-3">Held shares</th>
+                      <th scope="col" className="px-4 py-3">Unclaimed deposit</th>
+                      <th scope="col" className="px-4 py-3">Withdrawal escrow</th>
+                      <th scope="col" className="px-4 py-3">Total attributed</th>
+                      <th scope="col" className="px-4 py-3">Observed block</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1215,36 +1207,36 @@ function TradingAccountInspector({ address }: { address: string }) {
                           key={bal.vaultAddress}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3.5 align-top">
+                          <td className="px-4 py-3 align-top">
                             <div className="font-semibold">{trancheLabel(bal.tranche)}</div>
                             {price ? (
-                              <div className="mt-0.5 font-mono text-[11px] tabular-nums text-content-tertiary">
+                              <div className="mt-0.5 font-mono text-xs tabular-nums text-content-tertiary">
                                 {formatSharePriceWad(price.sharePriceWad, assetSymbol)}/share
                               </div>
                             ) : null}
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             <VaultShareAmount
                               rawShares={bal.shareBalance}
                               sharePrice={price}
                               assetSymbol={assetSymbol}
                             />
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             <VaultShareAmount
                               rawShares={bal.unclaimedDepositShares}
                               sharePrice={price}
                               assetSymbol={assetSymbol}
                             />
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             <VaultShareAmount
                               rawShares={bal.withdrawalEscrowShares}
                               sharePrice={price}
                               assetSymbol={assetSymbol}
                             />
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs font-semibold text-brand-peach tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs font-semibold text-brand-peach tabular-nums">
                             <VaultShareAmount
                               rawShares={bal.totalAttributedShares}
                               sharePrice={price}
@@ -1252,7 +1244,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                               emphasizeValue
                             />
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             {Number(bal.observedBlock).toLocaleString('en-US')}
                           </td>
                         </tr>
@@ -1277,7 +1269,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               {lpBalances.length === 0 && lpValuationSnapshot ? (
                 <span
                   title={`Latest hourly vault snapshot · ${formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString())}`}
-                  className="font-mono text-[11px] tabular-nums text-content-tertiary"
+                  className="font-mono text-xs tabular-nums text-content-tertiary"
                 >
                   Valued at snapshot block{' '}
                   {Number(lpValuationSnapshot.blockNumber).toLocaleString('en-US')}
@@ -1286,16 +1278,16 @@ function TradingAccountInspector({ address }: { address: string }) {
             </div>
             {lpRequestStates.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <table className="w-full min-w-3xl text-left text-sm">
                   <caption className="sr-only">Async LP deposit and redeem request states</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3.5">Tranche</th>
-                      <th scope="col" className="px-4 py-3.5">Request ID</th>
-                      <th scope="col" className="px-4 py-3.5">Status</th>
-                      <th scope="col" className="px-4 py-3.5">Pending deposit</th>
-                      <th scope="col" className="px-4 py-3.5">Claimable shares</th>
-                      <th scope="col" className="px-4 py-3.5">Pending redeem</th>
+                      <th scope="col" className="px-4 py-3">Tranche</th>
+                      <th scope="col" className="px-4 py-3">Request ID</th>
+                      <th scope="col" className="px-4 py-3">Status</th>
+                      <th scope="col" className="px-4 py-3">Pending deposit</th>
+                      <th scope="col" className="px-4 py-3">Claimable shares</th>
+                      <th scope="col" className="px-4 py-3">Pending redeem</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1306,29 +1298,29 @@ function TradingAccountInspector({ address }: { address: string }) {
                           key={`${req.vaultAddress}-${req.requestId}`}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3.5 align-top font-semibold">
+                          <td className="px-4 py-3 align-top font-semibold">
                             {trancheLabel(req.tranche)}
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs">
+                          <td className="px-4 py-3 align-top font-mono text-xs">
                             #{req.requestId}
                           </td>
-                          <td className="px-4 py-3.5 align-top">
+                          <td className="px-4 py-3 align-top">
                             <StatusPill
                               tone={req.isActive ? 'live' : 'unknown'}
                               label={req.isActive ? 'Active' : 'Settled'}
                             />
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             {formatCompactAssets(req.pendingDepositAssets)}
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             <VaultShareAmount
                               rawShares={req.claimableDepositShares}
                               sharePrice={price}
                               assetSymbol={assetSymbol}
                             />
                           </td>
-                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             <VaultShareAmount
                               rawShares={req.pendingRedeemShares}
                               sharePrice={price}
@@ -1343,15 +1335,15 @@ function TradingAccountInspector({ address }: { address: string }) {
               </div>
             ) : lpRequestEvents.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] text-left text-sm">
+                <table className="w-full min-w-2xl text-left text-sm">
                   <caption className="sr-only">Recent LP vault request events</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
-                      <th scope="col" className="px-4 py-3.5">Tx</th>
-                      <th scope="col" className="px-4 py-3.5">Tranche</th>
-                      <th scope="col" className="px-4 py-3.5">Event</th>
-                      <th scope="col" className="px-4 py-3.5">Request ID</th>
+                      <th scope="col" className="px-4 py-3">Time (UTC)</th>
+                      <th scope="col" className="px-4 py-3">Tx</th>
+                      <th scope="col" className="px-4 py-3">Tranche</th>
+                      <th scope="col" className="px-4 py-3">Event</th>
+                      <th scope="col" className="px-4 py-3">Request ID</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1360,18 +1352,18 @@ function TradingAccountInspector({ address }: { address: string }) {
                         key={`${ev.txHash}-${ev.requestId}-${ev.eventName}`}
                         className="border-b border-brand-border/15 last:border-0"
                       >
-                        <td className="px-4 py-3.5 text-xs text-content-secondary">
+                        <td className="px-4 py-3 text-xs text-content-secondary">
                           {formatUtc(ev.occurredAt)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <TxHashLink
                             txHash={ev.txHash}
                             state={{ from: `/wallets/${address}`, fromLabel: `Back to ${traderLabel}` }}
                           />
                         </td>
-                        <td className="px-4 py-3.5 font-semibold">{trancheLabel(ev.tranche)}</td>
-                        <td className="px-4 py-3.5 font-mono text-xs">{ev.eventName}</td>
-                        <td className="px-4 py-3.5 font-mono text-xs">#{ev.requestId}</td>
+                        <td className="px-4 py-3 font-semibold">{trancheLabel(ev.tranche)}</td>
+                        <td className="px-4 py-3 font-mono text-xs">{ev.eventName}</td>
+                        <td className="px-4 py-3 font-mono text-xs">#{ev.requestId}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1431,17 +1423,17 @@ function TradingAccountInspector({ address }: { address: string }) {
           {divisionsHistory.length > 0 ? (
             <Panel>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <table className="w-full min-w-3xl text-left text-sm">
                   <caption className="sr-only">Historical published Divisions weeks</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3.5">Week ending</th>
-                      <th scope="col" className="px-4 py-3.5">Rank</th>
-                      <th scope="col" className="px-4 py-3.5">Tier</th>
-                      <th scope="col" className="px-4 py-3.5">Movement</th>
-                      <th scope="col" className="px-4 py-3.5">Weekly PnL</th>
-                      <th scope="col" className="px-4 py-3.5">Active days</th>
-                      <th scope="col" className="px-4 py-3.5">Qualifying</th>
+                      <th scope="col" className="px-4 py-3">Week ending</th>
+                      <th scope="col" className="px-4 py-3">Rank</th>
+                      <th scope="col" className="px-4 py-3">Tier</th>
+                      <th scope="col" className="px-4 py-3">Movement</th>
+                      <th scope="col" className="px-4 py-3">Weekly PnL</th>
+                      <th scope="col" className="px-4 py-3">Active days</th>
+                      <th scope="col" className="px-4 py-3">Qualifying</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1450,25 +1442,25 @@ function TradingAccountInspector({ address }: { address: string }) {
                         key={week.weekStart}
                         className="border-b border-brand-border/15 last:border-0"
                       >
-                        <td className="px-4 py-3.5 text-xs text-content-secondary">
+                        <td className="px-4 py-3 text-xs text-content-secondary">
                           {week.weekClosesAt ? formatUtc(week.weekClosesAt) : String(week.weekStart)}
                         </td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums">
+                        <td className="px-4 py-3 font-mono tabular-nums">
                           {week.rank !== null ? `#${String(week.rank)}` : '—'}
                         </td>
-                        <td className="px-4 py-3.5 font-semibold capitalize">
+                        <td className="px-4 py-3 font-semibold capitalize">
                           {week.tier ?? '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-xs capitalize text-content-secondary">
+                        <td className="px-4 py-3 text-xs capitalize text-content-secondary">
                           {week.movement ?? '—'}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs">
+                        <td className="px-4 py-3 font-mono text-xs">
                           {week.weeklyPnlAssets ? <Pnl value={week.weeklyPnlAssets} /> : '—'}
                         </td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums">
+                        <td className="px-4 py-3 font-mono tabular-nums">
                           {week.activeDays ?? '—'}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-4 py-3">
                           <StatusPill
                             tone={week.qualifying ? 'ready' : 'unknown'}
                             label={week.qualifying ? 'Qualifying' : 'Non-qualifying'}
@@ -1486,7 +1478,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                 Last published week ending {formatUtc(publication.week.closesAt)} · Published{' '}
                 {formatUtc(publication.publishedAt)}
               </div>
-              <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 lg:grid-cols-4 lg:divide-y-0">
+              <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:max-lg:[&>div:nth-child(even)]:border-l lg:grid-cols-4 lg:divide-x lg:divide-y-0">
                 <Metric label="Final rank">{awarded.rank ?? '—'}</Metric>
                 <Metric label="Weekly return">
                   {formatReturn(awarded.weeklyPnlAssets, awarded.adjustedEquityAssets)}
@@ -1505,6 +1497,223 @@ function TradingAccountInspector({ address }: { address: string }) {
               />
             </Panel>
           )}
+        </section>
+      ) : null}
+
+      {activeTab === 'referrals' ? (
+        <section role="tabpanel" aria-label="Wallet referrals" className="space-y-6">
+          {walletReferralsQuery.isLoading ? (
+            <Panel className="p-6">
+              <LoadingState rows={4} />
+            </Panel>
+          ) : walletReferralsQuery.isError ? (
+            <Panel className="p-6">
+              <ErrorState
+                title="Referral data unavailable"
+                message="Could not load verified referral records for this Trading Account."
+                onRetry={() => { void walletReferralsQuery.refetch() }}
+              />
+            </Panel>
+          ) : walletReferrals ? (
+            <>
+              <Panel className="p-5 sm:p-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-xl font-semibold">Referred by</h2>
+                  <Link
+                    to="/referrals"
+                    className="font-mono text-xs font-semibold text-brand-peach hover:underline"
+                  >
+                    Open Referral Program →
+                  </Link>
+                </div>
+                {walletReferrals.referredBy ? (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border border-brand-border/25 bg-app-bg/60 p-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <TraderIdentity
+                        address={walletReferrals.referredBy.tradingAccount}
+                        discordUsername={walletReferrals.referredBy.discordUsername}
+                        to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
+                        avatarSize="detail"
+                      />
+                      {walletReferrals.referredBy.partnerLabel ? (
+                        <StatusPill tone="live" label={walletReferrals.referredBy.partnerLabel} />
+                      ) : null}
+                      {walletReferrals.referredBy.currentTier ? (
+                        <CurrentBadge
+                          tier={walletReferrals.referredBy.currentTier}
+                          loading={false}
+                          unavailable={false}
+                        />
+                      ) : null}
+                    </div>
+                    <div className="space-y-0.5 text-right font-mono text-xs text-content-secondary">
+                      <div>
+                        Code:{' '}
+                        <span className="font-semibold text-brand-peach">
+                          {walletReferrals.referredBy.code}
+                        </span>
+                      </div>
+                      <div className="text-content-tertiary">
+                        Verified {formatUtc(walletReferrals.referredBy.assignedAt)}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-content-secondary">
+                    Direct signup — no verified referrer assigned.
+                  </p>
+                )}
+              </Panel>
+
+              <Panel className="space-y-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-semibold">Affiliate profile &amp; referred traders</h2>
+                  {walletReferrals.affiliate.codes.length === 0 ? (
+                    <Link
+                      to="/referrals"
+                      className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-xs font-semibold text-brand-peach hover:border-brand-peach hover:bg-brand-peach/20"
+                    >
+                      {walletReferrals.affiliate.eligible
+                        ? 'Generate affiliate link →'
+                        : 'Silver+ unlocks referrals →'}
+                    </Link>
+                  ) : null}
+                </div>
+
+                {walletReferrals.affiliate.codes.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {walletReferrals.affiliate.codes.map((code) => {
+                      const primaryLink = buildAffiliateLinks(code.code, chainId)[0]
+                      return (
+                        <div
+                          key={code.code}
+                          className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 bg-app-bg/60 px-4 py-2.5"
+                        >
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="break-all font-mono text-sm font-semibold text-brand-peach">
+                              {code.code}
+                            </span>
+                            <CopyButton value={code.code} />
+                            {code.source === 'partner' ? (
+                              <StatusPill
+                                tone="live"
+                                label={code.partnerLabel ? `Partner · ${code.partnerLabel}` : 'Partner'}
+                              />
+                            ) : null}
+                            {!code.active ? <StatusPill tone="blocked" label="Paused" /> : null}
+                          </div>
+                          {code.active ? (
+                            <div className="flex min-w-0 items-center gap-2 font-mono text-xs text-content-secondary">
+                              <span className="truncate" title={primaryLink.url}>{primaryLink.url}</span>
+                              <CopyButton value={primaryLink.url} />
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
+
+                <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border border-brand-border/20 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  <Metric label="Active referred traders">
+                    <span className="text-positive">
+                      {walletReferrals.affiliate.activeReferred.toLocaleString()}
+                    </span>
+                  </Metric>
+                  <Metric label="Total verified referrals">
+                    {walletReferrals.affiliate.totalReferred.toLocaleString()}
+                  </Metric>
+                  <Metric label="Divisions ranked referees">
+                    {walletReferrals.affiliate.rankedReferred.toLocaleString()}
+                  </Metric>
+                </dl>
+
+                {walletReferrals.referrals.items.length > 0 ? (
+                  <div className="overflow-x-auto border border-brand-border/20">
+                    <table className="w-full text-left text-sm">
+                      <caption className="sr-only">Verified referred traders for this account</caption>
+                      <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
+                        <tr>
+                          <th scope="col" className="px-4 py-3">Referred Trader</th>
+                          <th scope="col" className="px-4 py-3">Badge</th>
+                          <th scope="col" className="px-4 py-3">Status</th>
+                          <th scope="col" className="px-4 py-3">Code</th>
+                          <th scope="col" className="px-4 py-3 text-right">Verified</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {walletReferrals.referrals.items.map((ref) => (
+                          <tr
+                            key={`${ref.tradingAccount}-${ref.code}`}
+                            className="border-b border-brand-border/15 last:border-0 hover:bg-surface-raised/40"
+                          >
+                            <td className="px-4 py-3">
+                              <TraderIdentity
+                                address={ref.tradingAccount}
+                                discordUsername={ref.discordUsername}
+                                to={`/wallets/${ref.tradingAccount}?tab=referrals`}
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <CurrentBadge
+                                tier={ref.currentTier ?? undefined}
+                                loading={false}
+                                unavailable={false}
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusPill
+                                tone={ref.hasTraded ? 'live' : 'ready'}
+                                label={ref.hasTraded ? 'Active Trader' : 'Signed Terms'}
+                              />
+                            </td>
+                            <td className="px-4 py-3 font-mono text-xs text-content-secondary">
+                              {ref.code}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono text-xs text-content-tertiary">
+                              {formatUtc(ref.assignedAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {walletReferrals.referrals.total > 25 ? (
+                      <div className="flex items-center justify-between border-t border-brand-border/20 px-4 py-3 text-xs text-content-secondary">
+                        <span>
+                          Showing {referralPage * 25 + 1}–
+                          {Math.min((referralPage + 1) * 25, walletReferrals.referrals.total)} of{' '}
+                          {walletReferrals.referrals.total}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={referralPage === 0}
+                            onClick={() => { setReferralPage((p) => Math.max(0, p - 1)) }}
+                            className="border border-brand-border/30 px-2.5 py-1 font-semibold hover:border-brand-peach disabled:opacity-40"
+                          >
+                            Previous
+                          </button>
+                          <button
+                            type="button"
+                            disabled={(referralPage + 1) * 25 >= walletReferrals.referrals.total}
+                            onClick={() => { setReferralPage((p) => p + 1) }}
+                            className="border border-brand-border/30 px-2.5 py-1 font-semibold hover:border-brand-peach disabled:opacity-40"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No referred traders yet"
+                    message="Verified Trading Accounts onboarded through this account's referral code(s) will appear here."
+                  />
+                )}
+              </Panel>
+            </>
+          ) : null}
         </section>
       ) : null}
     </div>
@@ -1533,10 +1742,10 @@ function CollateralAllocationBar({
   const total = free + posMargin + orderMargin + other
 
   const buckets = [
-    { id: 'free', label: 'Free collateral', value: free, color: 'bg-positive' },
-    { id: 'position', label: 'Position margin', value: posMargin, color: 'bg-brand-orange' },
-    { id: 'orders', label: 'Committed orders', value: orderMargin, color: 'bg-brand-yellow' },
-    { id: 'locked', label: 'Bounty & locked', value: other, color: 'bg-brand-peach' },
+    { id: 'free', label: 'Free collateral', value: free, color: 'bg-chart-blue' },
+    { id: 'position', label: 'Position margin', value: posMargin, color: 'bg-chart-violet' },
+    { id: 'orders', label: 'Committed orders', value: orderMargin, color: 'bg-chart-gold' },
+    { id: 'locked', label: 'Bounty & locked', value: other, color: 'bg-chart-slate' },
   ].filter((b) => b.value > 0n)
 
   const usedPct =
@@ -1545,7 +1754,7 @@ function CollateralAllocationBar({
   return (
     <div
       aria-label="Collateral allocation"
-      className="border-b border-brand-border/15 bg-app-bg/45 px-5 py-3.5"
+      className="border-b border-brand-border/15 bg-app-bg/45 px-5 py-3"
     >
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="text-content-secondary">Collateral utilization</span>
@@ -1569,7 +1778,7 @@ function CollateralAllocationBar({
           : null}
       </div>
       {buckets.length > 0 ? (
-        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-content-secondary">
+        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-content-secondary">
           {buckets.map((bucket) => {
             const pct = total > 0n ? ((Number(bucket.value) / Number(total)) * 100).toFixed(1) : '0.0'
             return (
@@ -1586,7 +1795,42 @@ function CollateralAllocationBar({
   )
 }
 
+function LinkedFill({ address, id }: { address: string; id: string }) {
+  const [hash, log] = id.split(':')
+  const valid = isValidTradeIdParam(id)
+  const tx = useTransaction(valid ? hash : undefined)
+  if (valid && tx.isLoading) return <LoadingState rows={3} />
+  const match = valid && tx.data && selectTransactionEvent(tx.data.events, log)
+  if (match && match.account.toLowerCase() === address.toLowerCase() && match.txHash.toLowerCase() === hash.toLowerCase() &&
+    ['Open', 'Close'].includes(match.activityType)) {
+    return <Navigate to={`/tx/${hash.toLowerCase()}?log=${log}`} replace />
+  }
+  if (valid && !match) return <LegacyWalletFill id={id} address={address} />
+  return <MissingFill />
+}
+
+// Some older wallet links predate the transaction index. Resolve the exact row
+// from the same 50-record window as the preview, without showing the account.
+function LegacyWalletFill({ address, id }: { address: string; id: string }) {
+  const summary = useWalletSummary(address)
+  if (summary.isLoading) return <LoadingState rows={3} />
+  const data = summary.data?.account.toLowerCase() === address.toLowerCase() && walletFill(summary.data, id)
+  if (!data) return <MissingFill />
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">Trade receipt</h1>
+      <SharedSelection card={{ id, data, label: 'Wallet activity' }} unavailable="Trade receipt unavailable" />
+      <p className="text-sm text-content-secondary">The transaction detail is unavailable. This receipt comes from wallet activity.</p>
+    </div>
+  )
+}
+
+function MissingFill() {
+  return <EmptyState pageHeading title="Trade receipt unavailable" message="No matching fill was found for this account." />
+}
+
 export function AccountPage() {
+  const [params] = useSearchParams()
   const { address } = useParams()
   if (!address || !isWalletAddress(address)) {
     return (
@@ -1606,5 +1850,7 @@ export function AccountPage() {
       </div>
     )
   }
+  const trade = params.get('trade')
+  if (trade != null) return <LinkedFill id={trade} address={address} />
   return <TradingAccountInspector address={address} />
 }

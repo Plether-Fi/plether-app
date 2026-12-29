@@ -1,0 +1,392 @@
+{
+  "schemaVersion": 1,
+  "aiSummary": {
+    "text": "The deposit rate held at 2.00%. The main refinancing and marginal lending rates stayed at 2.15% and 2.40%. The Council expected inflation to settle at target as low unemployment and public investment supported demand.",
+    "sources": [
+      {
+        "slug": "ecb-2026-02-05",
+        "revision": 2,
+        "publishedAt": "2026-02-05T13:15:00Z",
+        "projections": false,
+        "priorRelease": false,
+        "priorProjections": false
+      }
+    ],
+    "model": "OpenAI Codex (GPT-6)",
+    "generatedAt": "2026-12-29T13:12:37Z"
+  },
+  "ecbPrior": {
+    "statement": {
+      "publishedAt": "2025-12-18T13:15:00Z",
+      "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2025/html/ecb.mp251218~58b0e415a6.en.html",
+      "topics": {
+        "decision": "The Council left all three policy rates unchanged.",
+        "inflation": "Services inflation was expected to ease more slowly. Staff raised the 2026 inflation forecast to 1.9%.",
+        "growth": "Domestic demand supported a higher growth forecast of 1.2% for 2026.",
+        "risks": "The decision did not single out a direction for risks to growth or prices.",
+        "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+        "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+        "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+      }
+    },
+    "projections": {
+      "releasedOn": "2025-12-18",
+      "sourceUrl": "https://www.ecb.europa.eu/press/projections/html/ecb.projections202512_eurosystemstaff~12ead61977.en.html",
+      "assumptionsAsOf": "2025-11-26",
+      "horizons": {
+        "2025": {
+          "hicp": 21,
+          "core": 24,
+          "gdp": 14,
+          "energy": -14,
+          "food": 28,
+          "goods": 6,
+          "services": 34,
+          "unemployment": 63,
+          "employment": 7,
+          "compensation": 40,
+          "productivity": 7,
+          "costs": 33,
+          "profits": 7,
+          "oil": 692,
+          "gas": 365,
+          "usd": 113,
+          "euribor": 22
+        },
+        "2026": {
+          "hicp": 19,
+          "core": 22,
+          "gdp": 12,
+          "energy": -10,
+          "food": 24,
+          "goods": 7,
+          "services": 30,
+          "unemployment": 62,
+          "employment": 6,
+          "compensation": 32,
+          "productivity": 6,
+          "costs": 26,
+          "profits": 14,
+          "oil": 625,
+          "gas": 296,
+          "usd": 116,
+          "euribor": 20
+        },
+        "2027": {
+          "hicp": 18,
+          "core": 19,
+          "gdp": 14,
+          "energy": 0,
+          "food": 24,
+          "goods": 8,
+          "services": 26,
+          "unemployment": 61,
+          "employment": 5,
+          "compensation": 29,
+          "productivity": 9,
+          "costs": 20,
+          "profits": 22,
+          "oil": 626,
+          "gas": 275,
+          "usd": 116,
+          "euribor": 21
+        },
+        "2028": {
+          "hicp": 20,
+          "core": 20,
+          "gdp": 14,
+          "energy": 22,
+          "food": 22,
+          "goods": 9,
+          "services": 25,
+          "unemployment": 59,
+          "employment": 5,
+          "compensation": 30,
+          "productivity": 9,
+          "costs": 21,
+          "profits": 23,
+          "oil": 640,
+          "gas": 250,
+          "usd": 116,
+          "euribor": 23
+        }
+      }
+    }
+  },
+  "publicationId": "macro-2026-12-29-r6",
+  "asOf": "2026-12-29T13:18:42Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "ecb",
+    "title": "ECB Deposit Rate & Press Conference",
+    "shortTitle": "ECB Rate Decision",
+    "currency": "EUR",
+    "category": "central_bank",
+    "importance": "tier1",
+    "valueDisplayMode": "rate_pct_from_bps",
+    "windowPostMinutes": 90,
+    "secondaryHorizon": "90m",
+    "defaultCohortMonths": 24,
+    "expectationMethod": "ois_modal",
+    "supportsStatementPresserReversal": true,
+    "reporter": "European Central Bank (ECB)",
+    "seriesDefinition": "ECB Governing Council deposit facility rate in integer basis points (e.g. 275 = 2.75%), released at 14:15 CET/CEST with press conference at T+30m (14:45 CET/CEST).",
+    "reportingUnit": "basis points (displayed as %)",
+    "unitShort": "%",
+    "decimalScale": 2,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+    "archiveUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+    "surpriseLabels": {
+      "positive": "Higher than expected",
+      "zero": "As expected",
+      "negative": "Lower than expected"
+    },
+    "consensusPolicy": "Pre-release EUR OIS / Reuters modal deposit facility rate locked prior to the 14:15 CET/CEST announcement. Note EUR/USD makes up 57.6% of PLXY (inverse USD polarity).",
+    "eventBrief": {
+      "whatItMeasures": "The ECB steers short-term rates through its deposit facility. Compare the rate banks earn on deposits with the two rates they pay to borrow.",
+      "whyItMovesUsd": "Changes in the gap between US and euro area rates can move EUR/USD. A stronger euro weighs on PLXY.",
+      "whipsawLead": "Separate the decision from the press conference 30 minutes later.",
+      "whipsawDrivers": "A shift in the inflation outlook, new guidance or a nearby US release can reverse the initial move.",
+      "companionReleases": [
+        "Main refinancing and marginal lending rates",
+        "Quarterly ECB or Eurosystem staff projections",
+        "President’s press conference at T+30m"
+      ]
+    }
+  },
+  "event": {
+    "slug": "ecb-2026-02-05",
+    "catalyst": "ecb",
+    "referencePeriod": "2026-02",
+    "originalScheduledAt": "2026-02-05T13:15:00Z",
+    "effectiveAt": "2026-02-05T13:15:00Z",
+    "timingPrecision": "confirmed_minute",
+    "markers": [
+      {
+        "offsetMinutes": 30,
+        "atIso": "2026-02-05T13:45:00Z",
+        "kind": "press_conference",
+        "label": "Presser (+30m)"
+      }
+    ],
+    "policyAction": "hold",
+    "schedulingStatus": "released",
+    "scheduleNotice": null,
+    "scheduleHistory": [],
+    "scheduleSource": {
+      "label": "ECB Governing Council Calendar",
+      "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+    },
+    "checkedAt": "2026-12-29T10:37:30Z",
+    "contentRevision": 2,
+    "supersededRevision": 1,
+    "published": true,
+    "network": "all",
+    "liveEnabled": false,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 200,
+        "sourceLabel": "ECB monetary policy decisions",
+        "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2025/html/ecb.mp251218~58b0e415a6.en.html",
+        "publishedAt": "2025-12-18T13:15:00Z",
+        "capturedAt": "2026-12-29T10:37:30Z"
+      },
+      "consensus": null,
+      "firstActual": {
+        "scaledInt": 200,
+        "sourceLabel": "ECB monetary policy decisions",
+        "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html",
+        "publishedAt": "2026-02-05T13:15:00Z",
+        "capturedAt": "2026-12-29T10:37:30Z",
+        "verifiedAt": "2026-12-29T10:37:30Z"
+      },
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": [
+        {
+          "label": "MRO rate",
+          "value": "2.15%",
+          "sourceLabel": "ECB monetary policy decisions",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html"
+        }
+      ],
+      "report": {
+        "schemaVersion": 1,
+        "kind": "ecb",
+        "publishedAt": "2026-02-05T13:15:00Z",
+        "referencePeriod": "2026-02",
+        "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260205~001d26959b.en.html",
+        "capturedAt": "2026-12-29T10:37:30Z",
+        "verifiedAt": "2026-12-29T10:37:30Z",
+        "headline": 200,
+        "refinancing": 215,
+        "lending": 240,
+        "effectiveOn": "2025-06-11",
+        "previous": {
+          "publishedAt": "2025-12-18T13:15:00Z",
+          "sourceUrl": "https://www.ecb.europa.eu/press/pr/date/2025/html/ecb.mp251218~58b0e415a6.en.html",
+          "headline": 200,
+          "refinancing": 215,
+          "lending": 240,
+          "effectiveOn": "2025-06-11"
+        },
+        "takeaway": "Rates stayed flat. Earlier cuts were still supporting demand, and the Council expected inflation to settle at 2%.",
+        "topics": {
+          "decision": "The Council left all three policy rates unchanged.",
+          "inflation": "The Council still expected inflation to settle at 2% over the medium term.",
+          "growth": "Low unemployment, healthy balance sheets, public investment and earlier rate cuts supported demand.",
+          "risks": "Trade tensions and geopolitical uncertainty clouded the outlook.",
+          "guidance": "Each meeting will weigh incoming evidence, underlying inflation and how policy reaches the economy. There is no preset rate path.",
+          "purchases": "The Eurosystem is letting both purchase portfolios shrink as holdings mature, without reinvesting principal.",
+          "protection": "The Transmission Protection Instrument remains available if disorderly markets prevent policy from reaching parts of the euro area."
+        },
+        "briefing": {
+          "sourceUrl": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is260205~50858cb986.en.html",
+          "support": "unanimous",
+          "note": "The wage tracker and surveys pointed to slower labour cost growth. Pay outside negotiated agreements remained harder to predict.",
+          "ratesMonth": "2025-12",
+          "firmRate": 36,
+          "mortgageRate": 33,
+          "growthMonth": "2025-12",
+          "firmGrowth": 30,
+          "mortgageGrowth": 30,
+          "startsAt": "2026-02-05T13:45:00Z"
+        },
+        "account": {
+          "releasedOn": "2026-03-05",
+          "sourceUrl": "https://www.ecb.europa.eu/press/accounts/2026/html/ecb.mg260305~4a9b7afe1c.en.html",
+          "note": "All members backed the hold. Data since December supported their view that inflation would settle near target."
+        }
+      }
+    },
+    "activeWindowRevision": null,
+    "frozenComparisonSet": null,
+    "projectionsScheduled": false,
+    "priorPrints": [
+      {
+        "contentRevision": 1,
+        "effectiveAt": "2026-02-05T13:15:00Z",
+        "policyAction": null,
+        "overlappingReleases": [],
+        "values": {
+          "firstActual": null,
+          "previousAsKnown": null,
+          "consensus": null
+        }
+      }
+    ]
+  },
+  "policyAction": "hold",
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": "2.00%",
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 0,
+    "eligiblePriceCount": 0,
+    "eligibleSurpriseCount": 0,
+    "eligibleExcursionCount": 0,
+    "completeOverlayCount": 0,
+    "excludedCount": 0,
+    "overlapCount": 0,
+    "dateRange": null,
+    "rangeBasis": "unavailable",
+    "rangeBasisLabel": "Unavailable",
+    "medianAbs15mPct": null,
+    "medianFirst5mRangePct": null,
+    "referenceDisplayClose": null,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Higher than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "As expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "negative",
+        "label": "Lower than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": null,
+    "statementPresserStats": {
+      "noiseFloorPct": 0.05,
+      "eligibleCount": 0,
+      "directionalStatementCount": 0,
+      "fullReversalCount": 0,
+      "fadeCount": 0,
+      "continuationCount": 0,
+      "prePresserReversalCount": 0,
+      "flatStatementCount": 0,
+      "flatPresserCount": 0,
+      "fullReversalPct": null,
+      "anyOppositePresserPct": null,
+      "smallSample": false
+    },
+    "exclusions": []
+  },
+  "peers": [],
+  "nextEventSlug": "nfp-2026-02-06",
+  "previousEventSlug": null
+}

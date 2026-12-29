@@ -141,7 +141,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
     <section className="space-y-3">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h2 className="text-lg font-semibold text-content-primary">
+          <h2 className="text-xl font-semibold text-content-primary">
             {title}
             {!isLoading && visibleEvents.length > 0 ? (
               <span className="ml-2 font-mono text-xs font-normal text-content-tertiary">
@@ -171,10 +171,10 @@ export function OnchainEventTrace<TFilter extends string = string>({
                       setExpandedId(null)
                       onFilterChange(f.id)
                     }}
-                    className={`cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-touch lg:min-h-control cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       active
                         ? 'border-transparent text-brand-peach'
-                        : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                        : 'border-brand-border/30 text-content-secondary hover:border-interactive/50 hover:text-content-primary'
                     }`}
                   >
                     {f.label}
@@ -205,9 +205,9 @@ export function OnchainEventTrace<TFilter extends string = string>({
         ) : visibleEvents.length > 0 ? (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-left text-xs">
+              <table className="block w-full text-left text-xs sm:table sm:min-w-3xl">
                 <caption className="sr-only">{caption ?? title}</caption>
-                <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] uppercase tracking-[0.08em] text-content-tertiary">
+                <thead className="max-sm:sr-only border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                   <tr>
                     <th scope="col" className="whitespace-nowrap px-4 py-3">Time (UTC)</th>
                     <th scope="col" className="whitespace-nowrap px-4 py-3">Tx</th>
@@ -220,7 +220,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                   </tr>
                 </thead>
                 <tbody
-                  className={`divide-y divide-brand-border/15 transition-opacity ${
+                  className={`max-sm:block divide-y divide-brand-border/15 transition-opacity ${
                     isFetchingPage ? 'opacity-65' : 'opacity-100'
                   }`}
                 >
@@ -229,18 +229,18 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     const eventIdForTx =
                       ev.source === 'perps' ? `${ev.txHash}:${String(ev.logIndex)}` : undefined
                     return (
-                      <tr key={ev.id} className="align-top transition-colors hover:bg-app-bg/35">
+                      <tr key={ev.id} className="align-top transition-colors hover:bg-app-bg/35 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2 max-sm:p-4 max-sm:[&>td]:p-0 max-sm:[&>td]:whitespace-normal max-sm:[&>td]:wrap-anywhere">
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-content-secondary">
                           {ev.occurredAt ? (
                             formatUtc(ev.occurredAt)
                           ) : (
                             <span className="text-content-tertiary">Timestamp unavailable</span>
                           )}
-                          <div className="mt-0.5 text-[10px] text-content-tertiary">
+                          <div className="mt-0.5 text-2xs text-content-tertiary">
                             blk #{Number(ev.blockNumber).toLocaleString('en-US')} · log #{ev.logIndex}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3 max-sm:text-right">
                           <TxHashLink
                             txHash={ev.txHash}
                             eventId={eventIdForTx}
@@ -251,14 +251,14 @@ export function OnchainEventTrace<TFilter extends string = string>({
                             }
                           />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="col-span-2 whitespace-nowrap px-4 py-3 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
                           <span
-                            className={`inline-block border px-2 py-0.5 font-mono text-[11px] font-semibold ${eventBadgeClass(ev.eventName)}`}
+                            className={`inline-block border px-2 py-0.5 font-mono text-xs font-semibold ${eventBadgeClass(ev.eventName)}`}
                           >
                             {ev.eventName}
                           </span>
                           {ev.orderId ? (
-                            <div className="mt-1 font-mono text-[10px] text-content-tertiary">
+                            <div className="mt-1 font-mono text-2xs text-content-tertiary">
                               {ev.orderId.startsWith('#') ? ev.orderId : `order #${ev.orderId}`}
                             </div>
                           ) : null}
@@ -271,12 +271,12 @@ export function OnchainEventTrace<TFilter extends string = string>({
                           >
                             {ev.contractLabel}
                           </Link>
-                          <div className="mt-0.5 text-[10px] text-content-tertiary">
+                          <div className="mt-0.5 text-2xs text-content-tertiary">
                             {shortAddress(ev.contractAddress)}
                           </div>
                         </td>
                         {!hideAccountColumn ? (
-                          <td className="whitespace-nowrap px-4 py-3 font-mono">
+                          <td className="whitespace-nowrap px-4 py-3 font-mono max-sm:text-right">
                             {ev.account ? (
                               <Link
                                 to={`/wallets/${ev.account.toLowerCase()}`}
@@ -290,21 +290,23 @@ export function OnchainEventTrace<TFilter extends string = string>({
                             )}
                           </td>
                         ) : null}
-                        <td className="max-w-md px-4 py-3 font-mono text-[11px] text-content-secondary">
+                        <td className="col-span-2 px-4 py-3 font-mono text-xs text-content-secondary sm:min-w-64 sm:max-w-md">
                           <div className="flex items-start justify-between gap-2">
-                            <span className="min-w-0 break-all">{summarizeEventPayload(ev.data)}</span>
+                            <span className="min-w-0 wrap-anywhere">{summarizeEventPayload(ev.data)}</span>
                             <button
                               type="button"
+                              aria-expanded={isExpanded}
+                              data-insights-expand="event_json"
                               onClick={() => {
                                 setExpandedId((prev) => (prev === ev.id ? null : ev.id))
                               }}
-                              className="shrink-0 cursor-pointer text-[10px] font-semibold text-brand-peach hover:underline"
+                              className="min-h-touch min-w-touch shrink-0 cursor-pointer text-xs lg:min-h-control font-semibold text-brand-peach hover:underline"
                             >
                               {isExpanded ? 'Hide JSON' : 'JSON'}
                             </button>
                           </div>
                           {isExpanded ? (
-                            <pre className="mt-2 max-h-56 max-w-full overflow-auto whitespace-pre-wrap break-all border border-brand-border/20 bg-app-bg p-2.5 text-[11px] text-content-primary">
+                            <pre className="mt-2 max-h-56 max-w-full overflow-auto whitespace-pre-wrap break-all border border-brand-border/20 bg-app-bg p-2.5 text-xs text-content-primary">
                               {JSON.stringify(ev.data, null, 2)}
                             </pre>
                           ) : null}
@@ -334,7 +336,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                       type="button"
                       disabled={isFetchingPage}
                       onClick={handleFirst}
-                      className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+                      className="min-h-touch lg:min-h-control cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Latest
                     </button>
@@ -343,7 +345,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     type="button"
                     disabled={!canGoPrev || isFetchingPage}
                     onClick={handlePrev}
-                    className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    className="min-h-touch lg:min-h-control cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     ← Prev
                   </button>
@@ -351,7 +353,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     type="button"
                     disabled={!canGoNext || isFetchingPage}
                     onClick={handleNext}
-                    className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    className="min-h-touch lg:min-h-control cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Next →
                   </button>

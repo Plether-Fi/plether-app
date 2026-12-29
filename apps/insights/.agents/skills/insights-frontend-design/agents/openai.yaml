@@ -1,0 +1,4 @@
+interface:
+  display_name: "Insights Frontend Design"
+  short_description: "Run ten Insights checks and review both palettes"
+  default_prompt: "Use $insights-frontend-design to update Insights, run all ten consistency checks and inspect desktop and mobile screenshots in Plum and Ivory."

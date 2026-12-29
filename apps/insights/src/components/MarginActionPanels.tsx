@@ -30,6 +30,11 @@ function formatLeverageX100(x100: number | null | undefined): string {
   return `${val.toFixed(val >= 100 ? 1 : 2)}×`
 }
 
+function bufferTone(bps: number | null | undefined): string {
+  if (!bps) return 'text-content-primary'
+  return bps > 0 ? 'text-positive' : 'text-negative'
+}
+
 function formatBufferBps(bps: number | null | undefined, signed = false): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = signed && bps > 0 ? '+' : ''
@@ -62,10 +67,10 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               Margin Collateral Added
             </p>
-            <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-positive sm:text-4xl">
+            <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
               {addedRaw ? formatSignedAssets(addedRaw) : 'Unavailable'}
             </p>
             <p className="mt-1 font-mono text-xs text-content-tertiary">
@@ -80,7 +85,7 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
               <p className="mt-1 text-2xl font-bold tabular-nums text-content-primary">
                 <span>{formatLeverageX100(ctx.leverageBeforeX100)}</span>
                 <span className="mx-2 text-base text-content-tertiary">→</span>
-                <span className="text-positive">{formatLeverageX100(ctx.leverageAfterX100)}</span>
+                <span className="text-neutral-info">{formatLeverageX100(ctx.leverageAfterX100)}</span>
               </p>
               <p className="mt-0.5 text-xs text-content-tertiary">
                 {ctx.side.toUpperCase()} · {formatAssets(ctx.entryNotionalAssets)} notional
@@ -90,34 +95,34 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
         </div>
 
         <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-          <div className="px-4 py-3.5 sm:px-6">
+          <div className="px-4 py-3 sm:px-6">
             <dt className="text-xs text-content-tertiary">Liquidation Price Shift</dt>
-            <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+            <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
               {ctx?.liquidationPriceBefore && ctx.liquidationPriceAfter ? (
                 <>
                   <span>{formatPrice(ctx.liquidationPriceBefore)}</span>
                   <span className="mx-2 text-sm text-content-tertiary">→</span>
-                  <span className="text-positive">{formatPrice(ctx.liquidationPriceAfter)}</span>
+                  <span className="text-neutral-info">{formatPrice(ctx.liquidationPriceAfter)}</span>
                 </>
               ) : (
                 '—'
               )}
             </dd>
-            <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+            <p className="mt-0.5 font-mono text-xs text-content-tertiary">
               {ctx?.entryPrice
                 ? `Entry mark ${formatPrice(ctx.entryPrice)} · ${formatPlxyQuantity(ctx.positionSize)}`
                 : 'Estimated maintenance threshold'}
             </p>
           </div>
 
-          <div className="px-4 py-3.5 sm:px-6">
+          <div className="px-4 py-3 sm:px-6">
             <dt className="text-xs text-content-tertiary">Safety Buffer Gained</dt>
-            <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-positive">
+            <dd className={`mt-1 font-mono text-xl font-bold tabular-nums ${bufferTone(ctx?.liquidationBufferGainedBps)}`}>
               {ctx?.liquidationBufferGainedBps != null
                 ? formatBufferBps(ctx.liquidationBufferGainedBps, true)
                 : '—'}
             </dd>
-            <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+            <p className="mt-0.5 font-mono text-xs text-content-tertiary">
               {ctx?.liquidationBufferBeforeBps != null && ctx.liquidationBufferAfterBps != null
                 ? `Distance from entry: ${formatBufferBps(ctx.liquidationBufferBeforeBps)} → ${formatBufferBps(ctx.liquidationBufferAfterBps)}`
                 : 'Additional liquidation headroom added'}
@@ -145,12 +150,12 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               {isDeposit ? 'Clearinghouse Deposit' : 'Clearinghouse Withdrawal'}
             </p>
             <p
               className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
-                isDeposit ? 'text-positive' : 'text-brand-orange'
+                isDeposit ? 'text-chart-blue' : 'text-chart-violet'
               }`}
             >
               {signedDisplay}
@@ -179,21 +184,21 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
 
         {ctx ? (
           <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-            <div className="px-4 py-3.5 sm:px-6">
+            <div className="px-4 py-3 sm:px-6">
               <dt className="text-xs text-content-tertiary">Cumulative Deposits</dt>
-              <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-positive">
+              <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                 {formatAssets(ctx.totalDepositsThroughTxAssets)}
               </dd>
-              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                 Total USDG deposited up to block #{Number(event.blockNumber).toLocaleString('en-US')}
               </p>
             </div>
-            <div className="px-4 py-3.5 sm:px-6">
+            <div className="px-4 py-3 sm:px-6">
               <dt className="text-xs text-content-tertiary">Cumulative Withdrawals</dt>
-              <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+              <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                 {formatAssets(ctx.totalWithdrawalsThroughTxAssets)}
               </dd>
-              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                 Total USDG withdrawn up to block #{Number(event.blockNumber).toLocaleString('en-US')}
               </p>
             </div>
@@ -213,7 +218,7 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+          <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
             Expired Order Collateral Refund
           </p>
           <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
@@ -292,7 +297,7 @@ export function MarginActionBreakdownPanel({
               <DetailRow label="Leverage change">
                 <span className="font-mono">
                   {formatLeverageX100(ctx.leverageBeforeX100)} →{' '}
-                  <span className="font-semibold text-positive">
+                  <span className="font-semibold text-neutral-info">
                     {formatLeverageX100(ctx.leverageAfterX100)}
                   </span>
                 </span>
@@ -302,7 +307,7 @@ export function MarginActionBreakdownPanel({
               <DetailRow label="Est. liquidation price">
                 <span className="font-mono">
                   {formatPrice(ctx.liquidationPriceBefore)} →{' '}
-                  <span className="font-semibold text-positive">
+                  <span className="font-semibold text-neutral-info">
                     {formatPrice(ctx.liquidationPriceAfter)}
                   </span>
                 </span>
@@ -310,7 +315,7 @@ export function MarginActionBreakdownPanel({
             ) : null}
             {ctx?.liquidationBufferGainedBps != null ? (
               <DetailRow label="Liquidation buffer gained">
-                <span className="font-mono font-semibold text-positive">
+                <span className={`font-mono font-semibold ${bufferTone(ctx.liquidationBufferGainedBps)}`}>
                   {formatBufferBps(ctx.liquidationBufferGainedBps, true)}
                 </span>
               </DetailRow>
@@ -327,9 +332,9 @@ export function MarginActionBreakdownPanel({
               <span
                 className={`font-mono font-semibold uppercase ${
                   (ctx?.side ?? event.side) === 'long'
-                    ? 'text-positive'
+                    ? 'text-chart-blue'
                     : (ctx?.side ?? event.side) === 'short'
-                      ? 'text-brand-orange'
+                      ? 'text-chart-violet'
                       : 'text-content-primary'
                 }`}
               >
@@ -433,7 +438,7 @@ export function MarginActionBreakdownPanel({
           <dl className="mt-3 text-sm">
             <DetailRow label="Direction">
               <StatusPill
-                tone={isDeposit ? 'ready' : 'degraded'}
+                tone="info"
                 label={isDeposit ? 'Deposit' : 'Withdraw'}
               />
             </DetailRow>
@@ -442,7 +447,7 @@ export function MarginActionBreakdownPanel({
                 to={`/wallets/${event.account.toLowerCase()}`}
                 className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
               >
-                <AddressAvatar address={event.account} size={16} />
+                <AddressAvatar address={event.account} size="compact" />
                 {shortAddress(event.account)}
               </Link>
             </DetailRow>
@@ -452,10 +457,10 @@ export function MarginActionBreakdownPanel({
                   to={`/wallets/${ctx.payer.toLowerCase()}`}
                   className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
                 >
-                  <AddressAvatar address={ctx.payer} size={16} />
+                  <AddressAvatar address={ctx.payer} size="compact" />
                   {shortAddress(ctx.payer)}
                   {ctx.payer.toLowerCase() === event.account.toLowerCase() ? (
-                    <span className="text-[11px] text-content-tertiary">(self)</span>
+                    <span className="text-xs text-content-tertiary">(self)</span>
                   ) : null}
                 </Link>
               </DetailRow>

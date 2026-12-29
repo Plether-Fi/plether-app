@@ -15,7 +15,7 @@ import {
 import { WagmiProvider as PrivyWagmiProvider } from '@privy-io/wagmi'
 import { usePletherWalletPickerClose } from '@privy-io/react-auth/ui'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { WagmiProvider, useConnection } from 'wagmi'
+import { WagmiProvider, useConnection, useSignMessage } from 'wagmi'
 import { privyAppId, privyClientId, privyConfig, wagmiConfig } from '../config/wagmi'
 import { useInsightsTheme } from '../theme'
 import { RegistrationWalletContext, type RegistrationWalletActions } from './context'
@@ -29,11 +29,12 @@ type LoginMethod = 'email' | 'google' | 'passkey'
 
 function WalletControls({ children, actions, expectedAddress, onStaleConnection }: {
   children: ReactNode
-  actions: Omit<RegistrationWalletActions, 'isSelecting'>
+  actions: Omit<RegistrationWalletActions, 'isSelecting' | 'connectedAddress' | 'isConnected' | 'signMessage'>
   expectedAddress: string | undefined
   onStaleConnection: () => void
 }) {
-  const { address, isConnecting, isReconnecting } = useConnection()
+  const { address, isConnected, isConnecting, isReconnecting } = useConnection()
+  const { mutateAsync: signMessageAsync } = useSignMessage()
   useEffect(() => {
     if (actions.ready && address && address.toLowerCase() !== expectedAddress?.toLowerCase()) {
       onStaleConnection()
@@ -41,15 +42,38 @@ function WalletControls({ children, actions, expectedAddress, onStaleConnection 
   }, [actions.ready, address, expectedAddress, onStaleConnection])
   const isSelecting = Boolean(isConnecting || isReconnecting || (
     expectedAddress && address?.toLowerCase() !== expectedAddress.toLowerCase()))
+  const signMessage = useCallback(
+    async (message: string): Promise<string> => {
+      if (!address) throw new Error('Connect your owner wallet before signing.')
+      return signMessageAsync({ account: address, message })
+    },
+    [address, signMessageAsync],
+  )
 
   return (
-    <RegistrationWalletContext.Provider value={{ ...actions, isSelecting }}>
+    <RegistrationWalletContext.Provider
+      value={{
+        ...actions,
+        isSelecting,
+        connectedAddress: isConnected ? address : undefined,
+        isConnected: Boolean(isConnected && address),
+        signMessage,
+      }}
+    >
       {children}
     </RegistrationWalletContext.Provider>
   )
 }
 
-function ConnectedWalletProvider({ children, appId }: { children: ReactNode; appId: string }) {
+function ConnectedWalletProvider({
+  children,
+  appId,
+  autoConnect = false,
+}: {
+  children: ReactNode
+  appId: string
+  autoConnect?: boolean
+}) {
   const { ready, authenticated, user } = usePrivy()
   const closeWalletPicker = usePletherWalletPickerClose()
   const { ready: walletsReady, wallets } = useWallets()
@@ -297,6 +321,7 @@ function ConnectedWalletProvider({ children, appId }: { children: ReactNode; app
       ]} />
   )
 
+  const autoConnectTriggered = useRef(false)
   const actions = {
     configured: true,
     ready: ready && walletsReady,
@@ -321,6 +346,14 @@ function ConnectedWalletProvider({ children, appId }: { children: ReactNode; app
     error,
   }
 
+  useEffect(() => {
+    if (!autoConnect || autoConnectTriggered.current || !ready || !walletsReady) return
+    autoConnectTriggered.current = true
+    if (wallets.length === 0) {
+      actions.connect()
+    }
+  })
+
   return (
     <PrivyWagmiProvider config={wagmiConfig} setActiveWalletForWagmi={resolveActiveWallet}>
       <WalletControls actions={actions} expectedAddress={expectedAddress} onStaleConnection={resetStaleConnection}>{children}</WalletControls>
@@ -328,12 +361,20 @@ function ConnectedWalletProvider({ children, appId }: { children: ReactNode; app
   )
 }
 
-const whitePrivyConfig = {
+const ivoryPrivyConfig = {
   ...privyConfig,
-  appearance: { ...privyConfig.appearance, theme: '#f2f1e9', accentColor: '#156250' },
+  appearance: { ...privyConfig.appearance, theme: '#efeee6', accentColor: '#00636b' },
 } satisfies PrivyClientConfig
 
-export function WalletProvider({ children, queryClient }: { children: ReactNode; queryClient: QueryClient }) {
+export function WalletProvider({
+  children,
+  queryClient,
+  autoConnect = false,
+}: {
+  children: ReactNode
+  queryClient: QueryClient
+  autoConnect?: boolean
+}) {
   const theme = useInsightsTheme()
   if (!privyAppId) {
     return (
@@ -344,9 +385,9 @@ export function WalletProvider({ children, queryClient }: { children: ReactNode;
   }
 
   return (
-    <PrivyProvider appId={privyAppId} clientId={privyClientId} config={theme === 'white' ? whitePrivyConfig : privyConfig}>
+    <PrivyProvider appId={privyAppId} clientId={privyClientId} config={theme === 'ivory' ? ivoryPrivyConfig : privyConfig}>
       <QueryClientProvider client={queryClient}>
-        <ConnectedWalletProvider appId={privyAppId}>{children}</ConnectedWalletProvider>
+        <ConnectedWalletProvider appId={privyAppId} autoConnect={autoConnect}>{children}</ConnectedWalletProvider>
       </QueryClientProvider>
     </PrivyProvider>
   )

@@ -4,7 +4,8 @@ module Plether.Handlers.InsightsSqlSmokeSpec (spec) where
 
 import Control.Applicative ((<|>))
 import Control.Exception (bracket, finally)
-import Data.Aeson (Value (..), object, (.=))
+import Data.Aeson (Value (..), object, toJSON, (.=))
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Char8 as BS8
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
@@ -51,7 +52,11 @@ import Plether.Handlers.InsightsOracle
   , fetchRecentRejectionEvents
   , fetchRejectionBreakdown
   , fetchRejectionBucketsPair
+  , verifiedBasketContributions
   )
+import Plether.Handlers.InsightsPositions
+  ( PositionActivityRow (..), fetchPositionAttribution, fetchWalletPositionActivity, reconstructPositionLifecycles )
+import Plether.Pyth.Basket (BasketComponent (..), basketComponents)
 import System.Environment (lookupEnv)
 import Test.Hspec
 
@@ -76,6 +81,67 @@ withSmokeDb action = do
 
 spec :: Spec
 spec = describe "Insights schema-backed PostgreSQL SQL smoke tests" $ do
+  it "attributes a spread-window fill by neutral price and publication time, with bounded replay and no nearby fallback" $
+    withSmokeDb $ \conn -> do
+      ensureBasketSnapshotSchema conn
+      ensurePerpsHistorySchema conn
+      let trader = "0x1111111111111111111111111111111111111111" :: Text
+          router = "0x2222222222222222222222222222222222222222" :: Text
+          tx = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" :: Text
+          components =
+            [ object [ "symbol" .= bcSymbol c, "feedSymbol" .= bcFeedSymbol c, "feedId" .= bcFeedId c
+                     , "price" .= show (bcBasePrice c), "rawPrice" .= show (bcBasePrice c), "confidence" .= ("1" :: Text) ]
+            | c <- basketComponents ]
+      verifiedBasketContributions 100000000 (toJSON (reverse components))
+        `shouldBe` Just (Map.fromList [(bcSymbol c, bcWeight c `div` 10000000000) | c <- basketComponents])
+      verifiedBasketContributions 100000001 (toJSON components) `shouldBe` Nothing
+      verifiedBasketContributions 100000000 (toJSON (take 5 components)) `shouldBe` Nothing
+      verifiedBasketContributions 100000000 (toJSON (take 1 components ++ take 5 components)) `shouldBe` Nothing
+      _ <- execute conn
+        "INSERT INTO perps_pyth_update_payloads \
+        \ (min_publish_time, max_publish_time, publish_times, update_data, fetched_at, basket_price, component_prices) \
+        \ SELECT t-1, t, '{}', '[]', t, 100000000, ? FROM generate_series(1000, 1300) t"
+        (Only (toJSON components))
+      _ <- execute conn
+        "INSERT INTO perps_orders (chain_id, order_router, order_id, account, side, terminal_tx_hash, \
+        \ terminal_block_number, terminal_timestamp, terminal_status, execution_price, execution_oracle_price, \
+        \ oracle_min_publish_time, oracle_max_publish_time, receipt_hash, receipt_economics) \
+        \ VALUES (42161, ?, 19, ?, 0, ?, 102, 1002, 'Executed', 99999000, 100000000, 1000, 1000, 'test', \
+        \ '{\"executionFeeAssets\":\"1234\",\"vpiAssets\":\"-432\"}')"
+        (router, trader, tx)
+      -- PositionOpened carries no order id. The following OrderFinalized log
+      -- in this transaction provides the receipt identity used in production.
+      _ <- execute conn
+        "INSERT INTO perps_events (chain_id, release_router, contract_address, event_name, tx_hash, block_number, \
+        \ block_hash, tx_index, log_index, timestamp, account, order_id, data) \
+        \ VALUES (42161, ?, ?, 'OrderFinalized', ?, 102, ?, 0, 3, 1002, ?, 19, \
+        \ '{\"receiptHash\":\"test\",\"status\":2,\"terminalReason\":\"Executed\"}')"
+        (router, router, tx, tx, trader)
+      _ <- execute conn
+        "INSERT INTO perps_account_activity \
+        \ (chain_id, release_router, event_key, account, activity_type, order_id, side, price, size_delta, \
+        \ amount_assets, tx_hash, block_number, block_hash, tx_index, log_index, timestamp, data) \
+        \ VALUES (42161, ?, 'open', ?, 'Open', NULL, 0, 99999000, 100000000000000000000, \
+        \ 10000000, ?, 102, ?, 0, 2, 1002, '{}')"
+        (router, trader, tx, tx)
+      rows <- fetchWalletPositionActivity conn 42161 router trader
+      map parFeeAssets rows `shouldBe` [Just 1234]
+      map parVpiAssets rows `shouldBe` [Just (-432)]
+      [pos] <- pure (reconstructPositionLifecycles 1301 (Just 100000000) Nothing rows)
+      let fetch = fetchPositionAttribution conn 42161 router trader pos (Just (100000000, 1300))
+      Object result <- fetch
+      Just (Object fills) <- pure (KM.lookup "fills" result)
+      KM.size fills `shouldBe` 1
+      Just (Array samples) <- pure (KM.lookup "samples" result)
+      length samples `shouldSatisfy` (\n -> n > 0 && n <= 96)
+      KM.lookup "mark" result `shouldSatisfy` (\v -> v /= Nothing && v /= Just Null)
+      _ <- execute_ conn "UPDATE perps_orders SET execution_oracle_price = 99999999"
+      Object mismatch <- fetch
+      KM.lookup "fills" mismatch `shouldBe` Just (object [])
+      _ <- execute_ conn "UPDATE perps_orders SET execution_oracle_price = 100000000, oracle_max_publish_time = 999"
+      Object nearby <- fetch
+      KM.lookup "fills" nearby `shouldBe` Just (object [])
+
   it "executes liquidity efficiency, oracle update, and execution queries against migrated PostgreSQL tables with seeded rows" $
     withSmokeDb $ \conn -> do
       ensureBasketSnapshotSchema conn

@@ -3,6 +3,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import {
   buildTermsAcceptanceMessage,
   CURRENT_TERMS_VERSION,
+  fetchReferralCodePreview,
   fetchTermsAcceptance,
   submitTermsAcceptance,
 } from './termsAcceptance'
@@ -91,5 +92,76 @@ describe('termsAcceptance', () => {
         signature: EXPECTED_SIGNATURE,
       }),
     ).rejects.toThrow('Signature does not match the connected wallet address.')
+  })
+
+  it('builds a chain-bound referral Terms message with public-visibility disclosure and submits chainId + referralCode', async () => {
+    const message = buildTermsAcceptanceMessage(
+      TEST_ACCOUNT.address,
+      SAMPLE_SIGNED_AT,
+      CURRENT_TERMS_VERSION,
+      { chainId: 42161, code: 'K7M4P9X2' },
+    )
+    expect(message).toContain('Chain ID: 42161')
+    expect(message).toContain('Referral Code: k7m4p9x2')
+    expect(message).toContain(
+      "Referral Disclosure: Attributing this wallet to referral code k7m4p9x2 is permanent once verified and publicly displays my Trading Account's referral connection on Plether Insights.",
+    )
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        data: {
+          code: 'k7m4p9x2',
+          source: 'self_service',
+          partnerLabel: null,
+          referrerTradingAccount: '0x1111111111111111111111111111111111111111',
+          referrerDiscordUsername: 'alice',
+          referrerTier: 'Silver',
+        },
+      }),
+    )
+    const preview = await fetchReferralCodePreview('K7M4P9X2')
+    expect(preview).toEqual({
+      status: 'ready',
+      preview: {
+        code: 'k7m4p9x2',
+        source: 'self_service',
+        partnerLabel: null,
+        referrerTradingAccount: '0x1111111111111111111111111111111111111111',
+        referrerDiscordUsername: 'alice',
+        referrerTier: 'Silver',
+      },
+    })
+
+    fetchMock.mockResolvedValueOnce(new Response('not found', { status: 404 }))
+    expect(await fetchReferralCodePreview('missing99')).toEqual({ status: 'invalid' })
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        walletAddress: TEST_ACCOUNT.address.toLowerCase(),
+        termsVersion: CURRENT_TERMS_VERSION,
+        currentTermsVersion: CURRENT_TERMS_VERSION,
+        accepted: true,
+        signedAt: '2026-12-02T12:20:00Z',
+        acceptedAt: '2026-12-02T12:20:01Z',
+        referral: { status: 'assigned', code: 'k7m4p9x2' },
+      }),
+    )
+    const saved = await submitTermsAcceptance({
+      walletAddress: TEST_ACCOUNT.address,
+      signedAt: SAMPLE_SIGNED_AT,
+      signature: EXPECTED_SIGNATURE,
+      chainId: 42161,
+      referralCode: 'K7M4P9X2',
+    })
+    expect(saved.referral?.status).toBe('assigned')
+    const [, init] = fetchMock.mock.calls[2]
+    expect(JSON.parse(String(init?.body))).toEqual({
+      walletAddress: TEST_ACCOUNT.address.toLowerCase(),
+      termsVersion: CURRENT_TERMS_VERSION,
+      signedAt: SAMPLE_SIGNED_AT,
+      signature: EXPECTED_SIGNATURE,
+      chainId: 42161,
+      referralCode: 'k7m4p9x2',
+    })
   })
 })

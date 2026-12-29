@@ -1,0 +1,223 @@
+name: Publish Macro Actual (R2 Backup)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target Insights environment
+        required: true
+        type: choice
+        default: sepolia
+        options:
+          - sepolia
+          - mainnet
+      mode:
+        description: Publish operation mode
+        required: true
+        type: choice
+        default: single
+        options:
+          - single
+          - batch
+          - rollback_id
+          - disable_live
+          - clear_r2
+      slug:
+        description: Event slug (required for mode=single, e.g. nfp-2027-01-08)
+        required: false
+        type: string
+      actual:
+        description: Signed integer actual in declared scale (required for mode=single)
+        required: false
+        type: string
+      source_url:
+        description: Official HTTPS source URL (required for mode=single)
+        required: false
+        type: string
+      source_label:
+        description: Optional human-readable source label
+        required: false
+        type: string
+      published_at:
+        description: Optional UTC ISO publication timestamp
+        required: false
+        type: string
+      correction_reason:
+        description: Required when correcting an already-verified first actual
+        required: false
+        type: string
+      batch_json:
+        description: JSON array of updates for mode=batch
+        required: false
+        type: string
+      rollback_id:
+        description: R2 snapshot publicationId to restore for mode=rollback_id (e.g. macro-2027-01-08-r2)
+        required: false
+        type: string
+      dry_run:
+        description: Validate and build without mutating R2 (defaults to true for safety)
+        required: true
+        type: boolean
+        default: true
+
+concurrency:
+  group: macro-publish-actual-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  publish-macro-actual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: insights-admin-${{ inputs.environment }}
+    permissions:
+      contents: read
+
+    steps:
+      - name: Enforce master-only dispatch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error title=Unsupported workflow ref::Macro R2 publications must be dispatched from master."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/insights/package-lock.json
+
+      - name: Pin npm
+        run: npm install -g npm@11.6.2
+
+      - name: Install dependencies
+        working-directory: apps/insights
+        run: npm ci
+
+      - name: Validate inputs and execute R2 promotion
+        working-directory: apps/insights
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          PUBLISH_MODE: ${{ inputs.mode }}
+          INPUT_SLUG: ${{ inputs.slug }}
+          INPUT_ACTUAL: ${{ inputs.actual }}
+          INPUT_SOURCE_URL: ${{ inputs.source_url }}
+          INPUT_SOURCE_LABEL: ${{ inputs.source_label }}
+          INPUT_PUBLISHED_AT: ${{ inputs.published_at }}
+          INPUT_CORRECTION_REASON: ${{ inputs.correction_reason }}
+          INPUT_BATCH_JSON: ${{ inputs.batch_json }}
+          INPUT_ROLLBACK_ID: ${{ inputs.rollback_id }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          MACRO_MANIFEST_R2_BUCKET: ${{ vars.MACRO_MANIFEST_R2_BUCKET }}
+          MACRO_MANIFEST_R2_ENDPOINT: ${{ vars.MACRO_MANIFEST_R2_ENDPOINT }}
+        run: |
+          set -euo pipefail
+
+          if [ "$TARGET_ENV" = "mainnet" ]; then
+            VERIFY_ORIGIN="https://insights.plether.com"
+          else
+            VERIFY_ORIGIN="https://insights.sepolia.plether.com"
+          fi
+
+          args=(
+            scripts/publish-macro-actual.mjs
+            --network "$TARGET_ENV"
+            --mode github_actions
+            --actor "$GITHUB_ACTOR"
+            --verify-origin "$VERIFY_ORIGIN"
+          )
+
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          else
+            test -n "$MACRO_MANIFEST_R2_BUCKET" || {
+              echo "::error title=Missing R2 bucket::Configure MACRO_MANIFEST_R2_BUCKET in the insights-admin-$TARGET_ENV environment."
+              exit 1
+            }
+            test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+              echo "::error title=Missing Cloudflare account ID::Configure CLOUDFLARE_ACCOUNT_ID secret."
+              exit 1
+            }
+            test -n "$R2_ACCESS_KEY_ID" && test -n "$R2_SECRET_ACCESS_KEY" || {
+              echo "::error title=Missing R2 credentials::Configure R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY secrets."
+              exit 1
+            }
+          fi
+
+          case "$PUBLISH_MODE" in
+            single)
+              [[ "$INPUT_SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || {
+                echo "::error title=Invalid slug::Provide a valid lowercase kebab-case slug."
+                exit 1
+              }
+              [[ "$INPUT_ACTUAL" =~ ^-?[0-9]+$ ]] || {
+                echo "::error title=Invalid actual::Provide a signed integer actual in the series scale."
+                exit 1
+              }
+              test -n "$INPUT_SOURCE_URL" || {
+                echo "::error title=Missing source_url::Provide an approved official HTTPS source URL."
+                exit 1
+              }
+              args+=(--slug "$INPUT_SLUG" --actual "$INPUT_ACTUAL" --source-url "$INPUT_SOURCE_URL")
+              if [ -n "$INPUT_SOURCE_LABEL" ]; then
+                args+=(--source-label "$INPUT_SOURCE_LABEL")
+              fi
+              if [ -n "$INPUT_PUBLISHED_AT" ]; then
+                args+=(--published-at "$INPUT_PUBLISHED_AT")
+              fi
+              if [ -n "$INPUT_CORRECTION_REASON" ]; then
+                args+=(--correction-reason "$INPUT_CORRECTION_REASON")
+              fi
+              ;;
+            batch)
+              test -n "$INPUT_BATCH_JSON" || {
+                echo "::error title=Missing batch_json::Provide a JSON array of event updates for mode=batch."
+                exit 1
+              }
+              BATCH_FILE="$(mktemp)"
+              trap 'rm -f "$BATCH_FILE"' EXIT
+              printf '%s\n' "$INPUT_BATCH_JSON" > "$BATCH_FILE"
+              args+=(--batch "$BATCH_FILE")
+              ;;
+            rollback_id)
+              [[ "$INPUT_ROLLBACK_ID" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{2,80}$ ]] || {
+                echo "::error title=Invalid rollback_id::Provide a valid R2 snapshot publicationId."
+                exit 1
+              }
+              args+=(--rollback-id "$INPUT_ROLLBACK_ID")
+              ;;
+            disable_live)
+              args+=(--disable-live)
+              ;;
+            clear_r2)
+              if [ "$INPUT_DRY_RUN" = "true" ]; then
+                echo "Dry-run enabled for clear_r2; skipping R2 delete."
+                exit 0
+              fi
+              args+=(--clear-r2)
+              ;;
+            *)
+              echo "::error title=Unsupported mode::Unknown mode $PUBLISH_MODE"
+              exit 1
+              ;;
+          esac
+
+          OUTPUT="$(node "${args[@]}")"
+          printf '%s\n' "$OUTPUT"
+          {
+            echo "### Plether Macro R2 Publish ($TARGET_ENV)"
+            echo ""
+            echo "- **Mode:** \`$PUBLISH_MODE\`"
+            echo "- **Dry run:** \`$INPUT_DRY_RUN\`"
+            echo "- **Actor:** \`$GITHUB_ACTOR\`"
+            echo ""
+            echo '```text'
+            printf '%s\n' "$OUTPUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

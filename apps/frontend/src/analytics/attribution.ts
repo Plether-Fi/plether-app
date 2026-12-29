@@ -4,11 +4,33 @@ export type AttributionSource = (typeof ALLOWED_ATTRIBUTION_SOURCES)[number]
 export const ALLOWED_ANALYTICS_ENVS = ['mainnet', 'sepolia', 'development'] as const
 export type AnalyticsEnv = (typeof ALLOWED_ANALYTICS_ENVS)[number]
 
+export type InsightsArrivalSource = 'insights'
+export type InsightsMacroSurface = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj'
+
+export interface InsightsAttribution {
+  arrival_source: InsightsArrivalSource
+  arrival_destination?: 'trade' | 'vaults'
+  macro_surface?: InsightsMacroSurface
+}
+
+export const ALLOWED_ARRIVAL_SOURCES = new Set<string>(['insights'])
+export const ALLOWED_MACRO_SURFACES = new Set<string>([
+  'hub',
+  'nfp',
+  'cpi',
+  'ppi',
+  'fomc',
+  'ecb',
+  'boj',
+])
+
 const ALLOWED_ATTRIBUTION_SOURCE_SET: ReadonlySet<string> = new Set(ALLOWED_ATTRIBUTION_SOURCES)
 const ALLOWED_ANALYTICS_ENV_SET: ReadonlySet<string> = new Set(ALLOWED_ANALYTICS_ENVS)
 const SAFE_HOSTNAME_PATTERN = /^[a-z0-9.-]+(?::\d+)?$/i
 
 let cachedEntrySource: AttributionSource | null | undefined
+let entryCaptured = false
+let capturedAttribution: InsightsAttribution | null = null
 
 export function isAllowedAttributionSource(value: unknown): value is AttributionSource {
   return typeof value === 'string' && ALLOWED_ATTRIBUTION_SOURCE_SET.has(value)
@@ -41,7 +63,8 @@ export function parseAllowedAnalyticsEnv(value: string | null | undefined): Anal
  */
 export function captureEntryAttribution(search?: string): AttributionSource | undefined {
   const rawSearch = search ?? (typeof window !== 'undefined' ? window.location.search : '')
-  const parsed = parseAllowedAttributionSource(new URLSearchParams(rawSearch).get('src'))
+  const sources = new URLSearchParams(rawSearch).getAll('src')
+  const parsed = sources.length === 1 ? parseAllowedAttributionSource(sources[0]) : undefined
   cachedEntrySource = parsed ?? null
   return parsed
 }
@@ -55,6 +78,66 @@ export function getEntryAttributionSource(): AttributionSource | undefined {
 
 export function resetEntryAttributionForTests(): void {
   cachedEntrySource = undefined
+}
+
+/**
+ * Parses coarse, allowlisted Insights arrival parameters from a URL query string.
+ * Accepts `macro` ONLY when paired with `src=insights` and matching
+ * `hub | nfp | cpi | ppi | fomc | ecb | boj`.
+ * Discards raw URLs, UTMs, event slugs, wallet IDs, duplicate keys, and unknown values.
+ */
+export function parseInsightsAttributionSearch(search: string): InsightsAttribution | null {
+  if (typeof search !== 'string' || search.length === 0) return null
+  let params: URLSearchParams
+  try {
+    params = new URLSearchParams(search)
+  } catch {
+    return null
+  }
+
+  const srcValues = params.getAll('src')
+  if (srcValues.length !== 1 || !ALLOWED_ARRIVAL_SOURCES.has(srcValues[0])) {
+    return null
+  }
+
+  const attribution: InsightsAttribution = { arrival_source: 'insights' }
+  const macroValues = params.getAll('macro')
+  if (macroValues.length === 1 && ALLOWED_MACRO_SURFACES.has(macroValues[0])) {
+    attribution.macro_surface = macroValues[0] as InsightsMacroSurface
+  }
+  return attribution
+}
+
+/**
+ * Captures coarse Insights arrival attribution once per page session, strictly in memory.
+ * Never persists to localStorage, sessionStorage, or cookies.
+ */
+export function captureInsightsAttributionOnce(search?: string): InsightsAttribution | null {
+  if (!entryCaptured) {
+    const rawSearch =
+      search ?? (typeof window !== 'undefined' ? window.location.search : '')
+    capturedAttribution = parseInsightsAttributionSearch(rawSearch)
+    if (capturedAttribution && typeof window !== 'undefined') {
+      // Remember the original destination even if consent or a conversion
+      // happens after navigating within the app. Never store the route.
+      const { pathname } = window.location
+      if (pathname === '/') capturedAttribution.arrival_destination = 'trade'
+      else if (/^\/vaults(?:\/(?:senior|junior))?\/?$/.test(pathname)) {
+        capturedAttribution.arrival_destination = 'vaults'
+      }
+    }
+    entryCaptured = true
+  }
+  return capturedAttribution ? { ...capturedAttribution } : null
+}
+
+export function getInsightsAttribution(): InsightsAttribution | null {
+  return captureInsightsAttributionOnce()
+}
+
+export function resetInsightsAttributionForTests(): void {
+  entryCaptured = false
+  capturedAttribution = null
 }
 
 /**

@@ -121,7 +121,7 @@ function LiquidationSettlementWaterfall({
       aria-label="Liquidation settlement waterfall"
       className="border border-brand-border/20 bg-app-bg/55 p-4"
     >
-      <div className="mb-3 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
         <span>Collateral release &amp; settlement bridge</span>
         <span className="font-mono font-normal normal-case tracking-normal">
           Unlocked collateral → net returned
@@ -147,19 +147,19 @@ function LiquidationSettlementWaterfall({
           return (
             <div
               key={`${step.label}-${step.isTotal ? 'total' : 'step'}`}
-              className={`grid grid-cols-[minmax(0,118px)_1fr_minmax(0,104px)] items-center gap-3 text-xs ${
+              className={`grid grid-cols-2 items-center gap-x-3 gap-y-1 text-xs xs:grid-cols-breakdown ${
                 step.isTotal ? 'border-t border-brand-border/25 pt-2 font-semibold' : ''
               }`}
             >
               <span
-                className={`truncate ${
+                className={`xs:truncate ${
                   step.isTotal ? 'text-content-primary' : 'text-content-secondary'
                 }`}
                 title={step.label}
               >
                 {step.label}
               </span>
-              <div className="relative h-3.5 bg-surface-panel/70">
+              <div className="relative order-last col-span-full h-4 bg-surface-panel/70 xs:order-none xs:col-auto">
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 w-px bg-brand-peach/35"
@@ -237,11 +237,11 @@ export function LiquidationBreakdownDetails({
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-peach">
+            <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               Liquidation Penalty &amp; Fee Share
             </p>
             <div className="mt-1 flex flex-wrap items-baseline gap-2">
-              <span className="font-mono text-lg font-bold tabular-nums text-content-primary">
+              <span className="font-mono text-xl font-bold tabular-nums text-content-primary">
                 {totalCharge != null ? (
                   <ExactUsdgAmount value={totalCharge} />
                 ) : (
@@ -255,7 +255,7 @@ export function LiquidationBreakdownDetails({
               ) : null}
             </div>
             {feeShare.policyLiquidationChargeBps != null ? (
-              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                 Policy: {String(feeShare.policyLiquidationChargeBps)} bps
                 {feeShare.policyMinimumChargeAssets
                   ? ` · min ${formatAssets(feeShare.policyMinimumChargeAssets)}`
@@ -275,37 +275,37 @@ export function LiquidationBreakdownDetails({
             <div className="flex h-3 w-full overflow-hidden border border-brand-border/25 bg-app-bg">
               {keeperPct > 0 ? (
                 <div
-                  className="bg-brand-peach/85"
+                  className="bg-chart-blue/85"
                   style={{ width: `${keeperPct.toFixed(2)}%` }}
                   title={`Keeper Bounty: ${keeperPct.toFixed(2)}%`}
                 />
               ) : null}
               {lpPct > 0 ? (
                 <div
-                  className="bg-positive/80"
+                  className="bg-chart-violet/80"
                   style={{ width: `${lpPct.toFixed(2)}%` }}
                   title={`HousePool LPs: ${lpPct.toFixed(2)}%`}
                 />
               ) : null}
               {protoPct > 0 ? (
                 <div
-                  className="bg-brand-yellow/85"
+                  className="bg-chart-gold/85"
                   style={{ width: `${protoPct.toFixed(2)}%` }}
                   title={`Protocol Treasury: ${protoPct.toFixed(2)}%`}
                 />
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-content-secondary">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-secondary">
               <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="inline-block h-2 w-2 bg-brand-peach/85" />
+                <span aria-hidden="true" className="inline-block h-2 w-2 bg-chart-blue/85" />
                 Keeper {formatSharePct(feeShare.keeperShareBps)}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="inline-block h-2 w-2 bg-positive/80" />
+                <span aria-hidden="true" className="inline-block h-2 w-2 bg-chart-violet/80" />
                 HousePool LPs {formatSharePct(feeShare.lpShareBps)}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="inline-block h-2 w-2 bg-brand-yellow/85" />
+                <span aria-hidden="true" className="inline-block h-2 w-2 bg-chart-gold/85" />
                 Treasury {formatSharePct(feeShare.protocolShareBps)}
               </span>
             </div>
@@ -316,17 +316,17 @@ export function LiquidationBreakdownDetails({
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="border border-brand-border/20 bg-surface-panel/50 p-3">
             <div className="flex items-center justify-between gap-1">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-peach">
+              <p className="font-mono text-2xs font-semibold uppercase tracking-label text-chart-blue">
                 Keeper Bounty
               </p>
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <span className="font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {formatSharePct(feeShare.keeperShareBps)}
               </span>
             </div>
             <p className="mt-1.5 text-xs">
               <ExactUsdgAmount value={keeperBounty} />
             </p>
-            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-content-tertiary">
+            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-2xs text-content-tertiary">
               <span>Policy {formatPolicyPct(feeShare.policyKeeperShareBps)}</span>
               {feeShare.keeperAddress ? (
                 <Link
@@ -341,10 +341,10 @@ export function LiquidationBreakdownDetails({
 
           <div className="border border-brand-border/20 bg-surface-panel/50 p-3">
             <div className="flex items-center justify-between gap-1">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-positive">
+              <p className="font-mono text-2xs font-semibold uppercase tracking-label text-chart-violet">
                 HousePool LPs
               </p>
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <span className="font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {formatSharePct(feeShare.lpShareBps)}
               </span>
             </div>
@@ -355,9 +355,9 @@ export function LiquidationBreakdownDetails({
                 <span className="font-mono text-content-tertiary">Unavailable</span>
               )}
             </p>
-            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-content-tertiary">
+            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-2xs text-content-tertiary">
               <span>Policy {formatPolicyPct(feeShare.policyLpShareBps)}</span>
-              <Link to="/liquidity" className="text-positive hover:underline">
+              <Link to="/liquidity" className="text-brand-peach hover:underline">
                 HousePool →
               </Link>
             </div>
@@ -365,10 +365,10 @@ export function LiquidationBreakdownDetails({
 
           <div className="border border-brand-border/20 bg-surface-panel/50 p-3">
             <div className="flex items-center justify-between gap-1">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-yellow">
+              <p className="font-mono text-2xs font-semibold uppercase tracking-label text-chart-gold">
                 Protocol Treasury
               </p>
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <span className="font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {formatSharePct(feeShare.protocolShareBps)}
               </span>
             </div>
@@ -379,9 +379,9 @@ export function LiquidationBreakdownDetails({
                 <span className="font-mono text-content-tertiary">Unavailable</span>
               )}
             </p>
-            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-content-tertiary">
+            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-2xs text-content-tertiary">
               <span>Policy {formatPolicyPct(feeShare.policyProtocolShareBps)}</span>
-              <Link to="/treasury" className="text-brand-yellow hover:underline">
+              <Link to="/treasury" className="text-brand-peach hover:underline">
                 Treasury →
               </Link>
             </div>
@@ -393,10 +393,10 @@ export function LiquidationBreakdownDetails({
       {maintFloor != null && preLiqEquity != null ? (
         <div
           aria-label="Maintenance margin breach"
-          className="grid gap-3 border border-brand-orange/30 bg-brand-orange/5 p-3.5 sm:grid-cols-3"
+          className="grid gap-3 border border-brand-orange/30 bg-brand-orange/5 p-4 sm:grid-cols-3"
         >
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-content-tertiary">
+            <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
               Pre-liquidation equity
             </p>
             <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
@@ -404,7 +404,7 @@ export function LiquidationBreakdownDetails({
             </p>
           </div>
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-content-tertiary">
+            <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
               Maintenance floor
               {position.maintenanceMarginBps != null
                 ? ` (${String(position.maintenanceMarginBps)} bps)`
@@ -415,7 +415,7 @@ export function LiquidationBreakdownDetails({
             </p>
           </div>
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-content-tertiary">
+            <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
               Maintenance breach
             </p>
             <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-brand-orange">
@@ -554,7 +554,7 @@ export function LiquidationBreakdownDetails({
             ) : null}
 
             {netAccountChange != null ? (
-              <div className="flex items-baseline justify-between gap-6 border-t border-brand-border/35 pt-3.5 pb-1.5 font-semibold">
+              <div className="flex items-baseline justify-between gap-6 border-t border-brand-border/35 pt-3 pb-1.5 font-semibold">
                 <dt className="text-content-primary">Net account equity change</dt>
                 <dd className="text-right text-base">
                   <ExactUsdgAmount value={netAccountChange} signed tone="total" />
@@ -595,7 +595,7 @@ export function LiquidationBreakdownDetails({
           </p>
         </>
       ) : (
-        <div className="space-y-2 border border-brand-border/20 bg-app-bg/40 p-3.5 text-xs text-content-secondary">
+        <div className="space-y-2 border border-brand-border/20 bg-app-bg/40 p-4 text-xs text-content-secondary">
           <p>
             Full on-chain receipt logs were unavailable for this request. Fee-share figures above
             reflect observed on-chain keeper bounty and live CfdEngine policy parameters; missing

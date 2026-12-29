@@ -92,7 +92,7 @@ export function ContractEventLogsPanel({
       {/* Mode switcher: Indexed Feed vs Live RPC Scan */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 bg-surface-panel px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+          <span className="font-mono text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
             Log source
           </span>
           <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Event log source">
@@ -102,7 +102,7 @@ export function ContractEventLogsPanel({
               onClick={() => {
                 setLogSource('indexed')
               }}
-              className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+              className={`min-h-touch lg:min-h-control border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'indexed'
                   ? 'border-transparent text-brand-peach'
                   : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
@@ -116,7 +116,7 @@ export function ContractEventLogsPanel({
               onClick={() => {
                 setLogSource('rpc')
               }}
-              className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+              className={`min-h-touch lg:min-h-control border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'rpc'
                   ? 'border-transparent text-brand-peach'
                   : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
@@ -128,10 +128,10 @@ export function ContractEventLogsPanel({
         </div>
 
         {events.length > 0 ? (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 max-xs:w-full">
             <label
               htmlFor="contract-event-name-filter"
-              className="font-mono text-[11px] text-content-tertiary"
+              className="font-mono text-xs text-content-tertiary"
             >
               Event
             </label>
@@ -141,7 +141,7 @@ export function ContractEventLogsPanel({
               onChange={(e) => {
                 onSelectedEventNameChange(e.target.value)
               }}
-              className="border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary focus:border-brand-peach focus:outline-none"
+              className="min-h-touch min-w-0 max-xs:flex-1 lg:min-h-control border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary focus:border-brand-peach focus:outline-none"
             >
               {eventFilterOptions.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -185,7 +185,7 @@ export function ContractEventLogsPanel({
         <section className="space-y-3" aria-labelledby="rpc-log-scan-title">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="rpc-log-scan-title" className="text-lg font-semibold">
+              <h2 id="rpc-log-scan-title" className="text-xl font-semibold">
                 Live RPC Log Scan
               </h2>
               <p className="mt-0.5 text-xs text-content-tertiary">
@@ -196,7 +196,7 @@ export function ContractEventLogsPanel({
             <div className="flex flex-wrap items-center gap-2">
               <label
                 htmlFor="rpc-block-span"
-                className="font-mono text-[11px] text-content-tertiary"
+                className="font-mono text-xs text-content-tertiary"
               >
                 Window
               </label>
@@ -206,7 +206,7 @@ export function ContractEventLogsPanel({
                 onChange={(e) => {
                   setRpcBlockSpan(Number(e.target.value))
                 }}
-                className="border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-primary focus:border-brand-peach focus:outline-none"
+                className="min-h-touch lg:min-h-control border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-primary focus:border-brand-peach focus:outline-none"
               >
                 {RPC_SPAN_OPTIONS.map((span) => (
                   <option key={span} value={span}>
@@ -218,7 +218,7 @@ export function ContractEventLogsPanel({
                 type="button"
                 disabled={rpcScanning}
                 onClick={() => void handleRpcScan()}
-                className="border primary-action px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-touch lg:min-h-control border primary-action px-4 py-1.5 font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {rpcScanning ? 'Scanning…' : 'Scan recent logs'}
               </button>
@@ -242,7 +242,7 @@ export function ContractEventLogsPanel({
               />
             ) : (
               <div>
-                <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2 font-mono text-[11px] text-content-tertiary">
+                <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2 font-mono text-xs text-content-tertiary">
                   Blocks #{rpcResult.fromBlock.toLocaleString('en-US')} – #
                   {rpcResult.toBlock.toLocaleString('en-US')} ·{' '}
                   <strong className="text-content-primary">
@@ -251,8 +251,8 @@ export function ContractEventLogsPanel({
                   log{rpcResult.logs.length === 1 ? '' : 's'}
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-xs">
-                    <thead className="border-b border-brand-border/25 bg-app-bg/30 text-[11px] uppercase tracking-[0.08em] text-content-tertiary">
+                  <table className="w-full min-w-2xl text-left text-xs">
+                    <thead className="border-b border-brand-border/25 bg-app-bg/30 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
                         <th scope="col" className="px-4 py-2.5">Block / Log</th>
                         <th scope="col" className="px-4 py-2.5">Tx</th>
@@ -268,7 +268,7 @@ export function ContractEventLogsPanel({
                           <tr key={log.id} className="align-top hover:bg-app-bg/35">
                             <td className="whitespace-nowrap px-4 py-2.5 font-mono text-content-secondary">
                               #{log.blockNumber.toLocaleString('en-US')}
-                              <div className="text-[10px] text-content-tertiary">
+                              <div className="text-2xs text-content-tertiary">
                                 log #{String(log.logIndex)}
                               </div>
                             </td>
@@ -282,11 +282,11 @@ export function ContractEventLogsPanel({
                               />
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5">
-                              <span className="inline-block border border-brand-peach/35 bg-brand-peach/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-peach">
+                              <span className="inline-block border border-brand-peach/35 bg-brand-peach/10 px-2 py-0.5 font-mono text-xs font-semibold text-brand-peach">
                                 {log.eventName}
                               </span>
                             </td>
-                            <td className="px-4 py-2.5 font-mono text-[11px] text-content-secondary">
+                            <td className="px-4 py-2.5 font-mono text-xs text-content-secondary">
                               <div className="flex items-start justify-between gap-2">
                                 <span className="break-all">
                                   {argEntries.length > 0
@@ -303,13 +303,13 @@ export function ContractEventLogsPanel({
                                   onClick={() => {
                                     setExpandedRpcLogId((prev) => (prev === log.id ? null : log.id))
                                   }}
-                                  className="shrink-0 text-[10px] font-semibold text-brand-peach hover:underline"
+                                  className="shrink-0 text-2xs font-semibold text-brand-peach hover:underline"
                                 >
                                   {isExpanded ? 'Hide' : 'Details'}
                                 </button>
                               </div>
                               {isExpanded ? (
-                                <pre className="mt-2 max-h-56 overflow-auto border border-brand-border/20 bg-app-bg p-2.5 text-[11px] text-content-primary">
+                                <pre className="mt-2 max-h-56 overflow-auto border border-brand-border/20 bg-app-bg p-2.5 text-xs text-content-primary">
                                   {stringifyAbiValue({
                                     args: log.decodedArgs,
                                     topics: log.topics,
@@ -362,7 +362,7 @@ export function ContractDeclaredEventsPanel({
     <section className="space-y-3" aria-labelledby="event-abi-ref-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="event-abi-ref-title" className="text-lg font-semibold">
+          <h2 id="event-abi-ref-title" className="text-xl font-semibold">
             Declared ABI Events{' '}
             <span className="ml-1 font-mono text-xs font-normal text-content-tertiary">
               ({String(events.length)})
@@ -382,7 +382,7 @@ export function ContractDeclaredEventsPanel({
             }}
             placeholder="Filter event name or topic0…"
             aria-label="Filter declared events"
-            className="w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
+            className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
           />
         ) : null}
       </div>
@@ -402,20 +402,20 @@ export function ContractDeclaredEventsPanel({
             {filteredEventDescriptors.map((ev) => {
               const evDoc = eventDocs?.[ev.signature]
               return (
-                <div key={ev.id} className="space-y-2 px-4 py-3.5">
+                <div key={ev.id} className="space-y-2 px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-content-primary">
+                      <span className="wrap-anywhere font-mono text-sm font-semibold text-content-primary">
                         {ev.name}
                       </span>
                       {ev.anonymous ? (
-                        <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 font-mono text-[10px] text-brand-yellow">
+                        <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 font-mono text-2xs text-brand-yellow">
                           anonymous
                         </span>
                       ) : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-content-tertiary">
+                      <div className="inline-flex items-center gap-1.5 font-mono text-xs text-content-tertiary">
                         <span>topic0:</span>
                         <span className="text-content-secondary" title={ev.topic0}>
                           {shortHash(ev.topic0)}
@@ -428,7 +428,7 @@ export function ContractDeclaredEventsPanel({
                           onClick={() => {
                             onInspectEventLogs(ev.name)
                           }}
-                          className="border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-surface-panel"
+                          className="min-h-touch lg:min-h-control border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-surface-panel"
                         >
                           View logs →
                         </button>
@@ -439,9 +439,9 @@ export function ContractDeclaredEventsPanel({
                     <p className="text-xs leading-5 text-content-secondary">{evDoc.notice}</p>
                   ) : null}
                   {evDoc?.details ? (
-                    <p className="text-[11px] leading-5 text-content-tertiary">{evDoc.details}</p>
+                    <p className="text-xs leading-5 text-content-tertiary">{evDoc.details}</p>
                   ) : null}
-                  <p className="break-all font-mono text-[11px] text-content-tertiary">
+                  <p className="break-all font-mono text-xs text-content-tertiary">
                     {ev.signature}
                   </p>
                   {ev.inputs.length > 0 ? (
@@ -452,14 +452,14 @@ export function ContractDeclaredEventsPanel({
                           <span
                             key={`${inp.name ?? 'param'}-${String(idx)}`}
                             title={paramNote}
-                            className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[11px] ${
+                            className={`inline-flex max-w-full flex-wrap items-center gap-1 wrap-anywhere border px-2 py-0.5 font-mono text-xs ${
                               inp.indexed
                                 ? 'border-brand-peach/35 bg-brand-peach/10 text-brand-peach'
                                 : 'border-brand-border/25 bg-app-bg text-content-secondary'
                             }`}
                           >
                             {inp.indexed ? (
-                              <span className="text-[9px] uppercase tracking-[0.06em]">
+                              <span className="text-2xs uppercase tracking-label">
                                 indexed
                               </span>
                             ) : null}

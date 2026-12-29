@@ -571,7 +571,46 @@ history responses across all seven intervals. Reload the public chart and
 verify rendering. An already-complete dataset rejects a repeated run without
 changing any data. If any check fails, do not bypass coverage validation.
 
-### Recover a scheduled holiday gap after the market reopens
+### Automatic recovery after weekends and holidays
+
+The dual-write basket worker checks once a minute for a minute-level
+`price_watermark_gap` and a fresh signed observation. A healthy dataset
+requires no extra RPC or Pyth requests. After the market reopens, allow
+one complete trading minute and two minutes for late data. A failed
+attempt times out after 45 seconds. Retries back off from one to 15 minutes.
+
+The worker checks the release, network, primary node, live engine mark and
+on-chain calendar at a single verified block. It combines touching holidays
+and Friday-to-Sunday freezes at 17:00 New York time, including daylight
+saving changes. Automatic recovery covers one continuous freeze within a
+seven-day gap, up to five minutes before closing and up to 24 hours after
+reopening. Close-only trading still requires live evidence.
+
+Sepolia can have an empty governance calendar even when the shared FX
+feeds close for a holiday. Only after verifying an empty Sepolia calendar
+and ruling out an ordinary weekend, the test worker checks the Arbitrum
+One release calendar using a separate public RPC client with no credentials.
+An unavailable or unconfirmed schedule prevents recovery. Mainnet always
+uses its own primary node. Each deployment verifies its own signed prices.
+
+All six authenticated histories must be empty during the freeze and contain
+every live minute. A fresh signed update must pass the on-chain parser.
+Under the maintenance and dataset locks, the worker checks all seven coverage
+rows and verifies elapsed candles against signed observations. It publishes
+the new coverage generation and finalization flags atomically. No prices or
+trades are inserted or changed. Separately, the canonical volume writer can
+publish a missing longer interval after its first complete aligned bucket,
+provided its totals and source blocks agree with verified minute coverage.
+
+Look for `basket_reopening_recovered`, a complete writer heartbeat with
+zero lag, and valid price and volume responses for current and historical
+requests at all seven intervals. Visible chart tabs retry temporary coverage
+failures together at 15, 30, 60 and then 120 seconds. Check both rendered
+series. If `basket_reopening_deferred` persists, inspect its reason, the
+calendar, provider freshness and signed observations before considering a
+manual repair. Keep strict coverage enabled on conflicting or missing evidence.
+
+### Manually recover a scheduled holiday gap after the market reopens
 
 Use the protected `recover-reopened-price-gap` action only for Arbitrum One
 when the minute coverage end is inside an on-chain holiday that ends at

@@ -8,7 +8,8 @@ const config: StorybookConfig = {
   ],
   "staticDirs": [
     "../public",
-    { "from": "../../insights/public/divisions", "to": "/divisions" }
+    { "from": "../../insights/public/divisions", "to": "/divisions" },
+    { "from": "../../insights/public/macro", "to": "/macro" }
   ],
   "addons": [
     "@chromatic-com/storybook",

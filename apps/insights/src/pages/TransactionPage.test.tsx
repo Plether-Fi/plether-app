@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -203,20 +203,26 @@ afterEach(() => {
 })
 
 describe('TransactionPage', () => {
-  it('renders full execution breakdown, account link, executor, and switches between multiple events', () => {
+  it('renders full execution breakdown, account link, executor, and switches between multiple events', async () => {
     renderTx(`/tx/${sampleTxHash}?log=14`)
 
     expect(screen.queryByText('Verified execution receipt')).not.toBeInTheDocument()
     expect(screen.getByText(sampleTxHash)).toBeInTheDocument()
     expect(screen.getByText('Protocol fee assessed')).toBeInTheDocument()
-    expect(screen.getByText('Gross VPI charge')).toBeInTheDocument()
+    const directional = screen.getByText('Directional realized PnL').parentElement
+    expect(directional).toHaveTextContent('+1,250.00 USDG')
+    expect(directional).toHaveTextContent('Before fees, VPI & adjustments')
+    expect(screen.getByText('Gross VPI charge').parentElement).toHaveTextContent('−1.250000 USDG')
     expect(screen.getByText('Actual account change')).toBeInTheDocument()
     expect(screen.getByText('Fully closed')).toBeInTheDocument()
     const closeShareBtn = screen.getByRole('button', { name: 'Share card' })
     expect(closeShareBtn).toBeInTheDocument()
     fireEvent.click(closeShareBtn)
-    expect(screen.getByAltText('Preview of Closed Position PnL share card')).toBeInTheDocument()
+    expect(await screen.findByAltText(/Closed long.*Directional P&L.*2.47% on executed notional/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Post link on X/ })).toHaveAttribute('href', expect.stringContaining('%3Flog%3D14'))
+    await waitFor(() => { expect(screen.getByRole('dialog')).toHaveFocus() })
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('link', { name: '0x1111…1111' })).toHaveAttribute(
       'href',
       `/wallets/${sampleAccount}`,
@@ -256,8 +262,10 @@ describe('TransactionPage', () => {
     const openShareBtn = screen.getByRole('button', { name: 'Share card' })
     expect(openShareBtn).toBeInTheDocument()
     fireEvent.click(openShareBtn)
-    expect(screen.getByAltText('Preview of Opened Position Receipt share card')).toBeInTheDocument()
+    expect(await screen.findByAltText(/Opened long.*Executed notional/)).toBeInTheDocument()
+    await waitFor(() => { expect(screen.getByRole('dialog')).toHaveFocus() })
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('hydrates immediately from router state even if the backend tx endpoint returns 404', () => {

@@ -5,12 +5,14 @@ import qualified Plether.Perps.Manifest as Manifest
 import Control.Concurrent (forkIO, threadDelay)
 import Control.Concurrent.Async (concurrently_)
 import Control.Exception (SomeAsyncException, SomeException, displayException, fromException, throwIO, try)
-import Control.Monad (when)
+import Control.Monad (forM, unless, when)
+import Control.Monad.Except (ExceptT (..), liftEither, runExceptT, throwError)
+import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (toJSON)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
 import Data.Function (on)
-import Data.List (nubBy)
+import Data.List (nubBy, transpose)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import GHC.Clock (getMonotonicTimeNSec)
@@ -32,6 +34,8 @@ import Plether.Database.Candles
   , recomputeBasketCandleHierarchy
   , recoverBasketPriceCoverageGap
   , recoverLiveBasketPriceCoverageGap
+  , pendingReopeningGap
+  , recoverReopenedBasketPriceCoverage
   , upsertBasketObservation
   )
 import Plether.Database.Schema
@@ -51,7 +55,7 @@ import Plether.Database.Schema
   , isHistoricalRevealPayload
   , promotePythPayloadSource
   )
-import Plether.Ethereum.Client (EthClient, RpcClientOptions (..), RpcError (..), newClientWithOptions)
+import Plether.Ethereum.Client (EthClient, RpcClientOptions (..), RpcError (..), newClientWithOptions, withoutRpcFallback)
 import Plether.Ethereum.Contracts.Perps
   ( minOrderSettlementDelay
   , orderSettlementWindow
@@ -90,7 +94,8 @@ import Plether.Pyth.RevealPayload
   , validatePublishTimes
   , validateRevealWindow
   )
-import Plether.Perps.ClosedPriceGap (validateClosedPriceGapEvidence)
+import Plether.Perps.ClosedPriceGap (validateClosedPriceGapEvidence, validateReopeningHistory)
+import Plether.Perps.ReopeningCalendar (fetchFxHolidays, fetchReopeningCalendar, resolveReopening)
 import Plether.Utils.Hex (hexToByteStringEither)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
@@ -205,8 +210,10 @@ runWorker args = do
                           }
                   pure ()
                 concurrently_
-                  (latestLoop providerGate manager ethClient pool cfg (waPollSeconds args))
-                  (revealLoop providerGate manager ethClient pool cfg)
+                  (concurrently_
+                    (latestLoop providerGate manager ethClient pool cfg (waPollSeconds args))
+                    (revealLoop providerGate manager ethClient pool cfg))
+                  (when (candleWritesEnabled cfg) $ reopeningLoop providerGate manager ethClient pool cfg)
               BackfillOnce -> do
                 let backfillDays = fromMaybe (cfgPythBackfillDays cfg) (waBackfillDays args)
                 runBasketBackfill manager pool BasketIngestorConfig
@@ -337,6 +344,78 @@ runLatestOnce providerGate manager ethClient pool cfg = do
 
 priceGapRecoveryChainSupported :: Integer -> Bool
 priceGapRecoveryChainSupported chainId = chainId == 421_614 || chainId == 42161
+
+-- Keep history requests and any failures off the admission/reveal paths. The
+-- normal path is one indexed metadata probe a minute, with no RPC requests.
+-- Do not repeatedly query providers for a persistent, unverifiable outage.
+reopeningLoop :: ProviderGate -> Manager -> EthClient -> DbPool -> Config -> IO ()
+reopeningLoop gate manager client pool cfg = loop 60
+ where
+  loop delay = do
+    result <- try @SomeException $ timeout 45_000_000 $ do
+      pending <- withDb pool $ \conn -> pendingReopeningGap conn defaultBasketSeriesId
+      case pending of
+        Nothing -> pure $ Right Nothing
+        Just (anchor, generation) ->
+          fmap Just <$> runExceptT (attempt anchor generation)
+    (wait, next) <- case result of
+      Left err | Just (_ :: SomeAsyncException) <- fromException err -> throwIO err
+      Left _ -> defer "reopening_proof_failed"
+      Right Nothing -> defer "reopening_timeout"
+      Right (Just (Left reason)) -> defer reason
+      Right (Just (Right recovery)) -> do
+        case recovery of
+          Just (open, published) ->
+            logInfo "basket_reopening_recovered" "Verified and restored price coverage after market reopening"
+              [ field "previous_coverage_end" $ pgrPreviousCoverageEnd published
+              , field "reopened_at" open
+              , field "recovered_through" $ pgrRecoveredThrough published
+              , field "generation" $ pgrGeneration published ]
+          Nothing -> pure ()
+        pure (60, 60)
+    threadDelay (wait * 1_000_000)
+    loop next
+   where
+    defer reason = do
+      logWarnEvery 60 "basket_reopening_deferred" "Reopening evidence incomplete, retaining strict coverage"
+        [field "reason" (reason :: T.Text), field "retry_seconds" delay]
+      pure (delay, min 900 $ 2 * delay)
+
+  attempt anchor generation = do
+    let chain = cfgPerpsChainId cfg
+        engine = cfgPerpsCfdEngine cfg
+        lateness = cfgPerpsCandleLatenessSeconds cfg
+        url = cfgPythHistoryUrl cfg
+        key = cfgPythApiKey cfg
+    unless (priceGapRecoveryChainSupported chain && chain == Manifest.releaseChainId
+            && T.toLower engine == T.toLower Manifest.cfdEngineAddress
+            && url `elem` ["https://pyth.dourolabs.app/v1", "https://pyth.dourolabs.app/v1/"]
+            && maybe False (not . T.null . T.strip) key
+            && lateness >= 0 && lateness <= 120) $ throwError "invalid_reopening_configuration"
+    now <- liftIO $ floor <$> getPOSIXTime
+    let end = div (now - 120) 60 * 60
+    closures <- ExceptT $ fetchReopeningCalendar client chain engine now
+    (start,open) <- ExceptT $ resolveReopening chain closures anchor end (fetchFxHolidays now)
+    -- Bound each authenticated request to less than one day including
+    -- the history client's five-minute lookback. No carry-forward is used.
+    let spanSeconds = 86_400 - 300
+    windows <- forM [anchor,anchor+spanSeconds .. end-1] $ \from -> do
+      fetched <- liftIO $ fetchBasketHistoryActivity manager url key from (min end $ from + spanSeconds)
+      case fetched of
+        Right rows | map bhaFeedSymbol rows == map bcFeedSymbol basketComponents ->
+          pure $ map bhaTimestamps rows
+        _ -> throwError "invalid_reopening_history"
+    liftEither $ validateReopeningHistory anchor start open end (map concat $ transpose windows)
+    latest <- liftIO $ withProviderGate gate $ fetchLatestBasketUpdate manager cfg
+    update <- either (const $ throwError "latest_unavailable") pure latest
+    signed <- liftIO $ verifyLatestRecoveryPayload (withoutRpcFallback client) cfg update
+    case signed of
+      Right (oldest, newest, _, _)
+        | oldest >= end, newest <= hbuFetchedAt update, hbuFetchedAt update - oldest <= 10 -> pure ()
+      _ -> throwError "invalid_latest_signature_or_time"
+    published <- liftIO $ withDb pool $ \conn -> withTransaction conn $
+      recoverReopenedBasketPriceCoverage conn defaultBasketSeriesId anchor generation start open end lateness
+    pure (open, published)
 
 runClosedPriceGapRecovery
   :: Manager

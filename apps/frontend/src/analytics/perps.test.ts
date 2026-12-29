@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { encodeErrorResult } from 'viem'
 import { PERPS_ORDER_POLICY_EVALUATOR_ABI } from '../contracts/abis'
+import { resetInsightsAttributionForTests } from './attribution'
 import { reportedTransactionError } from './transactionErrors'
 import {
   perpsErrorCategory,
   perpsErrorProperties,
   trackPerpsMarginLifecycle,
   trackPerpsOrderLifecycle,
+  trackPerpsPageViewed,
   trackPerpsSponsoredOperation,
   trackPerpsValidationBlocked,
   trackPerpsValidationState,
@@ -25,6 +27,8 @@ vi.mock('./client', () => ({
 describe('perps structured logs', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetInsightsAttributionForTests()
+    window.history.replaceState({}, '', '/')
   })
 
   it('records pending account confirmation as an expected rejection, not an infrastructure failure', () => {
@@ -174,5 +178,41 @@ describe('perps structured logs', () => {
       'perps validation blocked',
       { surface: 'perps', validation_reason: 'margin_shortfall', action_kind: 'commit_order' }
     )
+  })
+
+  it('attaches allowlisted Insights Macro attribution to page viewed, commit_started, and executed events', () => {
+    window.history.replaceState({}, '', '/?src=insights&macro=nfp&utm_medium=social')
+    trackPerpsPageViewed()
+    trackPerpsOrderLifecycle('commit_started', { direction: 'long', reduce_only: false })
+    trackPerpsOrderLifecycle('executed', { direction: 'long', reduce_only: false })
+    trackPerpsOrderLifecycle('commit_succeeded', { direction: 'long', reduce_only: false })
+
+    expect(analyticsMock.captureAnalyticsEvent).toHaveBeenNthCalledWith(1, 'perps page viewed', {
+      surface: 'perps',
+      arrival_source: 'insights',
+      arrival_destination: 'trade',
+      macro_surface: 'nfp',
+    })
+    expect(analyticsMock.captureAnalyticsEvent).toHaveBeenNthCalledWith(2, 'perps order commit_started', {
+      surface: 'perps',
+      arrival_source: 'insights',
+      arrival_destination: 'trade',
+      macro_surface: 'nfp',
+      direction: 'long',
+      reduce_only: false,
+    })
+    expect(analyticsMock.captureAnalyticsEvent).toHaveBeenNthCalledWith(3, 'perps order executed', {
+      surface: 'perps',
+      arrival_source: 'insights',
+      arrival_destination: 'trade',
+      macro_surface: 'nfp',
+      direction: 'long',
+      reduce_only: false,
+    })
+    expect(analyticsMock.captureAnalyticsEvent).toHaveBeenNthCalledWith(4, 'perps order commit_succeeded', {
+      surface: 'perps',
+      direction: 'long',
+      reduce_only: false,
+    })
   })
 })

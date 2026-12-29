@@ -2,12 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { expect, userEvent, within } from 'storybook/test'
 import type {
   PositionDetailResponse,
   WalletExposureResponse,
 } from '../../../insights/src/api/positions'
+import { PositionAttributionSection } from '../../../insights/src/components/PositionAttributionSection'
 import { WalletExposureSection } from '../../../insights/src/components/WalletExposureSection'
 import { PositionLifecyclePage } from '../../../insights/src/pages/PositionLifecyclePage'
+import { replayPosition } from '../../../insights/src/test/positionAttribution'
 import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const DEMO_ACCOUNT = '0x7c9a4e10d2b8f6132904a5c1b8e2d74f6091a3b2'
@@ -560,6 +563,8 @@ const DEMO_CLOSED_LIFECYCLE: PositionDetailResponse = {
   ],
 }
 
+const DEMO_REPLAY = replayPosition()
+
 function WalletExposureStoryHost({ data }: { data: WalletExposureResponse }) {
   return (
     <MemoryRouter>
@@ -593,6 +598,7 @@ function PositionLifecycleStoryHost({ data }: { data: PositionDetailResponse }) 
       },
     })
     client.setQueryData(['insights', 'status'], {
+      chainId: data.network.chainId,
       network: data.network,
       blockNumber: '333122000',
       observedAt: data.observedAt,
@@ -627,6 +633,40 @@ const meta: Meta = {
 export default meta
 
 type Story = StoryObj
+
+export const CurrencyPnlReplay: Story = {
+  name: 'P&L by currency',
+  render: () => (
+    <MemoryRouter>
+      <div className="min-h-screen bg-app-bg p-3 text-content-primary sm:p-6">
+        <div className="mx-auto max-w-6xl">
+          <PositionAttributionSection data={DEMO_REPLAY} />
+        </div>
+      </div>
+    </MemoryRouter>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('+101.00 USDG')).toBeVisible()
+    await expect(canvas.getByRole('slider', { name: 'Replay currency contributions' })).toHaveAttribute('max', '60')
+    await expect(canvas.queryByRole('button', { name: /share/i })).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'Previous snapshot' }))
+    await expect(canvas.getByText('Market snapshot')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Latest' }))
+    await expect(canvas.getByText('+101.00 USDG')).toBeVisible()
+  },
+}
+
+export const CurrencyPnlInContext: Story = {
+  name: 'P&L by currency · full position',
+  render: () => <PositionLifecycleStoryHost data={DEMO_REPLAY} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('link', { name: /Explain P&L/ })).toHaveAttribute('href', '#currency-pnl')
+    await expect(canvas.getByRole('heading', { name: 'P&L by currency' })).toHaveAttribute('id', 'currency-pnl')
+    await expect(canvas.getByText('+101.00 USDG')).toBeVisible()
+  },
+}
 
 export const WalletExposureSummary: Story = {
   render: () => <WalletExposureStoryHost data={DEMO_EXPOSURE} />,

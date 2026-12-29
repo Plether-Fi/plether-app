@@ -38,7 +38,7 @@ type Story = StoryObj<typeof meta>
 const checkTheme: Story['play'] = async ({ canvasElement, args }) => {
   const view = within(canvasElement)
   const header = within(view.getByRole('banner'))
-  const name = args.theme === 'white' ? 'Switch to Plum theme' : 'Switch to White theme'
+  const name = args.theme === 'ivory' ? 'Switch to Plum theme' : 'Switch to Ivory theme'
   const toggle = header.getByRole('button', { name })
   await expect(toggle).toBeVisible()
   await expect(view.getAllByRole('button', { name: /Switch to .* theme/ })).toHaveLength(1)
@@ -49,7 +49,16 @@ const checkTheme: Story['play'] = async ({ canvasElement, args }) => {
   const comparison = view.getByText('Without a hedge')
   const outcome = view.getByRole('status', { name: 'Hedge result' })
   await expect(comparison.getBoundingClientRect().top).toBeLessThan(outcome.getBoundingClientRect().top)
-  await expect(getComputedStyle(comparison.closest('dl')!, '::after').borderRadius).toBe('50%')
+  const marker = getComputedStyle(comparison.closest('dl')!, '::after')
+  const diameter = Number.parseFloat(marker.width)
+  await expect(diameter).toBeGreaterThan(0)
+  await expect(marker.height).toBe(marker.width)
+  // Chromium resolves the full-radius token to pixels and clamps it when painting.
+  const radius = marker.borderRadius
+  const radiusPx = radius.endsWith('%')
+    ? Number(radius.slice(0, -1)) * diameter / 100
+    : Number(radius.replace(/px$/, ''))
+  await expect(radiusPx).toBeGreaterThanOrEqual(diameter / 2)
   await expect(view.getByText('With a hedge')).toBeVisible()
   await expect(view.getByRole('button', { name: 'Use my numbers' })).toHaveStyle({ borderRadius: '0px' })
 }
@@ -59,8 +68,8 @@ export const Plum: Story = {
   play: checkTheme,
 }
 
-export const White: Story = {
-  args: { theme: 'white' },
+export const Ivory: Story = {
+  args: { theme: 'ivory' },
   play: checkTheme,
 }
 
@@ -72,7 +81,7 @@ export const SwitchThemes: Story = {
     const slider = view.getByRole('slider', { name: 'Dollar cost of EUR' })
     await fireEvent.change(slider, { target: { value: '700' } })
     const header = within(view.getByRole('banner'))
-    const toggle = header.getByRole('button', { name: 'Switch to White theme' })
+    const toggle = header.getByRole('button', { name: 'Switch to Ivory theme' })
     await fireEvent.click(toggle)
     await expect(toggle).toHaveAccessibleName('Switch to Plum theme')
     await expect(view.getByRole('slider', { name: 'Dollar cost of EUR' })).toHaveValue('700')

@@ -9,8 +9,10 @@ import { publishWeek } from '../divisions/engine'
 
 const statsQuery = vi.hoisted(() => vi.fn())
 const walletContextQuery = vi.hoisted(() => vi.fn())
+const walletReferralsQuery = vi.hoisted(() => vi.fn())
 const queries = vi.hoisted(() => ({ live: vi.fn(), publication: vi.fn(), history: vi.fn() }))
 vi.mock('../divisions/query', () => ({ useDivisionsStats: statsQuery, useDivisions: queries.publication, useLiveDivisions: queries.live, useDivisionsHistory: queries.history }))
+vi.mock('../api/referrals', () => ({ useWalletReferrals: walletReferralsQuery }))
 vi.mock('../divisions/walletContext', async () => {
   const actual = await vi.importActual<typeof import('../divisions/walletContext')>('../divisions/walletContext')
   return {
@@ -23,6 +25,7 @@ const address = account(1).address
 beforeEach(() => {
   statsQuery.mockReturnValue({ data: { registeredWallets: 42 }, isError: false })
   walletContextQuery.mockReturnValue({ data: undefined, isLoading: false, isError: false })
+  walletReferralsQuery.mockReturnValue({ data: undefined, isLoading: false, isError: false })
   queries.publication.mockReturnValue({ data: publishWeek(input(0, [account(1)]), null) })
   queries.history.mockReturnValue({ data: { publication: publishWeek(input(0, [account(1)]), null), olderCursor: null, newerCursor: null } })
   queries.live.mockReturnValue({ data: {
@@ -109,6 +112,12 @@ describe('Divisions trader navigation', () => {
   })
 
   it('renders prominent Trading Account CTAs, live tier projection, cutoff balance/position snapshot, equity bridge, FX sessions, and multi-week history', () => {
+    // The audited cutoff snapshot must belong to this exact published week.
+    queries.publication.mockReturnValue({ data: {
+      ...publishWeek(input(0, [account(1)]), null),
+      week: { startsAt: '2026-11-15T21:00:00Z', closesAt: '2026-11-20T21:00:00Z', publishesAt: '2026-11-23T00:00:00Z' },
+      publishedAt: '2026-11-23T00:00:00Z',
+    } })
     queries.live.mockReturnValue({
       data: {
         status: 'ready',

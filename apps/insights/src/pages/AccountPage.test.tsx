@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { InsightsApiError } from '../api/client'
@@ -6,9 +6,11 @@ import { resolvePerpsChain } from '../utils/chain'
 import { AccountPage } from './AccountPage'
 
 const protocolContext = vi.hoisted(() => vi.fn())
+const transactionQuery = vi.hoisted(() => vi.fn())
 const walletSummaryQuery = vi.hoisted(() => vi.fn())
 const walletExposureQuery = vi.hoisted(() => vi.fn())
 const walletEventsQuery = vi.hoisted(() => vi.fn())
+const walletReferralsQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
 const protocolManifestQuery = vi.hoisted(() => vi.fn())
 const liquidityAttributionQuery = vi.hoisted(() => vi.fn())
@@ -18,9 +20,11 @@ const divisionsQuery = vi.hoisted(() => vi.fn())
 vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolContext }))
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
+  useTransaction: transactionQuery,
   useWalletSummary: walletSummaryQuery,
   useWalletExposure: walletExposureQuery,
   useWalletEvents: walletEventsQuery,
+  useWalletReferrals: walletReferralsQuery,
   useMarketFadRisk: fadRiskQuery,
   useProtocolManifest: protocolManifestQuery,
   useLiquidityAttribution: liquidityAttributionQuery,
@@ -106,6 +110,13 @@ beforeEach(() => {
     refetch: vi.fn(),
   })
   walletExposureQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  walletReferralsQuery.mockReturnValue({
     data: undefined,
     isLoading: false,
     isError: false,
@@ -337,13 +348,44 @@ function renderAt(path: string) {
 }
 
 describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
-  it('renders live margin health, trades with transaction receipt links, protections, LP shares, and Divisions history', () => {
+  it('shows only the linked fill for legacy links when transaction indexing is unavailable', () => {
+    const txHash = '0x' + '1'.repeat(64)
+    const id = txHash + ':55'
+    const summary = walletSummaryQuery().data
+    const event = { ...summary.activity[0], id }
+    walletSummaryQuery.mockReturnValue({ data: { ...summary, activity: [...Array(30).fill(summary.activity[0]), event] } })
+    transactionQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    renderAt(`/wallets/${testAccount}?trade=${encodeURIComponent(id)}`)
+    expect(screen.getByRole('heading', { name: 'Trade receipt' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Shared selection' })).toHaveTextContent('Executed notional 50,000.00 USDG')
+    expect(screen.queryByText('@alice_fx')).toBeNull()
+  })
+
+  it('never falls back to the full account for a missing receipt or another wallet’s log', () => {
+    const txHash = '0x' + '1'.repeat(64)
+    const id = txHash + ':12'
+    transactionQuery.mockReturnValue({ data: { events: [{ ...walletSummaryQuery().data.activity[0],
+      account: '0x' + '2'.repeat(40), id }] } })
+    renderAt(`/wallets/${testAccount}?trade=${encodeURIComponent(id)}`)
+    expect(screen.getByText('Trade receipt unavailable')).toBeVisible()
+    expect(screen.queryByText('@alice_fx')).toBeNull()
+  })
+
+  it('does not expose the new position or account total on an expired position permalink', () => {
+    renderAt(`/wallets/${testAccount}?card=position&position=closed`)
+    expect(screen.getByRole('link', { name: /View position lifecycle/ })).toHaveAttribute('href', `/wallets/${testAccount}/positions/closed`)
+    expect(screen.queryByText('@alice_fx')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Share card' })).toBeNull()
+  })
+
+  it('renders live margin health, trades with transaction receipt links, protections, LP shares, and Divisions history', async () => {
     renderAt(`/wallets/${testAccount}`)
     expect(screen.getByRole('heading', { name: '@alice_fx' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Account views' })).toBeInTheDocument()
     expect(screen.queryByText('Live Divisions standing')).not.toBeInTheDocument()
     expect(screen.getByText('LONG · 500.00 PLXY')).toBeInTheDocument()
+    expect(screen.getByText(/^Directional realized PnL \(/).parentElement).toHaveTextContent('+420.00 USDG')
     expect(screen.getByText('Wallet balance history')).toBeInTheDocument()
     expect(screen.getByLabelText('Collateral allocation')).toBeInTheDocument()
     expect(screen.getByText('20.0% locked')).toBeInTheDocument()
@@ -351,17 +393,23 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getByRole('button', { name: '30D' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '90D' })).toBeInTheDocument()
 
-    // Open share card studio from header — Account Overview (with life-long balance chart) is primary, never duplicating Divisions Rank
+    // Open share card studio from header — the account overview is primary, never duplicating Divisions Rank
     fireEvent.click(screen.getAllByRole('button', { name: 'Share card' })[0])
-    expect(screen.getByText('Shareable social card')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Account Overview' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Open Position' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Share card' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Open position' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Divisions Rank' })).not.toBeInTheDocument()
+    await waitFor(() => { expect(screen.getByRole('dialog')).toHaveFocus() })
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
 
     // Switch to Trades tab and verify tx hash link navigates directly to receipt breakdown
     fireEvent.click(screen.getByRole('tab', { name: /^Trades\b/i }))
     const tradeTable = screen.getByRole('table', { name: /Trading Account activity/i })
+    expect(screen.getByText(/Directional realized PnL excludes fees, VPI and adjustments/)).toBeInTheDocument()
+    expect(within(tradeTable).getByText('Charge −1.20 USDG')).toHaveClass('text-negative')
+    expect(screen.getByRole('tab', { name: /^Overview/i })).toHaveClass('hover:border-interactive/50')
+    expect(screen.getByRole('button', { name: 'Closes' })).toHaveClass('hover:border-interactive/50')
     expect(within(tradeTable).queryByRole('link', { name: 'View breakdown' })).not.toBeInTheDocument()
     const txLink = within(tradeTable).getByRole('link', { name: '0x1111…1111' })
     expect(txLink).toHaveAttribute('href', `/tx/0x${'1'.repeat(64)}?log=0`)
@@ -575,5 +623,68 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getAllByText('1,250.50 shares').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('Share price unavailable')).toBeInTheDocument()
     expect(screen.queryByText(/≈ .* USDG/)).not.toBeInTheDocument()
+  })
+
+  it('displays header Referred by metadata and verified referrals in the Referrals tab', () => {
+    const referrerAddr = `0x${'c'.repeat(40)}`
+    const refereeAddr = `0x${'d'.repeat(40)}`
+    walletReferralsQuery.mockReturnValue({
+      data: {
+        account: testAccount,
+        divisionsDiscontinued: false,
+        referredBy: {
+          tradingAccount: referrerAddr,
+          discordUsername: 'mentor_fx',
+          partnerLabel: null,
+          currentTier: 'Gold',
+          code: 'k7m4p9x2',
+          assignedAt: '2026-12-10T10:00:00Z',
+        },
+        affiliate: {
+          eligible: true,
+          requiredTier: 'Silver',
+          currentTier: 'Silver',
+          codes: [
+            {
+              code: 'mycode88',
+              source: 'self_service',
+              active: true,
+              partnerLabel: null,
+              eligibleTier: 'Silver',
+              eligibleWeekStart: 1796590800,
+              createdAt: '2026-12-12T00:00:00Z',
+            },
+          ],
+          totalReferred: 1,
+          activeReferred: 1,
+          rankedReferred: 0,
+        },
+        referrals: {
+          items: [
+            {
+              tradingAccount: refereeAddr,
+              discordUsername: 'invited_trader',
+              currentTier: null,
+              hasTraded: true,
+              code: 'mycode88',
+              assignedAt: '2026-12-14T12:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 25,
+          offset: 0,
+        },
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    })
+
+    renderAt(`/wallets/${testAccount}?tab=referrals`)
+    expect(screen.getAllByText('@mentor_fx').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Referrer · 1 referred')).toBeInTheDocument()
+    expect(screen.getByText('@invited_trader')).toBeInTheDocument()
+    expect(screen.getByText('Active Trader')).toBeInTheDocument()
   })
 })

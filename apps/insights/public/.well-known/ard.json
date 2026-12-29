@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:insights.plether.com:macro:calendar",
+      "displayName": "Plether Macro Calendar",
+      "type": "application/json",
+      "url": "https://insights.plether.com/macro/current.json",
+      "description": "Scheduled releases and historical PLXY returns on Arbitrum One, with links to each event's data.",
+      "representativeQueries": [
+        "When is the next US payrolls release?",
+        "How did PLXY move after the last US CPI release?"
+      ]
+    }
+  ]
+}

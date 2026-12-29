@@ -1150,4 +1150,24 @@ describe('Perps public edge caching', () => {
     const forwardedHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Headers
     expect(forwardedHeaders.has('X-Plether-AA-Proxy-Token')).toBe(false)
   })
+
+  it('keeps public Perps market-data edge caching active when only plether_ref cookie is present and strips Cookie upstream', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse())
+    vi.stubGlobal('fetch', fetchMock)
+
+    const refReq = requestWithHeaders('https://app.plether.com/api/perps/v1/perps/market/stats', {
+      Cookie: 'plether_ref=k7m4p9x2',
+    })
+    expect(getPublicPerpsCachePolicy(refReq)).toBeDefined()
+
+    const authCookieReq = requestWithHeaders('https://app.plether.com/api/perps/v1/perps/market/stats', {
+      Cookie: 'plether_ref=k7m4p9x2; __Host-session=secret',
+    })
+    expect(getPublicPerpsCachePolicy(authCookieReq)).toBeUndefined()
+
+    const res = await worker.fetch(refReq, workerEnv(), executionContext())
+    expect(res.status).toBe(200)
+    const forwardedHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Headers
+    expect(forwardedHeaders.has('Cookie')).toBe(false)
+  })
 })

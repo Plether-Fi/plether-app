@@ -128,7 +128,7 @@ export function RisingCostReview({ review, onReplay }: { review: RisingCosts; on
       </div>
       <div className="lab-review-case">
         <h3 className="text-sm font-semibold">Largest increase in monthly spend</h3>
-        <p className="my-1 font-mono text-lg">
+        <p className="my-1 font-mono text-xl">
           +{number(worst.rise * 100, 2)}%
           <span className="text-content-tertiary"> · </span>
           <span className={color(worst.daysGained ?? 0)}>{worst.daysGained === null ? 'No exit' : signed(worst.daysGained) + ' days'}</span>
@@ -152,7 +152,7 @@ export function ExposureBreakdown({ hedge, onTest }: { hedge: Hedge; onTest: (co
         <span>FX</span>
         <span aria-hidden="true" />
         <span className="lab-needed">Needed</span>
-        <span className="text-positive">Hedge</span>
+        <span className="text-chart-blue">Hedge</span>
         <span>Gap</span>
       </div>
       {rows.map(({ code, spending, offset, residual }) => (
@@ -160,7 +160,7 @@ export function ExposureBreakdown({ hedge, onTest }: { hedge: Hedge; onTest: (co
           title={'Stress ' + currencyName(code) + ' by +5%'} aria-description={`Test ${code} up 5%. Needed $${number(spending, 2)}, hedge $${number(offset, 2)}, gap $${signed(residual, 2)}`}>
           <strong>{code}</strong>
           <span className="space-y-1" aria-hidden="true">
-            {[spending, offset].map((value, i) => <span key={i} className={'block h-1.5 ' + (i ? 'bg-positive' : 'lab-needed-bar')}
+            {[spending, offset].map((value, i) => <span key={i} className={'block h-1.5 ' + (i ? 'bg-chart-blue' : 'lab-needed-bar')}
               style={{ width: String(peak ? 100 * value / peak : 0) + '%' }} />)}
           </span>
           <span>{number(spending, 2)}</span>

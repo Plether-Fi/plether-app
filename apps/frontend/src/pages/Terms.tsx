@@ -285,11 +285,15 @@ export function Terms() {
         </h2>
         <p>
           Access to <span className="text-content-primary">insights.plether.com</span>, protocol telemetry,
-          leaderboards, Plether Divisions, and optional Discord-to-wallet linking is subject to these Terms
-          and any published methodology or program rules. Voluntarily linking your Discord account publishes
-          your Discord username beside your Trading Account on public leaderboards and related community
-          announcements. Plether Labs reserves the right to modify, suspend, disqualify abusive entries from,
-          or discontinue leaderboards, Divisions, or community programs at any time without liability.
+          leaderboards, Plether Divisions, the Plether Referral Program, and optional Discord-to-wallet linking
+          is subject to these Terms and any published methodology or program rules. Voluntarily linking your
+          Discord account publishes your Discord username beside your Trading Account on public leaderboards and
+          related community announcements. Signing these Terms with an active referral code permanently attributes
+          your Trading Account to the referring trader or partner once verified and publishes that Trading Account
+          referral connection on <span className="text-content-primary">insights.plether.com</span>. Self-referrals,
+          sybil signups, and automated manipulation are prohibited. Plether Labs reserves the right to modify,
+          suspend, disqualify abusive entries from, or discontinue leaderboards, Divisions, referral programs, or
+          community programs at any time without liability.
         </p>
       </section>
 

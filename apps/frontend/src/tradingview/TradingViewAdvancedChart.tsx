@@ -114,9 +114,9 @@ const VOLUME_STUDY_OVERRIDES = {
   'volume.volume.color.0': BRAND_PEACH,
   'volume.volume.color.1': BRAND_PEACH,
   'volume.volume.transparency': 20,
-  'volume.volume ma.color': BRAND_PEACH,
-  'volume.volume ma.transparency': 35,
-  'volume.volume ma.linewidth': 1,
+  'volume.volume ma:plot.color': BRAND_PEACH,
+  'volume.volume ma:plot.transparency': 35,
+  'volume.volume ma:plot.linewidth': 1,
 } satisfies Record<string, string | number | boolean>
 const TRADINGVIEW_TIME_FRAMES = [
   { text: '1y', resolution: '1D', description: '1 Year' },
@@ -269,6 +269,7 @@ export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({
   const orderMarkerRevisionRef = useRef(0)
   const orderMarkerDataReadyRef = useRef(false)
   const onIntervalChangeRef = useRef(onIntervalChange)
+  const [shouldLoad, setShouldLoad] = useState(() => typeof IntersectionObserver === 'undefined')
   const [unavailable, setUnavailable] = useState(false)
   const [volumeCoverageByInterval, setVolumeCoverageByInterval] = useState<
     Partial<Record<PerpsCandleIntervalSeconds, PletherVolumeCoverageState>>
@@ -434,6 +435,16 @@ export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
+
+    // Load once as the chart approaches the viewport. Keep the widget and
+    // its subscriptions alive when the trader scrolls down to the ticket.
+    if (!shouldLoad) {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setShouldLoad(true)
+      }, { rootMargin: '200px 0px' })
+      observer.observe(container)
+      return () => { observer.disconnect() }
+    }
 
     let cancelled = false
     let intervalSubscription: TradingViewIntervalSubscription | undefined
@@ -650,7 +661,7 @@ export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({
       datafeed.destroy()
       if (datafeedRef.current === datafeed) datafeedRef.current = null
     }
-  }, [queryClient, syncLiquidationLine, syncOrderMarkers, syncPositionLines])
+  }, [queryClient, shouldLoad, syncLiquidationLine, syncOrderMarkers, syncPositionLines])
 
   useEffect(() => {
     intervalRef.current = interval

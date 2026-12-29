@@ -1,3 +1,4 @@
+import { getInsightsAttribution } from './attribution'
 import {
   captureAnalyticsEvent,
   captureFrontendLog,
@@ -114,10 +115,19 @@ function failedMarginOperation(event: PerpsMarginLifecycleEvent): string | undef
 }
 
 export function trackPerpsPageViewed(properties?: PerpsAnalyticsProperties): void {
+  const attribution = getInsightsAttribution()
   captureAnalyticsEvent('perps page viewed', compactProperties({
     surface: 'perps',
+    ...(attribution ?? {}),
     ...properties,
   }))
+}
+
+export function trackVaultsEvent(event: 'page viewed' | 'deposit queued'): void {
+  captureAnalyticsEvent(`vaults ${event}`, {
+    surface: 'vaults',
+    ...getInsightsAttribution(),
+  })
 }
 
 export function trackPerpsButtonClicked(
@@ -157,8 +167,13 @@ export function trackPerpsOrderLifecycle(
   event: PerpsOrderLifecycleEvent,
   properties?: PerpsAnalyticsProperties
 ): void {
+  const attribution =
+    event === 'commit_started' || event === 'executed'
+      ? getInsightsAttribution()
+      : null
   const compacted = compactProperties({
     surface: 'perps',
+    ...(attribution ?? {}),
     ...properties,
   })
   captureAnalyticsEvent(`perps order ${event}`, compacted)
@@ -180,6 +195,7 @@ export function trackPerpsMarginLifecycle(
 ): void {
   const compacted = compactProperties({
     surface: 'perps',
+    ...(event === 'deposit_succeeded' ? getInsightsAttribution() : null),
     ...properties,
   })
   captureAnalyticsEvent(`perps margin ${event}`, compacted)
@@ -436,6 +452,7 @@ export function trackPerpsBridgeEvent(
 ): void {
   captureAnalyticsEvent(`perps bridge ${event}`, compactProperties({
     surface: 'perps',
+    ...(event === 'atomic_deposited' || event === 'handoff_deposited' ? getInsightsAttribution() : null),
     ...properties,
   }))
 }

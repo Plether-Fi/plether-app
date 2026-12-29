@@ -58,6 +58,9 @@ library
         Plether.Api.BackgroundWorkers
         Plether.Legal.TermsAcceptance
         Plether.Handlers.LegalTerms
+        Plether.Referrals.Code
+        Plether.Referrals
+        Plether.Handlers.Referrals
         Plether.Passkeys.Auth
         Plether.Passkeys.Names
         Plether.Handlers.PasskeyNames
@@ -141,6 +144,7 @@ library
         Plether.Pyth.Basket
         Plether.Pyth.Hermes
         Plether.Pyth.History
+        Plether.Pyth.MacroExport
         Plether.Pyth.Prefetch
         Plether.Pyth.RevealPayload
         Plether.Perps.ExecutionOracle
@@ -148,6 +152,7 @@ library
         Plether.Perps.CandleFinalizerProbe
         Plether.Perps.CandleAdmin
         Plether.Perps.ClosedPriceGap
+        Plether.Perps.ReopeningCalendar
         Plether.Perps.HistoryIndexer
         Plether.Perps.Release
         Plether.Perps.Workers
@@ -275,6 +280,7 @@ executable plether-basket-worker
     main-is:          BasketWorker.hs
     build-depends:
         async >= 2.2,
+        mtl >= 2.3,
         base >= 4.17 && < 5,
         plether-api,
         aeson >= 2.1,
@@ -411,6 +417,27 @@ executable plether-candle-admin
         TypeApplications
     ghc-options: -threaded -rtsopts -with-rtsopts=-N1
 
+executable plether-macro-export
+    import:           warnings
+    main-is:          MacroExport.hs
+    build-depends:
+        aeson >= 2.1,
+        base >= 4.17 && < 5,
+        bytestring >= 0.11,
+        directory >= 1.3,
+        http-client >= 0.7,
+        http-client-tls >= 0.3,
+        plether-api,
+        text >= 2.0,
+        time >= 1.12
+    hs-source-dirs:   app
+    default-language: GHC2021
+    default-extensions:
+        DerivingStrategies
+        OverloadedStrings
+        RecordWildCards
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N1
+
 test-suite plether-api-test
     import:           warnings
     type:             exitcode-stdio-1.0
@@ -488,11 +515,13 @@ test-suite plether-api-test
         Plether.Pyth.PrefetchSpec
         Plether.Pyth.HermesSpec
         Plether.Pyth.HistorySpec
+        Plether.Pyth.MacroExportSpec
         Plether.Pyth.RevealPayloadSpec
         Plether.Perps.ExecutionOracleSpec
         Plether.Perps.ExecutionTraceSpec
         Plether.Perps.CandleFinalizerProbeSpec
         Plether.Perps.ClosedPriceGapSpec
+        Plether.Perps.ReopeningCalendarSpec
         Plether.Perps.HistoryIndexerSpec
         Plether.Perps.IndexerOptionsSpec
         Plether.Perps.ReleaseSpec
@@ -521,6 +550,7 @@ test-suite plether-api-test
         Plether.Types.ProtocolSpec
         Plether.Types.PerpsSpec
         Plether.Legal.TermsAcceptanceSpec
+        Plether.ReferralsSpec
     build-depends:
         base >= 4.17 && < 5,
         plether-api,
@@ -573,6 +603,7 @@ test-suite plether-api-integration-test
         Plether.Keeper.LpSettlementDatabaseSpec
         Plether.Keeper.LiquidationMonitoringSpec
         Plether.Keeper.PythCachePairSpec
+        Plether.Referrals.DatabaseSpec
         Plether.Keeper.LpSettlementWorkerSpec
         Plether.Insights.DatabaseSpec
         Plether.Insights.RegistrationDatabaseSpec

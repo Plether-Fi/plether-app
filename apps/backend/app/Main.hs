@@ -36,6 +36,7 @@ import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema, loadDivisi
 import Plether.Handlers.TestnetFaucetGuard (newFaucetGuardState)
 import Plether.Database.TestnetFunding (ensureMarginFundingSchema)
 import qualified Plether.Legal.TermsAcceptance as LegalTerms
+import qualified Plether.Referrals as Referrals
 import qualified Plether.Passkeys.Names as PasskeyNames
 import Plether.Handlers.TestnetMarginFunding (startMarginFundingProcessor)
 import Plether.Indexer (IndexerConfig (..), startIndexer)
@@ -125,6 +126,7 @@ main = do
               then Just <$> newDbPoolWithMaxConnections backgroundDbPoolMaxConnections dbUrl
               else pure Nothing
           withDb pool LegalTerms.ensureSchema
+          withDb pool Referrals.ensureSchema
           when Manifest.releaseIsDeployed $ do
             withDb pool ensureBasketSnapshotSchema
             withDb pool ensurePerpsHistorySchema

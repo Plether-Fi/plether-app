@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   useEventCursorPagination,
@@ -30,10 +30,12 @@ import {
 import { PoolEfficiencySection } from '../components/PoolEfficiencySection'
 import { PoolPayoffCurveSection } from '../components/PoolPayoffCurveSection'
 import { PoolSolvencySection } from '../components/PoolSolvencySection'
-import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
+import { liquidityCard } from '../share/markets'
+import { SharedSelection } from '../components/SharedSelection'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
-import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
+import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain, vaultsAppUrl, withInsightsSource } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
@@ -109,6 +111,7 @@ function MaskCard({
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-semibold text-content-primary">{title}</h3>
         <StatusPill
+          className="shrink-0"
           tone={active ? (severity === 'warning' ? 'degraded' : 'blocked') : 'ready'}
           label={active ? `${String(mask.activeBits.length)} active` : 'Clear'}
         />
@@ -130,7 +133,7 @@ function MaskCard({
             {mask.labels.map((label) => (
               <span
                 key={label}
-                className={`border px-1.5 py-0.5 text-[10px] font-semibold ${
+                className={`border px-1.5 py-0.5 text-2xs font-semibold ${
                   severity === 'warning'
                     ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
                     : 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
@@ -273,37 +276,12 @@ export function LiquidityOpsPage() {
   const depositAttr = forensics?.vaultIndexers.depositAttribution ?? null
   const efficiency = efficiencyQuery.data ?? null
 
-  const efficiencyShareCards: ShareCardOption[] = efficiency
-    ? [
-        {
-          id: 'liquidity-efficiency',
-          label: 'Pool Capital Efficiency',
-          data: {
-            kind: 'liquidity_efficiency',
-            networkName: chain.name,
-            releaseVersion,
-            poolTvlAssets: efficiency.summary.poolTvlAssets,
-            seniorTvlAssets: efficiency.summary.seniorTvlAssets,
-            juniorTvlAssets: efficiency.summary.juniorTvlAssets,
-            volume24hAssets: efficiency.summary.volume24hAssets,
-            volume7dAssets: efficiency.summary.volume7dAssets,
-            turnover24hX100: efficiency.summary.turnover24hX100,
-            turnover7dAvgDailyX100: efficiency.summary.turnover7dAvgDailyX100,
-            turnover30dAvgDailyX100: efficiency.summary.turnover30dAvgDailyX100,
-            effectiveTakeRate7dBpsX100: efficiency.summary.effectiveTakeRate7dBpsX100,
-            annualizedFeeYield7dBps: efficiency.summary.annualizedFeeYield7dBps,
-            currentLongOiAssets: efficiency.summary.currentLongOiAssets,
-            currentShortOiAssets: efficiency.summary.currentShortOiAssets,
-            currentGrossOiAssets: efficiency.summary.currentGrossOiAssets,
-            currentNetSkewAssets: efficiency.summary.currentNetSkewAssets,
-            grossOiToPoolBps: efficiency.summary.grossOiToPoolBps,
-            netSkewToPoolBps: efficiency.summary.netSkewToPoolBps,
-            turnoverSeriesX100: efficiency.series7d.map((b) => b.annualizedTurnoverDailyX100),
-            observedAt: efficiency.observedAt,
-          },
-        },
-      ]
-    : []
+  const [params] = useSearchParams()
+  const efficiencyShareCards = (['turnover', 'utilization'] as const).flatMap(view => {
+    const data = liquidityCard(efficiency, view)
+    return data ? [{ id: view, label: view === 'turnover' ? 'Turnover & yield' : 'Pool utilization', data }] : []
+  })
+  const selectedShare = efficiencyShareCards.find(card => card.id === params.get('card'))
 
   return (
     <div className="space-y-8">
@@ -323,25 +301,24 @@ export function LiquidityOpsPage() {
       />
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="max-w-3xl space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-            LP Settlement Engine &amp; Risk Forensics
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Epoch Settlements, Attribution Audit &amp; Pool Forensics
-          </h1>
-          <p className="text-sm leading-6 text-content-secondary">
-            Deep settlement and accounting telemetry complementing the main app’s Vaults page—
-            auditing hourly epoch execution, decoded settlement bitmasks, trace-attribution
-            residuals, stale-mark snapshot coverage, and vault indexer lag.
-          </p>
-        </div>
+        <DashboardHeading
+          label="LP Settlement Engine &amp; Risk Forensics"
+          title="Epoch Settlements, Attribution Audit &amp; Pool Forensics"
+        >
+          Deep settlement and accounting telemetry complementing the main app’s Vaults page—
+          auditing hourly epoch execution, decoded settlement bitmasks, trace-attribution
+          residuals, stale-mark snapshot coverage, and vault indexer lag.
+        </DashboardHeading>
         {efficiencyShareCards.length > 0 ? (
           <div className="shrink-0">
-            <ShareCardModal cards={efficiencyShareCards} />
+            <ShareCardModal cards={efficiencyShareCards} initialCardId={selectedShare?.id} />
           </div>
         ) : null}
       </header>
+      {['turnover', 'utilization'].includes(params.get('card') ?? '') && (
+        <SharedSelection card={selectedShare} loading={efficiencyQuery.isLoading}
+          unavailable="The selected pool snapshot is unavailable." />
+      )}
 
       {awaitingDeploy ? (
         <div
@@ -373,7 +350,7 @@ export function LiquidityOpsPage() {
               {/* Left: Latest LP Epoch + 24h Settlement Tally */}
               <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Latest LP Epoch
                   </p>
                   {latestObs ? (
@@ -420,7 +397,7 @@ export function LiquidityOpsPage() {
               </div>
 
               {/* Right: 7d Mark Freshness Gauge + Indexer Lag */}
-              <div className="space-y-3.5 lg:col-span-6">
+              <div className="space-y-3 lg:col-span-6">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
                     <span className="text-content-tertiary">7d Mark Freshness</span>
@@ -605,7 +582,7 @@ export function LiquidityOpsPage() {
               </Link>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               <MaskCard
                 title="Operational blocker mask"
                 description="Conditions preventing epoch execution (cooldowns, pause state, queue guards)."
@@ -667,18 +644,18 @@ export function LiquidityOpsPage() {
             <LoadingState rows={4} />
           ) : settlements && settlements.recentSettlements.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <table className="w-full min-w-4xl text-left text-sm">
                 <caption className="sr-only">Recent hourly LP epoch settlement transactions</caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-3.5">Epoch</th>
-                    <th scope="col" className="px-4 py-3.5">Status</th>
-                    <th scope="col" className="px-4 py-3.5">Path</th>
-                    <th scope="col" className="px-4 py-3.5">Latency</th>
-                    <th scope="col" className="px-4 py-3.5">Senior (Dep / Red)</th>
-                    <th scope="col" className="px-4 py-3.5">Junior (Dep / Red)</th>
-                    <th scope="col" className="px-4 py-3.5">Flags</th>
-                    <th scope="col" className="px-4 py-3.5">Tx</th>
+                    <th scope="col" className="px-4 py-3">Epoch</th>
+                    <th scope="col" className="px-4 py-3">Status</th>
+                    <th scope="col" className="px-4 py-3">Path</th>
+                    <th scope="col" className="px-4 py-3 text-right">Latency</th>
+                    <th scope="col" className="px-4 py-3 text-right">Senior (Dep / Red)</th>
+                    <th scope="col" className="px-4 py-3 text-right">Junior (Dep / Red)</th>
+                    <th scope="col" className="px-4 py-3">Flags</th>
+                    <th scope="col" className="px-4 py-3">Tx</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -693,7 +670,7 @@ export function LiquidityOpsPage() {
                         key={`${String(row.epoch)}-${row.txHash ?? row.createdAt}`}
                         className="border-b border-brand-border/15 last:border-0"
                       >
-                        <td className="px-4 py-3.5 font-mono">
+                        <td className="px-4 py-3 font-mono">
                           <Link
                             to={`/liquidity/epochs/${String(row.epoch)}`}
                             className="font-semibold text-brand-peach hover:underline"
@@ -701,29 +678,29 @@ export function LiquidityOpsPage() {
                             #{row.epoch}
                           </Link>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-4 py-3">
                           <StatusPill tone={txStatusTone(row.status)} label={row.status} />
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-content-secondary">
+                        <td className="px-4 py-3 text-xs text-content-secondary">
                           {EXECUTION_PATH_LABELS[row.executionPath]}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                        <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                           {row.confirmationLatencySeconds !== null
                             ? `${String(row.confirmationLatencySeconds)}s`
                             : '—'}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                        <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                           {formatCompactAssets(row.seniorDepositAssets)} /{' '}
                           {formatCompactAssets(row.seniorRedeemAssets)}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                        <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                           {formatCompactAssets(row.juniorDepositAssets)} /{' '}
                           {formatCompactAssets(row.juniorRedeemAssets)}
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-content-secondary">
+                        <td className="px-4 py-3 text-xs text-content-secondary">
                           {flags.length > 0 ? flags.join(' · ') : 'Clean'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                           {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
                         </td>
                       </tr>
@@ -769,7 +746,7 @@ export function LiquidityOpsPage() {
               />
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Panel className="p-5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base font-semibold">Vault Activity Indexer</h3>
@@ -869,17 +846,17 @@ export function LiquidityOpsPage() {
               </div>
               {forensics.attributionWorker.recentReports.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[820px] text-left text-sm">
+                  <table className="w-full min-w-3xl text-left text-sm">
                     <caption className="sr-only">
                       Junior vault return attribution residual audit history
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
                         <th scope="col" className="px-4 py-3">Block range</th>
-                        <th scope="col" className="px-4 py-3">Trace blocks</th>
-                        <th scope="col" className="px-4 py-3">7d return</th>
-                        <th scope="col" className="px-4 py-3">Net return</th>
-                        <th scope="col" className="px-4 py-3">Junior liq. fees</th>
+                        <th scope="col" className="px-4 py-3 text-right">Trace blocks</th>
+                        <th scope="col" className="px-4 py-3 text-right">7d return</th>
+                        <th scope="col" className="px-4 py-3 text-right">Net return</th>
+                        <th scope="col" className="px-4 py-3 text-right">Junior liq. fees</th>
                         <th scope="col" className="px-4 py-3">Attribution accuracy</th>
                         <th scope="col" className="px-4 py-3">Updated</th>
                       </tr>
@@ -895,22 +872,22 @@ export function LiquidityOpsPage() {
                               {Number(report.startBlockNumber).toLocaleString('en-US')} →{' '}
                               {Number(report.endBlockNumber).toLocaleString('en-US')}
                             </div>
-                            <span className="text-[10px] text-content-tertiary">
+                            <span className="text-2xs text-content-tertiary">
                               schema v{report.schemaVersion}
                             </span>
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {report.sourceBlockCount?.toLocaleString('en-US') ?? '—'}
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {report.reportedReturnPp !== null
                               ? `${report.reportedReturnPp > 0 ? '+' : ''}${report.reportedReturnPp.toFixed(4)}%`
                               : '—'}
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {formatCompactAssets(report.netReturnUsdg)}
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {formatCompactAssets(report.liquidationFeesUsdg)}
                           </td>
                           <td className="px-4 py-3">
@@ -971,7 +948,7 @@ export function LiquidityOpsPage() {
         extraControls={
           <SlidingGroup
             indicatorClassName="selected-control"
-            className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]"
+            className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
             role="group"
             aria-label="Vault tranche filter"
           >

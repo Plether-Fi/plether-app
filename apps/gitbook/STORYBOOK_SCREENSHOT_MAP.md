@@ -34,6 +34,8 @@ The links below assume Storybook is available at `http://localhost:6006`.
 | Active protection, queued and latched closes, and activity | `PositionProtection.stories.tsx` | Current application components with illustrative protection and worker fixtures; Storybook-only preview notice omitted from captures |
 | Bridge / Swap (LI.FI), Transfer / CEX (Relay), gasless handoff and partial recovery modals | `BridgeDepositFlow.stories.tsx` | Current application components with deterministic mainnet-style quote, Relay deposit address and recovery fixtures |
 | Vault overview, detail, position, activity and transaction previews | `VaultsDocumentation.stories.tsx` | Current production Vaults components with deterministic pool, history, account and request fixtures |
+| Referral hub, Silver+ affiliate link generator, share cards and wallet referral profile | `InsightsReferrals.stories.tsx` | Current production Plether Insights referral components with deterministic Arbitrum One fixtures |
+| New-user Terms acceptance modal with active referral banner and opt-out | `WalletTermsAcceptanceModal.stories.tsx` | Current production onboarding modal with deterministic Silver+ referral preview fixture |
 
 ## How PnL is calculated
 
@@ -126,11 +128,21 @@ The links below assume Storybook is available at `http://localhost:6006`.
 | `trader-quickstart.md:60` | Commit Preview shows the example order's margin, leverage, price limit and costs. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-preview) | Current production component, illustrative values |
 | `trading-on-plether-perps/your-margin-account.md:30` | USDG balance and signed Position equity are separate account metrics. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--margin-account-summary) | Current production component, illustrative values |
 
+## Plether Referral Program
+
+| Documentation reference | Required visual | Storybook target | Coverage |
+| --- | --- | --- | --- |
+| `get-started/referral-program.md:33` | Affiliate panel showing a connected Silver+ trader ready to generate a permanent affiliate code on Plether Insights | [Affiliate Panel — Silver+ Ready to Generate](http://localhost:6006/?path=/story/insights-referral-program--affiliate-panel-silver-ready-to-generate) | Current production Insights component with deterministic Arbitrum One eligibility fixture |
+| `get-started/referral-program.md:57` | Plether Insights Referrals Hub showing network summary metrics, Silver+ affiliate link controls, and the Top Referrers leaderboard | [Referrals Hub (Mainnet + Nav + Active Leaderboard)](http://localhost:6006/?path=/story/insights-referral-program--referrals-hub-mainnet) | Current production Insights page with deterministic Arbitrum One referral fixtures |
+| `get-started/referral-program.md:66` | Share Card Studio modal showing a Division badge card with an attached Silver+ affiliate referral link | [Share Card Studio — With Referral Link](http://localhost:6006/?path=/story/insights-referral-program--share-card-studio-with-referral) | Current production Insights modal with deterministic share card and affiliate code fixtures |
+| `get-started/referral-program.md:77` | Onboarding Terms and Privacy modal showing an active Silver+ referral banner, public Insights disclosure, and Remove referral opt-out button | [Referred by Silver+ Trader (with Opt-Out)](http://localhost:6006/?path=/story/onboarding-wallet-terms-referral-modal--referred-by-silver-trader) | Current production onboarding modal with deterministic Silver+ referral preview fixture |
+| `get-started/referral-program.md:99` | Wallet profile page on Plether Insights showing the Referrals tab, Referred by header pill, affiliate code summary, and referred traders table | [Wallet Profile — Referrals Tab & Header Pills](http://localhost:6006/?path=/story/insights-referral-program--account-page-referrals-tab) | Current production Insights wallet profile with deterministic referral fixtures |
+
 ## Inventory result
 
 The counts below cover the Storybook screenshots only.
 
-- Screenshot references found: **31**
-- Unique screenshot assets: **24**
-- References mapped to a Storybook target: **31**
+- Screenshot references found: **36**
+- Unique screenshot assets: **29**
+- References mapped to a Storybook target: **36**
 - Unmapped references: **0**

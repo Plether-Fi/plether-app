@@ -6,7 +6,7 @@ import {
 } from './ExecutionVisuals'
 
 describe('ExecutionVisuals', () => {
-  it('renders chronological time-axis blocks and inspects exact failure windows on click', () => {
+  it('inspects exact failure windows with a single timeline and step buttons', () => {
     render(
       <OrderOutcomeProportionCard
         cohort={{
@@ -67,18 +67,21 @@ describe('ExecutionVisuals', () => {
     expect(screen.getByText('94.00%')).toBeInTheDocument()
     expect(screen.getByText('24h ago')).toBeInTheDocument()
     expect(screen.getByText('Now')).toBeInTheDocument()
-    expect(
-      screen.getByRole('group', {
-        name: /24 hours order timeline: 94 executed, 4 expired, 2 failed/i,
-      }),
-    ).toBeInTheDocument()
-
-    const expBlock = screen.getByRole('button', { name: /11:00–11:30 UTC · 20 orders · 16 exec · 4 exp/i })
-    fireEvent.click(expBlock)
+    const slider = screen.getByRole('slider', { name: '24 hours order timeline' })
+    expect(slider).toHaveAttribute('aria-valuenow', '4')
+    expect(slider).toHaveAttribute('aria-valuetext', '11:30–12:00 UTC · 40 orders · 38 exec · 2 fail')
+    fireEvent.click(screen.getByRole('button', { name: /Previous interval/ }))
+    expect(slider).toHaveAttribute('aria-valuenow', '3')
     expect(screen.getByText('11:00–11:30 UTC · 20 orders · 16 exec · 4 exp')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(screen.queryByText('11:00–11:30 UTC · 20 orders · 16 exec · 4 exp')).not.toBeInTheDocument()
+    expect(slider).toHaveAttribute('aria-valuenow', '4')
+    fireEvent.keyDown(slider, { key: 'Home' })
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
+    expect(screen.getByText('10:30–11:00 UTC · No committed orders')).toBeInTheDocument()
+    fireEvent.keyDown(slider, { key: 'Escape' })
+    expect(screen.queryByText('Clear')).not.toBeInTheDocument()
   })
 
   it('fails closed to aggregate proportion bar without fabricating timestamps when timeline is absent', () => {
@@ -109,6 +112,7 @@ describe('ExecutionVisuals', () => {
       }),
     ).toBeInTheDocument()
     expect(screen.getByText('12/180 accts affected')).toBeInTheDocument()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
   it('renders latency whisker across p50/p95/p99/max and toggles cleanly between seconds and blocks', () => {

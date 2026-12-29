@@ -47,7 +47,7 @@ describe('FX Sandbox appearance', () => {
     return render(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/sandbox']}>
-          <InsightsThemeProvider initial={preview ? 'white' : undefined}>
+          <InsightsThemeProvider initial={preview ? 'ivory' : undefined}>
             <Layout>
               <Routes>
                 <Route path="/" element={<h1>Overview</h1>} />
@@ -82,32 +82,32 @@ describe('FX Sandbox appearance', () => {
 
   it('keeps the same header toggle across navigation and applies changes from other pages', async () => {
     open()
-    click('Switch to White theme')
+    click('Switch to Ivory theme')
     const toggle = button('Switch to Plum theme')
-    expect(document.documentElement.dataset.insightsTheme).toBe('white')
+    expect(document.documentElement.dataset.insightsTheme).toBe('ivory')
     fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
     await screen.findByRole('heading', { name: 'Overview' })
     expect(button('Switch to Plum theme')).toBe(toggle)
-    expect(document.documentElement.dataset.insightsTheme).toBe('white')
+    expect(document.documentElement.dataset.insightsTheme).toBe('ivory')
     fireEvent.click(toggle)
     fireEvent.click(screen.getByRole('link', { name: 'FX Sandbox' }))
     await screen.findByRole('heading', { name: 'FX Sandbox' })
     expect(document.title).toBe('FX Sandbox — Plether Insights')
     expect(screen.getByRole('link', { name: 'FX Sandbox' })).toHaveAttribute('aria-current', 'page')
-    expect(button('Switch to White theme')).toBe(toggle)
+    expect(button('Switch to Ivory theme')).toBe(toggle)
     expect(document.documentElement.dataset.insightsTheme).toBe('plum')
   })
 
   it('keeps the theme independent of quiz progress and restores it on reload', () => {
     const page = open()
-    expect(button('Switch to White theme')).toBeVisible()
+    expect(button('Switch to Ivory theme')).toBeVisible()
     expect(screen.getAllByRole('button', { name: /Switch to .* theme/ })).toHaveLength(1)
-    expect(screen.getByRole('banner')).toContainElement(button('Switch to White theme'))
+    expect(screen.getByRole('banner')).toContainElement(button('Switch to Ivory theme'))
     expect(localStorage.getItem(themeKey)).toBeNull()
     click(/A stronger dollar/)
     const before = saved()
-    click('Switch to White theme')
-    expect(localStorage.getItem(themeKey)).toBe('white')
+    click('Switch to Ivory theme')
+    expect(localStorage.getItem(themeKey)).toBe('ivory')
     expect(saved()).toEqual(before)
     page.unmount()
     open()
@@ -118,7 +118,7 @@ describe('FX Sandbox appearance', () => {
     expect(button('Switch to Plum theme')).toBeVisible()
     click('Change answers')
     expect(localStorage.getItem(preferencesKey)).toBeNull()
-    expect(localStorage.getItem(themeKey)).toBe('white')
+    expect(localStorage.getItem(themeKey)).toBe('ivory')
     expect(button('Switch to Plum theme')).toBeVisible()
   })
 
@@ -131,7 +131,7 @@ describe('FX Sandbox appearance', () => {
     click('Use my numbers')
     change('USD balance', '78123')
     fireEvent.blur(screen.getByLabelText('USD balance'))
-    click('Switch to White theme')
+    click('Switch to Ivory theme')
     expect(screen.getByLabelText('USD balance')).toHaveValue('78,123')
     expect(screen.getByLabelText('Dollar cost of EUR')).toHaveValue('700')
     click('Apply numbers')
@@ -145,16 +145,16 @@ describe('FX Sandbox appearance', () => {
     expect(localStorage.getItem(themeKey)).toBe('plum')
     expect(saved()).toEqual({ view: 'advanced', answers: { goal: 'expenses', focus: 'EUR', example: 'stress' } })
     click('Guided mode')
-    expect(button('Switch to White theme')).toBeVisible()
+    expect(button('Switch to Ivory theme')).toBeVisible()
     expect(screen.getByLabelText('Dollar cost of EUR')).toHaveValue('700')
   })
 
   it('isolates the preview switch from the visitor’s stored theme', () => {
-    localStorage.setItem(themeKey, 'white')
+    localStorage.setItem(themeKey, 'ivory')
     open(true)
     click('Switch to Plum theme')
-    expect(button('Switch to White theme')).toBeVisible()
-    expect(localStorage.getItem(themeKey)).toBe('white')
+    expect(button('Switch to Ivory theme')).toBeVisible()
+    expect(localStorage.getItem(themeKey)).toBe('ivory')
   })
 })
 

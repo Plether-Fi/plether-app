@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { trackInteraction } from '../analytics/client'
 import type { ProtocolManifestResponse } from '../api'
 import { isTxHash, isWalletAddress } from '../utils/format'
 
@@ -65,13 +66,16 @@ export function GlobalSearch({ className = '' }: { className?: string }) {
       setValue('')
       inputRef.current?.blur()
       if (matchedContract) {
+        trackInteraction('search', 'global_contract')
         void navigate(`/protocol/contracts/${matchedContract.key}`)
       } else {
+        trackInteraction('search', 'global_wallet')
         void navigate(`/wallets/${trimmed}`)
       }
       return
     }
     if (isTxHash(trimmed)) {
+      trackInteraction('search', 'global_transaction')
       setValue('')
       inputRef.current?.blur()
       void navigate(`/tx/${trimmed.toLowerCase()}`)
@@ -79,6 +83,7 @@ export function GlobalSearch({ className = '' }: { className?: string }) {
     }
 
     const query = trimmed.replace(/^@+/, '')
+    trackInteraction('search', 'global_divisions')
     setValue('')
     inputRef.current?.blur()
     void navigate(`/divisions?q=${encodeURIComponent(query)}`)
@@ -109,11 +114,11 @@ export function GlobalSearch({ className = '' }: { className?: string }) {
           }
         }}
         placeholder="Search 0x, @, tx"
-        className="w-full min-w-0 border border-brand-border/35 bg-app-bg py-1.5 pl-3 pr-3 font-mono text-base leading-5 text-content-primary transition-colors placeholder:font-sans placeholder:text-[13px] placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:py-2 sm:pr-8 sm:text-[13px]"
+        className="w-full min-w-0 border border-brand-border/35 bg-app-bg h-header-action px-2 xs:px-3 font-mono text-base leading-5 text-content-primary transition-colors placeholder:font-sans placeholder:text-sm placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:pr-8 sm:text-sm lg:pr-3 xl:pr-8"
       />
       <kbd
         aria-hidden="true"
-        className="pointer-events-none absolute right-2.5 hidden border border-brand-border/30 bg-surface-panel px-1.5 py-0.5 font-mono text-[11px] leading-none text-content-tertiary sm:inline-block"
+        className="pointer-events-none absolute right-2.5 hidden border border-brand-border/30 bg-surface-panel px-1.5 py-0.5 font-mono text-xs leading-none text-content-tertiary sm:inline-block lg:hidden xl:inline-block"
       >
         /
       </kbd>

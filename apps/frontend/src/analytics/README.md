@@ -7,8 +7,9 @@ exact input amounts, exact balances, email addresses, or user identifiers.
 Allowed properties are intentionally coarse: `env` (`mainnet`, `sepolia`, or
 `development`), `deployment_name`, `src` (only the allowlisted coarse landing
 tags `x_brand`, `x_founder`, or `insights`, read into memory on initial entry
-without cookies, browser storage, or wallet linking), `surface`, `button_id`,
-`modal_id`, `duration_ms`, `close_reason`, `market_phase`, `lifecycle_state`,
+without cookies, browser storage, or wallet linking), `arrival_source`,
+`arrival_destination`, `macro_surface`, `surface`, `button_id`, `modal_id`, `duration_ms`,
+`close_reason`, `market_phase`, `lifecycle_state`,
 `direction`, `reduce_only`, `connected_state`, `chain_state`,
 `error_category`, `validation_reason`, `size_bucket`, and the non-identifying
 gas-sponsorship fields `manifest_version`, `account_mode`, `action_kind`,
@@ -16,6 +17,33 @@ gas-sponsorship fields `manifest_version`, `account_mode`, `action_kind`,
 `terminal_outcome`, `wallet_family`, and `wallet_version`. Raw query strings,
 URL hashes, UTM/click-ID parameters, and referrer paths/queries are stripped in
 `before_send` before any consented event leaves the browser.
+
+## Coarse Insights & Macro arrival attribution
+
+When a visitor arrives at the trading app or Vaults with `src=insights` (and optionally
+`macro=hub`, `macro=nfp`, `macro=cpi`, `macro=ppi`, `macro=fomc`, `macro=ecb`, or
+`macro=boj`), `attribution.ts` captures the allowlisted coarse fields
+(`arrival_source=insights`, `arrival_destination=trade|vaults`, `macro_surface=hub|nfp|cpi|ppi|fomc|ecb|boj`) once on entry
+strictly in memory (never in `localStorage`, `sessionStorage`, or cookies).
+`macro_surface` is accepted only when `src=insights` is present and matches the fixed
+allowlist; unknown parameters, UTMs, raw URLs, event slugs, wallet IDs, and exact trade
+values are discarded in both `attribution.ts` and the final sanitizers in `client.ts`.
+
+With trading app consent, the following events retain the original destination even
+when the visitor changes pages before granting consent or completing an action.
+
+- Count sessions with `perps page viewed` or `vaults page viewed` for observed arrivals.
+- Count `perps margin deposit_succeeded`, `perps bridge atomic_deposited` or
+  `perps bridge handoff_deposited` for app-reported margin funding.
+- `vaults deposit queued` fires on confirmation of the deposit request. Share allocation
+  is a separate, later step.
+- `perps order commit_started` and `perps order executed` measure trade progress.
+
+Filter by `$host=app.plether.com`, `env=mainnet` and `arrival_source=insights`.
+The source tag can also be present on a copied link. Insights and the trading app
+use separate consent settings and do not share visitor or session identifiers.
+Compare outbound clicks and arrivals in aggregate. The app can only attribute
+conversions within the same page load. Reloading starts a new anonymous identity.
 
 UserOperation and transaction hashes are retained only in the local sponsored
 operation activity store until an approved operational telemetry sink and

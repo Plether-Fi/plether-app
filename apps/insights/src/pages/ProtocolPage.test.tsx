@@ -369,6 +369,15 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     ).toBeInTheDocument()
     expect(screen.getByText('1,000,000.00 USDG')).toBeInTheDocument()
     expect(screen.getByText('Complete on-chain sum')).toBeInTheDocument()
+    for (const [name, contract] of [
+      ['HousePool (settled)', 'housePool'],
+      ['Senior Vault (escrow)', 'seniorVault'],
+      ['Junior Vault (escrow)', 'juniorVault'],
+    ]) {
+      const link = screen.getByRole('link', { name })
+      expect(link).toHaveAttribute('href', `/protocol/contracts/${contract}`)
+      expect(link).toHaveClass('action-target')
+    }
     expect(screen.getAllByText('145,000.00 USDG').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('345,000.00 USDG')).toBeInTheDocument()
     expect(
@@ -440,5 +449,34 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     })
     expect(within(contractsTable).getByText('HousePool')).toBeInTheDocument()
     expect(within(contractsTable).queryByText('CfdEngine')).not.toBeInTheDocument()
+  })
+
+  it('offers verified drift share cards only when parameters differ from manifest defaults and pins the parameter and verified block', async () => {
+    show()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share param card' }))
+    const postLink = await screen.findByRole('link', { name: 'Post link on X ↗' })
+    expect(postLink).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent('/protocol?param=executionFeeBps&block=332900000')),
+    )
+    expect(postLink).toHaveAttribute('href', expect.stringContaining('Release+default'))
+  })
+
+  it('hides the Share param card button when no parameters are drifted', () => {
+    manifestQuery.mockReturnValue({
+      data: {
+        ...sampleManifest,
+        verification: { ...sampleManifest.verification, driftedParameters: 0 },
+        parameters: sampleManifest.parameters.filter((p) => p.status !== 'drifted'),
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+
+    show()
+
+    expect(screen.queryByRole('button', { name: 'Share param card' })).not.toBeInTheDocument()
   })
 })

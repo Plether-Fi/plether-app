@@ -23,7 +23,7 @@ export function WeeklyResultsPage() {
   }, [publication?.standings, deferredSearch])
   const assetKind = publication?.scoringRelease?.assetSymbol === 'USDC' ? 'mock' : undefined
   const pageLink = (cursor: string | null) => cursor === null ? '/results' : `/results?week=${cursor}`
-  const buttonClass = 'border border-brand-border/40 px-4 py-2 text-sm font-semibold hover:bg-brand-peach/10'
+  const buttonClass = 'inline-flex items-center max-lg:min-h-touch border border-brand-border/40 px-4 py-2 text-sm font-semibold hover:bg-brand-peach/10'
 
   if (params.has('releaseRouter')) return <Navigate to={pageLink(week)} replace />
 
@@ -46,7 +46,7 @@ export function WeeklyResultsPage() {
       <section aria-labelledby="results-week-title" className="space-y-4">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 id="results-week-title" className="text-xl font-semibold">
+            <h2 id="results-week-title" className="text-balance text-xl font-semibold">
               {publication.migratedFromSepolia
                 ? 'Migrated Starting Badges (from Sepolia Dec 6)'
                 : `Week ending ${formatUtc(publication.week.closesAt)}`}
@@ -57,7 +57,10 @@ export function WeeklyResultsPage() {
                 : `Published ${formatUtc(publication.publishedAt)} · ${publication.standings.length.toLocaleString()} traders`}
             </p>
           </div>
-          <div className="w-full sm:max-w-xs"><label htmlFor="results-search" className="sr-only">Search results</label><input id="results-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value) }} placeholder="Search wallet or Discord handle" className="w-full border border-brand-border/35 bg-app-bg px-4 py-2.5 text-sm placeholder:text-content-tertiary" /></div>
+          <div className="w-full sm:max-w-xs">
+            <label htmlFor="results-search" className="sr-only">Search results</label>
+            <input id="results-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value) }} placeholder="Search wallet or Discord handle" className="w-full border border-brand-border/35 bg-app-bg px-4 py-2.5 text-base placeholder:text-content-tertiary max-lg:min-h-touch sm:text-sm" />
+          </div>
         </div>
         {query.isError ? <p role="status" className="text-sm text-brand-yellow">Could not refresh results. Showing the saved week. <button type="button" onClick={() => void query.refetch()} className="underline">Retry</button></p> : null}
         {publication.scoringRelease ? <p className="text-xs text-content-tertiary">Contract version {publication.scoringRelease.version} · Fixed for this week</p> : null}

@@ -49,7 +49,26 @@ npm run perps:oracle-worker -- --once  # Update the perps mark from backend-cach
 npm run perps:oracle-worker -- --loop  # Keep updating the perps mark from backend cache
 ```
 
+## Public page loading
+
+Mainnet builds prerender the three policy pages and the Vaults overview,
+Senior and Junior routes. Vite uses the same public settings and contract
+manifest for the generated HTML and the browser bundle. Preview the production
+build with `npm run preview` to check direct navigation and hydration. The dev
+server and testnet continue to render in the browser.
+
+Keep clock values, account state and live balances out of the generated HTML.
+Use `useHydrated` when a browser-only value needs a stable placeholder during
+hydration. Perps starts the public price request alongside its route download
+and reuses it through the normal market query.
+
 ## Login and wallet connection
+
+Fresh visitors load Privy on a connection request. Returning sessions and
+OAuth callbacks initialize it immediately. Both paths use the same Wagmi
+config and query client, so bringing up the wallet preserves the trading form.
+Storage hints only start the SDK. Wallet selection and signer verification
+remain in the wallet provider.
 
 Set the public `VITE_PRIVY_APP_ID` in `.env.local` to enable email, Google, and passkey login
 and external EVM wallets. `VITE_PRIVY_CLIENT_ID` is optional. With no app ID,
@@ -272,15 +291,15 @@ Clone the private TradingView repository outside this public repository, then
 install the runtime assets locally:
 
 ```bash
-git clone --depth 1 --branch v32.0.0 git@github.com:tradingview/charting_library.git /tmp/tradingview-charting_library
+git clone --depth 1 --branch v32.2.0 git@github.com:tradingview/charting_library.git /tmp/tradingview-charting_library
 npm run tradingview:install -- /tmp/tradingview-charting_library
 npm run dev
 ```
 
 `public/charting_library/` is intentionally ignored by Git. Never commit,
 publish as source, or attach those files to a public CI artifact. Production
-deployments fetch version `v32.0.0` (pinned to commit
-`f2a61ba473ec254b69f9c1377c67e4b81eff853b`) with the read-only
+deployments fetch version `v32.2.0` (pinned to commit
+`f936c921ba510ba20ac51a71b8b4c5c03c043dbc`) with the read-only
 `TRADINGVIEW_GITHUB_TOKEN` GitHub Actions secret and copy only the runtime
 assets into the deployed site.
 

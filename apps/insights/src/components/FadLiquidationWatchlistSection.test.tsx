@@ -180,15 +180,15 @@ describe('FadLiquidationWatchlistSection', () => {
     expect(screen.queryByText('@tight_bob')).not.toBeInTheDocument()
   })
 
-  it('renders clear all-safe state when no open positions are endangered', () => {
-    const allSafe: MarketFadRiskResponse = {
+  it.each([0, 1])('distinguishes unassessed risk from %i safe positions', (count) => {
+    const snapshot: MarketFadRiskResponse = {
       ...SAMPLE_FAD_RISK,
       summary: {
         ...SAMPLE_FAD_RISK.summary,
-        totalOpenPositions: 1,
+        totalOpenPositions: count,
         wouldLiquidateCount: 0,
         criticalCount: 0,
-        safeCount: 1,
+        safeCount: count,
         endangeredCount: 0,
         immediateLiquidationNotionalAssets: '0',
         immediateLiquidationLongNotionalAssets: '0',
@@ -198,21 +198,28 @@ describe('FadLiquidationWatchlistSection', () => {
         endangeredShortNotionalAssets: '0',
         totalMarginTopUpNeededAssets: '0',
       },
-      positions: [SAMPLE_FAD_RISK.positions[2]],
+      positions: count ? [SAMPLE_FAD_RISK.positions[2]] : [],
     }
 
     render(
       <MemoryRouter>
         <FadLiquidationWatchlistSection
-          data={allSafe}
+          data={snapshot}
           isLoading={false}
           isError={false}
         />
       </MemoryRouter>,
     )
 
-    expect(
-      screen.getByText('All open positions clear the FAD margin requirement'),
-    ).toBeInTheDocument()
+    const allSafe = 'All open positions clear the FAD margin requirement'
+    if (count === 0) {
+      expect(screen.getByText('No positions assessed for FAD')).toBeInTheDocument()
+      expect(screen.getByText('Next FAD in 1d')).toBeInTheDocument()
+      expect(screen.queryByText(allSafe)).not.toBeInTheDocument()
+      expect(screen.queryByText('Zero cascade exposure')).not.toBeInTheDocument()
+    } else {
+      expect(screen.getByText(allSafe)).toBeInTheDocument()
+      expect(screen.getByText('Zero cascade exposure')).toBeInTheDocument()
+    }
   })
 })

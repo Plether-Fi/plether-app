@@ -15,6 +15,7 @@ vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolCont
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   useExecutionQuality: qualityQuery,
+  useLiquidityEfficiency: () => ({ data: undefined }),
   useExecutionTrades: tradesQuery,
   useExecutionEvents: executionEventsQuery,
   useMarketFadRisk: fadRiskQuery,
@@ -192,6 +193,8 @@ describe('ExecutionPage (Stage 2)', () => {
     expect(screen.getByText('42')).toBeInTheDocument()
 
     const tape = screen.getByRole('table', { name: /Recent protocol-wide executed trades/ })
+    expect(screen.getByText(/Directional realized PnL excludes fees, VPI and adjustments/)).toBeInTheDocument()
+    expect(within(tape).getByText('Charge −1.20 USDG')).toHaveClass('text-negative')
     expect(within(tape).getByRole('link', { name: '0x1111…1111' })).toHaveAttribute(
       'href',
       `/wallets/0x${'1'.repeat(40)}`,

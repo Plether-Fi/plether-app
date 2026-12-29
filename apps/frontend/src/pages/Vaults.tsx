@@ -13,7 +13,7 @@ import { formatUnits, parseUnits, zeroAddress, type Address } from 'viem'
 import { getAccount } from '@wagmi/core'
 import { useAccount, useChainId, useConfig, useReadContracts } from 'wagmi'
 import { Link, useParams } from 'react-router-dom'
-import { captureAnalyticsEvent } from '../analytics/client'
+import { trackVaultsEvent } from '../analytics/perps'
 import { useSettingsStore } from '../stores/settingsStore'
 import {
   usePerpsVaultHistory,
@@ -78,18 +78,21 @@ import {
   decodeTrancheQueueView,
   decodeTrancheView,
 } from '../contracts/vaultViewAdapters'
+import { useSwitchToArbitrumSepolia } from '../hooks/useSwitchToArbitrumSepolia'
 import {
-  useSwitchToArbitrumSepolia,
   useVaultActivity,
-  useVaultRequests,
-  useVaultTransactions,
   type VaultActivityTranche,
-  type VaultDepositRequest,
   type VaultHolderDistribution,
   type VaultOverviewActivityItem,
+} from '../hooks/useVaultActivity'
+import {
+  useVaultRequests,
+  type VaultDepositRequest,
   type VaultRedeemRequest,
-} from '../hooks'
+} from '../hooks/useVaultRequests'
+import { useVaultTransactions } from '../hooks/useVaultTransactions'
 import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
+import { useHydrated } from '../hooks/useHydrated'
 import { calculatePerpsPoolCapital } from '../utils/perpsPoolCapital'
 import { calculateSeniorDepositUsage } from '../utils/seniorDepositUsage'
 import { VAULT_TRANCHES as TRANCHES, type TrancheDefinition, type TrancheId } from './vaultTranches'
@@ -1553,8 +1556,8 @@ function PoolStat({
   return (
     <div className={`min-w-0 ${separatorClassName}`}>
       <StatLabel tooltip={tooltip}>{label}</StatLabel>
-      <dd className={`mt-2 text-2xl font-semibold ${valueClassName}`}>{value}</dd>
-      {subvalue ? <p className="mt-1 text-xs text-content-secondary">{subvalue}</p> : null}
+      <dd className={`mt-2 font-semibold ${stackedOnMobile ? 'text-2xl' : 'text-lg min-[25rem]:text-2xl'} ${valueClassName}`}>{value}</dd>
+      {subvalue ? <dd className="mt-1 text-xs text-content-secondary">{subvalue}</dd> : null}
     </div>
   )
 }
@@ -1580,6 +1583,11 @@ function VaultEpochCountdown({
     }
   }, [fixedRemainingSeconds])
 
+  // Never publish the build machine's countdown as the current epoch.
+  const hydrated = useHydrated()
+  if (!hydrated && fixedRemainingSeconds === undefined) {
+    return <span className="font-mono tabular-nums">--:--</span>
+  }
   const remainingSeconds = fixedRemainingSeconds ?? liveRemainingSeconds
 
   return (
@@ -1828,11 +1836,14 @@ function TrancheCard({
   tranche,
   liveData,
   performance,
+  historyLoading,
 }: {
   tranche: TrancheDefinition
   liveData: TrancheLiveData
   performance?: CompleteVaultPerformance
+  historyLoading: boolean
 }) {
+  const showPerformance = performance !== undefined || historyLoading
   return (
     <Link
       to={`/vaults/${tranche.id}`}
@@ -1857,51 +1868,59 @@ function TrancheCard({
             {tranche.shortDescription}
           </p>
 
-          <dl className={`grid gap-3 ${performance ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            <div>
+          <dl className={`grid gap-x-3 gap-y-2 ${showPerformance
+            ? 'grid-cols-3 max-sm:[&_dd]:min-h-11 max-sm:[&_dd>span]:flex-col'
+            : 'grid-cols-2'}`}>
+            <div className="row-span-2 grid grid-rows-subgrid">
               <dt
                 className="text-xs font-medium uppercase tracking-[0.14em] text-content-secondary"
                 title="The current total value of this vault, including gains and losses."
               >
                 Vault value
               </dt>
-              <dd className="mt-2 text-xl font-semibold text-content-primary">
+              <dd className="text-base font-semibold text-content-primary sm:text-xl">
                 {formatCompactUsd(liveData.totalAssets)}
               </dd>
             </div>
-            {performance ? (
-              <div>
+            {showPerformance ? (
+              <div className="row-span-2 grid grid-rows-subgrid">
                 <dt
                   className="text-xs font-medium uppercase tracking-[0.14em] text-content-secondary"
                   title="Annualized return calculated from the last seven days of vault share-price history."
                 >
                   7d APY
                 </dt>
-                <dd className={`mt-2 text-xl font-semibold ${performanceValueClassName(performance.apy7d)}`}>
-                  {formatSignedPercent(performance.apy7d)}
+                <dd className={`text-base font-semibold sm:text-xl ${performance ? performanceValueClassName(performance.apy7d) : 'text-content-secondary'}`}>
+                  {performance ? formatSignedPercent(performance.apy7d) : '--'}
                 </dd>
               </div>
             ) : null}
-            <div>
+            <div className="row-span-2 grid grid-rows-subgrid">
               <dt
                 className="text-xs font-medium uppercase tracking-[0.14em] text-content-secondary"
                 title="The current value of one vault share."
               >
                 Share price
               </dt>
-              <dd className="mt-2 text-xl font-semibold text-content-primary">
+              <dd className="text-base font-semibold text-content-primary sm:text-xl">
                 {formatSharePrice(liveData.sharePrice)}
               </dd>
             </div>
           </dl>
 
-          {performance ? (
+          {showPerformance ? (
             <div className="border-y border-brand-border/20 py-2">
-              <MiniPerformanceChart trancheName={tranche.name} performance={performance} />
-              <span className="sr-only">
-                {tranche.name} seven-day share price changed {formatSignedPercent(performance.return7d)},
-                with a realized APY of {formatSignedPercent(performance.apy7d)}.
-              </span>
+              {performance ? (
+                <>
+                  <MiniPerformanceChart trancheName={tranche.name} performance={performance} />
+                  <span className="sr-only">
+                    {tranche.name} seven-day share price changed {formatSignedPercent(performance.return7d)},
+                    with a realized APY of {formatSignedPercent(performance.apy7d)}.
+                  </span>
+                </>
+              ) : (
+                <div aria-hidden="true" className="h-[8.25rem] bg-brand-border/5" />
+              )}
             </div>
           ) : null}
 
@@ -1931,7 +1950,7 @@ function TrancheCard({
 
         <div className="flex items-center justify-between border-t border-brand-border/25 panel-padding-x py-4 text-sm font-semibold text-content-primary transition-colors group-hover:text-brand-peach group-focus-visible:text-brand-peach">
           <span className="button-underline-label">
-            Explore {tranche.name}
+            View {tranche.name}
           </span>
           <span className="material-symbols-outlined">
             arrow_forward
@@ -2361,10 +2380,12 @@ function VaultActivitySection({
 export function VaultsOverview({
   snapshot,
   history,
+  historyLoading = false,
   epochCountdownSeconds,
 }: {
   snapshot: VaultsSnapshot
   history?: VaultHistory
+  historyLoading?: boolean
   epochCountdownSeconds?: number
 }) {
   const pool = snapshot.pool
@@ -2470,11 +2491,13 @@ export function VaultsOverview({
             tranche={TRANCHES.senior}
             liveData={snapshot.tranches.senior}
             performance={seniorPerformance}
+            historyLoading={historyLoading}
           />
           <TrancheCard
             tranche={TRANCHES.junior}
             liveData={snapshot.tranches.junior}
             performance={juniorPerformance}
+            historyLoading={historyLoading}
           />
         </div>
       </section>
@@ -5422,7 +5445,7 @@ export function VaultDetailView({
     () => getCompleteVaultPerformance(history, tranche.id),
     [history, tranche.id],
   )
-  const hasPerformance = performance !== undefined
+  const showPerformance = performance !== undefined || assetHistoryLoading === true
   const poolWithdrawCap = tranche.id === 'senior'
     ? snapshot.pool.seniorPoolWithdrawCapAssets
     : snapshot.pool.juniorPoolWithdrawCapAssets
@@ -5431,12 +5454,12 @@ export function VaultDetailView({
     ...(tranche.id === 'junior'
       ? [{ id: 'market-exposure' as const, anchor: 'market-exposure', label: 'Market exposure' }]
       : []),
-    ...(hasPerformance
+    ...(showPerformance
       ? [{ id: 'performance' as const, anchor: 'performance', label: 'Performance' }]
       : []),
     { id: 'position', anchor: 'your-position', label: 'Your position' },
     { id: 'activity', anchor: 'activity', label: 'Activity' },
-  ], [hasPerformance, tranche.id])
+  ], [showPerformance, tranche.id])
 
   function scrollToSection(sectionId: DetailSectionId) {
     const section = sections.find((candidate) => candidate.id === sectionId)
@@ -5529,7 +5552,7 @@ export function VaultDetailView({
         </div>
 
         <dl className={`grid grid-cols-2 gap-x-4 gap-y-6 panel-padding ${
-          hasPerformance ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+          showPerformance ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
         }`}>
           <PoolStat
             label="Current vault value"
@@ -5551,12 +5574,12 @@ export function VaultDetailView({
                 )}
             tooltip="The current estimated value of this vault. It can rise or fall and is not the same as cumulative deposits."
           />
-          {performance ? (
+          {showPerformance ? (
             <PoolStat
               label="7d realized APY"
-              value={formatSignedPercent(performance.apy7d)}
-              subvalue={`${formatSignedPercent(performance.return7d)} actual 7d return`}
-              valueClassName={performanceValueClassName(performance.apy7d)}
+              value={performance ? formatSignedPercent(performance.apy7d) : '--'}
+              subvalue={`${performance ? formatSignedPercent(performance.return7d) : '--'} actual 7d return`}
+              valueClassName={performance ? performanceValueClassName(performance.apy7d) : 'text-content-secondary'}
               tooltip="Annualized historical return calculated from share prices recorded over the last seven days."
             />
           ) : null}
@@ -5575,13 +5598,12 @@ export function VaultDetailView({
             value={tranche.targetReturn}
             subvalue={(
               <>
-                {tranche.returnModel}{' '}
+                {tranche.returnModel}.{' '}
                 <DocsLink
                   href={DOCS_LINKS.poolLiquidity.href}
                   title={DOCS_LINKS.poolLiquidity.title}
-                  className="whitespace-nowrap"
                 >
-                  Learn more
+                  {DOCS_LINKS.poolLiquidity.title}
                 </DocsLink>
               </>
             )}
@@ -5611,19 +5633,19 @@ export function VaultDetailView({
               <button
                 key={section.id}
                 type="button"
-                aria-label={section.label}
+                disabled={section.id === 'performance' && !performance}
                 aria-current={activeSection === section.id ? 'location' : undefined}
-                aria-controls={section.anchor}
+                aria-controls={section.id === 'performance' && !performance ? undefined : section.anchor}
                 onClick={() => {
                   scrollToSection(section.id)
                 }}
-                className={`group relative flex shrink-0 items-center gap-2 py-3 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:transition-transform ${
+                className={`group relative flex shrink-0 items-center gap-2 py-3 text-sm font-semibold transition-colors disabled:invisible after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:transition-transform ${
                   activeSection === section.id
                     ? 'text-content-primary after:scale-x-100 after:bg-brand-peach'
                     : 'text-content-secondary after:scale-x-0 after:bg-brand-peach hover:text-brand-peach hover:after:scale-x-100'
                 }`}
               >
-                <span className={`font-mono text-[10px] ${
+                <span aria-hidden="true" className={`font-mono text-[10px] ${
                   activeSection === section.id ? 'text-brand-peach' : 'text-content-secondary/70'
                 }`}>
                   {String(index + 1).padStart(2, '0')}
@@ -5796,7 +5818,7 @@ function LiveVaults() {
   useEffect(() => {
     if (analyticsConsent !== 'granted' || trackedPageViewRef.current) return
     trackedPageViewRef.current = true
-    captureAnalyticsEvent('vaults page viewed', { surface: 'vaults' })
+    trackVaultsEvent('page viewed')
   }, [analyticsConsent])
   const { address, isConnected } = useAccount()
   const chainId = useChainId()
@@ -5824,7 +5846,7 @@ function LiveVaults() {
   }
 
   if (!selectedTranche) {
-    return <VaultsOverview snapshot={snapshot} history={vaultHistory} />
+    return <VaultsOverview snapshot={snapshot} history={vaultHistory} historyLoading={vaultHistoryQuery.isLoading} />
   }
 
   return (

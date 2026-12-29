@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { Resvg, initWasm } from '@resvg/resvg-wasm';
 import { rolldown } from 'rolldown';
+import { CARD_STYLES, defaultOgPath } from '../src/share/style.ts';
 import { buildDefaultOgSvg } from '../src/og/ogCardSvg.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -97,18 +98,23 @@ async function main() {
   const wasmPath = resolve(rootDir, 'node_modules/@resvg/resvg-wasm/index_bg.wasm');
   await initWasm(readFileSync(wasmPath));
 
-  const defaultSvg = buildDefaultOgSvg();
-  const resvg = new Resvg(defaultSvg, {
-    fitTo: { mode: 'width', value: 1200 },
-    font: {
-      fontBuffers,
-      loadSystemFonts: false,
-      defaultFontFamily: 'Uncut Sans',
-      sansSerifFamily: 'Uncut Sans',
-      monospaceFamily: 'JetBrains Mono',
-    },
-  });
-  writeFileSync(resolve(ogDir, 'default.png'), resvg.render().asPng());
+  for (const style of CARD_STYLES) {
+    const defaultSvg = buildDefaultOgSvg(style);
+    const resvg = new Resvg(defaultSvg, {
+      fitTo: { mode: 'width', value: 1200 },
+      font: {
+        fontBuffers,
+        loadSystemFonts: false,
+        defaultFontFamily: 'Uncut Sans',
+        sansSerifFamily: 'Uncut Sans',
+        monospaceFamily: 'JetBrains Mono',
+      },
+    });
+    const image = resvg.render();
+    writeFileSync(resolve(distDir, '.' + defaultOgPath(style)), image.asPng());
+    image.free();
+    resvg.free();
+  }
 
   // Bundle the Pages Advanced Mode worker so _worker.js is self-contained with
   // a single static ES import for ./resvg.wasm (compiled by Wrangler at deploy).
@@ -129,7 +135,7 @@ async function main() {
 
   copyFileSync(wasmPath, resolve(distDir, 'resvg.wasm'));
   writeFileSync(resolve(distDir, '.assetsignore'), '_worker.js\nresvg.wasm\n');
-  console.log('Built dist/_worker.js, dist/resvg.wasm, and dist/og/default.png');
+  console.log('Built dist/_worker.js, dist/resvg.wasm, and the default OG images');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
