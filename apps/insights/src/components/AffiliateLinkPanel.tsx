@@ -10,10 +10,12 @@ import {
   type ReferralCodeSummary,
 } from '../api/referrals'
 import { CurrentBadge } from '../divisions/CurrentBadge'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import { resolvePerpsChain } from '../utils/chain'
 import { shortAddress } from '../utils/format'
 import { useRegistrationWallet } from '../wallet/useRegistrationWallet'
 import { CopyButton } from './ActionButtons'
+import { SlidingGroup } from './SlidingGroup'
 import { StatusPill } from './StatusPill'
 import { ErrorState, LoadingState, Panel } from './ui'
 
@@ -26,7 +28,12 @@ function CodeLinkRow({ code, chainId }: { code: ReferralCodeSummary; chainId?: n
   const [selectedTarget, setSelectedTarget] = useState<AffiliateLinkTarget['id']>(
     links[0]?.id ?? 'app',
   )
-  const activeLink = links.find((l) => l.id === selectedTarget) ?? links[0]
+  const activeIndex = Math.max(
+    0,
+    links.findIndex((l) => l.id === selectedTarget),
+  )
+  const activeLink = links[activeIndex] ?? links[0]
+  const linkPreview = usePanelSlide(activeIndex)
 
   return (
     <div className="space-y-3 border border-brand-border/25 bg-app-bg/70 p-4">
@@ -51,33 +58,40 @@ function CodeLinkRow({ code, chainId }: { code: ReferralCodeSummary; chainId?: n
 
       {code.active ? (
         <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Affiliate link destination">
+          <SlidingGroup
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Affiliate link destination"
+          >
             {links.map((target) => {
               const isSelected = target.id === activeLink.id
               return (
                 <button
                   key={target.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => { setSelectedTarget(target.id) }}
-                  className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`min-h-control min-w-touch cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors max-lg:min-h-touch ${
                     isSelected
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
-                      : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   {target.label}
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border border-brand-border/25 bg-surface-panel px-3 py-2">
-            <code className="min-w-0 break-all font-mono text-xs text-content-primary sm:text-sm">
-              {activeLink.url}
-            </code>
-            <CopyButton value={activeLink.url} />
+          <div ref={linkPreview} className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-brand-border/25 bg-surface-panel px-3 py-2">
+              <code className="min-w-0 break-all font-mono text-xs text-content-primary sm:text-sm">
+                {activeLink.url}
+              </code>
+              <CopyButton value={activeLink.url} />
+            </div>
+            <p className="text-xs text-content-tertiary">{activeLink.description}</p>
           </div>
-          <p className="text-xs text-content-tertiary">{activeLink.description}</p>
         </div>
       ) : null}
     </div>
@@ -197,7 +211,7 @@ export function AffiliateLinkPanel({ chainId }: AffiliateLinkPanelProps) {
               type="button"
               disabled={!wallet.ready || wallet.isSelecting}
               onClick={() => { wallet.connect() }}
-              className="border border-brand-orange bg-brand-orange px-4 py-2 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:opacity-50"
+              className="border primary-action px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
             >
               {wallet.isSelecting ? 'Connecting…' : 'Connect wallet'}
             </button>
@@ -288,7 +302,7 @@ export function AffiliateLinkPanel({ chainId }: AffiliateLinkPanelProps) {
                 type="button"
                 disabled={generating}
                 onClick={() => { void handleGenerate() }}
-                className="border border-brand-orange bg-brand-orange px-4 py-2 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:opacity-50"
+                className="border primary-action px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 {generating ? 'Signing & generating…' : 'Generate affiliate link'}
               </button>
@@ -315,7 +329,7 @@ export function AffiliateLinkPanel({ chainId }: AffiliateLinkPanelProps) {
                   href={chain.tradeAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="border border-brand-orange bg-brand-orange px-3 py-2 text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+                  className="inline-flex items-center border primary-action px-3 py-2 transition-colors"
                 >
                   Trade on Plether ↗
                 </a>

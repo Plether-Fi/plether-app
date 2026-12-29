@@ -8,10 +8,12 @@ import {
 import { AffiliateLinkPanel } from '../components/AffiliateLinkPanel'
 import { CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { SlidingGroup } from '../components/SlidingGroup'
 import { StatusPill } from '../components/StatusPill'
 import { TraderIdentity } from '../components/TraderIdentity'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { CurrentBadge } from '../divisions/CurrentBadge'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatUtc } from '../utils/format'
@@ -25,6 +27,7 @@ export function ReferralsPage() {
   const [search, setSearch] = useState('')
   const [leaderboardPage, setLeaderboardPage] = useState(0)
   const [recentPage, setRecentPage] = useState(0)
+  const tabPanel = usePanelSlide(activeTab === 'leaderboard' ? 0 : 1)
 
   const overviewQuery = useReferralsOverview()
   const leaderboardQuery = useReferralsLeaderboard({
@@ -138,16 +141,16 @@ export function ReferralsPage() {
 
       <section aria-label="Public Referral Network" className="space-y-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div role="tablist" aria-label="Referral views" className="flex shrink-0 items-center gap-1.5">
+          <SlidingGroup role="tablist" aria-label="Referral views" className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'leaderboard'}
               onClick={() => { setActiveTab('leaderboard') }}
-              className={`whitespace-nowrap border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-control min-w-touch cursor-pointer whitespace-nowrap border px-3 py-1.5 text-xs font-semibold transition-colors max-lg:min-h-touch ${
                 activeTab === 'leaderboard'
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
               }`}
             >
               Top Referrers
@@ -157,15 +160,15 @@ export function ReferralsPage() {
               role="tab"
               aria-selected={activeTab === 'recent'}
               onClick={() => { setActiveTab('recent') }}
-              className={`whitespace-nowrap border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-control min-w-touch cursor-pointer whitespace-nowrap border px-3 py-1.5 text-xs font-semibold transition-colors max-lg:min-h-touch ${
                 activeTab === 'recent'
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
               }`}
             >
               Recent Connections
             </button>
-          </div>
+          </SlidingGroup>
 
           {activeTab === 'leaderboard' ? (
             <div className="w-full shrink-0 sm:w-56 sm:max-w-56">
@@ -181,12 +184,13 @@ export function ReferralsPage() {
                   setLeaderboardPage(0)
                 }}
                 placeholder="Search wallet, @handle, or code"
-                className="w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 text-base text-content-primary placeholder:text-xs placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:text-xs"
+                className="min-h-control w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 text-base text-content-primary placeholder:text-xs placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none max-lg:min-h-touch sm:text-xs"
               />
             </div>
           ) : null}
         </div>
 
+        <div ref={tabPanel} role="tabpanel">
         {activeTab === 'leaderboard' ? (
           leaderboardQuery.isLoading ? (
             <Panel className="p-6">
@@ -430,6 +434,7 @@ export function ReferralsPage() {
             ) : null}
           </Panel>
         )}
+        </div>
       </section>
     </div>
   )

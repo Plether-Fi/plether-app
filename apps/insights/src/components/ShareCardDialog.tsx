@@ -517,26 +517,35 @@ export function ShareCardDialog({
 
                     {includeReferral ? (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {availableCodes.map((item) => {
-                          const selected =
-                            trimmedReferralInput.toLowerCase() === item.code.toLowerCase()
-                          return (
-                            <button
-                              key={item.code}
-                              type="button"
-                              onClick={() => {
-                                handleSelectCodeChip(item.code)
-                              }}
-                              className={`border px-2 py-1 font-mono text-xs font-semibold transition-colors ${
-                                selected
-                                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                                  : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach hover:text-content-primary'
-                              }`}
-                            >
-                              {item.code}
-                            </button>
-                          )
-                        })}
+                        {availableCodes.length > 0 ? (
+                          <SlidingGroup
+                            className="flex flex-wrap items-center gap-1.5"
+                            role="group"
+                            aria-label="Saved referral codes"
+                          >
+                            {availableCodes.map((item) => {
+                              const selected =
+                                trimmedReferralInput.toLowerCase() === item.code.toLowerCase()
+                              return (
+                                <button
+                                  key={item.code}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  onClick={() => {
+                                    handleSelectCodeChip(item.code)
+                                  }}
+                                  className={`cursor-pointer border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+                                    selected
+                                      ? 'border-transparent text-brand-peach'
+                                      : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                                  }`}
+                                >
+                                  {item.code}
+                                </button>
+                              )
+                            })}
+                          </SlidingGroup>
+                        ) : null}
                         <input
                           type="text"
                           value={referralInput}
