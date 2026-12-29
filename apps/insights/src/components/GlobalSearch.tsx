@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { trackInteraction } from '../analytics/client'
 import type { ProtocolManifestResponse } from '../api'
 import { isTxHash, isWalletAddress } from '../utils/format'
 
@@ -65,13 +66,16 @@ export function GlobalSearch({ className = '' }: { className?: string }) {
       setValue('')
       inputRef.current?.blur()
       if (matchedContract) {
+        trackInteraction('search', 'global_contract')
         void navigate(`/protocol/contracts/${matchedContract.key}`)
       } else {
+        trackInteraction('search', 'global_wallet')
         void navigate(`/wallets/${trimmed}`)
       }
       return
     }
     if (isTxHash(trimmed)) {
+      trackInteraction('search', 'global_transaction')
       setValue('')
       inputRef.current?.blur()
       void navigate(`/tx/${trimmed.toLowerCase()}`)
@@ -79,6 +83,7 @@ export function GlobalSearch({ className = '' }: { className?: string }) {
     }
 
     const query = trimmed.replace(/^@+/, '')
+    trackInteraction('search', 'global_divisions')
     setValue('')
     inputRef.current?.blur()
     void navigate(`/divisions?q=${encodeURIComponent(query)}`)

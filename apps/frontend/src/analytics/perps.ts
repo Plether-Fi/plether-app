@@ -123,6 +123,13 @@ export function trackPerpsPageViewed(properties?: PerpsAnalyticsProperties): voi
   }))
 }
 
+export function trackVaultsEvent(event: 'page viewed' | 'deposit queued'): void {
+  captureAnalyticsEvent(`vaults ${event}`, {
+    surface: 'vaults',
+    ...getInsightsAttribution(),
+  })
+}
+
 export function trackPerpsButtonClicked(
   buttonId: string,
   properties?: PerpsAnalyticsProperties
@@ -188,6 +195,7 @@ export function trackPerpsMarginLifecycle(
 ): void {
   const compacted = compactProperties({
     surface: 'perps',
+    ...(event === 'deposit_succeeded' ? getInsightsAttribution() : null),
     ...properties,
   })
   captureAnalyticsEvent(`perps margin ${event}`, compacted)
@@ -444,6 +452,7 @@ export function trackPerpsBridgeEvent(
 ): void {
   captureAnalyticsEvent(`perps bridge ${event}`, compactProperties({
     surface: 'perps',
+    ...(event === 'atomic_deposited' || event === 'handoff_deposited' ? getInsightsAttribution() : null),
     ...properties,
   }))
 }

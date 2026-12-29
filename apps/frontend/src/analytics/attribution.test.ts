@@ -60,15 +60,28 @@ describe('Insights & Macro coarse arrival attribution', () => {
   it('captures once on entry strictly in memory without touching web storage', () => {
     window.history.replaceState({}, '', '/?src=insights&macro=cpi&utm_campaign=launch')
     const first = captureInsightsAttributionOnce()
-    expect(first).toEqual({ arrival_source: 'insights', macro_surface: 'cpi' })
+    expect(first).toEqual({ arrival_source: 'insights', arrival_destination: 'trade', macro_surface: 'cpi' })
 
     // Mutating URL later in the same session does not overwrite captured entry attribution
-    window.history.replaceState({}, '', '/?src=insights&macro=nfp')
-    expect(getInsightsAttribution()).toEqual({ arrival_source: 'insights', macro_surface: 'cpi' })
+    window.history.replaceState({}, '', '/vaults?src=insights&macro=nfp')
+    expect(getInsightsAttribution()).toEqual(first)
 
     // Storage remains completely untouched
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
+  })
+
+  it.each(['/vaults', '/vaults/senior', '/vaults/junior/'])('retains the original vault destination for %s', path => {
+    window.history.replaceState({}, '', path + '?src=insights')
+    captureInsightsAttributionOnce()
+    window.history.replaceState({}, '', '/')
+    expect(getInsightsAttribution()).toEqual({ arrival_source: 'insights', arrival_destination: 'vaults' })
+  })
+
+  it('does not forward arbitrary paths or allow ambiguous source tags', () => {
+    window.history.replaceState({}, '', '/vaults/private-path?src=insights')
+    expect(getInsightsAttribution()).toEqual({ arrival_source: 'insights' })
+    expect(captureEntryAttribution('?src=insights&src=x_brand')).toBeUndefined()
   })
 })
 

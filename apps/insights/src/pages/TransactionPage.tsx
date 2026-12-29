@@ -841,7 +841,7 @@ export function TransactionPage() {
           <p className="text-xs font-medium text-content-secondary">
             Events in this transaction ({events.length})
           </p>
-          <SlidingGroup role="group" aria-label="Choose an event" className="flex flex-wrap gap-2">
+          <SlidingGroup role="group" data-insights-filter="transaction_event" aria-label="Choose an event" className="flex flex-wrap gap-2">
             {events.map((ev, index) => {
               const evLog = extractLogIndex(ev.id)
               const active = ev.id === selectedEvent.id

@@ -53,7 +53,7 @@ function SeriesFilters({ study, change }: { study: Study; change: (update: Param
   return (
     <div className="series-filters">
       {months.length > 1 ? (
-        <SlidingGroup role="group" className="md-segments" aria-label="History period">
+        <SlidingGroup role="group" data-insights-filter="macro_period" className="md-segments" aria-label="History period">
           {months.map(n => (
             <button type="button" key={n} aria-pressed={n === period}
               onClick={() => { change({ months: n, policy: null }) }}>{n}m</button>
@@ -64,7 +64,7 @@ function SeriesFilters({ study, change }: { study: Study; change: (update: Param
           {dateLabel(to.date, true)} · {items.length} {items.length === 1 ? 'release' : 'releases'}</span>
       ) : null}
       {decisions.length > 1 && (
-        <SlidingGroup role="group" className="md-segments" aria-label="Policy action">
+        <SlidingGroup role="group" data-insights-filter="macro_policy" className="md-segments" aria-label="Policy action">
           <button type="button" aria-pressed={!policy} onClick={() => { change({ policy: null }) }}>All</button>
           {decisions.map(action => (
             <button type="button" className="capitalize" key={action} aria-pressed={action === policy}
@@ -87,7 +87,7 @@ function Archive({ study }: { study: Study }) {
   if (!archive.length) return null
   return (
     <details className="series-archive md-priors">
-      <summary>Release history <span className="md-muted">· {archive.length}</span><i className="md-chevron" /></summary>
+      <summary data-insights-expand="macro_history">Release history <span className="md-muted">· {archive.length}</span><i className="md-chevron" /></summary>
       <table>
         <caption className="sr-only">{symbol(catalyst.key)} archive by release date</caption>
         <thead><tr>
@@ -170,13 +170,13 @@ function History({ snapshot, manifest, now, stale }: {
   return (
     <div className="macro-desk">
       <SeriesNav manifest={manifest} active={key} now={now} />
-      <article className="md-playbook series-page">
+      <article className="md-playbook series-page" data-insights-filter="macro_view">
         <header className="series-heading">
           <div>
             <h1>{subjects[key]} &amp; the dollar</h1>
             {items.length > 0 && <p>{seriesTakeaway(study)}</p>}
           </div>
-          <div className="series-window">
+          <div className="series-window" data-insights-filter="macro_window">
             <span className="md-label">PLXY window</span>
             <Segments label="PLXY window" value={end} options={study.horizons}
               onChange={value => { change({ end: String(value).toLowerCase() }) }} />

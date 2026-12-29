@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useMatch, us
 import { DEFAULT_COMPETITION_SLUG } from './api/client'
 import { macroManifestOptions, useMacroManifest } from './api/macro'
 import { Layout } from './components/Layout'
+import { Analytics } from './analytics/Analytics'
 import { LoadingState, Panel } from './components/ui'
 
 const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })))
@@ -205,6 +206,7 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
+      <Analytics />
       <Layout>
         <Suspense fallback={<PageFallback />}>
           <RegistrationWallet>

@@ -18,6 +18,8 @@ describe('Privacy page', () => {
     )
 
     expect(screen.getByText(/Status: Disabled \(default until you opt in\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Plether Insights asks separately/)).toHaveTextContent('Analytics settings')
+    expect(screen.getByText(/after 90 days/)).toHaveTextContent('Neither identifier is linked to a wallet or login')
 
     fireEvent.click(screen.getByRole('button', { name: 'Enable optional analytics' }))
     expect(useSettingsStore.getState().analyticsConsent).toBe('granted')

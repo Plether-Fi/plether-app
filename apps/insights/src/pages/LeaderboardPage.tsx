@@ -268,6 +268,7 @@ export function LeaderboardPage() {
               </label>
               <select
                 id="tier-filter"
+                data-insights-filter="tier"
                 value={tierFilter}
                 onChange={(event) => {
                   setTierFilter(event.target.value as TierFilter)

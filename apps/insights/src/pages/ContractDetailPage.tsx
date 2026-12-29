@@ -700,6 +700,7 @@ export function ContractDetailPage() {
                     key={tab.id}
                     type="button"
                     role="tab"
+                    data-insights-tab={`contract_${tab.id}`}
                     aria-selected={active}
                     onClick={() => {
                       setActiveTab(tab.id)

@@ -37,7 +37,7 @@ export function EventMeta({ catalyst, children, note, showNote, figures }: {
               {note}
             </details>
           )}
-          <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => { setExpanded(!expanded) }}>
+          <button type="button" data-insights-expand="macro_brief" aria-expanded={expanded} aria-controls={id} onClick={() => { setExpanded(!expanded) }}>
             About {symbol(catalyst.key)}
           </button>
         </div>
