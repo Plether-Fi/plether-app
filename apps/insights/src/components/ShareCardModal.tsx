@@ -1,14 +1,10 @@
 import { useState } from 'react'
 import { trackInteraction } from '../analytics/client'
-import type { ShareCardData } from '../utils/shareCard'
+import { readCardStyle, type ShareCardStyle } from '../share/style'
+import type { ShareCardOption } from '../share/types'
 import type { ShareCardDialog } from './ShareCardDialog'
 
-export interface ShareCardOption {
-  id: string
-  label: string
-  data: ShareCardData
-  imageOnly?: boolean
-}
+export type { ShareCardOption } from '../share/types'
 
 type ShareCardModalProps = (
   | { cards: ShareCardOption[]; loadMacroCards?: never }
@@ -41,7 +37,7 @@ function ShareCardTrigger({
       className={
         triggerVariant === 'secondary'
           ? 'action-target cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg/70 px-4 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:border-interactive hover:text-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
-          : 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-4 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
+          : 'action-target cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-4 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
       }
     >
       <svg
@@ -68,6 +64,7 @@ interface Snapshot {
   Dialog: typeof ShareCardDialog
   cards: ShareCardOption[]
   initialCardId?: string
+  initialStyle: ShareCardStyle
   open: boolean
 }
 
@@ -83,11 +80,12 @@ export function ShareCardModal({
     setStatus('loading')
     try {
       // Snapshot live data at the click, before the renderer and embedded fonts arrive.
+      const initialStyle = readCardStyle(new URLSearchParams(window.location.search))
       const [{ ShareCardDialog }, frozenCards] = await Promise.all([
         import('./ShareCardDialog'),
         loadMacroCards ? loadMacroCards().catch(() => []) : structuredClone(cards),
       ])
-      setSnapshot({ Dialog: ShareCardDialog, cards: frozenCards, initialCardId, open: true })
+      setSnapshot({ Dialog: ShareCardDialog, cards: frozenCards, initialCardId, initialStyle, open: true })
       trackInteraction('dialog', 'share_card')
       setStatus('idle')
     } catch {
@@ -107,6 +105,7 @@ export function ShareCardModal({
         <snapshot.Dialog
           cards={snapshot.cards}
           initialCardId={snapshot.initialCardId}
+          initialStyle={snapshot.initialStyle}
           shareUrl={shareUrl}
           disabledReason={disabledReason ?? (loadMacroCards && !snapshot.cards.length
             ? 'Could not load this release. Close and try again or copy the event link.' : null)}

@@ -141,6 +141,16 @@ function describePair(headline: string, story: Pair) {
   return [headline, story.leftLabel + ' ' + story.leftValue, story.rightLabel + ' ' + story.rightValue].join(' · ')
 }
 
+export function sessionSchedule(event: Pick<MacroEventSnapshot['event'], 'sessionWindow' | 'pressConferenceWindow'>, headline: string, note?: string) {
+  const session = event.sessionWindow
+  if (!session || !event.pressConferenceWindow) return null
+  return {
+    type: 'schedule' as const, headline, leftLabel: 'Tokyo window · UTC',
+    leftValue: utc(session.startAt) + '–' + utc(session.endAt),
+    rightLabel: 'Conference · UTC', rightValue: utc(event.pressConferenceWindow.scheduledAt), note,
+  }
+}
+
 // The option order also selects the default for exported images and link previews.
 // Each option owns its complete, serializable render input for freezing at open.
 export function macroShareOptions(
@@ -148,7 +158,8 @@ export function macroShareOptions(
 ) {
   const { event, reactionContext: context } = snapshot
   const base = buildMacroMatrixCardPayload(vm, snapshot, network, origin)
-  const schedule = { ...base, scheduleOnly: true }
+  const reactionUnavailable = vm.phase === 'recap' && vm.schedulingStatus === 'released' && !vm.metrics && !snapshot.reactionContext?.session
+  const schedule = { ...base, scheduleOnly: true, reactionUnavailable }
   const at = event.effectiveAt ?? event.sessionWindow?.startAt ?? event.originalScheduledAt
   const stamp = date.format(Date.parse(at))
   const title = titles[event.catalyst]
@@ -176,14 +187,8 @@ export function macroShareOptions(
     if (history) add('history', base, history)
   }
   function addSchedule() {
-    const session = event.sessionWindow
-    if (session && event.pressConferenceWindow) {
-      add('schedule', schedule, {
-        type: 'schedule', headline: title, leftLabel: 'Tokyo window · UTC',
-        leftValue: utc(session.startAt) + '–' + utc(session.endAt),
-        rightLabel: 'Conference · UTC', rightValue: utc(event.pressConferenceWindow.scheduledAt),
-      })
-    } else add('schedule', schedule)
+    const annotation = reactionUnavailable ? 'Past release · PLXY reaction unavailable' : undefined
+    add('schedule', schedule, sessionSchedule(event, title, annotation) ?? undefined)
   }
   if (upcoming || requestedCard === 'schedule') addSchedule()
   if (upcoming) return options

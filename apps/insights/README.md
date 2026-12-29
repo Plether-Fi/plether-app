@@ -206,6 +206,23 @@ routes, dialogs and charts. The browser remembers it under
 `plether.insights.hedge.theme.v1` preference is honored. An existing `white`
 preference opens Ivory on the first paint. New choices use `plum` or `ivory`.
 
+## Social share cards
+
+Every share dialog opens with **Orange** first and **Plum** second. Orange
+puts dark type over color highlights for gains, losses and other key details.
+The card style is independent of the interface theme. Switching between cards
+keeps the selected style until the dialog closes. Shared Insights links with
+`style=plum` reopen in Plum and use the same style for their link preview.
+Image-only cards stay private to the export.
+
+Both command-line renderers default to Orange and accept `--style orange`
+or `--style plum`.
+
+```sh
+node scripts/render-social-card.mjs --preset trading-summary --out volume.png
+npm run macro:card -- --slug nfp-2026-12-04 --variant matrix --style plum --out payrolls.png
+```
+
 ## FX Sandbox
 
 On the first visit to `/sandbox`, three questions select a guided example.

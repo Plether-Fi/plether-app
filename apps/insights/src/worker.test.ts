@@ -646,6 +646,7 @@ describe('Cloudflare Pages Worker', () => {
     '/assets/perpsContractAbis-HASH.js',
     '/favicon.svg',
     '/og/default.png',
+    '/og/default-plum.png',
   ])('returns uncacheable 404 when Pages serves SPA HTML fallback for missing static asset %s', async (assetPath) => {
     const htmlAssets = {
       fetch: vi.fn().mockResolvedValue(
@@ -779,7 +780,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     fetch: vi.fn(async (input: RequestInfo | URL) => {
       const target = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       const pathname = new URL(target).pathname
-      if (pathname === '/og/default.png') {
+      if (pathname === '/og/default.png' || pathname === '/og/default-plum.png') {
         return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
           status: 200,
           headers: { 'Content-Type': 'image/png' },
@@ -829,7 +830,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(tradeHtml).toContain(
       `property="og:image" content="https://insights.plether.com/og/wallet/${wallet}.png?trade=${encodeURIComponent(tradeId)}"`,
     )
-    expect(tradeHtml).toContain('Closed Position PnL')
+    expect(tradeHtml).toContain('Trade receipt')
 
     const posRes = await worker.fetch(
       new Request(`https://insights.plether.com/wallets/${wallet}?card=position`),
@@ -851,7 +852,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       assetEnv,
     )
     const badTradeHtml = await badTradeRes.text()
-    expect(badTradeHtml).toContain(`property="og:image" content="https://insights.plether.com/og/wallet/${wallet}.png"`)
+    expect(badTradeHtml).toContain('property="og:image" content="https://insights.plether.com/og/unavailable.png"')
     expect(badTradeHtml).not.toContain('evil')
 
     // Execution route uses the dynamic trading summary OG card.
@@ -864,6 +865,133 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     const protocolRes = await worker.fetch(new Request('https://insights.plether.com/protocol'), assetEnv)
     const protocolHtml = await protocolRes.text()
     expect(protocolHtml).toContain('property="og:image" content="https://insights.plether.com/og/default.png"')
+  })
+
+  function previewServer(payloads: Record<string, unknown>) {
+    const cached = new Map<string, Response>()
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (req: Request) => cached.get(req.url)?.clone(),
+        put: async (req: Request, response: Response) => { cached.set(req.url, response) },
+      },
+    })
+    setSvgToPngRenderer(async (svg: string) => new TextEncoder().encode(svg))
+    const read = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : input)
+      const key = url.pathname.replace('/api/insights/v1', '') + url.search
+      return key in payloads ? Response.json({ data: payloads[key], meta: { chainId: 42161 } }) :
+        new Response(null, { status: 404 })
+    })
+    vi.stubGlobal('fetch', read)
+    const env = { INSIGHTS_BACKEND_URL: 'https://backend.example.com', ASSETS: spaAssets() }
+    const get = async (path: string) => (await worker.fetch(new Request('https://insights.plether.com' + path), env)).text()
+    return { get, read, cached }
+  }
+
+  it('isolates cached palettes and ignores unrecognized styles on the same image route', async () => {
+    const { get, cached } = previewServer({})
+    const route = '/og/unavailable.png'
+    const orange = await get(route)
+    const plum = await get(route + '?style=plum')
+    expect(orange).toContain('<rect width="1200" height="630" fill="#ff572d"/>')
+    expect(plum).toContain('<rect width="1200" height="630" fill="#200b18"/>')
+    expect(await get(route + '?style=unknown')).toBe(orange)
+    expect(await get(route + '?style=plum&amount=2')).toBe(plum)
+    expect(cached.size).toBe(2)
+  })
+
+  it('keeps the selected palette when falling back to static previews', async () => {
+    const env = { ASSETS: spaAssets() }
+    const route = 'https://insights.plether.com/og/oracle.png?card=price'
+    await worker.fetch(new Request(route), env)
+    await worker.fetch(new Request(route + '&style=plum'), env)
+    expect(env.ASSETS.fetch.mock.calls.map(([url]) => String(url))).toEqual([
+      'https://insights.plether.com/og/default.png', 'https://insights.plether.com/og/default-plum.png',
+    ])
+  })
+
+  it('never widens an unavailable or replaced fill or position link to a wallet overview', async () => {
+    const route = '/og/wallet/' + wallet + '.png'
+    const hash = '0x' + 'b'.repeat(64)
+    const fill = { account: wallet, id: tradeId, txHash, activityType: 'Close', pnlAssets: '-1000', side: 'short' }
+    const summary = {
+      account: wallet, performance: { realizedPnlAssets: '1000000000' },
+      ledger: { hasPosition: true, position: { market: 'PLXY-PERP', side: 'long', marginAssets: '10000000', unrealizedPnlAssets: '2000000' } },
+      activity: [...Array.from({ length: 30 }, (_, i) => ({ id: 'old-' + String(i) })), fill],
+    }
+    const { get, read } = previewServer({
+      ['/wallets/' + wallet + '/summary?limit=50']: summary,
+      ['/wallets/' + wallet + '/exposure']: { activeExposure: { positionId: 'active' } },
+      ['/tx/' + hash]: { events: [{ ...fill, txHash: hash, id: hash + ':12', account: '0x' + 'd'.repeat(40) }] },
+    })
+    expect(await get(route)).toContain('Settlement balance')
+    expect(await get(route + '?card=position&position=active')).toContain('+20.00% on posted margin')
+    expect(await get(route + '?trade=' + encodeURIComponent(tradeId))).toContain('−0.001 USDG')
+    expect(read.mock.calls.some(([request]) => String(request).endsWith('/summary?limit=50'))).toBe(true)
+    for (const link of [
+      route + '?card=position&position=old', route + '?trade=garbage', route + '?trade=' + hash + '%3A12',
+      route + '?trade=' + txHash + '%3A33', '/og/tx/' + hash + '.png?log=13', '/og/tx/' + hash + '.png?log=X',
+    ]) {
+      const svg = await get(link)
+      expect(svg, link).toContain('Unavailable')
+      expect(svg).not.toMatch(/Settlement balance|Unrealized P|−0.001 USDG/)
+    }
+  })
+
+  it('partitions live ranks, published weeks, weekly results and verified parameters in the image cache', async () => {
+    const week = 1797195600
+    const publication = {
+      scoringRelease: { assetSymbol: 'USDC' },
+      week: { startsAt: '2026-12-13T21:00:00Z', closesAt: '2026-12-18T21:00:00Z' },
+      standings: [{ address: wallet, displayName: 'mika', tier: 'Gold', rank: 3, activeDays: 3, movement: 'promoted',
+        weeklyPnlAssets: '13000000', adjustedEquityAssets: '100000000', qualifying: true }],
+    }
+    const { get, cached } = previewServer({
+      ['/divisions/history?week=' + String(week)]: { publication },
+      '/divisions/live': { status: 'ready', weekStartsAt: '2026-12-20T21:00:00Z',
+        standings: [{ address: wallet, weeklyReturnBps: -445, activeDays: 1, rank: 5 }] },
+      '/protocol/manifest': { verifiedAtBlock: '111', rpcAvailable: true, parameters: [
+        { key: 'fee', label: 'Execution fee', manifestDefault: '4', liveValue: '6', status: 'drifted', unit: 'bps', contract: 'Engine' },
+      ] },
+    })
+    const badge = '/og/divisions/' + wallet + '.png?card=published&week=' + String(week)
+    const live = '/og/divisions/' + wallet + '.png?card=live&week=1797800400'
+    expect(await get('/divisions/wallets/' + wallet + '?card=published&week=' + String(week)))
+      .toContain(badge.replace('&', '&amp;'))
+    const earned = await get(badge + '&utm_source=ignored')
+    expect(earned).toContain('+13.00%')
+    expect(earned).toContain('13.00 mock USDC')
+    expect(await get(live)).toContain('−4.45%')
+    expect(await get(badge.replace('published', 'live'))).toContain('Unavailable')
+    expect(await get('/og/results.png?week=' + String(week))).toContain('1 qualified · 1 promoted')
+    expect(await get('/og/protocol.png?block=111&param=fee')).toContain('6 bps')
+    expect(await get('/og/protocol.png?block=112&param=fee')).toContain('No verified snapshot for block 112')
+    expect(await get(badge)).toBe(earned)
+    expect(cached.size).toBe(6)
+    expect([...cached.keys()].some(url => url.includes('utm_source'))).toBe(false)
+  })
+
+  it('keeps both choices on each live market route separate, with a matching HTML URL and one cache entry each', async () => {
+    const { get, cached } = previewServer({
+      '/execution/quality': { volume24hAssets: '12000000' },
+      '/liquidity/efficiency': { summary: { volume7dAssets: '89000000', turnover24hX100: 42, grossOiToPoolBps: 3100 } },
+      '/oracle/health': { regime: 'Live', overallStatus: 'stale', live: { basketPrice: '94589000' } },
+    })
+    for (const [path, card, text] of [
+      ['execution', '24h', '12.00 USDG'], ['execution', '7d', '89.00 USDG'],
+      ['liquidity', 'turnover', '0.42×'], ['liquidity', 'utilization', '31.00%'],
+      ['oracle', 'health', 'PLXY feed health'], ['oracle', 'price', '1.05411'],
+    ]) {
+      const image = '/og/' + path + '.png?card=' + card
+      const html = await get('/' + path + '?card=' + card + '&amount=ignore')
+      expect(html).toContain(image)
+      expect(html).not.toContain('amount=ignore')
+      const rendered = await get(image)
+      expect(rendered).toContain(text)
+      if (path === 'oracle') expect(rendered).toContain('Stale')
+      expect(await get(image + '&amount=ignore')).toBe(rendered)
+    }
+    expect(cached.size).toBe(6)
   })
 
   it('renders wallet account, closed trade, live position, and Divisions PNG thumbnails via the SVG renderer', async () => {
@@ -984,8 +1112,8 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(acctPng.status).toBe(200)
     expect(acctPng.headers.get('content-type')).toBe('image/png')
     expect(acctPng.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=60')
-    expect(renderedSvgs[0]).toContain('ALL-TIME REALIZED PNL')
-    expect(renderedSvgs[0]).toContain('LIFE-LONG BALANCE')
+    expect(renderedSvgs[0]).toContain('Realized P&amp;L this release')
+    expect(renderedSvgs[0]).toContain('Settlement balance')
     expect(renderedSvgs[0]).toContain('+420.50 USDG')
     expect(renderedSvgs[0]).not.toContain('$')
 
@@ -994,7 +1122,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       env,
     )
     expect(tradePng.status).toBe(200)
-    expect(renderedSvgs[1]).toContain('CLOSED LONG')
+    expect(renderedSvgs[1]).toContain('Close fill long')
     expect(renderedSvgs[1]).toContain('+1,450.25 USDG')
 
     const posPng = await worker.fetch(
@@ -1002,16 +1130,16 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       env,
     )
     expect(posPng.status).toBe(200)
-    expect(renderedSvgs[2]).toContain('OPEN LONG')
+    expect(renderedSvgs[2]).toContain('Open long')
     expect(renderedSvgs[2]).toContain('+55.00 USDG')
 
     const divPng = await worker.fetch(new Request(`https://insights.plether.com/og/divisions/${wallet}.png`), env)
     expect(divPng.status).toBe(200)
-    expect(renderedSvgs[3]).toContain('RANK #1')
+    expect(renderedSvgs[3]).toContain('Rank #1')
     expect(renderedSvgs[3]).toContain('+28.35% weekly return')
     expect(renderedSvgs[3]).toContain('Week of 29 Nov 2026')
-    expect(renderedSvgs[3]).toContain('LIVE WEEK')
-    expect(renderedSvgs[3]).toContain('>GOLD</text>')
+    expect(renderedSvgs[3]).toContain('Provisional')
+    expect(renderedSvgs[3]).not.toContain('>Gold</text>')
     expect(renderedSvgs[3]).not.toContain('GOLD DIVISION')
     expect(renderedSvgs[3]).toContain('@stan_trader')
 
@@ -1095,13 +1223,13 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(divPng.status).toBe(200)
     expect(divPng.headers.get('content-type')).toBe('image/png')
     expect(renderedSvgs).toHaveLength(1)
-    expect(renderedSvgs[0]).toContain('PLETHER DIVISIONS')
-    expect(renderedSvgs[0]).toContain('RANK #2404')
-    expect(renderedSvgs[0]).toContain('>IRON</text>')
+    expect(renderedSvgs[0]).toContain('>Divisions</text>')
+    expect(renderedSvgs[0]).toContain('Rank #2,404')
+    expect(renderedSvgs[0]).toContain('>Iron</text>')
     expect(renderedSvgs[0]).not.toContain('IRON DIVISION')
     expect(renderedSvgs[0]).toContain('0.00% weekly return')
     expect(renderedSvgs[0]).toContain('Ended 27 Nov 2026')
-    expect(renderedSvgs[0]).toContain('PUBLISHED')
+    expect(renderedSvgs[0]).toContain('Published')
     expect(renderedSvgs[0]).toContain('@stanislaw.plether')
     expect(renderedSvgs[0]).toContain('Arbitrum Sepolia')
     expect(renderedSvgs[0]).not.toContain('Verifiable On-Chain')
@@ -1135,7 +1263,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     )
     expect(res.status).toBe(200)
     const html = await res.text()
-    expect(html).toContain(`Transaction 0xaaaa...aaaa — Plether Insights`)
+    expect(html).toContain(`Transaction 0xaaaa...aaaa · Log 42 — Plether Insights`)
     expect(html).toContain(`content="https://insights.plether.com/tx/${txHash}?log=42"`)
     expect(html).toContain(`property="og:image" content="https://insights.plether.com/og/tx/${txHash}.png?log=42"`)
 
@@ -1145,7 +1273,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     )
     const unsafeHtml = await unsafeRes.text()
     expect(unsafeHtml).toContain(`content="https://insights.plether.com/tx/${txHash}"`)
-    expect(unsafeHtml).toContain(`property="og:image" content="https://insights.plether.com/og/tx/${txHash}.png"`)
+    expect(unsafeHtml).toContain('property="og:image" content="https://insights.plether.com/og/unavailable.png"')
     expect(unsafeHtml).not.toContain('evil')
   })
 
@@ -1206,7 +1334,15 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
                 pnlAssets: null,
                 occurredAt: '2026-11-30T12:32:24Z',
                 txHash,
-                execution: { receipt: { executionNotionalAssets: '3167798217388' } },
+                execution: {
+                  protocolVersion: 'v1.2.3', status: 'complete', settlements: [],
+                  receipt: {
+                    executionNotionalAssets: '3167798217388', postPositionSize: '3361400000000000000000000',
+                    realizedPnlAssets: '0', executionFeeAssets: '0', vpiAssets: '0', carryAssets: '0', frozenSpreadAssets: '0',
+                    executionBountyAssets: '0', preSettlementBalanceAssets: '0', postSettlementBalanceAssets: '0',
+                    preTraderClaimBalanceAssets: '0', postTraderClaimBalanceAssets: '0',
+                  },
+                },
               },
             ],
           },
@@ -1284,23 +1420,22 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       env,
     )
     expect(posPng.status).toBe(200)
-    expect(renderedSvgs[0]).toContain('POSITION LIFECYCLE AUDIT')
-    expect(renderedSvgs[0]).toContain('OPEN LONG')
-    expect(renderedSvgs[0]).toContain('DIRECTIONAL PNL (INCL. UNREALIZED)')
+    expect(renderedSvgs[0]).toContain('>Lifecycle</text>')
+    expect(renderedSvgs[0]).toContain('Open long')
+    expect(renderedSvgs[0]).toContain('P&amp;L incl. unrealized')
     expect(renderedSvgs[0]).toContain('+3,052.49 USDG')
-    expect(renderedSvgs[0]).toContain('+3.03% ROI before costs')
-    expect(renderedSvgs[0]).toContain('33.0×')
-    expect(renderedSvgs[0]).toContain('2.68%')
+    expect(renderedSvgs[0]).toContain('+3.03% on peak margin')
+    expect(renderedSvgs[0]).toContain('Before fees, VPI and settlement adjustments')
     expect(renderedSvgs[0]).toContain('Held 2h 43m')
-    expect(renderedSvgs[0]).toContain(posId)
+    expect(renderedSvgs[0]).not.toContain(posId)
 
     const txPng = await worker.fetch(
       new Request(`https://insights.plether.com/og/tx/${txHash}.png?log=26`),
       env,
     )
     expect(txPng.status).toBe(200)
-    expect(renderedSvgs[1]).toContain('OPENED POSITION RECEIPT')
-    expect(renderedSvgs[1]).toContain('OPENED LONG')
+    expect(renderedSvgs[1]).toContain('>Fill</text>')
+    expect(renderedSvgs[1]).toContain('Opened long')
     expect(renderedSvgs[1]).toContain('3,167,798.22 USDG')
 
     const oracleHtml = await (
@@ -1310,16 +1445,10 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
 
     const oraclePng = await worker.fetch(new Request('https://insights.plether.com/og/oracle.png'), env)
     expect(oraclePng.status).toBe(200)
-    expect(renderedSvgs[2]).toContain('PLXY DISPLAY MARK')
-    expect(renderedSvgs[2]).toContain('1.0585')
-    expect(renderedSvgs[2]).toContain('0.33%')
-    expect(renderedSvgs[2]).toContain('99.66%')
-    expect(renderedSvgs[2]).toContain('data-chart="oracle-24h"')
-    expect(renderedSvgs[2]).toContain('>24H</text>')
-    expect(renderedSvgs[2]).toContain('>1.0585</text>')
-    expect(renderedSvgs[2]).toContain('>1.0551</text>')
-    expect(renderedSvgs[2]).toContain('stroke="#00ff99" stroke-width="3.2"')
-    expect(renderedSvgs[2]).not.toContain('6-FEED FX BASKET PRICES')
+    expect(renderedSvgs[2]).toContain('PLXY feed health')
+    expect(renderedSvgs[2]).toContain('99.66% admitted')
+    expect(renderedSvgs[2]).not.toContain('Admitted ·')
+    expect(renderedSvgs[2]).not.toContain('data-chart="oracle-24h"')
 
     const oracleUpdHtml = await (
       await worker.fetch(new Request('https://insights.plether.com/oracle/updates/2055427'), env)
@@ -1331,12 +1460,19 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       env,
     )
     expect(oracleUpdPng.status).toBe(200)
-    expect(renderedSvgs[3]).toContain('UPDATE #2055427')
-    expect(renderedSvgs[3]).toContain('ADMITTED')
-    expect(renderedSvgs[3]).toContain('-0.4 bps vs prev')
+    expect(renderedSvgs[3]).toContain('PLXY update #2055427')
+    expect(renderedSvgs[3]).toContain('Admitted')
+    expect(renderedSvgs[3]).toContain('−0.4 bps vs. prior update')
     expect(renderedSvgs[3]).toContain('0.13%')
-    expect(renderedSvgs[3]).toContain('data-chart="oracle-24h"')
-    expect(renderedSvgs[3]).toContain('stroke="#ff572d" stroke-width="3.2"')
+    expect(renderedSvgs[3]).not.toContain('data-chart="oracle-24h"')
+    expect(renderedSvgs[3]).toMatch(/fill="#ff97ad"\/><text [^>]+fill="#200b18">−0\.4 bps/)
+    await worker.fetch(new Request('https://insights.plether.com/og/oracle.png?card=price'), env)
+    expect(renderedSvgs[4]).toContain('data-chart="oracle-24h"')
+    expect(renderedSvgs[4]).toContain('PLXY mark price')
+    expect(renderedSvgs[4]).toContain('>Mark price</text>')
+    expect(renderedSvgs[4]).not.toContain('Basket price')
+    expect(renderedSvgs[4]).toContain('0.33%')
+    expect(renderedSvgs[4]).toContain('1.0585')
   })
 
   it('renders /og/execution.png from execution quality and liquidity efficiency and falls back on backend failure', async () => {
@@ -1388,19 +1524,22 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/png')
     expect(renderedSvgs).toHaveLength(1)
-    expect(renderedSvgs[0]).toContain('7D NOTIONAL VOLUME')
-    expect(renderedSvgs[0]).toContain('2.45M USDG')
-    expect(renderedSvgs[0]).toContain('EXECUTED FILLS (24H)')
-    expect(renderedSvgs[0]).toContain('FILL RATE (24H)')
-    expect(renderedSvgs[0]).toContain('98.50%')
-    expect(renderedSvgs[0]).not.toContain('0 BAD DEBT · 0 ADL')
+    expect(renderedSvgs[0]).toContain('PLXY notional volume · 24h')
+    expect(renderedSvgs[0]).toContain('500.00K USDG')
+    expect(renderedSvgs[0]).toContain('92 fills')
+    expect(renderedSvgs[0]).toContain('98.50% fill rate')
+    expect(renderedSvgs[0]).not.toContain('2.45M USDG')
+    await worker.fetch(new Request('https://insights.plether.com/og/execution.png?card=7d'), env)
+    expect(renderedSvgs[1]).toContain('PLXY notional volume · 7d')
+    expect(renderedSvgs[1]).toContain('2.45M USDG')
+    expect(renderedSvgs[1]).not.toMatch(/92 fills|98.50%|24h/)
 
     // Backend failure falls back to /og/default.png without calling the renderer again
     fetchMock.mockResolvedValue(new Response('error', { status: 503 }))
     const fallbackRes = await worker.fetch(new Request('https://insights.plether.com/og/execution.png'), env)
     expect(fallbackRes.status).toBe(200)
     expect(fallbackRes.headers.get('content-type')).toBe('image/png')
-    expect(renderedSvgs).toHaveLength(1)
+    expect(renderedSvgs).toHaveLength(2)
   })
 
   it('rewrites OG metadata for /protocol, /sponsored, and /infra', async () => {
@@ -2048,7 +2187,7 @@ describe('Plether Macro Pages Worker routes, R2 manifest precedence, live window
     expect(scanner.status).toBe(200)
     const scannerHtml = await scanner.text()
     expect(scannerHtml).toContain('Macro Risk Scanner — Plether Insights')
-    expect(scannerHtml).toContain('property="og:url" content="https://insights.plether.com/macro/risk-scanner"')
+    expect(scannerHtml).toContain('property="og:url" content="https://insights.plether.com/macro/risk-scanner?side=short&amp;start=5"')
 
     // Valid event direct load -> 200 with canonical URL (no tracking params) & versioned OG image
     const eventHtmlRes = await worker.fetch(
@@ -2075,7 +2214,8 @@ describe('Plether Macro Pages Worker routes, R2 manifest precedence, live window
       env,
     )
     expect(scheduleOg.status).toBe(200)
-    expect(renderedSvgs[1]).toContain('08 Jan 2027, 13:30 UTC')
+    expect(renderedSvgs[1]).toContain('8 Jan 2027')
+    expect(renderedSvgs[1]).toContain('13:30 UTC')
     expect(renderedSvgs[1]).not.toContain('T−') // never countdowns in cached OG images
   })
 

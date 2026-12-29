@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   useEventCursorPagination,
@@ -30,7 +30,9 @@ import {
 import { PoolEfficiencySection } from '../components/PoolEfficiencySection'
 import { PoolPayoffCurveSection } from '../components/PoolPayoffCurveSection'
 import { PoolSolvencySection } from '../components/PoolSolvencySection'
-import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
+import { liquidityCard } from '../share/markets'
+import { SharedSelection } from '../components/SharedSelection'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
@@ -274,37 +276,12 @@ export function LiquidityOpsPage() {
   const depositAttr = forensics?.vaultIndexers.depositAttribution ?? null
   const efficiency = efficiencyQuery.data ?? null
 
-  const efficiencyShareCards: ShareCardOption[] = efficiency
-    ? [
-        {
-          id: 'liquidity-efficiency',
-          label: 'Pool Capital Efficiency',
-          data: {
-            kind: 'liquidity_efficiency',
-            networkName: chain.name,
-            releaseVersion,
-            poolTvlAssets: efficiency.summary.poolTvlAssets,
-            seniorTvlAssets: efficiency.summary.seniorTvlAssets,
-            juniorTvlAssets: efficiency.summary.juniorTvlAssets,
-            volume24hAssets: efficiency.summary.volume24hAssets,
-            volume7dAssets: efficiency.summary.volume7dAssets,
-            turnover24hX100: efficiency.summary.turnover24hX100,
-            turnover7dAvgDailyX100: efficiency.summary.turnover7dAvgDailyX100,
-            turnover30dAvgDailyX100: efficiency.summary.turnover30dAvgDailyX100,
-            effectiveTakeRate7dBpsX100: efficiency.summary.effectiveTakeRate7dBpsX100,
-            annualizedFeeYield7dBps: efficiency.summary.annualizedFeeYield7dBps,
-            currentLongOiAssets: efficiency.summary.currentLongOiAssets,
-            currentShortOiAssets: efficiency.summary.currentShortOiAssets,
-            currentGrossOiAssets: efficiency.summary.currentGrossOiAssets,
-            currentNetSkewAssets: efficiency.summary.currentNetSkewAssets,
-            grossOiToPoolBps: efficiency.summary.grossOiToPoolBps,
-            netSkewToPoolBps: efficiency.summary.netSkewToPoolBps,
-            turnoverSeriesX100: efficiency.series7d.map((b) => b.annualizedTurnoverDailyX100),
-            observedAt: efficiency.observedAt,
-          },
-        },
-      ]
-    : []
+  const [params] = useSearchParams()
+  const efficiencyShareCards = (['turnover', 'utilization'] as const).flatMap(view => {
+    const data = liquidityCard(efficiency, view)
+    return data ? [{ id: view, label: view === 'turnover' ? 'Turnover & yield' : 'Pool utilization', data }] : []
+  })
+  const selectedShare = efficiencyShareCards.find(card => card.id === params.get('card'))
 
   return (
     <div className="space-y-8">
@@ -334,10 +311,14 @@ export function LiquidityOpsPage() {
         </DashboardHeading>
         {efficiencyShareCards.length > 0 ? (
           <div className="shrink-0">
-            <ShareCardModal cards={efficiencyShareCards} />
+            <ShareCardModal cards={efficiencyShareCards} initialCardId={selectedShare?.id} />
           </div>
         ) : null}
       </header>
+      {['turnover', 'utilization'].includes(params.get('card') ?? '') && (
+        <SharedSelection card={selectedShare} loading={efficiencyQuery.isLoading}
+          unavailable="The selected pool snapshot is unavailable." />
+      )}
 
       {awaitingDeploy ? (
         <div

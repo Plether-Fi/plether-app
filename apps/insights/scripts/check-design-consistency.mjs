@@ -6,7 +6,7 @@ const checks = [
   ['Position returns', 'PositionLifecyclePage', 'positionAttribution', 'TransactionPage', 'shareCard'],
   ['Charges and rebates', 'VpiImpact', 'AccountPage', 'ExecutionPage', 'PositionLifecyclePage', 'TransactionPage'],
   ['Selected trade direction', 'WalletBalanceChart'],
-  ['Touch targets and timelines', 'IntervalTimeline', 'ExecutionVisuals', 'OraclePage', 'PoolSolvencySection', 'Desk', 'SeriesStudy'],
+  ['Touch targets and timelines', 'ShareCardModal', 'IntervalTimeline', 'ExecutionVisuals', 'OraclePage', 'PoolSolvencySection', 'Desk', 'SeriesStudy'],
   ['Observation source and time', 'Layout', 'OverviewPage', 'seriesContext', 'shareStories'],
   ['Status and navigation', 'KeepersPage', 'KeeperDetailPage', 'AccountPage', 'Layout', 'App', 'AnalyticsConsent', 'Analytics', 'interactions', 'transport'],
   ['Volume contrast and key', 'LiquidityOpsPage'],

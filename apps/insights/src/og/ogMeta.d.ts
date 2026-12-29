@@ -7,6 +7,7 @@ export interface RouteOgMeta {
 }
 
 export type OgImageRoute =
+  | { kind: 'unavailable' | 'protocol' | 'results' | 'macro_scanner' | 'macro_methodology' }
   | { kind: 'macro_hub' }
   | { kind: 'macro_series'; catalyst: 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj' }
   | { kind: 'macro_event'; slug: string; revision: number }
@@ -18,6 +19,7 @@ export type OgImageRoute =
   | { kind: 'wallet'; account: string }
   | { kind: 'divisions'; account: string }
 
+export declare function previewQuery(kind: OgImageRoute['kind'], params: URLSearchParams): string | null
 export declare function resolveRouteOgMeta(
   url: URL,
   options?: { macroManifest?: Record<string, unknown> | null },

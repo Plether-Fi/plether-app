@@ -12,6 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
+import { CARD_STYLES, DEFAULT_CARD_STYLE } from '../src/share/style.ts';
 import { buildOgCardSvg } from '../src/og/ogCardSvg.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -51,64 +52,30 @@ export const SOCIAL_CARD_PRESETS = {
     kind: 'trading_summary',
     networkName: 'Arbitrum One',
     releaseVersion: 'v2.3.0',
-    badgeLabel: 'WEEKLY TAPE',
-    periodLabel: '7D NOTIONAL VOLUME',
+    window: '7d',
+    periodLabel: '7d notional volume',
     headlineMetricAssets: '2450000000000',
-    deltaBps: 1840,
-    peakOiAssets: '420000000000',
-    longOiAssets: '231000000000',
-    shortOiAssets: '189000000000',
     executedFills: 318,
-    medianLatencySeconds: 2.4,
     activeTraders: 46,
-    badDebtAssets: '0',
-    dailyActivitySeries: [12, 24, 19, 38, 44, 51, 68],
     observedAt: '2026-12-19T21:00:00Z',
   },
   'partnership-pyth': {
     kind: 'partnership_lockup',
     networkName: 'Arbitrum One',
-    releaseVersion: 'v2.3.0',
-    badgeLabel: '#POWEREDBYPYTH',
     partnerName: 'Pyth Network',
-    headline: 'Six Pyth FX Feeds Powering Up to 333x Onchain Dollar Perps',
-    subline: 'Atomic EUR, JPY, GBP, CAD, SEK and CHF basket admission with live confidence telemetry.',
-    metrics: [
-      { label: 'FX Feeds', value: '6 Pyth Currencies', accent: '#93c5fd' },
-      { label: 'Network', value: 'Arbitrum One' },
-      { label: 'Settlement', value: 'USDG' },
-      { label: 'Risk Engine', value: 'Zero ADL', accent: '#00ff99' },
-    ],
+    headline: 'Six Pyth currency feeds power the PLXY dollar index.',
   },
   'partnership-arbitrum': {
     kind: 'partnership_lockup',
     networkName: 'Arbitrum One',
-    releaseVersion: 'v2.3.0',
-    badgeLabel: 'ECOSYSTEM',
     partnerName: 'Arbitrum',
-    headline: 'Onchain Macro Risk — Live on Arbitrum One',
-    subline: 'Trade the US Dollar index against 6 major currencies with O(1) solvency gating and zero ADL.',
-    metrics: [
-      { label: 'Chain', value: 'Arbitrum One', accent: '#93c5fd' },
-      { label: 'Intraday Cap', value: 'Up to 333x' },
-      { label: 'Settlement', value: 'USDG' },
-      { label: 'Audits', value: 'Cantina · SCAudit', accent: '#00ff99' },
-    ],
+    headline: 'Trade the US dollar against six currencies.',
   },
   'partnership-usdg': {
     kind: 'partnership_lockup',
     networkName: 'Arbitrum One',
-    releaseVersion: 'v2.3.0',
-    badgeLabel: 'SETTLEMENT',
     partnerName: 'USDG',
-    headline: 'High-Velocity FX Perpetual Settlement in USDG',
-    subline: 'Native USDG clearinghouse margin, built-in bridge and Junior/Senior liquidity vaults.',
-    metrics: [
-      { label: 'Asset', value: 'USDG', accent: '#93c5fd' },
-      { label: 'Network', value: 'Arbitrum One' },
-      { label: 'Solvency', value: 'O(1) Bounded', accent: '#00ff99' },
-      { label: 'Market', value: 'PLXY-PERP (24/5)' },
-    ],
+    headline: 'PLXY perpetuals use USDG for margin and settlement.',
   },
 };
 
@@ -185,12 +152,13 @@ function loadFontBuffers() {
 }
 
 function parseArgs(argv) {
-  const opts = { preset: null, json: null, out: null, width: 2400 };
+  const opts = { preset: null, json: null, out: null, width: 2400, style: DEFAULT_CARD_STYLE };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--preset') opts.preset = argv[++i];
     else if (arg === '--json') opts.json = argv[++i];
     else if (arg === '--out') opts.out = argv[++i];
+    else if (arg === '--style') opts.style = argv[++i];
     else if (arg === '--width') opts.width = Number(argv[++i]) || 2400;
   }
   return opts;
@@ -198,8 +166,8 @@ function parseArgs(argv) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!opts.out || (!opts.preset && !opts.json)) {
-    console.error('Usage: node scripts/render-social-card.mjs (--preset <name> | --json <path>) --out <out.png|out.svg> [--width 2400]');
+  if (!CARD_STYLES.includes(opts.style) || !opts.out || (!opts.preset && !opts.json)) {
+    console.error('Usage: node scripts/render-social-card.mjs (--preset <name> | --json <path>) --out <out.png|out.svg> [--width 2400] [--style orange|plum]');
     console.error('Available presets:', Object.keys(SOCIAL_CARD_PRESETS).join(', '));
     process.exit(1);
   }
@@ -215,7 +183,7 @@ async function main() {
     }
   }
 
-  const svg = buildOgCardSvg(data);
+  const svg = buildOgCardSvg(data, opts.style);
   const outPath = resolve(opts.out);
   if (outPath.toLowerCase().endsWith('.svg')) {
     writeFileSync(outPath, svg, 'utf8');

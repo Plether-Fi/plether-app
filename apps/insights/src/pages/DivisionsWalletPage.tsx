@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatPlxyQuantity } from '../api/wallets'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
@@ -12,7 +12,9 @@ import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/
 import { WalletMetric as Metric } from '../components/WalletMetric'
 import { CurrentBadge } from '../divisions/CurrentBadge'
 import { formatReturn } from '../divisions/engine'
-import { useDivisions, useLiveDivisions } from '../divisions/query'
+import { SharedSelection } from '../components/SharedSelection'
+import { liveDivision, publishedDivision, weekId } from '../share/divisions'
+import { useDivisions, useDivisionsHistory, useLiveDivisions } from '../divisions/query'
 import {
   computeLiveTierProjection,
   useDivisionsWalletContext,
@@ -276,11 +278,17 @@ function CutoffContextBlock({
 
 function TraderDetails({ address }: { address: string }) {
   const liveQuery = useLiveDivisions()
-  const publicationQuery = useDivisions()
+  const [params] = useSearchParams()
+  const requested = params.get('card')
+  const week = params.get('week')
+  const pinned = requested === 'published' && week != null
+  const latest = useDivisions()
+  const saved = useDivisionsHistory(week, pinned)
+  const publicationQuery = pinned ? saved : latest
   const contextQuery = useDivisionsWalletContext(address)
 
   const live = liveQuery.data?.status === 'ready' ? liveQuery.data : null
-  const publication = publicationQuery.data
+  const publication = pinned ? saved.data?.publication : latest.data
   const walletContext = contextQuery.data
   const lowerAddress = address.toLowerCase()
 
@@ -314,45 +322,15 @@ function TraderDetails({ address }: { address: string }) {
     ? publication.standings.filter((s) => s.rank != null).length
     : null
 
+  const publishedContext = walletContext?.publishedWeek?.weekStart === weekId(publication?.week.startsAt)
+    ? walletContext.publishedWeek : null
+  const liveCard = liveDivision(address, live, walletContext)
+  const publishedCard = publishedDivision(address, publication, walletContext, pinned ? Number(week) : null)
   const shareCards: ShareCardOption[] = []
-  if (current && live) {
-    shareCards.push({
-      id: 'division-live',
-      label: 'Live Divisions Rank',
-      data: {
-        kind: 'division',
-        traderLabel,
-        account: address,
-        networkName: 'Arbitrum Sepolia',
-        tier: awarded?.tier ?? null,
-        rank: current.rank,
-        weeklyReturnLabel: formatRoi(current.weeklyReturnBps),
-        activeDays: current.activeDays,
-        weekLabel: `Week of ${formatUtc(live.weekStartsAt).slice(0, 11)}`,
-        provisional: true,
-      },
-    })
-  }
-  if (awarded && publication) {
-    shareCards.push({
-      id: 'division-awarded',
-      label: 'Published Divisions Badge',
-      data: {
-        kind: 'division',
-        traderLabel,
-        account: address,
-        networkName: 'Arbitrum Sepolia',
-        tier: awarded.tier,
-        rank: awarded.rank,
-        weeklyReturnLabel: formatReturn(awarded.weeklyPnlAssets, awarded.adjustedEquityAssets),
-        weeklyPnlAssets: awarded.weeklyPnlAssets,
-        activeDays: awarded.activeDays,
-        movement: awarded.movement,
-        weekLabel: `Ended ${formatUtc(publication.week.closesAt).slice(0, 11)}`,
-        provisional: false,
-      },
-    })
-  }
+  if (liveCard) shareCards.push({ id: 'live', label: 'Live rank', data: liveCard })
+  if (publishedCard) shareCards.push({ id: 'published', label: 'Published badge', data: publishedCard })
+  const selectedShare = shareCards.find(card => card.id === requested && card.data.kind === 'division' &&
+    (week == null || String(card.data.weekStart) === week))
 
   const history = walletContext?.history ?? []
   const isStandingsLoading = liveQuery.isLoading || publicationQuery.isLoading
@@ -425,10 +403,10 @@ function TraderDetails({ address }: { address: string }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3 max-sm:w-full sm:flex-col sm:items-end">
           {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} />
+            <ShareCardModal cards={shareCards} initialCardId={selectedShare?.id} />
           ) : null}
           <div className="space-y-1 text-right">
-            <p className="text-xs text-content-tertiary">Current badge</p>
+            <p className="text-xs text-content-tertiary">{pinned ? 'Awarded badge' : 'Current badge'}</p>
             <CurrentBadge
               tier={awarded?.tier}
               loading={publicationQuery.isLoading}
@@ -437,6 +415,10 @@ function TraderDetails({ address }: { address: string }) {
           </div>
         </div>
       </header>
+      {(requested === 'live' || requested === 'published') && (
+        <SharedSelection card={selectedShare} loading={isAnyLoading}
+          unavailable="The requested week or rank is unavailable. Check the dates below for other standings." />
+      )}
 
       <p className="text-sm text-content-secondary">
         Badges are awarded on Monday after the trading week ends (Friday 21:00 UTC cutoff). Live
@@ -458,6 +440,9 @@ function TraderDetails({ address }: { address: string }) {
           <h2 id="trader-live-title" className="text-xl font-semibold">
             Live weekly performance
           </h2>
+          {liveCard && (
+            <ShareCardModal cards={shareCards} initialCardId="live" triggerLabel="Share live rank" triggerVariant="secondary" />
+          )}
           {live?.snapshotBlock ? (
             <span className="font-mono text-xs text-content-tertiary">
               Snapshot block #{Number(live.snapshotBlock).toLocaleString('en-US')}
@@ -572,8 +557,11 @@ function TraderDetails({ address }: { address: string }) {
       <section aria-labelledby="trader-awarded-title" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="trader-awarded-title" className="text-xl font-semibold">
-            Last published week
+            {pinned ? 'Published week' : 'Last published week'}
           </h2>
+          {publishedCard && (
+            <ShareCardModal cards={shareCards} initialCardId="published" triggerLabel="Share badge" triggerVariant="secondary" />
+          )}
           {publication ? (
             <span className="font-mono text-xs text-content-tertiary">
               Cutoff block #{Number(publication.source.closingBlock.number).toLocaleString('en-US')}
@@ -606,7 +594,7 @@ function TraderDetails({ address }: { address: string }) {
             </p>
             {publicationQuery.isError ? (
               <p role="status" className="text-sm text-brand-yellow">
-                Could not refresh published results. Showing the last published week.
+                Could not refresh published results. Showing saved results.
               </p>
             ) : null}
             <Panel>
@@ -642,7 +630,7 @@ function TraderDetails({ address }: { address: string }) {
                 </Metric>
                 <Metric label="Active FX sessions">
                   <FxSessionStrip
-                    weekdays={walletContext?.publishedWeek?.activeWeekdays}
+                    weekdays={publishedContext?.activeWeekdays}
                     activeDays={awarded.activeDays}
                   />
                 </Metric>
@@ -659,8 +647,8 @@ function TraderDetails({ address }: { address: string }) {
                     : 'Non-qualifying week.'}
             </p>
 
-            {walletContext?.publishedWeek ? (
-              <CutoffContextBlock context={walletContext.publishedWeek} mode="published" />
+            {publishedContext ? (
+              <CutoffContextBlock context={publishedContext} mode="published" />
             ) : isContextLoading ? (
               <CutoffContextSkeleton mode="published" />
             ) : null}

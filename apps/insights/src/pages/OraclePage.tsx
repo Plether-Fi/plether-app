@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   formatDurationCompact,
@@ -10,6 +10,8 @@ import {
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OracleHealthBlocks } from '../components/OracleHealthBlocks'
 import { OraclePriceLink } from '../components/OraclePriceLink'
+import { feedStatus, oracleCard } from '../share/markets'
+import { SharedSelection } from '../components/SharedSelection'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { UncertaintyBandCell } from '../components/UncertaintyBandCell'
@@ -87,8 +89,8 @@ export function OraclePage() {
         ? `Oracle ${data.overallStatus} · ${data.regime} regime`
         : 'Loading oracle telemetry'
 
-  const markLabel = bannerTone === 'stale' ? 'Stale' : data?.regime ?? 'Unknown'
-  const markTone: StatusTone = markLabel === 'Frozen'
+  const markLabel = data ? feedStatus(data) : 'Unknown'
+  const markTone: StatusTone = markLabel.includes('Frozen')
     ? 'blocked'
     : bannerTone === 'live' && markLabel !== 'Live'
       ? 'unknown'
@@ -102,53 +104,12 @@ export function OraclePage() {
     aggregateBasketUncertaintyBps != null &&
     maxConfLimit > 0 &&
     aggregateBasketUncertaintyBps > maxConfLimit
-  const maxObservedConfidenceBps = data
-    ? data.components.reduce<number | null>(
-        (acc, comp) =>
-          comp.confidenceBps != null ? Math.max(acc ?? 0, comp.confidenceBps) : acc,
-        null,
-      )
-    : null
-  const oracleShareCards =
-    data?.live.basketPrice
-      ? [
-          {
-            id: `oracle-${data.live.latestUpdateId ?? 'live'}`,
-            label: 'PLXY Oracle Mark',
-            data: {
-              kind: 'oracle_price' as const,
-              networkName: chain.name,
-              releaseVersion,
-              market: 'PLXY',
-              basketPrice: data.live.basketPrice,
-              updateId: data.live.latestUpdateId ?? null,
-              regime: markLabel,
-              statusTone:
-                markTone === 'live'
-                  ? ('positive' as const)
-                  : markTone === 'blocked'
-                    ? ('negative' as const)
-                    : ('warning' as const),
-              maxConfidenceBps: maxObservedConfidenceBps,
-              change24hBps: data.live.displayChange24hBps ?? null,
-              spreadSeconds: data.live.spreadSeconds,
-              admissionRateBps: data.summary24h.admissionRateBps,
-              observedAt: data.live.latestPublishTime ?? data.observedAt,
-              priceHistory24h: data.priceHistory24h ?? [],
-              components: data.components.map((comp) => ({
-                symbol: comp.symbol,
-                feedSymbol: comp.feedSymbol,
-                price: comp.price,
-                rawPrice: comp.rawPrice,
-                exponent: comp.exponent,
-                weightBps: comp.weightBps,
-                confidenceBps: comp.confidenceBps,
-                healthy: !comp.confidenceExceeded,
-              })),
-            },
-          },
-        ]
-      : []
+  const [params] = useSearchParams()
+  const oracleShareCards = (['health', 'price'] as const).flatMap(view => {
+    const card = oracleCard(data, view)
+    return card ? [{ id: view, label: view === 'health' ? 'Feed health' : 'Price movement', data: card }] : []
+  })
+  const selectedShare = oracleShareCards.find(card => card.id === params.get('card'))
 
   return (
     <div className="space-y-8">
@@ -179,7 +140,7 @@ export function OraclePage() {
           prices enter execution.
         </DashboardHeading>
         <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
-          {oracleShareCards.length > 0 ? <ShareCardModal cards={oracleShareCards} /> : null}
+          {oracleShareCards.length > 0 ? <ShareCardModal cards={oracleShareCards} initialCardId={selectedShare?.id} /> : null}
           <Link
             to={`/oracle/updates/${data?.live.latestUpdateId ?? 'latest'}`}
             className="action-target border border-brand-peach/50 bg-brand-peach/15 px-4 py-2 font-mono leading-5 text-brand-peach transition-colors hover:bg-brand-peach/25"
@@ -188,6 +149,10 @@ export function OraclePage() {
           </Link>
         </div>
       </header>
+      {['health', 'price'].includes(params.get('card') ?? '') && (
+        <SharedSelection card={selectedShare} loading={oracleQuery.isLoading}
+          unavailable="The selected oracle observation is unavailable." />
+      )}
 
       {oracleQuery.isLoading ? (
         <Panel>

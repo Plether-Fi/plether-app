@@ -15,6 +15,7 @@ vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolCont
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   useExecutionQuality: qualityQuery,
+  useLiquidityEfficiency: () => ({ data: undefined }),
   useExecutionTrades: tradesQuery,
   useExecutionEvents: executionEventsQuery,
   useMarketFadRisk: fadRiskQuery,

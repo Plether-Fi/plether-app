@@ -69,8 +69,8 @@ export async function getDivisionsHistory(week: string | null, signal?: AbortSig
   return { publication: data.publication, olderCursor: data.olderCursor, newerCursor: data.newerCursor }
 }
 
-export function useDivisionsHistory(week: string | null) {
-  return useQuery({ queryKey: ['insights', 'divisions', 'history', week], queryFn: ({ signal }) => getDivisionsHistory(week, signal), staleTime: 30_000, refetchInterval: 60_000 })
+export function useDivisionsHistory(week: string | null, enabled = true) {
+  return useQuery({ enabled, queryKey: ['insights', 'divisions', 'history', week], queryFn: ({ signal }) => getDivisionsHistory(week, signal), staleTime: 30_000, refetchInterval: 60_000 })
 }
 
 export interface TradedWallet {

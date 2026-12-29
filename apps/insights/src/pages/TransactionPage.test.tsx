@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -218,8 +218,11 @@ describe('TransactionPage', () => {
     const closeShareBtn = screen.getByRole('button', { name: 'Share card' })
     expect(closeShareBtn).toBeInTheDocument()
     fireEvent.click(closeShareBtn)
-    expect(await screen.findByAltText('Preview of Closed Position PnL share card')).toBeInTheDocument()
+    expect(await screen.findByAltText(/Closed long.*Directional P&L.*2.47% on executed notional/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Post link on X/ })).toHaveAttribute('href', expect.stringContaining('%3Flog%3D14'))
+    await waitFor(() => { expect(screen.getByRole('dialog')).toHaveFocus() })
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('link', { name: '0x1111…1111' })).toHaveAttribute(
       'href',
       `/wallets/${sampleAccount}`,
@@ -259,8 +262,10 @@ describe('TransactionPage', () => {
     const openShareBtn = screen.getByRole('button', { name: 'Share card' })
     expect(openShareBtn).toBeInTheDocument()
     fireEvent.click(openShareBtn)
-    expect(await screen.findByAltText('Preview of Opened Position Receipt share card')).toBeInTheDocument()
+    expect(await screen.findByAltText(/Opened long.*Executed notional/)).toBeInTheDocument()
+    await waitFor(() => { expect(screen.getByRole('dialog')).toHaveFocus() })
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('hydrates immediately from router state even if the backend tx endpoint returns 404', () => {

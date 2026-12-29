@@ -15,6 +15,8 @@ import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
 import { PositionLifecycleChart } from '../components/PositionLifecycleChart'
 import { PositionAttributionSection } from '../components/PositionAttributionSection'
+import { lifecycleReturn, NA } from '../share/format'
+import { lifecycleCard } from '../share/receipts'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
@@ -28,7 +30,6 @@ import {
   formatAssets,
   formatCompactAssets,
   formatPrice,
-  formatRoi,
   formatUtc,
   isWalletAddress,
   shortAddress,
@@ -71,7 +72,9 @@ export function PositionLifecyclePage() {
     )
   }
 
+  const shareCard = lifecycleCard(data)
   const pos = data?.position
+  const roi = pos ? lifecycleReturn(pos) : NA
   const handle = data?.identity.discordUsername
   const traderLabel = handle ? `@${handle.replace(/^@/, '')}` : shortAddress(address)
   const isNotFound = query.error instanceof InsightsApiError && query.error.status === 404
@@ -188,36 +191,9 @@ export function PositionLifecyclePage() {
 
             <div className="flex flex-col items-start gap-2 sm:items-end">
               <div className="flex items-center gap-2">
-                <ShareCardModal
-                  cards={[
-                    {
-                      id: `lifecycle-${pos.positionId}`,
-                      label: 'Position Lifecycle',
-                      data: {
-                        kind: 'position_lifecycle',
-                        traderLabel,
-                        account: address,
-                        networkName: chain.name,
-                        releaseVersion,
-                        market: pos.market,
-                        side: pos.side,
-                        status: pos.status,
-                        positionId: pos.positionId,
-                        netPnlAssets: pos.netPnlAssets,
-                        roiBps: pos.roiBps,
-                        entryPrice: pos.entryPrice,
-                        exitOrMarkPrice: pos.exitPrice ?? data.currentMarkPrice,
-                        peakNotionalAssets: pos.peakNotionalAssets,
-                        maxLeverageLabel: formatLeverageX100(pos.maxLeverageX100),
-                        mfePnlAssets: pos.mfePnlAssets,
-                        maePnlAssets: pos.maePnlAssets,
-                        liqBufferLabel:
-                          pos.status === 'liquidated' ? '0.00% (Liq)' : liqBuffer.text,
-                        durationLabel: formatDurationCompact(pos.durationSeconds),
-                      },
-                    },
-                  ]}
-                />
+                {shareCard && (
+                  <ShareCardModal cards={[{ id: 'lifecycle-' + pos.positionId, label: 'Position lifecycle', data: shareCard }]} />
+                )}
               </div>
               <div className="flex flex-col items-start gap-1 font-mono text-xs sm:items-end">
                 <span className="text-content-tertiary">Weighted Entry → Exit / Mark</span>
@@ -257,12 +233,12 @@ export function PositionLifecyclePage() {
                   <Pnl value={pos.netPnlAssets} />
                 </p>
                 <p className="mt-1 font-mono text-xs text-content-tertiary">
-                  {pos.roiBps != null
-                    ? `${formatRoi(pos.roiBps)} ROI on ${formatCompactAssets(pos.peakMarginAssets)} peak margin`
+                  {roi !== NA
+                    ? `${roi} ROI on ${formatCompactAssets(pos.peakMarginAssets)} peak margin`
                     : `Peak margin ${formatCompactAssets(pos.peakMarginAssets)}`}
                 </p>
                 <p className="mt-1 text-xs text-content-secondary">
-                  {pos.roiBps != null ? 'PnL and ROI exclude' : 'PnL excludes'} fees, VPI and settlement adjustments.
+                  {roi !== NA ? 'PnL and ROI exclude' : 'PnL excludes'} fees, VPI and settlement adjustments.
                 </p>
                 {data.attribution && (
                   <a href="#currency-pnl" className="action-target text-sm font-semibold text-interactive underline underline-offset-4 hover:text-content-primary">

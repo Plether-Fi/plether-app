@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   accountActivityToProtocolTrade,
@@ -13,6 +13,7 @@ import {
   useMarketFadRisk,
   useProtocolManifest,
   useEventCursorPagination,
+  useTransaction,
   useWalletEvents,
   useWalletExposure,
   useWalletSummary,
@@ -43,7 +44,10 @@ import {
   normalizeAccountProtection,
   protectionLifecycleTone,
 } from '../utils/orderProtections'
-import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
+import { walletCards, walletFill, selectTransactionEvent } from '../share/receipts'
+import { isValidTradeIdParam } from '../utils/transactionPath'
+import { SharedSelection } from '../components/SharedSelection'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { VpiImpact } from '../components/VpiImpact'
@@ -238,94 +242,16 @@ function TradingAccountInspector({ address }: { address: string }) {
       : null
   const divisionsHistory = summary?.divisionsHistory ?? []
 
-  const latestClosedTrade = (summary?.activity ?? []).find(
-    (row) => row.activityType === 'Close' && row.pnlAssets != null,
-  )
-
   const enrichedBalanceHistory = enrichBalanceHistory(
     summary?.balanceHistory ?? [],
     summary?.activity ?? [],
   )
 
-  const shareCards: ShareCardOption[] = []
-  if (summary) {
-    const balanceHistory = enrichedBalanceHistory
-    const latestHistoryBalance = balanceHistory[balanceHistory.length - 1]?.balanceAssets ?? null
-    const accountBalanceAssets =
-      ledger?.settlementBalanceAssets ??
-      (ledger?.accountEquityAssets && ledger.accountEquityAssets !== '0' ? ledger.accountEquityAssets : null) ??
-      latestHistoryBalance
-    shareCards.push({
-      id: 'account-summary',
-      label: 'Account Overview',
-      data: {
-        kind: 'account',
-        traderLabel,
-        account: address,
-        networkName: chain.name,
-        releaseVersion,
-        netEquityAssets: ledger?.accountEquityAssets ?? null,
-        accountBalanceAssets,
-        realizedPnlAssets: perf?.realizedPnlAssets ?? null,
-        volumeAssets: perf?.volumeAssets ?? null,
-        totalTrades: perf?.totalTrades ?? null,
-        activeDays: perf?.activeDays ?? null,
-        firstActivityAt: perf?.firstActivityAt ?? null,
-        tier: awarded?.tier ?? null,
-        balancePoints: balanceHistory.map((pt) => ({
-          timestamp: pt.timestamp,
-          balanceAssets: pt.balanceAssets,
-        })),
-        sparklineValues: balanceHistory
-          .map((pt) => Number(pt.balanceAssets) / 1_000_000)
-          .filter((v) => Number.isFinite(v)),
-      },
-    })
-  }
-  if (position) {
-    shareCards.push({
-      id: 'open-position',
-      label: 'Open Position',
-      data: {
-        kind: 'position',
-        traderLabel,
-        account: address,
-        networkName: chain.name,
-        releaseVersion,
-        market: position.market,
-        side: position.side,
-        size: position.size,
-        entryPrice: position.entryPrice,
-        marginAssets: position.marginAssets,
-        unrealizedPnlAssets: position.unrealizedPnlAssets,
-        liquidatable: position.liquidatable,
-      },
-    })
-  }
-  if (latestClosedTrade?.pnlAssets) {
-    shareCards.push({
-      id: `trade-${latestClosedTrade.id}`,
-      label: 'Latest Closed PnL',
-      data: {
-        kind: 'trade',
-        traderLabel,
-        account: address,
-        networkName: chain.name,
-        releaseVersion,
-        market: 'PLXY-PERP',
-        side:
-          latestClosedTrade.side === 'long' || latestClosedTrade.side === 'short'
-            ? latestClosedTrade.side
-            : null,
-        realizedPnlAssets: latestClosedTrade.pnlAssets,
-        price: latestClosedTrade.price,
-        sizeDelta: latestClosedTrade.sizeDelta,
-        notionalAssets: latestClosedTrade.amountAssets,
-        occurredAt: latestClosedTrade.occurredAt,
-        txHash: latestClosedTrade.txHash,
-      },
-    })
-  }
+  const linkedPosition = searchParams.get('card') === 'position'
+  const requestedPosition = searchParams.get('position')
+  const activeId = exposure?.activeExposure?.positionId
+  const shareCards = walletCards(summary, activeId)
+  const positionOption = shareCards.find(card => card.id === 'open-position')
 
   const filteredActivity: AccountActivityRecord[] = (summary?.activity ?? []).filter((row) => {
     if (activityFilter === 'all') return true
@@ -394,6 +320,19 @@ function TradingAccountInspector({ address }: { address: string }) {
       ? summary.identity.ownerAddress.toLowerCase()
       : null
   const walletTokenBalance = summary?.walletSettlementBalanceAssets ?? null
+
+  if (linkedPosition && (!positionOption || (requestedPosition != null && activeId !== requestedPosition))) {
+    if (summaryQuery.isLoading || (requestedPosition && exposureQuery.isLoading)) return <LoadingState rows={3} />
+    return (
+      <Panel>
+        <EmptyState pageHeading title="Open position unavailable" message="The selected position is closed or unavailable." />
+        {requestedPosition && /^[a-zA-Z0-9_:-]{1,100}$/.test(requestedPosition) && (
+          <Link className="action-target px-4 text-interactive underline"
+            to={`/wallets/${address}/positions/${encodeURIComponent(requestedPosition)}`}>View position lifecycle →</Link>
+        )}
+      </Panel>
+    )
+  }
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -487,7 +426,7 @@ function TradingAccountInspector({ address }: { address: string }) {
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} />
+            <ShareCardModal cards={shareCards} initialCardId={linkedPosition ? positionOption?.id : undefined} />
           ) : null}
           <div className="space-y-1 sm:text-right">
             <p className="text-xs text-content-tertiary">Current Divisions badge</p>
@@ -499,6 +438,7 @@ function TradingAccountInspector({ address }: { address: string }) {
           </div>
         </div>
       </header>
+      {linkedPosition && <SharedSelection card={positionOption} unavailable="The selected position is no longer open." />}
 
       {pinnedContract ? (
         <div
@@ -715,6 +655,8 @@ function TradingAccountInspector({ address }: { address: string }) {
               aria-selected={isSelected}
               onClick={() => {
                 const next = new URLSearchParams(searchParams)
+                next.delete('card')
+                next.delete('position')
                 if (tab.id === 'overview') {
                   next.delete('tab')
                 } else {
@@ -1582,7 +1524,42 @@ function CollateralAllocationBar({
   )
 }
 
+function LinkedFill({ address, id }: { address: string; id: string }) {
+  const [hash, log] = id.split(':')
+  const valid = isValidTradeIdParam(id)
+  const tx = useTransaction(valid ? hash : undefined)
+  if (valid && tx.isLoading) return <LoadingState rows={3} />
+  const match = valid && tx.data && selectTransactionEvent(tx.data.events, log)
+  if (match && match.account.toLowerCase() === address.toLowerCase() && match.txHash.toLowerCase() === hash.toLowerCase() &&
+    ['Open', 'Close'].includes(match.activityType)) {
+    return <Navigate to={`/tx/${hash.toLowerCase()}?log=${log}`} replace />
+  }
+  if (valid && !match) return <LegacyWalletFill id={id} address={address} />
+  return <MissingFill />
+}
+
+// Some older wallet links predate the transaction index. Resolve the exact row
+// from the same 50-record window as the preview, without showing the account.
+function LegacyWalletFill({ address, id }: { address: string; id: string }) {
+  const summary = useWalletSummary(address)
+  if (summary.isLoading) return <LoadingState rows={3} />
+  const data = summary.data?.account.toLowerCase() === address.toLowerCase() && walletFill(summary.data, id)
+  if (!data) return <MissingFill />
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">Trade receipt</h1>
+      <SharedSelection card={{ id, data, label: 'Wallet activity' }} unavailable="Trade receipt unavailable" />
+      <p className="text-sm text-content-secondary">The transaction detail is unavailable. This receipt comes from wallet activity.</p>
+    </div>
+  )
+}
+
+function MissingFill() {
+  return <EmptyState pageHeading title="Trade receipt unavailable" message="No matching fill was found for this account." />
+}
+
 export function AccountPage() {
+  const [params] = useSearchParams()
   const { address } = useParams()
   if (!address || !isWalletAddress(address)) {
     return (
@@ -1602,5 +1579,7 @@ export function AccountPage() {
       </div>
     )
   }
+  const trade = params.get('trade')
+  if (trade != null) return <LinkedFill id={trade} address={address} />
   return <TradingAccountInspector address={address} />
 }

@@ -1,250 +1,232 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ORANGE, PLUM } from '../share/frame'
+import { returnOnlyCard } from '../share/receipts'
+import type { ShareCardStyle } from '../share/style'
+import type { PositionShareCardData, TradeShareCardData } from '../share/types'
+import { cardText, shareCardFilename, shareCardUrl } from '../utils/shareCard'
 import { ShareCardModal, type ShareCardOption } from './ShareCardModal'
 
-const account = `0x${'a'.repeat(40)}`
+vi.mock('../utils/shareCard', async importOriginal => ({
+  ...await importOriginal<typeof import('../utils/shareCard')>(),
+  renderShareCardPng: vi.fn(async (svg: string) => new Blob([svg], { type: 'image/png' })),
+}))
 
-const CARDS: ShareCardOption[] = [
-  {
-    id: 'division',
-    label: 'Divisions Badge',
-    data: {
-      kind: 'division',
-      traderLabel: '@alice_fx',
-      account,
-      networkName: 'Arbitrum Sepolia',
-      tier: 'Gold',
-      rank: 2,
-      weeklyReturnLabel: '+14.20%',
-      activeDays: 4,
-      weekLabel: 'Live Week',
-      provisional: true,
-    },
-  },
-  {
-    id: 'position',
-    label: 'Open Position',
-    data: {
-      kind: 'position',
-      traderLabel: '@alice_fx',
-      account,
-      networkName: 'Arbitrum Sepolia',
-      releaseVersion: 'v2.0.0',
-      market: 'PLXY-PERP',
-      side: 'long',
-      size: '500000000000000000000',
-      entryPrice: '104500000000000000000',
-      marginAssets: '200000000',
-      unrealizedPnlAssets: '50000000',
-      liquidatable: false,
-    },
-  },
+const account = '0x' + 'a'.repeat(40)
+const networkName = 'Arbitrum Sepolia'
+const observedAt = '2026-12-01T22:04:00Z'
+const trader = { networkName, traderLabel: '@alice_fx', account }
+const position: PositionShareCardData = {
+  ...trader, kind: 'position', positionId: 'pos:12', market: 'PLXY-PERP', side: 'long', observedAt,
+  marginAssets: '200000000', unrealizedPnlAssets: '50000000', liquidatable: false,
+}
+const cards: ShareCardOption[] = [
+  { id: 'account', label: 'Overview', data: { ...trader, kind: 'account', observedAt, realizedPnlAssets: '50000000' } },
+  { id: 'position', label: 'Open position', data: position },
+  { id: 'private', label: 'Return only', data: returnOnlyCard(position)! },
 ]
 
+function closeOption(logIndex: string): ShareCardOption {
+  const data: TradeShareCardData = {
+    ...trader, kind: 'trade', action: 'Reduced', market: 'PLXY-PERP', side: 'short',
+    occurredAt: observedAt, realizedPnlAssets: '-1000', notionalAssets: '200000000',
+    txHash: '0x' + 'b'.repeat(64), logIndex,
+  }
+  return { id: 'close-' + logIndex, label: 'Close receipt', data }
+}
+
+function button(name: string) {
+  return screen.getByRole('button', { name })
+}
+
+function tab(name: string) {
+  return screen.getByRole('tab', { name })
+}
+
+async function open() {
+  const trigger = button('Share card')
+  trigger.focus()
+  fireEvent.click(trigger)
+  const dialog = await screen.findByRole('dialog', { name: 'Share card' })
+  await waitFor(() => { expect(dialog).toHaveFocus() })
+  return trigger
+}
+
+function expectSelection(option: ShareCardOption, style?: ShareCardStyle) {
+  const caption = cardText(option.data)
+  expect(screen.getByAltText(caption)).toBeVisible()
+  expect(screen.getByText(caption)).toBeVisible()
+  const link = screen.getByRole('link', { name: /Post link on X/ }) as HTMLAnchorElement
+  const params = new URL(link.href).searchParams
+  expect(params.get('text')).toBe(caption)
+  expect(params.get('url')).toBe(shareCardUrl(option.data, window.location.origin, style))
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('ShareCardModal', () => {
-  it('keeps the open snapshot stable and uses refreshed cards on the next share', async () => {
-    const { rerender } = render(<ShareCardModal cards={CARDS} initialCardId="position" />)
-    const share = screen.getByRole('button', { name: 'Share card' })
-    fireEvent.click(share)
-    expect(await screen.findByAltText('Preview of Open Position share card')).toBeVisible()
-    rerender(<ShareCardModal cards={[CARDS[0]]} />)
-    expect(screen.getByAltText('Preview of Open Position share card')).toBeVisible()
-    fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(share)
-    expect(await screen.findByAltText('Preview of Divisions Badge share card')).toBeVisible()
+  it('defaults to Orange and keeps the selected style across content changes, copies and native sharing', async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText }, share, canShare: () => true })
+    render(<ShareCardModal cards={cards} />)
+    await open()
+    const styles = within(screen.getByRole('group', { name: 'Card style' })).getAllByRole('button')
+    expect(styles).toEqual([button('Orange'), button('Plum')])
+    for (const control of styles) expect(control).toHaveClass('min-h-touch')
+    expect(button('Orange')).toHaveAttribute('aria-pressed', 'true')
+    const preview = () => decodeURIComponent(screen.getByRole('img').getAttribute('src')!)
+    expect(preview()).toContain(`<rect width="1200" height="630" fill="${ORANGE}"`)
+    fireEvent.keyDown(button('Orange'), { key: 'ArrowRight' })
+    expect(button('Plum')).toHaveFocus()
+    fireEvent.click(tab('Open position'))
+    expect(button('Plum')).toHaveAttribute('aria-pressed', 'true')
+    expect(preview()).toContain(`<rect width="1200" height="630" fill="${PLUM}"`)
+    expectSelection(cards[1], 'plum')
+    fireEvent.click(button('Copy link'))
+    expect(await screen.findByText('Link copied')).toBeVisible()
+    expect(writeText).toHaveBeenCalledWith(window.location.origin + '/wallets/' + account + '?card=position&position=pos%3A12&style=plum')
+    fireEvent.click(await screen.findByRole('button', { name: 'Share image' }))
+    await waitFor(() => { expect(button('Close')).toBeEnabled() })
+    const file = (share.mock.calls[0][0] as ShareData).files![0]
+    expect(file.name).toBe(shareCardFilename(position, 'plum'))
+    expect(preview()).toContain(await file.text())
+    fireEvent.click(button('Close'))
+    await open()
+    expect(button('Orange')).toHaveAttribute('aria-pressed', 'true')
+    expectSelection(cards[0])
   })
 
-  it('opens the share studio, switches between available cards, and exposes Download PNG / Copy / X links', async () => {
-    render(<ShareCardModal cards={CARDS} triggerLabel="Share card" />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
-    expect(await screen.findByText('Shareable social card')).toBeInTheDocument()
-    expect(screen.getByAltText('Preview of Divisions Badge share card')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy image' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent(`/divisions/wallets/${account}`)),
-    )
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Open Position' }))
-    expect(screen.getByAltText('Preview of Open Position share card')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent(`/wallets/${account}?card=position`)),
-    )
-
-    // Clicking inside modal content keeps it open; clicking the backdrop closes it
-    fireEvent.click(screen.getByText('Shareable social card'))
-    expect(screen.getByRole('dialog', { name: 'Shareable social card' })).toBeInTheDocument()
-    const backdrop = document.body.querySelector('[data-modal-backdrop="true"]')
-    expect(backdrop).not.toBeNull()
-    fireEvent.click(backdrop!)
-    expect(screen.queryByRole('dialog', { name: 'Shareable social card' })).not.toBeInTheDocument()
-  })
-
-  it('renders an Oracle Price snapshot share card with canonical /oracle/updates/:id link', async () => {
-    const oracleCard: ShareCardOption = {
-      id: 'oracle-update-481920',
-      label: 'Oracle Update #481920',
-      data: {
-        kind: 'oracle_price',
-        networkName: 'Arbitrum Sepolia',
-        releaseVersion: 'v2.0.0',
-        market: 'PLXY',
-        basketPrice: '94740000',
-        updateId: '481920',
-        regime: 'Live',
-        statusTone: 'positive',
-        displayDeltaBps: 12,
-        maxConfidenceBps: 3.4,
-        spreadSeconds: 1,
-        vaaCount: 1,
-        observedAt: '2026-11-28T18:30:00Z',
-        priceHistory24h: [
-          { timestamp: '2026-11-27T18:30:00Z', basketPrice: '95180000' },
-          { timestamp: '2026-11-28T18:30:00Z', basketPrice: '94740000' },
-        ],
-        components: [
-          { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 1.2, healthy: true },
-          { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '15300000000', exponent: -8, weightBps: 1360, confidenceBps: 2.1, healthy: true },
-          { symbol: 'GBP/USD', feedSymbol: 'GBP/USD', rawPrice: '126400000', exponent: -8, weightBps: 1190, confidenceBps: 1.8, healthy: true },
-          { symbol: 'CAD/USD', feedSymbol: 'USD/CAD', rawPrice: '139450000', exponent: -8, weightBps: 910, confidenceBps: 2.4, healthy: true },
-          { symbol: 'SEK/USD', feedSymbol: 'USD/SEK', rawPrice: '1092100000', exponent: -8, weightBps: 420, confidenceBps: 3.4, healthy: true },
-          { symbol: 'CHF/USD', feedSymbol: 'USD/CHF', rawPrice: '88420000', exponent: -8, weightBps: 360, confidenceBps: 1.9, healthy: true },
-        ],
-      },
+  it('reopens Plum from a single-card link and removes the style when switching to Orange', async () => {
+    const original = window.location.href
+    try {
+      window.history.replaceState(null, '', '?style=plum')
+      render(<ShareCardModal cards={[cards[0]]} />)
+      await open()
+      expect(button('Plum')).toHaveAttribute('aria-pressed', 'true')
+      expectSelection(cards[0], 'plum')
+      fireEvent.click(button('Orange'))
+      expectSelection(cards[0])
+    } finally {
+      window.history.replaceState(null, '', original)
     }
-
-    render(<ShareCardModal cards={[oracleCard]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
-    expect(await screen.findByAltText('Preview of Oracle Update #481920 share card')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent('/oracle/updates/481920')),
-    )
   })
 
-  it('uses canonical /wallets/:account/positions/:id and /tx/:txHash links for lifecycle and open trade cards', async () => {
-    const txHash = `0x${'b'.repeat(64)}`
-    const lifecycleAndOpenCards: ShareCardOption[] = [
-      {
-        id: 'lifecycle-pos-333903547-26',
-        label: 'Position Lifecycle',
-        data: {
-          kind: 'position_lifecycle',
-          traderLabel: '@alice_fx',
-          account,
-          networkName: 'Arbitrum One',
-          releaseVersion: 'v2.1.0',
-          market: 'PLXY-PERP',
-          side: 'long',
-          status: 'closed',
-          positionId: 'pos-333903547-26',
-          netPnlAssets: '125000000',
-          roiBps: 4200,
-          entryPrice: '94240442',
-          exitOrMarkPrice: '93840000',
-          peakNotionalAssets: '10000000000',
-          maxLeverageLabel: '333×',
-          mfePnlAssets: '140000000',
-          maePnlAssets: '-15000000',
-          liqBufferLabel: '0.18%',
-          durationLabel: '15m',
-        },
-      },
-      {
-        id: `open-${txHash}:8`,
-        label: 'Opened Position Receipt',
-        data: {
-          kind: 'open_trade',
-          traderLabel: '@alice_fx',
-          account,
-          networkName: 'Arbitrum One',
-          releaseVersion: 'v2.1.0',
-          market: 'PLXY-PERP',
-          side: 'short',
-          price: '94240442',
-          sizeDelta: '10000000000000000000000',
-          notionalAssets: '10000000000',
-          occurredAt: '2026-12-09T19:00:00Z',
-          txHash,
-        },
-      },
-    ]
-
-    render(<ShareCardModal cards={lifecycleAndOpenCards} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
-    expect(await screen.findByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent(`/wallets/${account}/positions/pos-333903547-26`)),
-    )
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Opened Position Receipt' }))
-    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent(`/tx/${txHash}`)),
-    )
+  it('freezes the selected snapshot at open and uses fresh options after closing', async () => {
+    const { rerender } = render(<ShareCardModal cards={cards} initialCardId="position" />)
+    const trigger = await open()
+    expectSelection(cards[1])
+    rerender(<ShareCardModal cards={[cards[0]]} />)
+    expectSelection(cards[1])
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
+    await open()
+    expectSelection(cards[0])
+    expect(screen.queryByRole('tablist')).toBeNull()
+    fireEvent.click(button('Close'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(trigger).toHaveFocus()
   })
 
-  it('routes protocol_timelock, trading_summary, and partnership_lockup cards to their canonical URLs', async () => {
-    const newTemplateCards: ShareCardOption[] = [
-      {
-        id: 'timelock-queued',
-        label: 'Timelock Queued',
-        data: {
-          kind: 'protocol_timelock',
-          networkName: 'Arbitrum One',
-          phase: 'queued',
-          parameterName: 'Execution Fee',
-          oldValue: '0.04%',
-          newValue: '0.02%',
-          contractName: 'CfdEngine',
-          contractId: 'cfdEngine',
-          delayLabel: '48h timelock',
-        },
-      },
-      {
-        id: 'summary-tape',
-        label: 'Weekly Tape',
-        data: {
-          kind: 'trading_summary',
-          networkName: 'Arbitrum One',
-          periodLabel: '7D VOLUME',
-          headlineMetricAssets: '2450000000000',
-          executedFills: 318,
-        },
-      },
-      {
-        id: 'partner-pyth',
-        label: 'Pyth Spotlight',
-        data: {
-          kind: 'partnership_lockup',
-          networkName: 'Arbitrum One',
-          partnerName: 'Pyth Network',
-          headline: '6-Currency Pyth FX Basket Live on Arbitrum One',
-          shareUrl: 'https://insights.plether.com/oracle',
-        },
-      },
-    ]
+  it('uses the same preview, caption, URL and 44px touch treatment with keyboard navigation', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    render(<ShareCardModal cards={cards} />)
+    await open()
+    for (const control of [...screen.getAllByRole('tab'), button('Download PNG'), button('Copy image'),
+      button('Copy link'), button('Close')]) expect(control).toHaveClass('min-h-touch')
+    expectSelection(cards[0])
+    expect(screen.getByText(/Links follow live data/)).toBeVisible()
+    fireEvent.keyDown(tab('Overview'), { key: 'ArrowRight' })
+    expect(tab('Open position')).toHaveFocus()
+    expectSelection(cards[1])
+    fireEvent.click(button('Copy link'))
+    expect(await screen.findByText('Link copied')).toBeVisible()
+    expect(writeText).toHaveBeenCalledWith(window.location.origin + '/wallets/' + account + '?card=position&position=pos%3A12')
+    fireEvent.keyDown(tab('Open position'), { key: 'End' })
+    expect(tab('Return only')).toHaveFocus()
+    expect(screen.queryByText('Link copied')).toBeNull()
+    fireEvent.keyDown(tab('Return only'), { key: 'ArrowRight' })
+    expect(tab('Overview')).toHaveFocus()
+    fireEvent.click(screen.getByRole('img'))
+    expect(screen.getByRole('dialog')).toBeVisible()
+    fireEvent.click(document.body.querySelector('[data-modal-backdrop="true"]')!)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 
-    render(<ShareCardModal cards={newTemplateCards} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
-    expect(await screen.findByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent('/protocol/contracts/cfdEngine')),
-    )
+  it('keeps individual fills in one tab and remembers the chosen log when switching away and back', async () => {
+    const first = closeOption('14')
+    const second = closeOption('25')
+    render(<ShareCardModal cards={[...cards, first, second]} initialCardId={first.id} />)
+    await open()
+    expect(screen.getAllByRole('tab')).toHaveLength(4)
+    expectSelection(first)
+    const select = screen.getByRole('combobox', { name: 'Close receipt' })
+    expect(select).toHaveClass('min-h-touch')
+    expect(screen.getByRole('option', { name: /Log 25/ })).toHaveTextContent('−0.001 USDG')
+    tab('Close receipt').focus()
+    fireEvent.change(select, { target: { value: second.id } })
+    expect(tab('Close receipt')).toHaveFocus()
+    expectSelection(second)
+    fireEvent.click(tab('Overview'))
+    fireEvent.click(tab('Close receipt'))
+    expectSelection(second)
+    expect(screen.getByRole('combobox')).toHaveValue(second.id)
+  })
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Weekly Tape' }))
-    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent('/execution')),
-    )
+  it('allows the fifth parameter and updates the verified block link', async () => {
+    const params: ShareCardOption[] = Array.from({ length: 5 }, (_, i) => ({
+      id: 'fee-' + String(i), label: 'Parameter ' + String(i), data: {
+        kind: 'protocol_timelock', networkName, phase: 'verified_drift', parameterKey: 'param' + String(i),
+        parameterName: 'Fee ' + String(i), oldValue: '4 bps', newValue: '6 bps',
+        contractName: 'Engine', blockNumber: '1000',
+      },
+    }))
+    render(<ShareCardModal cards={params} />)
+    await open()
+    expect(screen.getAllByRole('option')).toHaveLength(5)
+    expect(screen.getByText(/verified block changes/)).toBeVisible()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Parameter' }), { target: { value: params[4].id } })
+    expectSelection(params[4])
+  })
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Pyth Spotlight' }))
-    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
-      'href',
-      expect.stringContaining(encodeURIComponent('https://insights.plether.com/oracle')),
-    )
+  it('offers only file actions on the private card and shares the selected PNG without text, link or wallet', async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { share, canShare: ({ files }: ShareData) => files?.[0]?.type === 'image/png' })
+    render(<ShareCardModal cards={cards} shareUrl="https://example.com/never-use-this" />)
+    await open()
+    await screen.findByRole('button', { name: 'Share image' })
+    fireEvent.click(tab('Return only'))
+    expect(screen.getByRole('img')).toHaveAttribute('alt', cardText(cards[2].data))
+    expect(screen.getByText(/omits the wallet/)).toBeVisible()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Share image' }))
+    await waitFor(() => { expect(button('Close')).toBeEnabled() })
+    expect(share).toHaveBeenCalledWith({ files: [expect.any(File)] })
+    expect(share.mock.calls[0][0].files[0].name).toBe(shareCardFilename(cards[2].data))
+  })
+
+  it('does not show file sharing when the device only accepts URLs, and offers the exact link if clipboard access fails', async () => {
+    vi.stubGlobal('navigator', {
+      canShare: () => false, share: vi.fn(), clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) },
+    })
+    render(<ShareCardModal cards={cards} />)
+    await open()
+    fireEvent.click(button('Copy link'))
+    expect(await screen.findByText(/Copy link manually/)).toHaveTextContent(window.location.origin + '/wallets/' + account)
+    expect(screen.queryByRole('button', { name: 'Share image' })).toBeNull()
+    expect(button('Download PNG')).toBeEnabled()
+  })
+
+  it('re-enables download when the native image picker fails synchronously', async () => {
+    vi.stubGlobal('navigator', { canShare: () => true, share: () => { throw new Error('Blocked') } })
+    render(<ShareCardModal cards={cards} />)
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Share image' }))
+    expect(await screen.findByText(/Image sharing unavailable/)).toBeVisible()
+    expect(button('Download PNG')).toBeEnabled()
   })
 })
