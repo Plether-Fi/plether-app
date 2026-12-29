@@ -250,16 +250,19 @@
     <loc>https://insights.plether.com/macro/nfp-2026-03-06</loc>
   </url>
   <url>
-    <loc>https://insights.plether.com/macro/cpi-2026-02-13</loc>
+    <loc>https://insights.plether.com/macro/ppi-2026-02-12</loc>
   </url>
   <url>
-    <loc>https://insights.plether.com/macro/ppi-2026-02-12</loc>
+    <loc>https://insights.plether.com/macro/cpi-2026-02-13</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/nfp-2026-02-06</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/ecb-2026-02-05</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/ppi-2026-01-30</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/fomc-2026-01-28</loc>

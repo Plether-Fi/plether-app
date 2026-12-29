@@ -131,6 +131,7 @@ export interface MacroSecondaryContextItem {
 }
 
 export interface MacroEventValues {
+  report?: import('./report').ReleaseReport
   previousAsKnown: MacroReleaseValue | null
   consensus: MacroConsensusValue | null
   firstActual: MacroActualValue | null
@@ -195,6 +196,7 @@ export interface MacroEventRecord {
   sessionWindow?: MacroSessionWindow | null
   pressConferenceWindow?: MacroPressConferenceWindow | null
   activePressConferenceWindowRevision?: number | null
+  projectionsScheduled?: boolean
   markers?: MacroEventMarker[]
   policyAction?: MacroPolicyAction | null
   schedulingStatus: MacroSchedulingStatus
@@ -209,6 +211,15 @@ export interface MacroEventRecord {
   liveEnabled: boolean
   overlappingReleases: string[]
   values: MacroEventValues
+  // Keep the original period, time and headline inputs for corrected frozen peers.
+  priorPrints?: {
+    contentRevision: number
+    referencePeriod?: string
+    policyAction?: MacroPolicyAction | null
+    effectiveAt: string | null
+    overlappingReleases: string[]
+    values: Pick<MacroEventValues, 'firstActual' | 'previousAsKnown' | 'consensus'>
+  }[]
   activeWindowRevision: number | null
   frozenComparisonSet: MacroFrozenComparisonSet | null
 }
@@ -233,6 +244,8 @@ export interface MacroEventsCatalog {
   network: MacroNetworkTarget
   features: MacroFeatureFlags
   expectedBasket: MacroExpectedBasket
+  cpiIndexes?: import('./report').CpiIndexes
+  fomcBaseline?: import('./fomc').FomcPrior
   events: MacroEventRecord[]
 }
 
@@ -475,6 +488,9 @@ export interface MacroCurrencyMoves {
 }
 
 export interface MacroSeriesContext {
+  report?: import('./report').ReleaseReport
+  jobsDay?: import('./report').JobsDay
+  cpiAtRelease?: import('./report').CpiAtRelease
   actual: number | null
   forecast: number | null
   details: MacroSecondaryContextItem[]
@@ -675,6 +691,7 @@ export interface MacroManifest {
 
 export interface MacroSeriesSnapshot {
   schemaVersion: 1
+  cpiIndexes?: import('./report').CpiIndexes
   publicationId: string
   asOf: string
   catalyst: MacroCatalyst
@@ -686,7 +703,10 @@ export interface MacroSeriesSnapshot {
 }
 
 export interface MacroEventSnapshot {
+  fomcPrior?: import('./fomc').FomcPrior
   schemaVersion: 1
+  jobsDay?: import('./report').JobsDay
+  cpiAtRelease?: import('./report').CpiAtRelease
   reactionContext?: Pick<MacroSeriesContext, 'currencies' | 'session' | 'conference'>
   autoDetectedOverlaps?: string[]
   publicationId: string

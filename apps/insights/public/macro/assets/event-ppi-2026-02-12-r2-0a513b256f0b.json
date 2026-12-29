@@ -1,0 +1,1137 @@
+{
+  "schemaVersion": 1,
+  "cpiAtRelease": {
+    "slug": "cpi-2026-02-13",
+    "referencePeriod": "2026-01",
+    "publishedAt": "2026-02-13T13:30:00Z",
+    "monthly": 2
+  },
+  "publicationId": "macro-2026-12-29-r3",
+  "asOf": "2026-12-29T09:12:14Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "ppi",
+    "title": "US Producer Price Index (PPI)",
+    "shortTitle": "US PPI",
+    "currency": "USD",
+    "category": "data_release",
+    "importance": "tier2",
+    "valueDisplayMode": "signed_change",
+    "windowPostMinutes": 60,
+    "secondaryHorizon": "60m",
+    "defaultCohortMonths": 12,
+    "expectationMethod": "economist_survey",
+    "supportsStatementPresserReversal": false,
+    "reporter": "U.S. Bureau of Labor Statistics (BLS)",
+    "seriesDefinition": "First reported seasonally adjusted monthly percentage change in Final Demand PPI, stored in tenths of a percentage point.",
+    "reportingUnit": "tenths of a percentage point (% m/m)",
+    "unitShort": "%",
+    "decimalScale": 1,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.bls.gov/schedule/2027/01_sched.htm",
+    "archiveUrl": "https://www.bls.gov/bls/news-release/ppi.htm",
+    "surpriseLabels": {
+      "positive": "Hotter",
+      "zero": "In line",
+      "negative": "Cooler"
+    },
+    "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly Final Demand PPI change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
+    "eventBrief": {
+      "whatItMeasures": "PPI tracks prices US producers receive for goods, services and construction.",
+      "whyItMovesUsd": "Some service prices inform PCE inflation estimates.",
+      "whipsawLead": "Check trade margins and revisions.",
+      "whipsawDrivers": "Margins can rise even when the underlying product price falls.",
+      "companionReleases": [
+        "Final demand 12-month (NSA)",
+        "Goods, services and construction",
+        "Final demand excluding foods and energy",
+        "Final demand excluding foods, energy and trade services",
+        "Prior-month PPI revisions"
+      ]
+    }
+  },
+  "event": {
+    "slug": "ppi-2026-02-12",
+    "catalyst": "ppi",
+    "referencePeriod": "2026-01",
+    "originalScheduledAt": "2026-02-12T13:30:00Z",
+    "effectiveAt": "2026-02-27T13:30:00Z",
+    "timingPrecision": "confirmed_minute",
+    "schedulingStatus": "released",
+    "scheduleNotice": "BLS published the January report on February 27.",
+    "scheduleHistory": [
+      {
+        "changedAt": "2026-12-29T08:21:26Z",
+        "previousEffectiveAt": "2026-02-12T13:30:00Z",
+        "newEffectiveAt": "2026-02-27T13:30:00Z",
+        "status": "rescheduled",
+        "reason": "Archive correction to the time shown on the BLS release. The original link is unchanged.",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_02272026.htm"
+      }
+    ],
+    "scheduleSource": {
+      "label": "BLS 2026 Release Schedule",
+      "url": "https://www.bls.gov/schedule/2026/02_sched.htm"
+    },
+    "checkedAt": "2026-12-29T08:21:26Z",
+    "contentRevision": 2,
+    "supersededRevision": 1,
+    "published": true,
+    "network": "all",
+    "liveEnabled": false,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 5,
+        "sourceLabel": "BLS Producer Price Index (Dec 2025 first print)",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_01302026.htm",
+        "publishedAt": "2026-01-30T13:30:00Z",
+        "capturedAt": "2026-12-29T08:21:26Z"
+      },
+      "consensus": null,
+      "firstActual": {
+        "scaledInt": 5,
+        "sourceLabel": "BLS Producer Price Index (Jan 2026)",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_02272026.htm",
+        "publishedAt": "2026-02-27T13:30:00Z",
+        "capturedAt": "2026-12-29T08:21:26Z",
+        "verifiedAt": "2026-12-29T08:21:26Z"
+      },
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": [],
+      "report": {
+        "schemaVersion": 1,
+        "kind": "ppi",
+        "referencePeriod": "2026-01",
+        "publishedAt": "2026-02-27T13:30:00Z",
+        "capturedAt": "2026-12-29T08:21:26Z",
+        "verifiedAt": "2026-12-29T08:21:26Z",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_02272026.htm",
+        "headline": 5,
+        "annual": 29,
+        "drivers": "BLS attributed most of the services increase to trade margins. Wholesale margins for professional and commercial equipment jumped 14.4% as gasoline prices fell 5.5%.",
+        "weightsAsOf": "2025-12",
+        "finalDemand": {
+          "goods": {
+            "monthly": -3,
+            "annual": 16,
+            "weight": 29053
+          },
+          "services": {
+            "monthly": 8,
+            "annual": 34,
+            "weight": 68303
+          },
+          "construction": {
+            "monthly": 12,
+            "annual": 29,
+            "weight": 2644
+          },
+          "foods": {
+            "monthly": -15,
+            "annual": -12,
+            "weight": 5454
+          },
+          "energy": {
+            "monthly": -27,
+            "annual": -44,
+            "weight": 5045
+          },
+          "otherGoods": {
+            "monthly": 7,
+            "annual": 42,
+            "weight": 18555
+          },
+          "consumerGoods": {
+            "monthly": 2,
+            "annual": 34,
+            "weight": 5689
+          },
+          "equipment": {
+            "monthly": 6,
+            "annual": 41,
+            "weight": 5350
+          },
+          "governmentGoods": {
+            "monthly": 19,
+            "annual": 44,
+            "weight": 1969
+          },
+          "exports": {
+            "monthly": 8,
+            "annual": 49,
+            "weight": 5547
+          },
+          "trade": {
+            "monthly": 25,
+            "annual": 42,
+            "weight": 19624
+          },
+          "transport": {
+            "monthly": 10,
+            "annual": 28,
+            "weight": 4878
+          },
+          "otherServices": {
+            "monthly": 0,
+            "annual": 32,
+            "weight": 43802
+          },
+          "consumerTrade": {
+            "monthly": 24,
+            "annual": 42,
+            "weight": 13628
+          },
+          "equipmentTrade": {
+            "monthly": 29,
+            "annual": 29,
+            "weight": 3188
+          },
+          "governmentTrade": {
+            "monthly": 30,
+            "annual": 60,
+            "weight": 794
+          },
+          "exportTrade": {
+            "monthly": 23,
+            "annual": 57,
+            "weight": 2014
+          },
+          "passengers": {
+            "monthly": 26,
+            "annual": 37,
+            "weight": 1194
+          },
+          "freight": {
+            "monthly": 5,
+            "annual": 25,
+            "weight": 3684
+          },
+          "consumerServices": {
+            "monthly": 2,
+            "annual": 34,
+            "weight": 34188
+          },
+          "investmentServices": {
+            "monthly": -8,
+            "annual": 15,
+            "weight": 4310
+          },
+          "governmentServices": {
+            "monthly": 3,
+            "annual": 38,
+            "weight": 2572
+          },
+          "exportServices": {
+            "monthly": -6,
+            "annual": 21,
+            "weight": 2732
+          },
+          "privateConstruction": {
+            "monthly": 11,
+            "annual": 28,
+            "weight": 1831
+          },
+          "governmentConstruction": {
+            "monthly": 13,
+            "annual": 31,
+            "weight": 813
+          },
+          "exFoodEnergy": {
+            "monthly": 8,
+            "annual": 36,
+            "weight": 89501
+          },
+          "exFoodEnergyTrade": {
+            "monthly": 3,
+            "annual": 34,
+            "weight": 69877
+          },
+          "exTrade": {
+            "monthly": 0,
+            "annual": 26,
+            "weight": 80376
+          },
+          "servicesExTrade": {
+            "monthly": 1,
+            "annual": 31,
+            "weight": 48680
+          }
+        },
+        "inputs": {
+          "processed": {
+            "monthly": 0,
+            "annual": 26
+          },
+          "unprocessed": {
+            "monthly": -5,
+            "annual": -61
+          },
+          "inputServices": {
+            "monthly": 3,
+            "annual": 29
+          },
+          "inputConstruction": {
+            "monthly": 14,
+            "annual": 53
+          },
+          "processedFoods": {
+            "monthly": -6,
+            "annual": -12
+          },
+          "processedEnergy": {
+            "monthly": -20,
+            "annual": -32
+          },
+          "processedOther": {
+            "monthly": 5,
+            "annual": 46
+          },
+          "rawFoods": {
+            "monthly": -35,
+            "annual": -93
+          },
+          "rawEnergy": {
+            "monthly": 4,
+            "annual": -157
+          },
+          "rawOther": {
+            "monthly": 26,
+            "annual": 152
+          },
+          "inputTrade": {
+            "monthly": 16,
+            "annual": 65
+          },
+          "inputTransport": {
+            "monthly": 5,
+            "annual": 42
+          },
+          "inputOther": {
+            "monthly": 0,
+            "annual": 17
+          }
+        },
+        "products": {
+          "vegetables": {
+            "monthly": -57,
+            "annual": 59,
+            "adjustment": "SA"
+          },
+          "fruit": {
+            "monthly": -105,
+            "annual": -119,
+            "adjustment": "SA"
+          },
+          "grains": {
+            "monthly": -56,
+            "annual": -132,
+            "adjustment": "SA"
+          },
+          "eggs": {
+            "monthly": -639,
+            "annual": -870,
+            "adjustment": "NSA"
+          },
+          "beef": {
+            "monthly": 11,
+            "annual": 104,
+            "adjustment": "SA"
+          },
+          "pork": {
+            "monthly": 22,
+            "annual": 76,
+            "adjustment": "SA"
+          },
+          "chicken": {
+            "monthly": 5,
+            "annual": -102,
+            "adjustment": "SA"
+          },
+          "dairy": {
+            "monthly": -19,
+            "annual": -80,
+            "adjustment": "NSA"
+          },
+          "coffee": {
+            "monthly": 4,
+            "annual": 247,
+            "adjustment": "NSA"
+          },
+          "gasoline": {
+            "monthly": -55,
+            "annual": -157,
+            "adjustment": "SA"
+          },
+          "diesel": {
+            "monthly": -12,
+            "annual": -123,
+            "adjustment": "SA"
+          },
+          "heatingOil": {
+            "monthly": -65,
+            "annual": -120,
+            "adjustment": "SA"
+          },
+          "electricity": {
+            "monthly": -10,
+            "annual": 55,
+            "adjustment": "SA"
+          },
+          "naturalGas": {
+            "monthly": -16,
+            "annual": 73,
+            "adjustment": "SA"
+          },
+          "gasLiquids": {
+            "monthly": -186,
+            "annual": -399,
+            "adjustment": "NSA"
+          },
+          "industrialChemicals": {
+            "monthly": -15,
+            "annual": -55,
+            "adjustment": "SA"
+          },
+          "pharmaceuticals": {
+            "monthly": 6,
+            "annual": 9,
+            "adjustment": "NSA"
+          },
+          "steelScrap": {
+            "monthly": 32,
+            "annual": 81,
+            "adjustment": "SA"
+          },
+          "agriculturalMachinery": {
+            "monthly": 0,
+            "annual": 18,
+            "adjustment": "NSA"
+          },
+          "constructionMachinery": {
+            "monthly": -5,
+            "annual": 47,
+            "adjustment": "NSA"
+          },
+          "computers": {
+            "monthly": 10,
+            "annual": 58,
+            "adjustment": "NSA"
+          },
+          "electronics": {
+            "monthly": 7,
+            "annual": 65,
+            "adjustment": "SA"
+          },
+          "appliances": {
+            "monthly": 2,
+            "annual": 32,
+            "adjustment": "NSA"
+          },
+          "cars": {
+            "monthly": 0,
+            "annual": 5,
+            "adjustment": "SA"
+          },
+          "lightTrucks": {
+            "monthly": 1,
+            "annual": 18,
+            "adjustment": "SA"
+          },
+          "vehicleParts": {
+            "monthly": 1,
+            "annual": 28,
+            "adjustment": "SA"
+          },
+          "aircraft": {
+            "monthly": 2,
+            "annual": 25,
+            "adjustment": "SA"
+          },
+          "fuelMargins": {
+            "monthly": 4,
+            "annual": 91,
+            "adjustment": "SA"
+          },
+          "foodRetail": {
+            "monthly": 20,
+            "annual": 36,
+            "adjustment": "SA"
+          },
+          "carRetail": {
+            "monthly": 19,
+            "annual": -169,
+            "adjustment": "SA"
+          },
+          "buildingRetail": {
+            "monthly": -28,
+            "annual": 96,
+            "adjustment": "SA"
+          },
+          "equipmentWholesale": {
+            "monthly": 144,
+            "annual": 76,
+            "adjustment": "NSA"
+          },
+          "machineryWholesale": {
+            "monthly": 3,
+            "annual": 17,
+            "adjustment": "NSA"
+          },
+          "partsWholesale": {
+            "monthly": -7,
+            "annual": 99,
+            "adjustment": "NSA"
+          },
+          "foodWholesale": {
+            "monthly": 11,
+            "annual": 45,
+            "adjustment": "NSA"
+          },
+          "airPassengers": {
+            "monthly": 26,
+            "annual": 38,
+            "adjustment": "SA"
+          },
+          "truckFreight": {
+            "monthly": 7,
+            "annual": 20,
+            "adjustment": "NSA"
+          },
+          "railFreight": {
+            "monthly": 1,
+            "annual": 3,
+            "adjustment": "NSA"
+          },
+          "airFreight": {
+            "monthly": 0,
+            "annual": 17,
+            "adjustment": "NSA"
+          },
+          "courier": {
+            "monthly": 0,
+            "annual": 75,
+            "adjustment": "SA"
+          },
+          "portfolio": {
+            "monthly": 15,
+            "annual": 179,
+            "adjustment": "NSA"
+          },
+          "securities": {
+            "monthly": -12,
+            "annual": 21,
+            "adjustment": "NSA"
+          },
+          "healthInsurance": {
+            "monthly": -6,
+            "annual": 30,
+            "adjustment": "SA"
+          },
+          "propertyInsurance": {
+            "monthly": 0,
+            "annual": 44,
+            "adjustment": "NSA"
+          },
+          "accommodation": {
+            "monthly": -41,
+            "annual": -19,
+            "adjustment": "SA"
+          },
+          "carRental": {
+            "monthly": 76,
+            "annual": 44,
+            "adjustment": "SA"
+          },
+          "physician": {
+            "monthly": 8,
+            "annual": 18,
+            "adjustment": "SA"
+          },
+          "outpatient": {
+            "monthly": -9,
+            "annual": 10,
+            "adjustment": "SA"
+          },
+          "inpatient": {
+            "monthly": 2,
+            "annual": 44,
+            "adjustment": "SA"
+          },
+          "homeCare": {
+            "monthly": 1,
+            "annual": 31,
+            "adjustment": "SA"
+          },
+          "nursing": {
+            "monthly": 2,
+            "annual": 23,
+            "adjustment": "SA"
+          },
+          "dental": {
+            "monthly": 22,
+            "annual": 39,
+            "adjustment": "SA"
+          }
+        },
+        "previousRelease": {
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_01302026.htm",
+          "publishedAt": "2026-01-30T13:30:00Z",
+          "referencePeriod": "2025-12"
+        },
+        "revisions": [
+          {
+            "period": "2025-12",
+            "before": {
+              "headline": 5,
+              "exFoodEnergyTrade": 4,
+              "goods": 0,
+              "foods": -3,
+              "energy": -14,
+              "otherGoods": 4,
+              "services": 7,
+              "trade": 17,
+              "transport": 5,
+              "otherServices": 3
+            },
+            "after": {
+              "headline": 4,
+              "exFoodEnergyTrade": 3,
+              "goods": -1,
+              "foods": -2,
+              "energy": -15,
+              "otherGoods": 4,
+              "services": 7,
+              "trade": 18,
+              "transport": 4,
+              "otherServices": 2
+            }
+          },
+          {
+            "period": "2025-11",
+            "before": {
+              "headline": 2,
+              "exFoodEnergyTrade": 2,
+              "goods": 8,
+              "foods": 0,
+              "energy": 37,
+              "otherGoods": 2,
+              "services": 0,
+              "trade": -6,
+              "transport": 8,
+              "otherServices": 2
+            },
+            "after": {
+              "headline": 2,
+              "exFoodEnergyTrade": 3,
+              "goods": 7,
+              "foods": 1,
+              "energy": 32,
+              "otherGoods": 2,
+              "services": 1,
+              "trade": -5,
+              "transport": 8,
+              "otherServices": 2
+            }
+          },
+          {
+            "period": "2025-10",
+            "before": {
+              "headline": 1,
+              "exFoodEnergyTrade": 7,
+              "goods": -4,
+              "foods": -6,
+              "energy": -33,
+              "otherGoods": 5,
+              "services": 3,
+              "trade": -8,
+              "transport": 0,
+              "otherServices": 8
+            },
+            "after": {
+              "headline": 1,
+              "exFoodEnergyTrade": 6,
+              "goods": -2,
+              "foods": -4,
+              "energy": -22,
+              "otherGoods": 5,
+              "services": 2,
+              "trade": -9,
+              "transport": 0,
+              "otherServices": 7
+            }
+          },
+          {
+            "period": "2025-09",
+            "before": {
+              "headline": 7,
+              "exFoodEnergyTrade": 2,
+              "goods": 8,
+              "foods": 9,
+              "energy": 29,
+              "otherGoods": 2,
+              "services": 6,
+              "trade": 15,
+              "transport": 8,
+              "otherServices": 2
+            },
+            "after": {
+              "headline": 6,
+              "exFoodEnergyTrade": 2,
+              "goods": 6,
+              "foods": 8,
+              "energy": 20,
+              "otherGoods": 2,
+              "services": 6,
+              "trade": 16,
+              "transport": 7,
+              "otherServices": 2
+            }
+          },
+          {
+            "period": "2025-08",
+            "before": {
+              "headline": -2,
+              "exFoodEnergyTrade": 3,
+              "goods": 2,
+              "foods": 0,
+              "energy": -3,
+              "otherGoods": 4,
+              "services": -3,
+              "trade": -21,
+              "transport": 7,
+              "otherServices": 3
+            },
+            "after": {
+              "headline": -2,
+              "exFoodEnergyTrade": 3,
+              "goods": 2,
+              "foods": -1,
+              "energy": -2,
+              "otherGoods": 4,
+              "services": -3,
+              "trade": -21,
+              "transport": 6,
+              "otherServices": 3
+            }
+          },
+          {
+            "period": "2025-07",
+            "before": {
+              "headline": 8,
+              "exFoodEnergyTrade": 7,
+              "goods": 6,
+              "foods": 14,
+              "energy": 7,
+              "otherGoods": 4,
+              "services": 9,
+              "trade": 10,
+              "transport": 15,
+              "otherServices": 7
+            },
+            "after": {
+              "headline": 8,
+              "exFoodEnergyTrade": 7,
+              "goods": 6,
+              "foods": 12,
+              "energy": 7,
+              "otherGoods": 4,
+              "services": 9,
+              "trade": 12,
+              "transport": 14,
+              "otherServices": 7
+            }
+          },
+          {
+            "period": "2025-06",
+            "before": {
+              "headline": 1,
+              "exFoodEnergyTrade": 1,
+              "goods": 3,
+              "foods": 0,
+              "energy": 11,
+              "otherGoods": 2,
+              "services": 0,
+              "trade": -1,
+              "transport": -7,
+              "otherServices": 1
+            },
+            "after": {
+              "headline": 2,
+              "exFoodEnergyTrade": 1,
+              "goods": 3,
+              "foods": 2,
+              "energy": 9,
+              "otherGoods": 2,
+              "services": 1,
+              "trade": 0,
+              "transport": -6,
+              "otherServices": 2
+            }
+          },
+          {
+            "period": "2025-05",
+            "before": {
+              "headline": 4,
+              "exFoodEnergyTrade": 1,
+              "goods": 1,
+              "foods": 0,
+              "energy": -4,
+              "otherGoods": 3,
+              "services": 5,
+              "trade": 14,
+              "transport": 0,
+              "otherServices": 1
+            },
+            "after": {
+              "headline": 3,
+              "exFoodEnergyTrade": 1,
+              "goods": 1,
+              "foods": 2,
+              "energy": -2,
+              "otherGoods": 3,
+              "services": 4,
+              "trade": 13,
+              "transport": 0,
+              "otherServices": 1
+            }
+          },
+          {
+            "period": "2025-04",
+            "before": {
+              "headline": -3,
+              "exFoodEnergyTrade": -2,
+              "goods": 0,
+              "foods": -9,
+              "energy": -3,
+              "otherGoods": 3,
+              "services": -3,
+              "trade": -2,
+              "transport": 0,
+              "otherServices": -4
+            },
+            "after": {
+              "headline": -3,
+              "exFoodEnergyTrade": -2,
+              "goods": -1,
+              "foods": -10,
+              "energy": -5,
+              "otherGoods": 3,
+              "services": -3,
+              "trade": -3,
+              "transport": 1,
+              "otherServices": -4
+            }
+          },
+          {
+            "period": "2025-03",
+            "before": {
+              "headline": -2,
+              "exFoodEnergyTrade": 1,
+              "goods": -9,
+              "foods": -22,
+              "energy": -39,
+              "otherGoods": 3,
+              "services": 2,
+              "trade": 4,
+              "transport": -17,
+              "otherServices": 3
+            },
+            "after": {
+              "headline": -1,
+              "exFoodEnergyTrade": 1,
+              "goods": -7,
+              "foods": -20,
+              "energy": -30,
+              "otherGoods": 3,
+              "services": 1,
+              "trade": 4,
+              "transport": -17,
+              "otherServices": 3
+            }
+          },
+          {
+            "period": "2025-02",
+            "before": {
+              "headline": 1,
+              "exFoodEnergyTrade": 4,
+              "goods": 3,
+              "foods": 16,
+              "energy": -14,
+              "otherGoods": 3,
+              "services": 1,
+              "trade": -8,
+              "transport": 0,
+              "otherServices": 5
+            },
+            "after": {
+              "headline": 2,
+              "exFoodEnergyTrade": 4,
+              "goods": 3,
+              "foods": 16,
+              "energy": -12,
+              "otherGoods": 3,
+              "services": 1,
+              "trade": -7,
+              "transport": 0,
+              "otherServices": 5
+            }
+          },
+          {
+            "period": "2025-01",
+            "before": {
+              "headline": 7,
+              "exFoodEnergyTrade": 4,
+              "goods": 7,
+              "foods": 10,
+              "energy": 20,
+              "otherGoods": 2,
+              "services": 7,
+              "trade": 12,
+              "transport": 6,
+              "otherServices": 4
+            },
+            "after": {
+              "headline": 6,
+              "exFoodEnergyTrade": 4,
+              "goods": 6,
+              "foods": 8,
+              "energy": 16,
+              "otherGoods": 2,
+              "services": 6,
+              "trade": 11,
+              "transport": 6,
+              "otherServices": 5
+            }
+          }
+        ],
+        "note": "BLS recalculated seasonal factors for 2025 and included late responses and corrections for September through December."
+      }
+    },
+    "activeWindowRevision": null,
+    "frozenComparisonSet": null,
+    "priorPrints": [
+      {
+        "contentRevision": 1,
+        "effectiveAt": "2026-02-12T13:30:00Z",
+        "overlappingReleases": [],
+        "values": {
+          "firstActual": null,
+          "previousAsKnown": null,
+          "consensus": null
+        }
+      }
+    ]
+  },
+  "policyAction": null,
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": "+0.5%",
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 2,
+    "eligiblePriceCount": 0,
+    "eligibleSurpriseCount": 0,
+    "eligibleExcursionCount": 0,
+    "completeOverlayCount": 0,
+    "excludedCount": 2,
+    "overlapCount": 0,
+    "dateRange": null,
+    "rangeBasis": "unavailable",
+    "rangeBasisLabel": "Unavailable",
+    "medianAbs15mPct": null,
+    "medianFirst5mRangePct": null,
+    "referenceDisplayClose": null,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Hotter",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "In line",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "negative",
+        "label": "Cooler",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": null,
+    "statementPresserStats": null,
+    "exclusions": [
+      {
+        "slug": "ppi-2026-01-30",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      },
+      {
+        "slug": "ppi-2026-01-14",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      }
+    ]
+  },
+  "peers": [
+    {
+      "slug": "ppi-2026-01-30",
+      "catalyst": "ppi",
+      "referencePeriod": "2025-12",
+      "effectiveAt": "2026-01-30T13:30:00Z",
+      "originalScheduledAt": "2026-01-30T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+0.2%",
+      "consensusText": null,
+      "firstActualText": "+0.5%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "+0.5%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    },
+    {
+      "slug": "ppi-2026-01-14",
+      "catalyst": "ppi",
+      "referencePeriod": "2025-11",
+      "effectiveAt": "2026-01-14T13:30:00Z",
+      "originalScheduledAt": "2026-01-14T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": null,
+      "consensusText": null,
+      "firstActualText": "+0.2%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "+0.2%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    }
+  ],
+  "nextEventSlug": "nfp-2026-03-06",
+  "previousEventSlug": "ppi-2026-01-30"
+}

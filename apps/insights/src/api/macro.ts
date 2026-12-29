@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from 'react'
 import { keepPreviousData, queryOptions, QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
 import { isValidMacroManifest } from '../macro/windowAdapter.js'
+import { reportIssue, validCpiAtRelease, validCpiIndexes, validJobsDay } from '../macro/reportValidation'
+import { validFomcPrior } from '../macro/fomcValidation'
 import type {
   MacroCatalystKey,
   MacroEventSnapshot,
@@ -86,6 +88,17 @@ export async function getMacroSeriesSnapshot(
   ) {
     throw new Error('Macro series snapshot failed validation.')
   }
+  if (parsed.cpiIndexes !== undefined &&
+      (parsed.catalyst.key !== 'cpi' || !validCpiIndexes(parsed.cpiIndexes, parsed.asOf ?? ''))) delete parsed.cpiIndexes
+  for (const row of parsed.releases) {
+    const context = row.context
+    if (context?.report !== undefined && reportIssue(context.report, {
+      catalyst: row.catalyst, referencePeriod: row.referencePeriod, effectiveAt: row.effectiveAt,
+      actual: context.actual, asOf: parsed.asOf ?? '',
+    })) delete context.report
+    if (context?.jobsDay !== undefined && !validJobsDay(context.jobsDay, context.report)) delete context.jobsDay
+    if (context?.cpiAtRelease !== undefined && !validCpiAtRelease(context.cpiAtRelease, context.report)) delete context.cpiAtRelease
+  }
   return parsed as MacroSeriesSnapshot
 }
 
@@ -112,6 +125,18 @@ export async function getMacroEventSnapshot(
   ) {
     throw new Error('Macro event snapshot failed validation.')
   }
+  const { event } = parsed
+  if (event.catalyst !== 'fomc' || typeof event.projectionsScheduled !== 'boolean') delete event.projectionsScheduled
+  if (parsed.fomcPrior !== undefined && (event.catalyst !== 'fomc' ||
+      !validFomcPrior(parsed.fomcPrior, event.effectiveAt ?? '', parsed.asOf ?? ''))) delete parsed.fomcPrior
+  if (event.values.report !== undefined && reportIssue(event.values.report, {
+    catalyst: event.catalyst, referencePeriod: event.referencePeriod, effectiveAt: event.effectiveAt,
+    actual: event.values.firstActual?.scaledInt ?? null, asOf: parsed.asOf ?? '',
+  })) delete event.values.report
+  if (event.values.report?.kind === 'fomc' && (event.values.report.previousUpper !== event.values.previousAsKnown?.scaledInt ||
+      (event.projectionsScheduled !== undefined && event.projectionsScheduled !== !!event.values.report.projections))) delete event.values.report
+  if (parsed.jobsDay !== undefined && !validJobsDay(parsed.jobsDay, event.values.report)) delete parsed.jobsDay
+  if (parsed.cpiAtRelease !== undefined && !validCpiAtRelease(parsed.cpiAtRelease, event.values.report)) delete parsed.cpiAtRelease
   return parsed as MacroEventSnapshot
 }
 

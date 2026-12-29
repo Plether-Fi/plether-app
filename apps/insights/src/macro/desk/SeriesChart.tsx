@@ -76,7 +76,10 @@ export function SeriesChart({ study, index, select }: ChartProps) {
   const inspect = chartInspection({ count: items.length, index, width, xAt: x, select, valueText: details.join(', ') })
   const replay = () => { void navigate('/macro/' + current.row.slug); }
   const years = items[0].date.slice(0, 4) !== items[items.length - 1].date.slice(0, 4)
-  const labelStep = Math.ceil((years ? 54 : step > 52 ? 48 : 30) / step)
+  // Two reports can land in the same calendar month after a delay.
+  const repeatedMonth = items.some((item, i) => i > 0 && item.date.slice(0, 7) === items[i - 1].date.slice(0, 7))
+  const showDay = !years && (step > 52 || repeatedMonth)
+  const labelStep = Math.ceil((years ? 54 : showDay ? step > 52 ? 48 : 60 : 30) / step)
   const last = items.length - 1
   return (
     <div className="series-timeline" ref={ref}>
@@ -88,7 +91,7 @@ export function SeriesChart({ study, index, select }: ChartProps) {
         </div>
       </div>
       <svg {...inspect} className="series-plot" width="100%" viewBox={`0 0 ${String(width)} ${String(height)}`}
-        aria-label="Release timeline" aria-description="Use the arrow keys to inspect releases. Enter opens the replay. Escape returns to the latest release."
+        aria-label="Release timeline" aria-description="Use the arrow keys to inspect releases. Enter opens the release. Escape returns to the latest release."
         onBlur={() => { touch.current = false }}
         onPointerDown={event => {
           touch.current = event.pointerType === 'touch'
@@ -133,7 +136,7 @@ export function SeriesChart({ study, index, select }: ChartProps) {
             const v = values[i]
             const color = v == null ? undefined : returnColor(v)
             const month = dateLabel(date).split(' ')[1].slice(0, 3)
-            const label = years ? month + ' ’' + date.slice(2, 4) : step > 52 ? dateLabel(date) : month
+            const label = years ? month + ' ’' + date.slice(2, 4) : showDay ? dateLabel(date) : month
             const show = i === last || (i % labelStep === 0 && last - i >= labelStep)
             return (
               <g key={row.slug}>
@@ -141,7 +144,7 @@ export function SeriesChart({ study, index, select }: ChartProps) {
                   <rect x={x(i) - bar / 2} width={bar} y={v > 0 ? Math.min(price(v), zero - 2) : zero}
                     height={Math.max(2, Math.abs(price(v) - zero))} fill={color} />
                 )}
-                {show && <text x={x(i)} y={bottom + 21} textAnchor={step < 30 && i === last ? 'end' : 'middle'}
+                {show && <text x={x(i)} y={bottom + 21} textAnchor={step < (showDay ? 52 : 30) && i === last ? 'end' : 'middle'}
                   className={index === i ? 'series-current' : undefined}>{label}</text>}
               </g>
             )

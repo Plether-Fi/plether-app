@@ -1,4 +1,8 @@
 import { isMinuteAlignedIso, parseBigIntStrict } from './math.ts'
+import { validFomcPrior } from './fomcValidation.ts'
+import { revisionSeries, type RevisionId } from './ppi.ts'
+import type { PpiReport } from './report.ts'
+import { reportIssue, validCpiIndexes } from './reportValidation.ts'
 import type {
   MacroCatalyst,
   MacroCatalystsCatalog,
@@ -454,6 +458,27 @@ export interface ValidateCatalogOptions {
   nowIso?: string
 }
 
+// Compare the previous columns of Table A with the actual dated edition.
+// The first local report, or a gap in coverage, can reference an external archive.
+function ppiEditionIssue(current: PpiReport, previous: PpiReport): string | null {
+  const source = current.previousRelease
+  if (source.referencePeriod > previous.referencePeriod) return null
+  if (source.referencePeriod !== previous.referencePeriod || Date.parse(source.publishedAt) !== Date.parse(previous.publishedAt)) {
+    return 'Previous PPI edition does not match the archived publication for ' + previous.referencePeriod + '.'
+  }
+  for (const { period, before } of current.revisions) {
+    if (before === 'first_published') continue
+    const earlier = previous.revisions.find(row => row.period === period)
+    for (const key of Object.keys(revisionSeries) as RevisionId[]) {
+      const expected = period === previous.referencePeriod
+        ? key === 'headline' ? previous.headline : previous.finalDemand[key].monthly
+        : earlier?.after[key]
+      if (before[key] !== expected) return 'Previous Table A differs from the archive for ' + period + ' (' + key + ').'
+    }
+  }
+  return null
+}
+
 export function validateMacroCatalog(
   catalystsCatalog: MacroCatalystsCatalog,
   eventsCatalog: MacroEventsCatalog,
@@ -486,7 +511,19 @@ export function validateMacroCatalog(
     })
   }
 
+  if (eventsCatalog.cpiIndexes !== undefined && !validCpiIndexes(eventsCatalog.cpiIndexes, eventsCatalog.asOf)) {
+    issues.push({ severity: 'error', code: 'invalid_cpi_indexes', path: 'events.cpiIndexes',
+      message: 'CPI trends require dated, verified, positive index levels for prior months.' })
+  }
   const targetNetwork = options.targetNetwork ?? eventsCatalog.network
+  const baseline = eventsCatalog.fomcBaseline
+  const earliestFed = eventsCatalog.events.flatMap(e =>
+    e.catalyst === 'fomc' && e.published && e.effectiveAt ? [e.effectiveAt] : []).sort().at(0)
+  if (baseline !== undefined && !validFomcPrior(baseline, earliestFed ?? eventsCatalog.asOf, eventsCatalog.asOf)) {
+    issues.push({ severity: 'error', code: 'invalid_fomc_baseline', path: 'events.fomcBaseline',
+      message: 'The statement and SEP baseline must predate the first FOMC meeting.' })
+  }
+  const ppiEditions: { report: PpiReport; path: string }[] = []
   const seenSlugs = new Set<string>()
   const eventBySlug = new Map<string, MacroEventRecord>()
   for (const e of eventsCatalog.events) {
@@ -618,7 +655,46 @@ export function validateMacroCatalog(
     }
 
     // Validate release values
-    const { previousAsKnown, consensus, firstActual, revisions, corrections, secondaryContext } = e.values
+    if (e.projectionsScheduled !== undefined && (e.catalyst !== 'fomc' || typeof e.projectionsScheduled !== 'boolean')) {
+      issues.push({ severity: 'error', code: 'invalid_projection_schedule', path: p + '.projectionsScheduled',
+        message: 'Only FOMC meetings can specify whether an SEP is scheduled.' })
+    }
+    const { previousAsKnown, consensus, firstActual, revisions, corrections, secondaryContext, report } = e.values
+    if (report !== undefined) {
+      const problem = reportIssue(report, {
+        catalyst: e.catalyst, referencePeriod: e.referencePeriod, effectiveAt: e.effectiveAt,
+        actual: firstActual?.scaledInt ?? null, asOf: eventsCatalog.asOf,
+      })
+      if (problem || e.schedulingStatus !== 'released' ||
+          (report.kind === 'fomc' && (report.previousUpper !== previousAsKnown?.scaledInt ||
+            (e.projectionsScheduled !== undefined && e.projectionsScheduled !== !!report.projections))) ||
+          (report.kind === 'nfp' && previousAsKnown && report.revisions[1].before !== previousAsKnown.scaledInt * 1000) ||
+          (report.kind === 'ppi' && (report.revisions[0].before === 'first_published' ? previousAsKnown !== null :
+            report.revisions[0].before.headline !== previousAsKnown?.scaledInt))) {
+        issues.push({
+          severity: 'error', code: 'invalid_release_report', path: `${p}.values.report`,
+          message: problem ?? 'The release must be published and revisions must start from the known previous value.',
+        })
+      } else if (report.kind === 'ppi' && e.published && (e.network === 'all' || e.network === targetNetwork)) {
+        ppiEditions.push({ report, path: p + '.values.report' })
+      }
+    }
+    const seenPrints = new Set<number>()
+    for (const prior of e.priorPrints ?? []) {
+      if (!Number.isSafeInteger(prior.contentRevision) || prior.contentRevision < 1 ||
+          prior.contentRevision >= e.contentRevision || seenPrints.has(prior.contentRevision) ||
+          (prior.referencePeriod !== undefined && !PERIOD_PATTERN.test(prior.referencePeriod)) ||
+          (prior.policyAction != null && !['hike', 'hold', 'cut'].includes(prior.policyAction)) ||
+          (prior.effectiveAt !== null && !isValidIsoTimestamp(prior.effectiveAt)) ||
+          !Array.isArray(prior.overlappingReleases) || !prior.overlappingReleases.every(label => typeof label === 'string') ||
+          typeof prior.values !== 'object' || Object.is(prior.values, null) ||
+          [prior.values.firstActual, prior.values.previousAsKnown, prior.values.consensus].some(
+            v => v !== null && (typeof v !== 'object' || !Number.isSafeInteger(v.scaledInt) || !isApprovedHttpsSourceUrl(v.sourceUrl)),
+          )) {
+        issues.push({ severity: 'error', code: 'invalid_prior_print', path: `${p}.priorPrints`, message: 'Invalid pinned print.' })
+      }
+      seenPrints.add(prior.contentRevision)
+    }
     if (previousAsKnown) {
       if (!Number.isSafeInteger(previousAsKnown.scaledInt)) {
         issues.push({
@@ -967,5 +1043,11 @@ export function validateMacroCatalog(
     }
   }
 
+  ppiEditions.sort((a, b) => Date.parse(a.report.publishedAt) - Date.parse(b.report.publishedAt))
+  for (let i = 1; i < ppiEditions.length; i++) {
+    const { report, path } = ppiEditions[i]
+    const message = ppiEditionIssue(report, ppiEditions[i - 1].report)
+    if (message) issues.push({ severity: 'error', code: 'invalid_release_report', path, message })
+  }
   return issues
 }

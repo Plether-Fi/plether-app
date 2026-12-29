@@ -4,6 +4,8 @@ import { Move } from './Controls'
 import { dateLabel, symbol, tone } from './format'
 import { overlaps } from './analysis'
 import { breakdown, horizonLabel, reaction, type Horizon, type Observation, type Study } from './series'
+import { reportNumber } from './reportRows'
+import { voteTally } from './fedFormat'
 
 function basisPoints(value: number) {
   const size = Math.abs(value)
@@ -50,6 +52,8 @@ export function SeriesDetail({ study, index, select }: {
   const { items, end, catalyst } = study
   const item = items[index]
   const { row, date } = item
+  const report = row.context?.report
+  const replay = !report || !!item.path
   const value = reaction(item, end)
   const links = overlaps(row).filter(label => !/^[a-z]+-\d{4}-\d{2}-\d{2}$/.test(label))
   const policy = row.policyAction
@@ -60,8 +64,8 @@ export function SeriesDetail({ study, index, select }: {
       <header className="md-between">
         <button type="button" className="series-step" aria-label="Previous release"
           disabled={index === 0} onClick={() => { select(index - 1) }}><i className="md-chevron" /></button>
-        <Link className="series-replay" to={'/macro/' + row.slug} aria-label={'Replay ' + dateLabel(date, true) + ' ' + title}>
-          {dateLabel(date, true)}<span className="md-link">Replay →</span>
+        <Link className="series-replay" to={'/macro/' + row.slug} aria-label={(replay ? 'Replay ' : 'Report ') + dateLabel(date, true) + ' ' + title}>
+          {dateLabel(date, true)}<span className="md-link">{replay ? 'Replay →' : 'Report →'}</span>
         </Link>
         <button type="button" className="series-step" aria-label="Next historical release"
           disabled={index === items.length - 1} onClick={() => { select(index + 1) }}><i className="md-chevron" /></button>
@@ -77,6 +81,15 @@ export function SeriesDetail({ study, index, select }: {
         {row.surprise.direction !== 'unclassified' && ' · ' + row.surprise.label}
         {overlaps(row).length > 0 && <span className="md-warning" title={links.join(', ')}> · Overlap</span>}
         {value != null && evidence && <span className="series-evidence">{evidence}</span>}
+        {report && <span className="series-report-fact">
+          {report.kind === 'fomc'
+            ? 'Vote ' + voteTally(report) + (report.projections ? ' · New projections' : '')
+            : report.kind === 'nfp'
+            ? 'Private ' + reportNumber(report.private, 'jobs') + ' · Government ' + reportNumber(report.industries.government, 'jobs')
+            : report.kind === 'ppi'
+              ? 'Goods ' + reportNumber(report.finalDemand.goods.monthly, 'rate') + ' · Services ' + reportNumber(report.finalDemand.services.monthly, 'rate')
+              : 'Core ' + reportNumber(report.components.core.monthly, 'rate') + ' · Energy ' + reportNumber(report.components.energy.effect, 'effect')}
+        </span>}
       </p>
       <CurrencyMoves item={item} end={end} />
     </section>

@@ -40,6 +40,7 @@ export function seriesContext(
     actual: event.values.firstActual?.scaledInt ?? null,
     forecast: peer.surprise.direction === 'unclassified' ? null : event.values.consensus?.scaledInt ?? null,
     details: event.values.secondaryContext,
+    report: event.values.report,
     currencies: verifiedMoves(currencies, window),
   }
   // An untimed decision has no pre-print close. Compare the first and last

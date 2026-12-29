@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { formatUtc } from '../utils/format'
 import { overlaps } from '../macro/desk/analysis'
 import { EventBrief } from '../macro/EventBrief'
-import { Move, Segments } from '../macro/desk/Controls'
+import { Choice, Move, Segments } from '../macro/desk/Controls'
 import { dateLabel, eventTime, symbol } from '../macro/desk/format'
 import { changeParams, seriesLink, type ParamChanges } from '../macro/desk/selection'
 import { SeriesChart } from '../macro/desk/SeriesChart'
@@ -72,6 +72,22 @@ function SeriesFilters({ study, change }: { study: Study; change: (update: Param
           ))}
         </SlidingGroup>
       )}
+      {study.fedCount > 0 && (
+        <Choice label="Meeting type" value={study.meeting ?? ''} onChange={value => { change({ meeting: value || null }) }}>
+          <option value="">All meetings</option>
+          <option value="split">Split votes</option>
+          <option value="unanimous">Unanimous votes</option>
+          <option value="sep">With projections</option>
+        </Choice>
+      )}
+      {study.opposedCount > 0 && (
+        <label>
+          <input type="checkbox" checked={study.opposedOnly} onChange={() => { change({ mix: study.opposedOnly ? null : 'opposed' }) }} />
+          {study.catalyst.key === 'nfp' ? 'Private and total jobs moved in opposite directions' :
+            study.catalyst.key === 'ppi' ? 'Goods and services moved in opposite directions' :
+              'Energy and core offset each other'} ({study.opposedCount} of {study.reportCount})
+        </label>
+      )}
       {count > 0 && (
         <label>
           <input type="checkbox" checked={exclude} onChange={() => { change({ overlaps: exclude ? null : 'exclude' }) }} />
@@ -130,7 +146,8 @@ function SeriesSources({ study }: { study: Study }) {
           {' '}{catalyst.key === 'boj'
             ? 'The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The exact decision minute is unknown. The press conference has a separate 60-minute window.'
             : 'PLXY changes are measured from the last close before release. Missing minutes break the comparison.'}</p>
-        {catalyst.key === 'ppi' && <p>CPI and PPI are matched by reference month. They are published separately and either may come first.</p>}
+        {catalyst.key === 'ppi' && <p>PPI tracks prices received by domestic producers. CPI tracks prices paid by urban consumers.
+          The latest CPI at release uses only figures already public. The same-month comparison looks back at both reports, even when CPI came later.</p>}
         {catalyst.key === 'ecb' && <p>The policy gap uses the latest published Fed upper bound at the time of each ECB decision.</p>}
         {stats && <p>Across {stats.eligibleCount} complete 90-minute windows, {stats.fullReversalCount} full reversals.
           {' '}Statement moves use the first 15 minutes. Conference moves run from +30 to +90 minutes.
@@ -191,7 +208,7 @@ function History({ snapshot, manifest, now, stale }: {
         <div className="series-main">
           <div className="series-plots">
             {items.length ? <SeriesChart study={study} index={index} select={select} /> :
-              <p className="md-no-chart" role="status">{study.policy || study.exclude ? 'No matching releases.' : 'No published results or price history yet.'}</p>}
+              <p className="md-no-chart" role="status">{study.policy || study.exclude || study.meeting ? 'No matching releases.' : 'No published results or price history yet.'}</p>}
           </div>
           {items.length > 0 && <SeriesDetail study={study} index={index} select={select} />}
           <SeriesFilters study={study} change={filter} />

@@ -6,6 +6,7 @@ import { ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { EventHeader, EventNavigation, EventSources } from '../macro/EventHeader'
 import { EventPlaybook, SessionPlaybook } from '../macro/desk/EventPlaybook'
+import { InsideRelease } from '../macro/desk/InsideRelease'
 import type { MacroEventSnapshot, MacroManifest, MacroWindowPart } from '../macro/types'
 import { macroShareOptions } from '../macro/shareStories'
 import { buildMacroEventViewModel } from '../macro/viewModel'
@@ -101,6 +102,7 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
             <button type="button" className="md-btn" onClick={() => void prices.refetch()}>Refresh prices</button>
           )}
         </div>
+        <InsideRelease snapshot={snapshot} vm={vm} />
         {archivedWithoutPrices && snapshot.cohort.eligiblePriceCount > 0 && (
           <p className="md-takeaway">No PLXY window is available for this release. The comparison uses earlier releases only.</p>
         )}

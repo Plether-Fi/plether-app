@@ -65,6 +65,7 @@ function observations(snapshot: MacroSeriesSnapshot) {
 }
 
 const policies = ['hike', 'hold', 'cut'] as const
+const meetings = ['split', 'unanimous', 'sep'] as const
 const timed: Horizon[] = [1, 15, 60]
 const sessions: Horizon[] = ['Tokyo', 'Conference']
 export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchParams, related?: MacroSeriesSnapshot) {
@@ -82,8 +83,27 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const decisions = catalyst.category === 'central_bank'
     ? policies.filter(p => archive.some(item => item.row.policyAction === p)) : []
   const policy = decisions.find(p => params.get('policy') === p)
-  const filtered = archive.filter(({ row }) =>
-    (!policy || row.policyAction === policy) && (!exclude || !overlaps(row).length))
+  const fed = archive.filter(({ row }) => row.context?.report?.kind === 'fomc')
+  const meeting = fed.length ? meetings.find(m => params.get('meeting') === m) : undefined
+  const candidates = archive.filter(({ row }) => {
+    if ((policy && row.policyAction !== policy) || (exclude && overlaps(row).length)) return false
+    if (!meeting) return true
+    const r = row.context?.report
+    if (r?.kind !== 'fomc') return false
+    if (meeting === 'sep') return !!r.projections
+    return (r.vote.dissenters.length === 0) === (meeting === 'unanimous')
+  })
+  const reports = candidates.flatMap(item => {
+    const report = item.row.context?.report
+    return report && report.kind !== 'fomc' ? [{ item, report }] : []
+  })
+  const opposed = reports.filter(({ report: r }) =>
+    r.kind === 'nfp' ? r.private * r.headline < 0 :
+      r.kind === 'ppi' ? r.finalDemand.goods.monthly * r.finalDemand.services.monthly < 0 :
+        r.components.energy.effect * r.components.core.effect < 0)
+    .map(({ item }) => item)
+  const opposedOnly = opposed.length > 0 && params.get('mix') === 'opposed'
+  const filtered = opposedOnly ? opposed : candidates
   const meaningful = (item: Observation) => item.actual != null || !!item.path || !!item.row.context?.session || !!item.row.context?.conference
   // Leave internal gaps visible, but do not produce months of leading empty plots.
   const first = filtered.findIndex(meaningful)
@@ -103,7 +123,10 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   }
   const stats = catalyst.supportsStatementPresserReversal
     ? buildCohortComparisonFromRows(catalyst, items.map(item => item.row)).statementPresserStats : null
-  return { catalyst, archive: filtered, items, horizons, end, period, months, decisions, policy, count, exclude, stats }
+  return { catalyst, archive: filtered, items, horizons, end, period, months, decisions, policy, count, exclude, stats,
+    meeting, fedCount: fed.length,
+    ppiEditions: catalyst.key === 'ppi' ? archive.map(item => item.row) : undefined,
+    opposedOnly, opposedCount: opposed.length, reportCount: reports.length, cpiIndexes: snapshot.cpiIndexes }
 }
 
 export type Study = ReturnType<typeof seriesStudy>
@@ -141,7 +164,13 @@ export function comparePair(items: Observation[], params: URLSearchParams) {
   return [a, b] as const
 }
 
-export function seriesTakeaway({ items, end, catalyst, stats }: Study) {
+export function seriesTakeaway({ items, end, catalyst, stats, opposedOnly, reportCount }: Study) {
+  if (opposedOnly) {
+    const labels = catalyst.key === 'nfp' ? 'Private and total payrolls moved in opposite directions' :
+      catalyst.key === 'ppi' ? 'Goods and services prices moved in opposite directions' :
+        'Energy and core prices had opposite effects on inflation'
+    return labels + ' in ' + String(items.length) + ' of ' + String(reportCount) + ' reports with a breakdown.'
+  }
   const priced = items.flatMap(item => {
     const value = reaction(item, end)
     return value == null ? [] : [{ item, value }]

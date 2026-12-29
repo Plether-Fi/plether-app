@@ -84,7 +84,8 @@
         "companionReleases": [
           "Core CPI (m/m, ex-food & energy)",
           "Headline CPI (y/y)",
-          "Shelter & services components"
+          "Shelter & services components",
+          "BLS Real Earnings"
         ]
       }
     },
@@ -116,14 +117,16 @@
       },
       "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly Final Demand PPI change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
       "eventBrief": {
-        "whatItMeasures": "PPI tracks the prices US producers receive for final goods and services.",
-        "whyItMovesUsd": "Some feed into PCE inflation.",
-        "whipsawLead": "Check the components and revisions.",
-        "whipsawDrivers": "Airfares and healthcare prices can diverge from the headline.",
+        "whatItMeasures": "PPI tracks prices US producers receive for goods, services and construction.",
+        "whyItMovesUsd": "Some service prices inform PCE inflation estimates.",
+        "whipsawLead": "Check trade margins and revisions.",
+        "whipsawDrivers": "Margins can rise even when the underlying product price falls.",
         "companionReleases": [
           "Final demand 12-month (NSA)",
-          "Final demand goods vs. services",
-          "Prior-month PPI revision"
+          "Goods, services and construction",
+          "Final demand excluding foods and energy",
+          "Final demand excluding foods, energy and trade services",
+          "Prior-month PPI revisions"
         ]
       }
     },

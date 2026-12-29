@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { FomcPrior } from './fomc.ts'
 import {
   buildCohortComparison,
   buildHubSeriesSummary,
@@ -287,13 +288,22 @@ export function buildMacroArtifacts(
   const eventBySlug = new Map<string, MacroEventRecord>(
     publishedEvents.map((e) => [e.slug, e]),
   )
+  const payrolls = publishedEvents.filter(e => e.schedulingStatus === 'released' && e.values.report?.kind === 'nfp')
+  // The newest published CPI may be for a different month. A later
+  // same-month release belongs only in the retrospective series view.
+  const cpiPrints = publishedEvents.flatMap(e => {
+    const actual = e.values.firstActual
+    return e.catalyst === 'cpi' && e.schedulingStatus === 'released' && actual?.publishedAt
+      ? [{ slug: e.slug, referencePeriod: e.referencePeriod, publishedAt: actual.publishedAt, monthly: actual.scaledInt }]
+      : []
+  }).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
   const evalCache = new Map<string, PeerEvaluationInput>()
   const evaluateEventAtWindowRevision = (
     event: MacroEventRecord,
     catalyst: MacroCatalyst,
     windowRevision: number | null,
   ): PeerEvaluationInput => {
-    const cacheKey = `${event.slug}@${windowRevision === null ? 'none' : String(windowRevision)}`
+    const cacheKey = `${event.slug}:r${String(event.contentRevision)}@${windowRevision === null ? 'none' : String(windowRevision)}`
     const cached = evalCache.get(cacheKey)
     if (cached) return cached
     const win =
@@ -440,6 +450,21 @@ export function buildMacroArtifacts(
       const row = toSeriesReleaseRow(ev, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(e.slug)?.slugs ?? [])
       if (e.schedulingStatus === 'released') {
         row.context = seriesContext(ev, options.currencyMoves, conferences.get(e.slug))
+        const report = e.values.report
+        if (report?.kind === 'ppi') {
+          row.context.cpiAtRelease = cpiPrints.find(cpi => Date.parse(cpi.publishedAt) <= Date.parse(report.publishedAt))
+        }
+        if (report?.kind === 'cpi') {
+          const candidates = payrolls.filter(p => p.referencePeriod === e.referencePeriod)
+          const jobs = candidates.length === 1 ? candidates[0] : undefined
+          const r = jobs?.values.report
+          if (jobs && r?.kind === 'nfp' && Date.parse(r.publishedAt) <= Date.parse(report.publishedAt)) {
+            row.context.jobsDay = {
+              slug: jobs.slug, referencePeriod: r.referencePeriod, publishedAt: r.publishedAt,
+              hourlyChange: r.pay.hourly - r.pay.previousHourly, monthly: r.pay.monthly,
+            }
+          }
+        }
       }
       return [row]
     })
@@ -452,6 +477,7 @@ export function buildMacroArtifacts(
 
     const snapshot: MacroSeriesSnapshot = {
       schemaVersion: 1,
+      cpiIndexes: catalyst.key === 'cpi' ? eventsCatalog.cpiIndexes : undefined,
       publicationId: eventsCatalog.publicationId,
       asOf: eventsCatalog.asOf,
       catalyst,
@@ -519,6 +545,24 @@ export function buildMacroArtifacts(
   // Sort chronologically ascending to resolve prev/next links cleanly across all published events
   const chronologicalAll = [...publishedEvents].sort((a, b) => eventSortTime(a) - eventSortTime(b))
 
+  // Carry only the immediately preceding statement and last actual SEP to
+  // an event. A meeting without new projections never gets its own dots.
+  const priorByMeeting = new Map<string, FomcPrior>()
+  let prior: FomcPrior = eventsCatalog.fomcBaseline ?? {}
+  for (const meeting of chronologicalAll) {
+    if (meeting.catalyst !== 'fomc' || !meeting.effectiveAt || meeting.schedulingStatus === 'cancelled') continue
+    priorByMeeting.set(meeting.slug, prior)
+    if (meeting.schedulingStatus !== 'released') continue
+    const report = meeting.values.report
+    const fed = report?.kind === 'fomc' ? report : undefined
+    const newSep = !!fed?.projections || meeting.projectionsScheduled
+    prior = {
+      statement: fed && { publishedAt: fed.publishedAt, sourceUrl: fed.sourceUrl, topics: fed.topics },
+      projections: newSep ? fed?.projections : prior.projections,
+      projectionSlug: newSep ? (fed?.projections ? meeting.slug : undefined) : prior.projectionSlug,
+    }
+  }
+
   for (const event of publishedEvents) {
     const catalyst = catalystByKey.get(event.catalyst)
     const evaluated = evalBySlug.get(event.slug)
@@ -535,7 +579,19 @@ export function buildMacroArtifacts(
           const peerEvent = eventBySlug.get(ref.slug)
           const peerCatalyst = peerEvent ? catalystByKey.get(peerEvent.catalyst) : undefined
           if (!peerEvent || !peerCatalyst) return []
-          return [evaluateEventAtWindowRevision(peerEvent, peerCatalyst, ref.windowRevision)]
+          // A report-only revision has identical headline inputs. A backfilled
+          // or corrected print must use the figures frozen before that change.
+          const prior = peerEvent.priorPrints?.find(print => print.contentRevision === ref.contentRevision)
+          const pinned = {
+            ...peerEvent,
+            contentRevision: ref.contentRevision,
+            referencePeriod: prior?.referencePeriod ?? peerEvent.referencePeriod,
+            policyAction: prior ? prior.policyAction : peerEvent.policyAction,
+            effectiveAt: prior ? prior.effectiveAt : peerEvent.effectiveAt,
+            overlappingReleases: prior?.overlappingReleases ?? peerEvent.overlappingReleases,
+            values: { ...peerEvent.values, ...prior?.values, report: undefined },
+          }
+          return [evaluateEventAtWindowRevision(pinned, peerCatalyst, ref.windowRevision)]
         })
       : publishedEvents
           .filter(
@@ -591,6 +647,9 @@ export function buildMacroArtifacts(
 
     const snapshot: MacroEventSnapshot = {
       schemaVersion: 1,
+      jobsDay: context?.jobsDay,
+      cpiAtRelease: context?.cpiAtRelease,
+      fomcPrior: priorByMeeting.get(event.slug),
       publicationId: eventsCatalog.publicationId,
       asOf: eventsCatalog.asOf,
       network: targetNetwork,
