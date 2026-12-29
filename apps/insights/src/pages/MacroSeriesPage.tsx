@@ -13,7 +13,7 @@ import { changeParams, seriesLink, type ParamChanges } from '../macro/desk/selec
 import { SeriesChart } from '../macro/desk/SeriesChart'
 import { SeriesCompare } from '../macro/desk/SeriesCompare'
 import { SeriesDetail } from '../macro/desk/SeriesDetail'
-import { horizonLabel, reaction, seriesStudy, seriesTakeaway, type Study } from '../macro/desk/series'
+import { horizonLabel, reaction, releaseLink, seriesStudy, seriesTakeaway, type Study } from '../macro/desk/series'
 import type { MacroCatalystKey, MacroManifest, MacroSeriesSnapshot } from '../macro/types'
 import '../macro/desk/desk.css'
 import '../macro/desk/playbook.css'
@@ -115,7 +115,7 @@ function Archive({ study }: { study: Study }) {
             return (
               <tr key={row.slug}>
                 <th scope="row">
-                  <Link to={'/macro/' + row.slug}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}</Link>
+                  <Link to={releaseLink(item, end)}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}</Link>
                 </th>
                 <td className="md-mono">{row.firstActualText ?? '—'}</td>
                 <td className="md-mono">{item.forecast == null ? '—' : row.consensusText}</td>
@@ -142,7 +142,7 @@ function SeriesSources({ study }: { study: Study }) {
         <p>{catalyst.eventBrief && catalyst.seriesDefinition} {catalyst.consensusPolicy}</p>
         <p>Dates are publication dates in UTC. Actuals are the first published figures.
           {' '}{catalyst.key === 'boj'
-            ? 'The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The exact decision minute is unknown. The press conference has a separate 60-minute window.'
+            ? 'Timed returns use the official decision minute. The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The press conference has a separate 60-minute window.'
             : 'PLXY changes are measured from the last close before release. Missing minutes break the comparison.'}</p>
         {catalyst.key === 'ppi' && <p>PPI tracks prices received by domestic producers. CPI tracks prices paid by urban consumers.
           The latest CPI at release uses only figures already public. The same-month comparison looks back at both reports, even when CPI came later.</p>}

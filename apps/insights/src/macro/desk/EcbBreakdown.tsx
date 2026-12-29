@@ -129,7 +129,7 @@ export function EcbBreakdown({ meetings, prior, history = false, total = 1 }: {
         }} />
         {meetings.length !== total && <span className="md-label">{meetings.length} of {total} decisions available</span>}
       </div>
-      {view === 'Rates' && <Rates meetings={meetings} single={total === 1} />}
+      {view === 'Rates' && <Rates meetings={meetings} single={!history && total === 1} />}
       {view === 'Statement' && <StatementComparison statements={meetings} prior={prior?.statement}
         history={history} labels={ecbTopics} defaultTopic="inflation" />}
       {view === 'Briefing' && <Briefing meetings={meetings} />}

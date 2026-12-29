@@ -641,6 +641,73 @@ permalink rules when source layouts change. Example views include
 `/macro/ecb?a=ecb-2026-09-10&b=ecb-2026-12-17&breakdown=scenarios&year=2027#decision`
 and `/macro/ecb?history=all&breakdown=statement&topic=inflation#decision`.
 
+### BoJ decisions and Outlook Reports
+
+The archive covers all eight [2026 policy decisions](https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/index.htm)
+and four quarterly [Outlook Reports](https://www.boj.or.jp/en/mopo/outlook/index.htm).
+The December 2025 decision and October 2025 Outlook supply the first comparisons.
+January and March 2026 have no verified consensus or price archive. The six remaining
+meetings retain their existing forecast locks, original Tokyo sessions and separate
+press conferences. Each has a second decision revision aligned to the minute the
+Bank confirmed on the final reference page of its decision.
+
+1. Keep scheduled meetings at `day_only` with a null `effectiveAt`. After release, check the
+   decision's publication time in JST against the date on the cover. Record that instant
+   in UTC as both `effectiveAt` and `firstActual.publishedAt`, with `confirmed_minute`
+   precision and the dated decision PDF as the source. Keep the original schedule.
+   The end of the meeting, capture time and date the new rate takes effect are different.
+2. Record the overnight target and the previous decision in basis points. Use
+   [BojReport](src/macro/boj.ts) for the review JSON. Supply `previous` with all three rates,
+   effective date, prior publication instant and source URL. Put the rate dissenters in
+   `against` in the order printed, family name first, with their preferred rate and a
+   short reason. The importer verifies the tally and the named roll call. Keep objections
+   to wording in `wording` and separate motions in `operations.motion`. Record approximate
+   monthly JGB purchases, quarterly reductions and annual ETF and J-REIT disposal plans
+   in ¥ billion. Use only plans public by the decision and give dates for future changes.
+3. Include reviewed `topics`, `takeaway`, `capturedAt` and `verifiedAt`. Summarize the
+   statement and any same-day Bank’s View. For a forecast meeting supply
+   `projections.growthRisk`, `projections.priceRisk` and, once public, `projections.fullReport`.
+   Save the English decision and Bank’s View PDFs separately and use
+   `pdftotext -layout` to preserve table rows and page breaks. The importer reads the
+   majority ranges and bracketed medians in tenths of a percentage point and skips
+   the earlier edition printed between rows. Fiscal years begin in April. Realized CPI
+   readings in April are distinct from the GDP projection for the year just ended.
+4. Add the [Japanese transcript](https://www.boj.or.jp/about/press/kaiken_2026/index.htm)
+   under `conference` after verifying its date, speaker, start time and approximate duration.
+   Add `opinions` and `minutes` from the [meeting archive](https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm)
+   only when published. An 08:50 JST release is at 23:50 UTC on the preceding day.
+   Update the verification timestamp on each pass. Do not assign anonymous opinions to voters.
+
+The offline importer prints a candidate for a released meeting. It reads the local
+catalog and leaves all files unchanged. Omit `--outlook` between quarterly reports.
+For a round trip, use the archived report as the review with `vote.against` copied
+to the top-level `against` field. Only the time, rates, votes and table values
+read from the source documents populate their corresponding imported fields.
+
+```sh
+node scripts/prepare-boj-report.mjs --slug boj-2026-04-28 \
+  --review /tmp/boj-review.json --decision /tmp/decision.txt \
+  --outlook /tmp/banks-view.txt > /tmp/boj-report.json
+npm run macro:publish-actual -- --slug boj-2026-04-28 \
+  --report /tmp/boj-report.json --expected-revision 2 --dry-run
+```
+
+For a historical session add `--session data/macro/windows/boj-2026-04-28/1.json`
+to the importer to print the aligned price revision instead. Retain the original
+file and point `sessionWindow.archiveRevision` at it. Set `activeWindowRevision`
+to the new revision. A valid window contains all 76 final one-minute candles
+in `[T−16m, T+60m)`. The close at T is offset zero. Validation derives every candle
+again from the pinned session, including the original source digest. Session changes
+use the first and last closes (02:31–04:30 UTC). Press conference changes use a
+separate 06:30 UTC reference. Currency contributions stay with the exact archived
+window. The new decision revisions have no independently verified currency splits.
+
+Use the local build and verification steps above. Recheck document formats when
+the release layout or voting convention changes. Example views include
+`/macro/boj-2026-06-16?breakdown=votes&window=tokyo`,
+`/macro/boj?a=boj-2026-07-31&b=boj-2026-10-30&breakdown=projections&year=2027#decision`
+and `/macro/boj?history=all&breakdown=statement&topic=guidance#decision`.
+
 ## Optional analytics
 
 The [mainnet dashboard and rollout guide](../../docs/operations/insights-dashboard.md)

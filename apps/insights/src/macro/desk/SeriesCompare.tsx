@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { indexCurrencies } from '../../hedge/reference'
 import { Link, useLocation } from 'react-router-dom'
+import { bojVote } from '../boj'
 import { nearbyRelease } from '../ecb'
 import { formatReferencePeriod, formatStatementPresserOutcomeLabel } from '../math'
 import { isBlsReport, priorMonth } from '../report'
@@ -10,8 +11,8 @@ import { Choice, Move } from './Controls'
 import { asDecision, target, voteTally } from './fedFormat'
 import { policyRate, rateChange } from './policyFormat'
 import { move, overlaps } from './analysis'
-import { basisPoints, dateLabel, minute, percent, symbol, tone } from './format'
-import { breakdown, comparePair, horizonLabel, reaction, type Horizon, type Observation, type Study } from './series'
+import { basisPoints, dateLabel, minute, percent, symbol, timeLabel, tone } from './format'
+import { breakdown, comparePair, horizonLabel, reaction, releaseLink, type Horizon, type Observation, type Study } from './series'
 import type { ParamChanges } from './selection'
 
 type Field = [label: string, value: (item: Observation) => ReactNode]
@@ -46,6 +47,11 @@ function conferenceFields(end: Horizon) {
 function ecbReport(item: Observation) {
   const report = item.row.context?.report
   return report?.kind === 'ecb' ? report : undefined
+}
+
+function bojReport(item: Observation) {
+  const report = item.row.context?.report
+  return report?.kind === 'boj' ? report : undefined
 }
 
 function comparisonFields({ catalyst, end }: Study, pair: readonly Observation[]): Field[] {
@@ -164,9 +170,32 @@ function comparisonFields({ catalyst, end }: Study, pair: readonly Observation[]
       }])
       break
     case 'boj':
-      fields.push(end === 'Tokyo' ? ['Presser · +60m', item => price(item, 'Conference')]
-        : ['Tokyo session', item => price(item, 'Tokyo')],
-      ['Tokyo range', ({ row }) => row.context?.session ? percent(row.context.session.rangePct) : '—'])
+      if (report) fields.push(
+        ['Decision · UTC', ({ row }) => row.effectiveAt ? timeLabel(row.effectiveAt) : '—'],
+        ['Target change', item => {
+          const r = bojReport(item)
+          return r ? rateChange(r.headline - r.previous.headline) : '—'
+        }],
+        ['Vote · for / against', item => {
+          const r = bojReport(item)
+          return r ? <>{bojVote(r)}{r.vote.absent.length > 0 && <small>{r.vote.absent.length} absent</small>}</> : '—'
+        }],
+        ['Dissenting rate', item => {
+          const r = bojReport(item)
+          return r?.vote.against.length ? [...new Set(r.vote.against.map(d => policyRate(d.preferred)))].join(', ') : '—'
+        }],
+        ['New Outlook', item => {
+          const r = bojReport(item)
+          return r ? r.projections ? 'Yes' : 'No' : '—'
+        }])
+      if (report && end !== 15) fields.push(['Decision · +15m', item => price(item, 15)])
+      if (end !== 'Tokyo') fields.push(['Tokyo session', item => price(item, 'Tokyo')])
+      if (end !== 'Conference') fields.push(['Presser · +60m', item => price(item, 'Conference')])
+      fields.push(['Tokyo range', ({ row }) => row.context?.session ? percent(row.context.session.rangePct) : '—'])
+      if (pair.some(item => breakdown(item, end))) fields.push(['JPY contribution · ' + horizonLabel(end), item => {
+        const yen = breakdown(item, end)?.legs.find(leg => leg.code === 'JPY')
+        return yen ? basisPoints(yen.bp) + ' bp' : '—'
+      }])
   }
   if (pair.some(item => overlaps(item.row).length)) fields.push(['Overlap', item => overlaps(item.row).length ? 'Yes' : 'None'])
   return fields
@@ -227,8 +256,9 @@ export function SeriesCompare({ study, params, change, selected }: {
   const mix = isBlsReport(first) && isBlsReport(second) && first.kind === second.kind ? comparisonSummary(first, second) : null
   const fed = first?.kind === 'fomc' && second?.kind === 'fomc'
   const ecb = first?.kind === 'ecb' && second?.kind === 'ecb'
-  const policy = fed || ecb
-  const projections = items.filter(item => (ecbReport(item) ?? asDecision(item.row.context?.report))?.projections).slice(-2)
+  const boj = first?.kind === 'boj' && second?.kind === 'boj'
+  const policy = fed || ecb || boj
+  const projections = items.filter(item => (bojReport(item) ?? ecbReport(item) ?? asDecision(item.row.context?.report))?.projections).slice(-2)
   const latest = items[items.length - 1]
   const previous = items[items.length - 2]
   const match = a.actual != null && a.actual === b.actual && a.forecast != null && a.forecast === b.forecast
@@ -247,8 +277,8 @@ export function SeriesCompare({ study, params, change, selected }: {
           <h2>Compare releases{reason && <span className="md-label">{reason}</span>}</h2>
           <div className="series-compare-actions">
             {projections.length === 2 && <button className="md-link" type="button" onClick={() => {
-              change({ a: projections[0].row.slug, b: projections[1].row.slug, breakdown: catalyst.key === 'ecb' ? 'projections' : 'dots', history: null })
-            }}>{catalyst.key === 'ecb' ? 'Latest two projections' : 'Latest two SEPs'}</button>}
+              change({ a: projections[0].row.slug, b: projections[1].row.slug, breakdown: catalyst.key === 'fomc' ? 'dots' : 'projections', history: null })
+            }}>{catalyst.key === 'fomc' ? 'Latest two SEPs' : 'Latest two projections'}</button>}
             {(a !== previous || b !== latest) && (
               <button className="md-link" type="button" onClick={() => { change({ a: previous.row.slug, b: latest.row.slug }) }}>
                 {catalyst.category === 'central_bank' ? 'Latest decisions' : 'Latest two'}
@@ -290,13 +320,15 @@ export function SeriesCompare({ study, params, change, selected }: {
               }}>Use {dateLabel(selected.date)}</button>}
             </th>
             {pair.map(item => <td key={item.row.slug}>
-              <Link to={'/macro/' + item.row.slug} className="md-link"
+              <Link to={releaseLink(item, study.end)} className="md-link"
                 aria-label={'Open ' + dateLabel(item.date, true) + ' ' + comparisonLink(item).toLowerCase()}>
                 {comparisonLink(item)} →
               </Link>
             </td>)}
           </tr></tfoot>
         </table>
+        {catalyst.key === 'boj' && <p className="md-note">Actual and forecast use the overnight target. The Tokyo session includes the decision.
+          Each window uses its own starting price. JPY measures the yen’s contribution to PLXY where available.</p>}
         {catalyst.key === 'ecb' && <p className="md-note">Actual and forecast use the deposit rate. The Fed gap uses the latest
           announced upper bound. EUR shows its signed contribution to PLXY from Pyth minute closes. Each interval starts at its own price.</p>}
         {catalyst.key === 'fomc' && <p className="md-note">Actual and forecast use the upper bound. The statement covers the first 15 minutes.

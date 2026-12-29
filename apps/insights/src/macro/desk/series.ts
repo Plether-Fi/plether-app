@@ -30,7 +30,9 @@ export function horizonLabel(end: Horizon) {
 export function breakdown(item: Observation, end: Horizon) {
   const { context } = item.row
   const archived = reaction(item, end)
-  const data = end === 'Conference' ? context?.conference?.currencies : context?.currencies
+  const data = end === 'Conference' ? context?.conference?.currencies
+    : end === 'Tokyo' ? context?.session?.currencies ?? (!item.row.effectiveAt ? context?.currencies : undefined)
+      : context?.currencies
   const offset = end === 'Tokyo' ? context?.session?.minutesBetween : end === 'Conference' ? 60 : end
   if (archived == null || !data || !offset || !Number.isSafeInteger(data.start) || data.start <= 0) return null
   const changes = data.changes[offset]
@@ -68,14 +70,16 @@ function observations(snapshot: MacroSeriesSnapshot) {
 const policies = ['hike', 'hold', 'cut'] as const
 const fedFilters = { split: 'Split votes', unanimous: 'Unanimous votes', sep: 'With projections' }
 const ecbFilters = { projections: 'With projections', interim: 'Without projections' }
+const bojFilters = { ...ecbFilters, split: 'Split votes', higher: 'Dissent for higher rate', lower: 'Dissent for lower rate' }
 const timed: Horizon[] = [1, 15, 60]
 const sessions: Horizon[] = ['Tokyo', 'Conference']
 export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchParams, related?: MacroSeriesSnapshot) {
   const { catalyst } = snapshot
-  const horizons: Horizon[] = catalyst.key === 'boj' ? sessions :
+  const hasTimed = snapshot.releases.some(r => r.effectiveAt && r.timingPrecision === 'confirmed_minute' && r.eligibleForPrice)
+  const horizons: Horizon[] = catalyst.key === 'boj' ? hasTimed ? [...timed, ...sessions] : sessions :
     catalyst.windowPostMinutes === 90 ? [...timed, 90] : timed
   const end = horizons.find(value => String(value).toLowerCase() === params.get('end')) ??
-    (catalyst.key === 'boj' ? 'Tokyo' : 15)
+    (horizons.includes(15) ? 15 : 'Tokyo')
   const months = ([12, 24, 36] as const).filter(n => snapshot.cohortsByHorizon?.[(String(n) + 'm') as MacroCohortHorizonKey].available)
   const period = months.find(n => String(n) === params.get('months')) ?? snapshot.defaultHorizonMonths ?? months.at(0) ?? 12
   const cutoff = subtractUtcMonthsMs(Date.parse(snapshot.asOf), period)
@@ -85,7 +89,8 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const decisions = catalyst.category === 'central_bank'
     ? policies.filter(p => archive.some(item => item.row.policyAction === p)) : []
   const policy = decisions.find(p => params.get('policy') === p)
-  const filters = catalyst.key === 'fomc' ? fedFilters : catalyst.key === 'ecb' ? ecbFilters : undefined
+  const filters = catalyst.key === 'fomc' ? fedFilters : catalyst.key === 'ecb' ? ecbFilters :
+    catalyst.key === 'boj' ? bojFilters : undefined
   const meetingOptions = filters && archive.some(({ row }) => row.context?.report?.kind === catalyst.key)
     ? Object.entries(filters) : []
   const meeting = meetingOptions.find(([key]) => params.get('meeting') === key)?.[0]
@@ -94,6 +99,12 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
     if (!meeting) return true
     const r = row.context?.report
     if (r?.kind === 'ecb') return !!r.projections === (meeting === 'projections')
+    if (r?.kind === 'boj') {
+      if (meeting === 'split') return r.vote.against.length > 0
+      if (meeting === 'higher') return r.vote.against.some(d => d.preferred > r.headline)
+      if (meeting === 'lower') return r.vote.against.some(d => d.preferred < r.headline)
+      return !!r.projections === (meeting === 'projections')
+    }
     if (r?.kind !== 'fomc') return false
     if (meeting === 'sep') return !!r.projections
     return (r.vote.dissenters.length === 0) === (meeting === 'unanimous')
@@ -135,6 +146,13 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
 }
 
 export type Study = ReturnType<typeof seriesStudy>
+
+export function releaseLink({ row }: Observation, end: Horizon) {
+  const path = '/macro/' + row.slug
+  if (end === 'Conference' && row.context?.conference) return path + '?window=press_conference'
+  if (end === 'Tokyo' && row.effectiveAt && row.context?.session) return path + '?window=tokyo'
+  return path
+}
 
 // An exact comparison is determined by the economic print, never by the two
 // returns. Otherwise pair the latest with a similar surprise or policy action.

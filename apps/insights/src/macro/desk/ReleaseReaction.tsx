@@ -54,7 +54,10 @@ export function ReleaseReaction({ snapshot, vm, metrics, peers = [], cohort, iso
 }) {
   const [hideHistory, setHideHistory] = useState(false)
   const { event, catalyst } = snapshot
-  const session = !conference && event.timingPrecision === 'day_only' && !event.effectiveAt
+  const session = !conference && ((event.timingPrecision === 'day_only' && !event.effectiveAt) ||
+    (!!metrics && snapshot.archivedSessionMetrics === metrics))
+  const at = session && event.effectiveAt ? Date.parse(event.effectiveAt) / 1000 : null
+  const releaseOffset = at == null ? undefined : metrics?.points.find(p => p.endTimestamp === at)?.offsetMinutes
   const raw = session || metrics?.mode === 'raw_plxy' || vm.phase === 'live_waiting' || !metrics?.referenceValid
   const end = conference ? 60 : catalyst.windowPostMinutes ?? 60
   const title = session ? 'PLXY · Tokyo session' : conference ? 'PLXY · Press conference'
@@ -90,7 +93,7 @@ export function ReleaseReaction({ snapshot, vm, metrics, peers = [], cohort, iso
             </div>
           )}
           {checkpoints.map(value => <Checkpoint key={value.horizon} value={value} />)}
-          {vm.rank15m && !conference && (
+          {vm.rank15m && !conference && !session && (
             <div className="md-label">
               <dt className="sr-only">Historical rank</dt>
               <dd>{vm.rank15m.label}</dd>
@@ -108,13 +111,16 @@ export function ReleaseReaction({ snapshot, vm, metrics, peers = [], cohort, iso
             activePoints={metrics.points} activeLabel={symbol(catalyst.key) + ' · ' + dateLabel(date, true)}
             peers={withHistory ? peers : []} pointwiseBand={showBand ? cohort.pointwiseBand : null}
             isolatedPeerSlug={withHistory ? isolated : null} onClearIsolation={onClear}
-            maxOffset={end} markers={conference ? [] : vm.markers} hideReleaseMarker={session} height={240} />
+            primaryMarker={conference ? 'press_conference' : catalyst.key === 'boj' ? 'decision' : undefined}
+            maxOffset={end} markers={conference ? [] : vm.markers} hideReleaseMarker={session} sessionReleaseOffset={releaseOffset} height={240} />
           {!conference && event.values.report?.kind === 'ecb' && <NearbyData report={event.values.report} />}
           <p className="md-note">
-            {raw ? session ? 'Absolute PLXY · UTC. The decision has no verified release minute.' :
+            {raw ? session ? event.effectiveAt ? 'Absolute PLXY · UTC. Decision at ' + timeLabel(event.effectiveAt) + ' UTC.' :
+              'Absolute PLXY · UTC. The decision has no verified release minute.' :
               'Absolute PLXY until the pre-release close is final.' :
               'PLXY from the ' + (conference ? 'pre-conference' : 'pre-release') + ' close.'}
             {showBand && ' Shading marks the middle 50% of complete prior paths. The dashed line is their median.'}
+            {conference && event.pressConferenceWindow && ' Conference began at ' + timeLabel(event.pressConferenceWindow.scheduledAt) + ' UTC.'}
             {checkpoints.some(value => value.hasInteriorGap) && ' * Missing minutes exclude this return from aggregates.'}
           </p>
         </>

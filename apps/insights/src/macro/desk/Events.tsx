@@ -50,8 +50,8 @@ export function Events({ manifest, calendar, offset }: {
   const primary = calendar.primary
   const live = !!next && calendar.live === next
   const history = manifest.events.filter(event => event.catalyst === catalyst.key && event.activeWindowRevision != null)
-  const sessionOnly = !!next?.sessionWindow && !next.effectiveAt ||
-    (!next && history.length > 0 && history.every(event => event.timingPrecision === 'day_only'))
+  const sessionOnly = (!!next?.sessionWindow && !next.effectiveAt || !next && history.length > 0) &&
+    history.every(event => event.timingPrecision === 'day_only')
   const replay = params.get('replay') ?? (!params.has('series') && primary?.kind === 'replay' &&
     primary.event.activeWindowRevision != null && primary.event.return15mPct != null ? primary.event.slug : undefined)
   const coverage = manifest.coverageSummary[catalyst.key]

@@ -55,6 +55,7 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
                 timingPrecision={next.timingPrecision} windowPostMinutes={next.windowPostMinutes}
                 serverClockOffsetMs={offset} compact />
             )}
+            {next.sessionWindow && !next.effectiveAt && <span>Tokyo session · Decision minute pending</span>}
             {!!next.overlappingReleases?.length && <span className="md-warning" title={next.overlappingReleases.join(', ')}>Overlap</span>}
           </>
         ) : <span>Next release unscheduled</span>}

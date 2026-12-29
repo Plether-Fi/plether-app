@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import { formatReferencePeriod } from '../math'
 import { isBlsReport } from '../report'
+import { BojBreakdown } from './BojBreakdown'
 import { Segments } from './Controls'
 import { DecisionBreakdown } from './DecisionBreakdown'
 import { EcbBreakdown } from './EcbBreakdown'
@@ -36,6 +37,24 @@ export function SeriesReports({ study, pair, history, change, anchor }: {
     const report = row.context?.report
     return isBlsReport(report) ? [{ ...report, jobsDay: row.context?.jobsDay, cpiAtRelease: row.context?.cpiAtRelease, indexes: study.cpiIndexes }] : []
   })
+  function breakdown() {
+    if (!history && missing.length) return null
+    const scope = { history, total: dates.length }
+    switch (catalyst.key) {
+      case 'boj':
+        return <BojBreakdown {...scope} meetings={dates.flatMap(({ row }) =>
+          row.context?.report?.kind === 'boj' ? [row.context.report] : [])} />
+      case 'ecb':
+        return <EcbBreakdown {...scope} meetings={dates.flatMap(({ row }) =>
+          row.context?.report?.kind === 'ecb' ? [row.context.report] : [])} />
+      case 'fomc':
+        return <DecisionBreakdown {...scope} meetings={dates.flatMap(({ row }) =>
+          row.context?.report?.kind === 'fomc' ? [{ report: row.context.report, slug: row.slug }] : [])} />
+      default:
+        return <ReportBreakdown report={bls[0]} compare={history ? undefined : bls[1]}
+          history={history ? items.map(item => item.row) : undefined} ppiEditions={study.ppiEditions} />
+    }
+  }
   return (
     <section className="report-comparison" aria-label={title} id={policy ? 'decision' : undefined} ref={anchor}>
       <div className="md-between">
@@ -47,14 +66,7 @@ export function SeriesReports({ study, pair, history, change, anchor }: {
       {missing.length > 0 && <p className="md-note" role="status">
         Breakdown unavailable for {missing.map(item => dateLabel(item.date, true)).join(', ')}.
       </p>}
-      {(history || !missing.length) && (catalyst.key === 'ecb' ?
-        <EcbBreakdown history={history} meetings={dates.flatMap(({ row }) =>
-          row.context?.report?.kind === 'ecb' ? [row.context.report] : [])} total={dates.length} /> :
-        catalyst.key === 'fomc' ?
-          <DecisionBreakdown history={history} meetings={dates.flatMap(({ row }) =>
-            row.context?.report?.kind === 'fomc' ? [{ report: row.context.report, slug: row.slug }] : [])} total={dates.length} /> :
-          <ReportBreakdown report={bls[0]} compare={history ? undefined : bls[1]}
-            history={history ? items.map(item => item.row) : undefined} ppiEditions={study.ppiEditions} />)}
+      {breakdown()}
     </section>
   )
 }
