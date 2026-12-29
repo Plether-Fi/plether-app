@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom'
+import { estimateNames } from '../bea'
+import { CompanionLink } from './InsideBea'
 import { bojVote } from '../boj'
 import { formatReferencePeriod } from '../math'
 import { Move } from './Controls'
@@ -101,7 +103,12 @@ export function SeriesDetail({ study, index, select }: {
       </header>
       <dl className="series-readout">
         <div><dt>Actual</dt><dd>{row.firstActualText ?? '—'}</dd></div>
-        <div><dt>Forecast</dt><dd>{item.forecast == null ? '—' : row.consensusText}</dd></div>
+        {item.forecast == null && report?.kind === 'pce' ?
+          <div><dt>PCE · y/y</dt><dd>{reportNumber(report.annual, 'rate')}</dd></div> :
+          item.forecast == null && report?.kind === 'gdp' ?
+            <div><dt>{report.previousEstimate ? 'Prior estimate' : 'Prior quarter'}</dt>
+              <dd>{reportNumber(report.previousEstimate?.headline ?? report.priorQuarter, 'rate')}</dd></div> :
+            <div><dt>Forecast</dt><dd>{item.forecast == null ? '—' : row.consensusText}</dd></div>}
         <div><dt>PLXY · {end === 'Conference' ? '+60m' : horizonLabel(end)}</dt>
           <dd>{value == null ? '—' : <Move value={value} />}</dd></div>
       </dl>
@@ -119,6 +126,10 @@ export function SeriesDetail({ study, index, select }: {
             : report.kind === 'boj'
               ? 'Vote ' + bojVote(report) + (report.vote.absent.length ? ' · ' + String(report.vote.absent.length) + ' absent' : '') +
                 (report.projections ? ' · New Outlook' : '')
+            : report.kind === 'gdp'
+              ? estimateNames[report.estimate] + ' estimate · Private demand ' + reportNumber(report.demand, 'rate')
+            : report.kind === 'pce'
+              ? 'Core ' + reportNumber(report.core, 'rate') + ' · Real spending ' + reportNumber(report.realSpending, 'rate')
             : report.kind === 'nfp'
             ? 'Private ' + reportNumber(report.private, 'jobs') + ' · Government ' + reportNumber(report.industries.government, 'jobs')
             : report.kind === 'ppi'
@@ -126,6 +137,7 @@ export function SeriesDetail({ study, index, select }: {
               : 'Core ' + reportNumber(report.components.core.monthly, 'rate') + ' · Energy ' + reportNumber(report.components.energy.effect, 'effect')}
         </span>}
       </p>
+      {row.companion && <div className="md-note bea-companion">{value == null ? 'Released together' : 'Shared PLXY move'} · <CompanionLink other={row.companion} /></div>}
       <CurrencyMoves item={item} end={end} />
     </section>
   )

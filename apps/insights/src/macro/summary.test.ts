@@ -53,7 +53,7 @@ describe('Published AI release summaries', () => {
         }
       }
     }
-    expect({ count, comparisons }).toEqual({ count: 61, comparisons: 294 })
+    expect({ count, comparisons }).toEqual({ count: 85, comparisons: 426 })
     for (const row of manifest.events.filter(x => x.schedulingStatus !== 'released')) {
       const snapshot = event(row.slug)
       expect(summaryFacts(snapshot)).toBeNull()
@@ -181,7 +181,7 @@ describe('Summary publication workflow', () => {
       writeFileSync(staged, JSON.stringify({ schemaVersion: 1, entries }))
       const now = new Date(Date.parse(baseline.asOf) + 60_000).toISOString()
       const run = (...args: string[]) => runSummaries(args, { dataDir, generate, now })
-      expect(await run('--check')).toContain('61 releases and 294 comparisons')
+      expect(await run('--check')).toContain('85 releases and 426 comparisons')
       const first = 'ecb-2026-09-10'
       const pair = pairKey(ecb, first)
       const exported = JSON.parse(await run('--facts', ecb, '--compare', first))
@@ -206,7 +206,7 @@ describe('Summary publication workflow', () => {
       expect(after.events).toEqual(before.events)
       expect(after.manifestRevision).toBe(Number(before.manifestRevision) + 1)
       expect(await run('--apply', file)).toContain('already current')
-      expect(await run('--check')).toContain('294 comparisons')
+      expect(await run('--check')).toContain('426 comparisons')
       const outdated = read<SummaryArchive>(file)
       outdated.entries[ecb].basis = 'old'
       writeFileSync(file, JSON.stringify(outdated))

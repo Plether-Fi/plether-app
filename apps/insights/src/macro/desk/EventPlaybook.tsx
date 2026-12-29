@@ -71,7 +71,7 @@ export function EventPlaybook({ snapshot, vm, historyOnly }: ReleaseProps & { hi
     <div className="md-no-chart" role="status">
       <p>{vm.phase === 'recap' && vm.schedulingStatus !== 'cancelled' ? 'No PLXY price window was recorded for this release.' :
         'No comparable price paths have been published yet.'}</p>
-      <Link to={'/macro/' + catalyst.key} className="md-link">See the full {symbol(catalyst.key)} history →</Link>
+      <Link to={'/macro/' + catalyst.key} className="md-link action-target">See the full {symbol(catalyst.key)} history →</Link>
     </div>
   )
 
@@ -104,7 +104,7 @@ export function EventPlaybook({ snapshot, vm, historyOnly }: ReleaseProps & { hi
                 </label>
               )}
               {hasFilters && (
-                <button type="button" className="md-link" onClick={() => { change({ policy: null, overlaps: null, group: null }); }}>Reset</button>
+                <button type="button" className="md-link action-target" onClick={() => { change({ policy: null, overlaps: null, group: null }); }}>Reset</button>
               )}
             </div>
           )}
@@ -117,7 +117,7 @@ export function EventPlaybook({ snapshot, vm, historyOnly }: ReleaseProps & { hi
           {historyOnly ? (
             <>
               <div className="md-between md-plot-title">
-                <h2>{symbol(catalyst.key)} {paths.length === 1 ? 'path' : 'paths'} <span className="md-muted">· {paths.length}</span></h2>
+                <h2>{snapshot.companion ? 'PCE + GDP' : symbol(catalyst.key)} {paths.length === 1 ? 'path' : 'paths'} <span className="md-muted">· {paths.length}</span></h2>
                 {start ? (
                   <div className="md-from">
                     <span className="md-label">PLXY from</span>

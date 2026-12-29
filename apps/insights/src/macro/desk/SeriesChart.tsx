@@ -8,7 +8,7 @@ import { dateLabel, percent, returnColor, timeLabel } from './format'
 import { horizonLabel, reaction, releaseLink, type Study } from './series'
 
 const labels = {
-  cpi: 'CPI · m/m', ppi: 'PPI · m/m', nfp: 'Payroll change',
+  cpi: 'CPI · m/m', ppi: 'PPI · m/m', pce: 'PCE prices · m/m', gdp: 'Real GDP · annualized', nfp: 'Payroll change',
   fomc: 'Fed upper bound', ecb: 'ECB deposit rate', boj: 'BoJ policy rate',
 }
 
@@ -70,7 +70,8 @@ export function SeriesChart({ study, index, select }: ChartProps) {
   const session = current.row.context?.session
   const basis = end === 'Tokyo' ? session && timeLabel(session.firstClose) + '–' + timeLabel(session.lastClose) + ' UTC'
     : end === 'Conference' ? 'From presser start' : 'From pre-release close'
-  const details = [dateLabel(current.date, true), 'Actual ' + (current.row.firstActualText ?? 'unavailable'),
+  const details = [dateLabel(current.date, true), ...(current.row.gdpEstimate ?
+    [current.row.referencePeriod + ' ' + current.row.gdpEstimate + ' estimate'] : []), 'Actual ' + (current.row.firstActualText ?? 'unavailable'),
     'Forecast ' + (current.forecast != null ? current.row.consensusText ?? '' : 'unavailable'),
     'PLXY ' + horizonLabel(end) + ' ' + (values[index] == null ? 'unavailable' : percent(values[index], 3, true))]
   const inspect = chartInspection({ count: items.length, index, width, xAt: x, select, valueText: details.join(', ') })

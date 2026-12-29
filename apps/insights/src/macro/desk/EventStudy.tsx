@@ -8,8 +8,9 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui'
 import { EventMeta } from '../EventBrief'
 import { MacroCountdown } from '../MacroCountdown'
 import type { MacroCatalyst, MacroManifest } from '../types'
-import { adverse, GROUPS, groupPaths, releasePaths, type Group, type ReleasePath, type RiskSettings, type TimeWindow } from './analysis'
-import { SAMPLE_MEDIAN_MIN } from '../math'
+import { adverse, GROUPS, groupByEstimate, groupPaths, reactionGroups, releasePaths, type Group, type ReleasePath, type RiskSettings, type TimeWindow } from './analysis'
+import { estimateNames } from '../bea'
+import { SAMPLE_MEDIAN_MIN, formatReferencePeriod } from '../math'
 import type { CalendarEntry } from './calendar'
 import { Segments, WindowControls } from './Controls'
 import { DeskShare } from './DeskShare'
@@ -59,6 +60,10 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
             {!!next.overlappingReleases?.length && <span className="md-warning" title={next.overlappingReleases.join(', ')}>Overlap</span>}
           </>
         ) : <span>Next release unscheduled</span>}
+        {release?.gdpEstimate && <span>{formatReferencePeriod(release.referencePeriod)} · {estimateNames[release.gdpEstimate]} estimate</span>}
+        {release?.companion && <Link className="md-link" to={'/macro/' + release.companion.slug}>
+          Shared PLXY window with {symbol(release.companion.catalyst)} →
+        </Link>}
       </EventMeta>
       <div className="md-event-actions">
         {replay ? (
@@ -80,13 +85,14 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
   )
 }
 
-function ForecastFilters({ paths, group, onSelect, presser }: {
+function ReactionFilters({ paths, group, onSelect, presser }: {
   paths: ReleasePath[]
   group: Group
   onSelect: (group: Group) => void
   presser: boolean
 }) {
-  const groups = (Object.keys(GROUPS) as Group[]).map(key => ({
+  const estimates = groupByEstimate(paths)
+  const groups = (['all', ...reactionGroups(paths)] as const).map(key => ({
     key, label: GROUPS[key], count: groupPaths(paths, key).length,
   })).filter(item => item.count > 0)
   if (groups.length === 1 || (presser && groups.find(item => item.key === 'zero')?.count === paths.length)) {
@@ -98,7 +104,9 @@ function ForecastFilters({ paths, group, onSelect, presser }: {
     )
   }
   return (
-    <SlidingGroup className="md-filters" indicatorClassName="md-filter-line" role="group" data-insights-filter="macro_forecast" aria-label="Actual versus forecast">
+    <SlidingGroup className="md-filters" indicatorClassName="md-filter-line" role="group"
+      data-insights-filter={estimates ? 'macro_estimate' : 'macro_forecast'}
+      aria-label={estimates ? 'GDP estimate' : 'Actual versus forecast'}>
       {groups.map(({ key, label, count }) => (
         <button key={key} type="button" aria-pressed={group === key} onClick={() => { onSelect(key); }}>
           {label.replace(' forecast', '')}{label.endsWith(' forecast') && <span className="md-forecast-word"> forecast</span>}
@@ -107,9 +115,9 @@ function ForecastFilters({ paths, group, onSelect, presser }: {
         </button>
       ))}
       <span className="md-group-note">
-        {groupPaths(paths, group).length < SAMPLE_MEDIAN_MIN ? 'Small sample' : 'Past ' + symbol(paths[0].row.catalyst) + ' releases'}
+        {estimates ? 'GDP estimate' : groupPaths(paths, group).length < SAMPLE_MEDIAN_MIN ? 'Small sample' : 'Past ' + symbol(paths[0].row.catalyst) + ' releases'}
       </span>
-      <span className="md-group-compact">vs forecast</span>
+      <span className="md-group-compact">{estimates ? 'GDP' : 'vs forecast'}</span>
     </SlidingGroup>
   )
 }
@@ -205,7 +213,7 @@ export function EventStudy({ entry, manifest, live, offset, requestedReplay }: {
             </button>
           </div>
         ) : !replay && available.length ? (
-          <ForecastFilters paths={available} group={group} presser={presser}
+          <ReactionFilters paths={available} group={group} presser={presser}
             onSelect={key => { setParams(changeParams(selection, { group: key }), { replace: true }); }} />
         ) : null}
         {visible.length > 0 ? (

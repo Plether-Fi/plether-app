@@ -131,7 +131,7 @@ export function selectScannerOgCardData(snapshots, params) {
   const settings = readRisk(params);
   const ranked = rankSeries(snapshots, settings);
   const key = params.get('series');
-  const result = key ? ranked.find(row => row.catalyst.key === key) : ranked[0];
+  const result = key ? ranked.find(row => row.catalyst.key === key || (key === 'gdp' && row.paired)) : ranked[0];
   if (!result) return unavailableCard('Macro risk scanner', 'No complete paths for this selection');
   const { side, start, end, limit } = settings;
   const name = result.catalyst.shortTitle ?? result.catalyst.title;

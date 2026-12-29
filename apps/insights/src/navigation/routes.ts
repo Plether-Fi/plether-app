@@ -266,18 +266,22 @@ export function resolveRouteTitle(pathname: string): string {
   if (p === '/macro/methodology') return `Macro Methodology — ${suffix}`
   if (p === '/macro/nfp') return `US Nonfarm Payrolls (NFP) — Plether Macro — ${suffix}`
   if (p === '/macro/cpi') return `US Consumer Price Index (CPI) — Plether Macro — ${suffix}`
+  if (p === '/macro/pce') return `US PCE Price Index — Plether Macro — ${suffix}`
+  if (p === '/macro/gdp') return `US Real GDP — Plether Macro — ${suffix}`
   if (p === '/macro/ppi') return `US Producer Price Index (PPI) — Plether Macro — ${suffix}`
   if (p === '/macro/fomc') return `Federal Reserve Rate Decision (FOMC) — Plether Macro — ${suffix}`
   if (p === '/macro/ecb') return `ECB Monetary Policy Decision — Plether Macro — ${suffix}`
   if (p === '/macro/boj') return `Bank of Japan Policy Decision — Plether Macro — ${suffix}`
   if (p.startsWith('/macro/')) {
     const slug = decodeURIComponent(p.slice('/macro/'.length))
-    if (/^(?:nfp|cpi|ppi|fomc|ecb|boj)-\d{4}-\d{2}-\d{2}(?:-[a-z0-9]+)*$/.test(slug)) {
+    if (/^(?:nfp|cpi|ppi|pce|gdp|fomc|ecb|boj)-\d{4}-\d{2}-\d{2}(?:-[a-z0-9]+)*$/.test(slug)) {
       const [series, year, month, day] = slug.split('-')
       const labels: Record<string, string> = {
         nfp: 'US Payrolls (NFP)',
         cpi: 'US CPI',
         ppi: 'US PPI',
+        pce: 'US PCE',
+        gdp: 'US GDP',
         fomc: 'FOMC',
         ecb: 'ECB',
         boj: 'BoJ',

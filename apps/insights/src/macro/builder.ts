@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { asCompanion, windowSlug, type JointRelease } from './bea.ts'
 import type { ReleaseReport } from './report.ts'
 import { summaryFacts, type SummaryFacts } from './summaryFacts.ts'
 import { compileSummaries, type SummaryArchive } from './summaryPublication.ts'
@@ -153,6 +154,7 @@ export function detectIntraCatalogOverlaps(
     for (let j = 0; j < intervals.length; j += 1) {
       if (i === j) continue
       const b = intervals[j]
+      if (windowSlug(a.event) === windowSlug(b.event)) continue
       if (a.startSec < b.endSec && b.startSec < a.endSec) {
         slugs.push(b.event.slug)
         labels.push(b.label)
@@ -183,6 +185,7 @@ function toSeriesReleaseRow(
   return {
     slug: peer.event.slug,
     catalyst: peer.event.catalyst,
+    gdpEstimate: peer.event.gdpEstimate,
     referencePeriod: peer.event.referencePeriod,
     effectiveAt: peer.event.effectiveAt,
     originalScheduledAt: peer.event.originalScheduledAt,
@@ -293,6 +296,18 @@ export function buildMacroArtifacts(
     .filter((e) => e.published && (e.network === 'all' || e.network === targetNetwork))
     .sort((a, b) => eventSortTime(b) - eventSortTime(a))
 
+  const companions = new Map<string, JointRelease>()
+  for (const event of rawPublishedEvents) {
+    if (!event.sharedWindowSlug) continue
+    const owner = rawPublishedEvents.find(e => e.slug === event.sharedWindowSlug)
+    const pce = owner && asCompanion(owner)
+    const gdp = asCompanion(event)
+    if (owner && pce && gdp) {
+      companions.set(event.slug, pce)
+      companions.set(owner.slug, gdp)
+    }
+  }
+
   // Auto-detect intra-catalog [windowStart, windowEnd) overlaps and union with manual external overlaps
   const autoOverlapsBySlug = detectIntraCatalogOverlaps(rawPublishedEvents, catalystByKey)
   const publishedEvents: MacroEventRecord[] = rawPublishedEvents.map((event) => {
@@ -337,7 +352,7 @@ export function buildMacroArtifacts(
     if (cached) return cached
     const win =
       windowRevision !== null
-        ? (windowsByKey.get(`${event.slug}/${String(windowRevision)}`) ?? null)
+        ? (windowsByKey.get(`${windowSlug(event)}/${String(windowRevision)}`) ?? null)
         : null
     const isDayOnlyRaw = event.timingPrecision === 'day_only' && event.effectiveAt === null
     const metrics: MacroWindowMetrics | null = win
@@ -502,6 +517,7 @@ export function buildMacroArtifacts(
       const ev = evalBySlug.get(e.slug)
       if (!ev) return []
       const row = toSeriesReleaseRow(ev, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(e.slug)?.slugs ?? [])
+      row.companion = companions.get(e.slug)
       if (e.schedulingStatus === 'released') {
         row.context = seriesContext(ev, options.currencyMoves, conferences.get(e.slug), sessions.get(e.slug))
         const report = e.values.report
@@ -643,6 +659,7 @@ export function buildMacroArtifacts(
     const cohort = buildCohortComparison(catalyst, peerEvals)
     const peerRows = peerEvals.map((p) => {
       const row = toSeriesReleaseRow(p, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(p.event.slug)?.slugs ?? [])
+      row.companion = companions.get(p.event.slug)
       if (p.event.sessionWindow && p.window) {
         // Use the frozen peer revision for the Tokyo session, not today's series.
         row.context = seriesContext(p, undefined, conferences.get(p.event.slug),
@@ -668,7 +685,7 @@ export function buildMacroArtifacts(
     const nextEvent =
       chronologicalAll
         .slice(idxAll + 1)
-        .find((item) => item.schedulingStatus !== 'cancelled') ?? null
+        .find((item) => item.schedulingStatus !== 'cancelled' && eventSortTime(item) > eventSortTime(event)) ?? null
     const prevEvent =
       [...chronologicalAll.slice(0, idxAll)]
         .reverse()
@@ -683,6 +700,7 @@ export function buildMacroArtifacts(
     const snapshot: MacroEventSnapshot = {
       schemaVersion: 1,
       aiSummary: summaries.releases.get(event.slug),
+      companion: companions.get(event.slug),
       jobsDay: context?.jobsDay,
       cpiAtRelease: context?.cpiAtRelease,
       fomcPrior: fedPriors.get(event.slug),
@@ -720,6 +738,8 @@ export function buildMacroArtifacts(
 
     manifestEvents.push({
       slug: event.slug,
+      companion: companions.get(event.slug),
+      gdpEstimate: event.gdpEstimate,
       catalyst: event.catalyst,
       referencePeriod: event.referencePeriod,
       originalScheduledAt: event.originalScheduledAt,

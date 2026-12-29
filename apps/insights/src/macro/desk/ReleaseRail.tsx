@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { trackInteraction } from '../../analytics/client'
 import type { MacroCatalystKey, MacroHubSparklinePoint } from '../types'
+import { estimateNames } from '../bea'
 import type { Calendar } from './calendar'
 import { Choice, Move } from './Controls'
 import { dateLabel, eventTime, scheduleLabel, shortTitle, symbol, tone } from './format'
@@ -26,7 +27,8 @@ function Sparkline({ points }: { points: MacroHubSparklinePoint[] }) {
 function CalendarDialog({ calendar }: { calendar: Calendar }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [sortByMove, setSortByMove] = useState(false)
-  const dates = calendar.upcoming
+  const dates = calendar.upcoming.filter(event => event.companion?.catalyst !== 'pce' ||
+    !calendar.upcoming.some(other => other.slug === event.companion?.slug))
   const series = [...calendar.entries]
   if (sortByMove) series.sort((a, b) => (b.summary?.medianAbs15mPct ?? -1) - (a.summary?.medianAbs15mPct ?? -1))
   return (
@@ -48,25 +50,35 @@ function CalendarDialog({ calendar }: { calendar: Calendar }) {
         {dates.length === 0 && <p>No upcoming releases scheduled.</p>}
         {dates.map((event, index) => {
           const iso = eventTime(event)
+          const gdp = event.companion?.catalyst === 'gdp' &&
+            calendar.upcoming.some(other => other.slug === event.companion?.slug) ? event.companion : null
           const catalyst = series.find(item => item.catalyst.key === event.catalyst)?.catalyst
           const firstInMonth = index === 0 || eventTime(dates[index - 1]).slice(0, 7) !== iso.slice(0, 7)
           return (
             <div key={event.slug}>
               {firstInMonth && <h3>{monthLabel.format(new Date(iso))}</h3>}
-              <Link to={'/macro/' + event.slug} className="md-calendar-item" onClick={() => dialog.current?.close()}>
+              {gdp ? <div className="md-calendar-item">
+                <span>{dateLabel(iso)}</span>
+                <span className="bea-date">
+                  <Link className="md-link" to={'/macro/' + event.slug} onClick={() => dialog.current?.close()}>PCE</Link>
+                  +
+                  <Link className="md-link" to={'/macro/' + gdp.slug} onClick={() => dialog.current?.close()}>GDP · {estimateNames[gdp.estimate]}</Link>
+                </span>
+                <span className="md-mono">{scheduleLabel(event)}</span>
+              </div> : <Link to={'/macro/' + event.slug} className="md-calendar-item" onClick={() => dialog.current?.close()}>
                 <span>{dateLabel(iso)}</span>
                 <span>{catalyst?.shortTitle ?? symbol(event.catalyst)}
                   {!event.effectiveAt && event.sessionWindow && <small>Tokyo window</small>}
                   {!!event.overlappingReleases?.length && <small>Overlap</small>}
                 </span>
                 <span className="md-mono">{scheduleLabel(event)}</span>
-              </Link>
+              </Link>}
             </div>
           )
         })}
         <div className="md-between">
           <h3>Series history</h3>
-          <button className="md-link" type="button" aria-pressed={sortByMove} onClick={() => { setSortByMove(!sortByMove); }}>
+          <button className="md-link action-target" type="button" aria-pressed={sortByMove} onClick={() => { setSortByMove(!sortByMove); }}>
             {sortByMove ? 'Sort by date' : 'Sort by median 15m move'}
           </button>
         </div>
@@ -113,9 +125,9 @@ export function ReleaseRail({ calendar, selected, replay }: {
               {replay && !recent.some(item => item.slug === replay) && (
                 <option value={current}>{symbol(selected)} · {replay.slice(-10)}</option>
               )}
-              {recent.map(({ catalyst, slug, date }) => (
+              {recent.map(({ catalyst, slug, date, joint }) => (
                 <option key={slug} value={seriesLink(catalyst.key, slug)}>
-                  {symbol(catalyst.key)} · {dateLabel(date, true)}
+                  {joint ? 'PCE + GDP' : symbol(catalyst.key)} · {dateLabel(date, true)}
                 </option>
               ))}
             </optgroup>
@@ -136,7 +148,7 @@ export function ReleaseRail({ calendar, selected, replay }: {
               <span>
                 <strong>{shortTitle(catalyst)}</strong>
                 <span className="md-rail-sub">
-                  {next && next === live && <b className="md-up">Live · </b>}
+                  {next && (next === live || live?.companion?.slug === next.slug) && <b className="md-up">Live · </b>}
                   {next ? scheduleLabel(next) : 'Unscheduled'} · {catalyst.currency}
                 </span>
               </span>
@@ -149,11 +161,11 @@ export function ReleaseRail({ calendar, selected, replay }: {
       {recent.length > 0 && (
         <div className="md-rail-list md-recent">
           <h2>Recent replays <span>PLXY · 15m</span></h2>
-          {recent.map(({ catalyst, slug, date, change, points }) => (
+          {recent.map(({ catalyst, slug, date, change, points, joint }) => (
             <Link key={slug} className="md-between" to={seriesLink(catalyst.key, slug)} aria-current={replay === slug ? 'true' : undefined}
               onClick={() => { if (replay !== slug) trackInteraction('replay', 'macro_release') }}>
               <span>
-                <strong>{symbol(catalyst.key)}</strong>
+                <strong>{joint ? 'PCE + GDP' : symbol(catalyst.key)}</strong>
                 <span className="md-rail-sub">{dateLabel(date)}</span>
               </span>
               <span className={'md-spark ' + tone(change)}>

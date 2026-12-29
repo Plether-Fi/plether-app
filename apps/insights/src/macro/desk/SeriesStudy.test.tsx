@@ -48,6 +48,8 @@ describe('Macro category history', () => {
     ['nfp', '08-07', '12-04', '+17k', '−17k', 'Local education'],
     ['cpi', '05-12', '10-14', '0.0 pp', '0.0 pp', 'The same headline'],
     ['ppi', '06-11', '12-15', '−1.2 pp', '+1.2 pp', 'Gasoline prices'],
+    ['pce', '11-25', '12-23', '−0.2 pp', '+0.2 pp', 'annual inflation'],
+    ['gdp', '10-29', '12-23', '+0.9 pp', '−0.9 pp', 'fixed investment'],
     ['fomc', '06-17', '07-29', '0 bp', '0 bp', 'All three later dissenters'],
     ['ecb', '09-10', '12-17', '+25 bp', '−25 bp', 'projected growth'],
     ['boj', '09-18', '12-18', '+25 bp', '−25 bp', 'Asada and Sato'],
@@ -197,7 +199,7 @@ describe('Macro category history', () => {
     expect(reaction(quarterly.items[0], 15)).toBeNull()
     expect(study('meeting=interim&policy=hike').items).toHaveLength(0)
     expect(study('meeting=projections&policy=hike&overlaps=exclude').items.map(i => i.row.slug)).toEqual(['ecb-2026-12-17'])
-    expect(study('meeting=interim&overlaps=exclude').items.map(i => i.date.slice(5, 7))).toEqual(['02', '07', '10'])
+    expect(study('meeting=interim&overlaps=exclude').items.map(i => i.date.slice(5, 7))).toEqual(['02', '07'])
     expect(study('mix=opposed').opposedCount).toBe(0)
   })
 
@@ -682,5 +684,68 @@ describe('Macro category history', () => {
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuemax', '12')
     expect(screen.getByText('Latest CPI at release')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+  })
+})
+
+describe('Personal consumption and GDP comparisons', () => {
+  it('switches from GDP revisions within a quarter to the same estimate across quarters', async () => {
+    show('gdp', '?a=gdp-2026-11-25&b=gdp-2026-12-23&breakdown=revisions', undefined, backfill('gdp'))
+    const report = within(await screen.findByRole('region', { name: 'Inside the release' }))
+    const brief = screen.getByRole('region', { name: 'AI comparison' })
+    expect(brief).toHaveTextContent('GDP revision · Third − Second = 0.0 pp')
+    expect(report.getByRole('row', { name: /Real GDP/ })).toHaveTextContent('0.0 pp')
+    expect(report.getByRole('row', { name: /Inventory change/ })).toHaveTextContent('pp')
+    fireEvent.click(screen.getByRole('button', { name: 'Same estimate last quarter' }))
+    expect(screen.getByLabelText('First release')).toHaveValue('gdp-2026-09-30')
+    expect(brief).toHaveTextContent('Real GDP · 23 Dec − 30 Sept = +2.1 pp')
+    fireEvent.click(report.getByRole('button', { name: 'All estimates' }))
+    const matrix = report.getByRole('table', { name: /Real GDP by quarter and estimate/ })
+    expect(within(matrix).getByRole('row', { name: /Q3 2026/ })).toHaveTextContent(/3.4%.*4.3%.*4.3%/)
+    fireEvent.change(screen.getByLabelText('GDP estimate'), { target: { value: 'advance' } })
+    expect(within(matrix).getByRole('row', { name: /Q1 2026/ })).toHaveTextContent(/2.0%.*—.*—/)
+    expect(within(matrix).getAllByRole('link')).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Selected estimates' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows original PCE components, rates and first-to-latest spending revisions with dated links', async () => {
+    show('pce', '?a=pce-2026-11-25&b=pce-2026-12-23', undefined, backfill('pce'))
+    const report = within(await screen.findByRole('region', { name: 'Inside the release' }))
+    expect(report.getByRole('row', { name: /^Goods / })).toHaveTextContent('−0.17 pp')
+    fireEvent.click(report.getByRole('button', { name: 'Rate' }))
+    expect(report.getByRole('row', { name: /^Goods / })).toHaveTextContent('−0.6%')
+    fireEvent.click(report.getByRole('button', { name: 'Spending' }))
+    expect(report.getByRole('row', { name: /^Goods / })).toHaveTextContent('+0.8%')
+    fireEvent.click(report.getByRole('button', { name: 'Households' }))
+    expect(report.getByRole('row', { name: /Real disposable income/ })).toBeVisible()
+    fireEvent.click(report.getByRole('button', { name: 'Revisions' }))
+    fireEvent.change(report.getByLabelText('Revision measure'), { target: { value: 'realSpending' } })
+    fireEvent.click(report.getByRole('button', { name: 'All months' }))
+    expect(report.getByRole('row', { name: /Oct 2026/ })).toHaveTextContent(/0.0%.*−0.1%.*−0.1 pp/)
+    expect(report.getByRole('row', { name: /Nov 2026/ })).toHaveTextContent(/—.*—/)
+    fireEvent.click(report.getByRole('button', { name: 'Oct 2026' }))
+    const history = within(report.getByRole('list', { name: 'Oct 2026 publication history' }))
+    expect(history.getAllByRole('link')).toHaveLength(2)
+    expect(history.getByRole('link', { name: /23 Dec/ })).toHaveAttribute('href',
+      '/macro/pce-2026-12-23?breakdown=revisions&metric=realSpending')
+  })
+
+  it.each(['pce', 'gdp'] as const)('compares dated paths for %s without filling a missing PLXY minute', async key => {
+    show(key, '?a=' + key + '-2026-11-25&b=' + key + '-2026-12-23&end=60', undefined, backfill(key))
+    const panel = within(await screen.findByRole('region', { name: 'PLXY comparison' }))
+    const chart = panel.getByRole('img', { name: /through \+60m for 2 releases/ })
+    expect(chart.querySelectorAll('polyline:not([opacity])')).toHaveLength(2)
+    fireEvent.keyDown(chart, { key: 'End' })
+    expect(panel.getByRole('status')).toHaveTextContent('+60m')
+    expect(panel.getByRole('status')).toHaveTextContent('25 Nov')
+    expect(panel.getByRole('status')).toHaveTextContent('23 Dec')
+    fireEvent.keyDown(chart, { key: 'Escape' })
+    expect(panel.queryByRole('status')).toBeNull()
+    fireEvent.change(screen.getByLabelText('First release'), { target: { value: key + '-2026-02-20' } })
+    expect(panel.getByRole('img', { name: /through \+60m for 1 release/ })).toBeVisible()
+    expect(panel.getByText('Unavailable')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Second release'), { target: { value: key + '-2026-03-13' } })
+    expect(panel.queryByRole('img')).toBeNull()
+    expect(panel.getAllByText('Unavailable')).toHaveLength(2)
+    expect(screen.getByRole('region', { name: 'AI comparison' })).toBeVisible()
   })
 })

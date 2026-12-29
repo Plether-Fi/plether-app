@@ -7,8 +7,8 @@ const targets = {
   ],
   filter: [
     'group', 'tier', 'trade_tape', 'account_activity', 'transaction_event',
-    'macro_window', 'macro_view', 'macro_forecast', 'macro_period', 'macro_policy',
-    'macro_nfp', 'macro_cpi', 'macro_ppi', 'macro_fomc', 'macro_ecb', 'macro_boj',
+    'macro_window', 'macro_view', 'macro_forecast', 'macro_estimate', 'macro_period', 'macro_policy',
+    'macro_nfp', 'macro_cpi', 'macro_ppi', 'macro_pce', 'macro_gdp', 'macro_fomc', 'macro_ecb', 'macro_boj',
     'risk_side', 'risk_window', 'risk_threshold', 'risk_series',
   ],
   tab: [

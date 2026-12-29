@@ -121,7 +121,7 @@ function pair(story, { label, arrow }) {
   return caption(print ? 'Forecast' : story.leftLabel, 60, 'start') +
     caption(print ? 'First print' : story.rightLabel, 1140, 'end') +
     figure(left, 60, 'start', print ? SUBTLE : INK) +
-    arrow(600 + (leftWidth - rightWidth) * size / 2, 459) +
+    (story.type === 'joint' ? '' : arrow(600 + (leftWidth - rightWidth) * size / 2, 459)) +
     figure(right, 1140, 'end', INK);
 }
 
@@ -163,16 +163,19 @@ function trace(points, bottom, highlights) {
     <circle cx="1140" cy="${y(last)}" r="11" fill="${last > 0 ? gain : last < 0 ? loss : neutral}"/>`;
 }
 
-function move({ surprise, surpriseLabel, returnPct, period, path, note }, { label, highlights }) {
+function move(story, { label, highlights }) {
+  const { returnPct, period, path, note } = story;
+  const print = story.firstPrint ?? story.surprise;
+  const printLabel = story.firstPrintLabel ?? story.surpriseLabel;
   const value = macroCardReturnText(returnPct);
-  const size = Math.min(fit(surprise, 119, 493), fit(value, 119, 522));
+  const size = Math.min(fit(print, 119, 493), fit(value, 119, 522));
   const spark = path?.length > 1 && path.every(Number.isFinite) ? trace(path, note ? 536 : 570, highlights) : '';
   const y = spark ? 349 : 389;
   const caption = 'PLXY · ' + period;
   const captionY = y + (highlights ? 65 : 70);
-  return label(surprise, 60, y, size) +
+  return label(print, 60, y, size) +
     label(value, 1140, y, size, signedColor(returnPct), 'end') +
-    label(surpriseLabel, 60, captionY, fit(surpriseLabel, 43, 504), SUBTLE, 'start', 500) +
+    label(printLabel, 60, captionY, fit(printLabel, 43, 504), SUBTLE, 'start', 500) +
     label(caption, 1140, captionY, fit(caption, 43, 520), SUBTLE, 'end', 500) + spark;
 }
 
@@ -183,6 +186,7 @@ function storyBody(story, layout) {
     case 'history': return history(story, layout);
     case 'move': return move(story, layout);
     case 'print':
+    case 'joint':
     case 'schedule':
     case 'session': return pair(story, layout);
   }

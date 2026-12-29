@@ -4,6 +4,8 @@
     "nfp",
     "cpi",
     "ppi",
+    "pce",
+    "gdp",
     "fomc",
     "ecb",
     "boj",
@@ -127,6 +129,84 @@
           "Final demand excluding foods and energy",
           "Final demand excluding foods, energy and trade services",
           "Prior-month PPI revisions"
+        ]
+      }
+    },
+    {
+      "key": "pce",
+      "title": "US PCE Price Index",
+      "shortTitle": "US PCE",
+      "currency": "USD",
+      "category": "data_release",
+      "importance": "tier1",
+      "valueDisplayMode": "signed_change",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 12,
+      "expectationMethod": "economist_survey",
+      "supportsStatementPresserReversal": false,
+      "reporter": "U.S. Bureau of Economic Analysis (BEA)",
+      "unitShort": "%",
+      "decimalScale": 1,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+      "archiveUrl": "https://www.bea.gov/news/schedule/full",
+      "seriesDefinition": "First published seasonally adjusted monthly change in the price index for personal consumption expenditures. Core PCE excludes food and energy.",
+      "reportingUnit": "tenths of a percentage point (% m/m)",
+      "surpriseLabels": {
+        "positive": "Hotter",
+        "zero": "In line",
+        "negative": "Cooler"
+      },
+      "consensusPolicy": "Pre-release Reuters poll median for the monthly headline PCE price index. A core or annual forecast cannot substitute for this figure.",
+      "eventBrief": {
+        "whatItMeasures": "The PCE price index tracks prices paid for goods and services by or on behalf of US households.",
+        "whyItMovesUsd": "The Fed uses annual PCE inflation for its price stability goal. A surprise can shift rate expectations.",
+        "whipsawLead": "Check core prices and real spending.",
+        "whipsawDrivers": "Energy prices can move the headline even when underlying demand slows.",
+        "companionReleases": [
+          "Core PCE inflation",
+          "Real spending and disposable income",
+          "Personal saving rate"
+        ]
+      }
+    },
+    {
+      "key": "gdp",
+      "title": "US Real Gross Domestic Product (GDP)",
+      "shortTitle": "US GDP",
+      "currency": "USD",
+      "category": "data_release",
+      "importance": "tier1",
+      "valueDisplayMode": "signed_change",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 12,
+      "expectationMethod": "economist_survey",
+      "supportsStatementPresserReversal": false,
+      "reporter": "U.S. Bureau of Economic Analysis (BEA)",
+      "unitShort": "%",
+      "decimalScale": 1,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+      "archiveUrl": "https://www.bea.gov/news/schedule/full",
+      "seriesDefinition": "Seasonally adjusted annualized change in real US output from the previous quarter, as printed in the advance, second or third estimate.",
+      "reportingUnit": "tenths of a percentage point (% q/q annualized)",
+      "surpriseLabels": {
+        "positive": "Above consensus",
+        "zero": "In line",
+        "negative": "Below consensus"
+      },
+      "consensusPolicy": "Pre-release Reuters poll median for annualized real GDP growth in the same quarter and estimate. Earlier estimates never stand in for forecasts.",
+      "eventBrief": {
+        "whatItMeasures": "Real gross domestic product measures US output adjusted for inflation. Each quarter has an advance, second and third estimate.",
+        "whyItMovesUsd": "A change in demand or prices can shift the outlook for US interest rates.",
+        "whipsawLead": "Check inventories, trade and private demand.",
+        "whipsawDrivers": "A large inventory build can lift GDP even when sales slow.",
+        "companionReleases": [
+          "Real final sales to private domestic purchasers",
+          "Quarterly PCE inflation",
+          "GDP price index"
         ]
       }
     },

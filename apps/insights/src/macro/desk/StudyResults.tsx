@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMacroEventSnapshot } from '../../api/macro'
+import { estimateNames } from '../bea'
 import { median, SAMPLE_MEDIAN_MIN } from '../math'
 import {
-  adverse, evidenceType, measureRisk, move, overlaps, type Group, type ReleasePath, type RiskSettings, type TimeWindow,
+  adverse, estimateAtRelease, evidenceType, groupByEstimate, measureRisk, move, overlaps, type Group, type ReleasePath, type RiskSettings, type TimeWindow,
 } from './analysis'
 import { Move } from './Controls'
 import { dateLabel, minute, pathColor, percent, symbol } from './format'
@@ -93,6 +94,7 @@ export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
 }) {
   const { start, end } = window
   const years = new Set(paths.map(p => p.date.slice(0, 4)))
+  const estimates = groupByEstimate(paths)
   const basis = paths.map(p => evidenceType(p.row))
   const collisions = paths.some(p => overlaps(p.row).length)
   const last = risk ? 'Vs ' + risk.side : start ? minute(start) + ' → ' + minute(end) : 'Max drop'
@@ -103,11 +105,12 @@ export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
         <span className="md-label">{paths.length < SAMPLE_MEDIAN_MIN && 'Small sample · '}{years.size > 1 ? 'UTC' : paths[0].date.slice(0, 4)}</span>
       </div>
       <div className="md-row md-columns">
-        <span>Release</span><span className="md-extra">Forecast</span><span>Actual</span>
+        <span>Release</span><span className="md-extra">{estimates ? 'GDP stage' : 'Forecast'}</span><span>Actual</span>
         <span>Pre → {minute(end)}</span><span className="md-accent">{last}</span><span />
       </div>
       {paths.map((path, i) => {
         const { row } = path
+        const stage = estimates && estimateAtRelease(row)
         const loss = adverse(path, window, risk?.side ?? 'long', risk?.limit)
         const other = overlaps(row)
         const full = move(path, 0, end)
@@ -124,7 +127,7 @@ export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
               {other.length > 0 && '*'}
             </span>
             <span className="md-mono md-forecast-value md-muted">
-              <span className="sr-only">Forecast </span>{row.consensusText ?? <Unavailable />}
+              <span className="sr-only">{stage ? 'GDP estimate ' : 'Forecast '}</span>{stage ? estimateNames[stage] : row.consensusText ?? <Unavailable />}
             </span>
             <span className="md-mono">
               <span className="sr-only">Actual </span>{row.firstActualText ?? <Unavailable />}

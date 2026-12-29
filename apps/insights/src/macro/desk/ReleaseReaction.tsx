@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { nearbyRelease, type EcbReport } from '../ecb'
 import { LeverageScaleStrip } from '../LeverageScaleStrip'
+import { computeAbs15mRank } from '../math'
 import { ReactionChart } from '../ReactionChart'
 import { StatementPresserRecapCallout } from '../StatementPresserCard'
 import type {
@@ -23,6 +24,8 @@ function NearbyData({ report }: { report: EcbReport }) {
         <Link className="md-link" to={'/macro/ppi-' + other.publishedAt.slice(0, 10)}>US PPI report →</Link>
         <Source url={other.sourceUrl}>BLS release</Source>
       </> : <>
+        <Link className="md-link" to={'/macro/gdp-' + other.publishedAt.slice(0, 10)}>US GDP report →</Link>
+        <Link className="md-link" to={'/macro/pce-' + other.publishedAt.slice(0, 10)}>US PCE report →</Link>
         <Source url={other.sourceUrl}>GDP estimate</Source>
         <Source url={other.incomeUrl}>Personal income and outlays</Source>
       </>}
@@ -64,6 +67,12 @@ export function ReleaseReaction({ snapshot, vm, metrics, peers = [], cohort, iso
     : vm.phase === 'live_waiting' ? 'Pre-release PLXY'
       : vm.phase === 'live_reaction' ? 'Live PLXY' : 'PLXY replay'
   const canCompare = !raw && peers.length > 0
+  // The paths may be narrowed by estimate, surprise or overlapping releases.
+  // Use that same sample and the usual minimum count for the visible rank.
+  const rank = !isolated && !conference && !session && metrics?.return15m.eligibleForAggregate
+    ? computeAbs15mRank(metrics.return15m.returnPct, peers.flatMap(p =>
+        p.eligibleForPrice && p.return15mPct != null ? [p.return15mPct] : []))
+    : null
   const withHistory = canCompare && (!hideHistory || !!isolated)
   const showBand = withHistory && !isolated && !!cohort?.pointwiseBand?.length
   const checkpoints = metrics && !raw ? [metrics.return15m, metrics.return60m, metrics.return90m]
@@ -73,7 +82,7 @@ export function ReleaseReaction({ snapshot, vm, metrics, peers = [], cohort, iso
   return (
     <div className="md-reaction">
       <div className="md-between">
-        <h2>{title}</h2>
+        <h2>{snapshot.companion && 'PCE + GDP · '}{title}</h2>
         {canCompare && !isolated && (
           <button type="button" className="md-btn" aria-pressed={withHistory}
             onClick={() => { setHideHistory(!hideHistory); }}>
@@ -93,10 +102,10 @@ export function ReleaseReaction({ snapshot, vm, metrics, peers = [], cohort, iso
             </div>
           )}
           {checkpoints.map(value => <Checkpoint key={value.horizon} value={value} />)}
-          {vm.rank15m && !conference && !session && (
+          {rank && (
             <div className="md-label">
               <dt className="sr-only">Historical rank</dt>
-              <dd>{vm.rank15m.label}</dd>
+              <dd>{rank.label}</dd>
             </div>
           )}
         </dl>

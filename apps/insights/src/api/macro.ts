@@ -2,6 +2,8 @@ import { useContext, useEffect, useState } from 'react'
 import { keepPreviousData, queryOptions, QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
 import { isValidMacroManifest } from '../macro/windowAdapter.js'
 import { reportIssue, validCpiAtRelease, validCpiIndexes, validJobsDay } from '../macro/reportValidation'
+import { isBeaReport } from '../macro/bea'
+import { matchesBeaEvent, validCompanion } from '../macro/beaValidation'
 import { matchesBojEvent, validBojPrior, validBojSession } from '../macro/bojValidation'
 import { matchesEcbEvent, validEcbPrior } from '../macro/ecbValidation'
 import { validFomcPrior } from '../macro/fomcValidation'
@@ -56,6 +58,14 @@ export async function getMacroManifest(signal?: AbortSignal): Promise<MacroManif
   if (!isValidMacroManifest(parsed)) {
     throw new Error('Macro manifest failed schema validation.')
   }
+  for (const event of parsed.events) {
+    const other = event.companion
+    if (other === undefined) continue
+    const peer = validCompanion(other, event) && parsed.events.find(e => e.slug === other.slug)
+    if (!peer || peer.companion?.slug !== event.slug || peer.effectiveAt !== event.effectiveAt ||
+        peer.catalyst !== other.catalyst || peer.referencePeriod !== other.referencePeriod ||
+        (other.catalyst === 'gdp' && other.estimate !== peer.gdpEstimate)) delete event.companion
+  }
   const localNowMs = Date.now()
   const serverDateHeader = res.headers.get('Date')
   const serverMs = serverDateHeader ? Date.parse(serverDateHeader) : Number.NaN
@@ -98,6 +108,8 @@ export async function getMacroSeriesSnapshot(
       catalyst: row.catalyst, referencePeriod: row.referencePeriod, effectiveAt: row.effectiveAt,
       actual: context.actual, asOf: parsed.asOf ?? '',
     })) delete context.report
+    if (row.companion !== undefined && !validCompanion(row.companion, row)) delete row.companion
+    if (context?.report?.kind === 'gdp' && context.report.estimate !== row.gdpEstimate) delete context.report
     if (context?.jobsDay !== undefined && !validJobsDay(context.jobsDay, context.report)) delete context.jobsDay
     if (context?.cpiAtRelease !== undefined && !validCpiAtRelease(context.cpiAtRelease, context.report)) delete context.cpiAtRelease
   }
@@ -142,6 +154,9 @@ export async function getMacroEventSnapshot(
     catalyst: event.catalyst, referencePeriod: event.referencePeriod, effectiveAt: event.effectiveAt,
     actual: event.values.firstActual?.scaledInt ?? null, asOf: parsed.asOf ?? '',
   })) delete event.values.report
+  if (parsed.companion !== undefined && (!validCompanion(parsed.companion, event) ||
+      (event.catalyst === 'gdp' && parsed.companion.slug !== event.sharedWindowSlug))) delete parsed.companion
+  if (isBeaReport(event.values.report) && !matchesBeaEvent(event.values.report, event)) delete event.values.report
   if (event.values.report?.kind === 'fomc' && (event.values.report.previousUpper !== event.values.previousAsKnown?.scaledInt ||
       (event.projectionsScheduled !== undefined && event.projectionsScheduled !== !!event.values.report.projections))) delete event.values.report
   if (event.values.report?.kind === 'boj') {

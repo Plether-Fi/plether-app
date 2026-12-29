@@ -23,6 +23,7 @@ export async function runMacroImport({
   if (!event) {
     throw new Error(`Event "${slug}" not found in data/macro/events.json.`);
   }
+  if (event.sharedWindowSlug) throw new Error('Import the shared PLXY window once with --slug ' + event.sharedWindowSlug);
   const catalyst = catalysts.catalysts.find((c) => c.key === event.catalyst);
   const windowPostMinutes = catalyst?.windowPostMinutes === 90 ? 90 : 60;
   if (!event.effectiveAt) {

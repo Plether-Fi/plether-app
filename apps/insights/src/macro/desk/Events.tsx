@@ -48,7 +48,7 @@ export function Events({ manifest, calendar, offset }: {
 
   const { catalyst, next } = entry
   const primary = calendar.primary
-  const live = !!next && calendar.live === next
+  const live = !!next && (calendar.live === next || calendar.live?.companion?.slug === next.slug)
   const history = manifest.events.filter(event => event.catalyst === catalyst.key && event.activeWindowRevision != null)
   const sessionOnly = (!!next?.sessionWindow && !next.effectiveAt || !next && history.length > 0) &&
     history.every(event => event.timingPrecision === 'day_only')
@@ -67,8 +67,8 @@ export function Events({ manifest, calendar, offset }: {
         )}
         <div className="md-sources">
           <div className="md-between">
-            {next && <Link className="md-link" to={'/macro/' + next.slug}>{live ? 'Follow live →' : 'Event playbook →'}</Link>}
-            <Link className="md-link" to={'/macro/' + catalyst.key}>Full series history →</Link>
+            {next && <Link className="md-link action-target" to={'/macro/' + next.slug}>{live ? 'Follow live →' : 'Event playbook →'}</Link>}
+            <Link className="md-link action-target" to={'/macro/' + catalyst.key}>Full series history →</Link>
           </div>
           {coverage && (
             <details>

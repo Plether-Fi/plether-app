@@ -134,8 +134,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(() =>
       runMacroCheck({ publicDir: outPublic, targetNetwork: 'mainnet', verifyBuilt: true }),
     ).not.toThrow()
-    expect(built.manifest.catalysts.length).toBe(6)
-    expect(built.manifest.events.length).toBe(71)
+    expect(built.manifest.catalysts.length).toBe(8)
+    expect(built.manifest.events.length).toBe(106)
     expect(sitemap).toContain('https://insights.plether.com/macro/ppi-2026-01-30')
   })
 
@@ -847,9 +847,10 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
   it('builds P2.0 Pyth 6-feed export manifests for missing historical windows and optional overlap parity checks', () => {
     const missingOnly = buildMacroExportManifest({ includeExisting: false })
     expect(missingOnly.chainId).toBe(42161)
-    // 69 historical window slots across 6 catalysts (12 NFP + 12 CPI + 13 PPI + 8 FOMC + 8 ECB + 8 BoJ decision + 8 BoJ presser)
-    // minus 51 imported Apr-Dec 2026 windows = 18 missing (Jan-Mar 2026 pre-Pyth real_time coverage)
-    expect(missingOnly.requests).toHaveLength(18)
+    // The twelve joint BEA releases add ten priced windows and two pre-coverage gaps.
+    expect(missingOnly.requests).toHaveLength(20)
+    const gdp = buildMacroExportManifest({ catalystFilter: 'gdp' })
+    expect(gdp.requests.map((r: { slug: string }) => r.slug)).toEqual(['pce-2026-02-20', 'pce-2026-03-13'])
     expect(missingOnly.requests).toContainEqual(expect.objectContaining({ slug: 'ppi-2026-01-30', effectiveAt: '2026-01-30T13:30:00Z' }))
     expect(missingOnly.requests).toContainEqual(expect.objectContaining({ slug: 'ppi-2026-03-12', effectiveAt: '2026-03-18T12:30:00Z' }))
     expect(missingOnly.requests.some((r: { slug: string }) => r.slug === 'nfp-2026-12-04')).toBe(false)
@@ -862,7 +863,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(missingOnly.requests.some((r: { slug: string }) => r.slug === 'nfp-2027-01-08')).toBe(false)
 
     const withOverlap = buildMacroExportManifest({ includeExisting: true })
-    expect(withOverlap.requests).toHaveLength(69)
+    expect(withOverlap.requests).toHaveLength(81)
+    expect(withOverlap.requests.some((r: { slug: string }) => r.slug.startsWith('gdp-'))).toBe(false)
     const decNfp = withOverlap.requests.find((r: { slug: string }) => r.slug === 'nfp-2026-12-04')
     expect(decNfp).toEqual({
       slug: 'nfp-2026-12-04',

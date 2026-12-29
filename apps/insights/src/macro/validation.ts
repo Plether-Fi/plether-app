@@ -4,6 +4,8 @@ import { alignBojSession } from './bojWindow.ts'
 import { isMinuteAlignedIso, parseBigIntStrict } from './math.ts'
 import { matchesEcbEvent, validEcbPrior } from './ecbValidation.ts'
 import { validFomcPrior } from './fomcValidation.ts'
+import { estimates, isBeaReport, windowSlug, type BeaReport } from './bea.ts'
+import { beaHistoryIssue, matchesBeaEvent, quarterPattern } from './beaValidation.ts'
 import { revisionSeries, type RevisionId } from './ppi.ts'
 import type { PpiReport } from './report.ts'
 import { reportIssue, validCpiIndexes } from './reportValidation.ts'
@@ -30,7 +32,7 @@ const PERIOD_PATTERN = /^\d{4}-(?:0[1-9]|1[0-2])$/
 const VALID_STATUSES = new Set(['scheduled', 'released', 'delayed', 'rescheduled', 'cancelled'])
 const VALID_QUALITIES = new Set(['observed', 'legacy_sampled', 'mixed'])
 const VALID_SOURCE_TYPES = new Set(['published_candles', 'pyth_reconstructed'])
-const VALID_CATALYST_KEYS = new Set(['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'])
+const VALID_CATALYST_KEYS = new Set(['nfp', 'cpi', 'ppi', 'pce', 'gdp', 'fomc', 'ecb', 'boj'])
 const VALID_CURRENCIES = new Set(['USD', 'EUR', 'JPY'])
 const VALID_CATEGORIES = new Set(['data_release', 'central_bank'])
 const VALID_IMPORTANCES = new Set(['tier1', 'tier2'])
@@ -223,7 +225,7 @@ export function validateWindowFile(
       ? `windows/${win.slug}/presser-${String(win.revision)}.json`
       : `windows/${win.slug}/${String(win.revision)}.json`
 
-  if (win.slug !== event.slug) {
+  if (win.slug !== windowSlug(event)) {
     issues.push({
       severity: 'error',
       code: 'window_slug_mismatch',
@@ -542,6 +544,7 @@ export function validateMacroCatalog(
     issues.push({ severity: 'error', code: 'invalid_ecb_baseline', path: 'events.ecbBaseline',
       message: 'The ECB statement and projection baseline must predate the first meeting.' })
   }
+  const beaEditions: { report: BeaReport; path: string }[] = []
   const ppiEditions: { report: PpiReport; path: string }[] = []
   const seenSlugs = new Set<string>()
   const eventBySlug = new Map<string, MacroEventRecord>()
@@ -587,12 +590,26 @@ export function validateMacroCatalog(
         message: `Unknown catalyst "${e.catalyst}".`,
       })
     }
-    if (!PERIOD_PATTERN.test(e.referencePeriod)) {
+    const periodPattern = e.catalyst === 'gdp' ? quarterPattern : PERIOD_PATTERN
+    if (e.catalyst === 'gdp' ? !e.gdpEstimate || !estimates.includes(e.gdpEstimate) : e.gdpEstimate !== undefined) {
+      issues.push({ severity: 'error', code: 'invalid_gdp_estimate', path: p, message: 'Specify the estimate only for GDP.' })
+    }
+    const simultaneous = e.catalyst === 'gdp' && e.effectiveAt && e.schedulingStatus !== 'cancelled'
+      ? eventsCatalog.events.find(o => o.catalyst === 'pce' && o.effectiveAt === e.effectiveAt &&
+        o.published === e.published && o.network === e.network && o.schedulingStatus !== 'cancelled') : undefined
+    if (e.sharedWindowSlug !== simultaneous?.slug || (simultaneous &&
+        (simultaneous.activeWindowRevision !== e.activeWindowRevision ||
+         windowsByKey.has(e.slug + '/' + String(e.activeWindowRevision)) ||
+         catalystByKey.get('gdp')?.windowPostMinutes !== catalystByKey.get('pce')?.windowPostMinutes))) {
+      issues.push({ severity: 'error', code: 'invalid_shared_window', path: p,
+        message: 'Simultaneous GDP and PCE must reference the same PCE archive and revision.' })
+    }
+    if (!periodPattern.test(e.referencePeriod)) {
       issues.push({
         severity: 'error',
         code: 'invalid_reference_period',
         path: `${p}.referencePeriod`,
-        message: `referencePeriod "${e.referencePeriod}" must be YYYY-MM.`,
+        message: `referencePeriod "${e.referencePeriod}" must be ${e.catalyst === 'gdp' ? 'YYYY-Qn' : 'YYYY-MM'}.`,
       })
     }
     if (!VALID_STATUSES.has(e.schedulingStatus)) {
@@ -685,6 +702,7 @@ export function validateMacroCatalog(
         actual: firstActual?.scaledInt ?? null, asOf: eventsCatalog.asOf,
       })
       if (problem || e.schedulingStatus !== 'released' ||
+          (isBeaReport(report) && !matchesBeaEvent(report, e)) ||
           (report.kind === 'boj' && !matchesBojEvent(report, e)) ||
           (report.kind === 'ecb' && !matchesEcbEvent(report, e)) ||
           (report.kind === 'fomc' && (report.previousUpper !== previousAsKnown?.scaledInt ||
@@ -716,6 +734,8 @@ export function validateMacroCatalog(
           issues.push({ severity: 'error', code: 'invalid_ecb_history', path: p + '.values.report.previous',
             message: 'Previous ECB rates and source must match the preceding decision.' })
         }
+      } else if (isBeaReport(report) && e.published && (e.network === 'all' || e.network === targetNetwork)) {
+        beaEditions.push({ report, path: p + '.values.report' })
       } else if (report.kind === 'ppi' && e.published && (e.network === 'all' || e.network === targetNetwork)) {
         ppiEditions.push({ report, path: p + '.values.report' })
       }
@@ -724,7 +744,7 @@ export function validateMacroCatalog(
     for (const prior of e.priorPrints ?? []) {
       if (!Number.isSafeInteger(prior.contentRevision) || prior.contentRevision < 1 ||
           prior.contentRevision >= e.contentRevision || seenPrints.has(prior.contentRevision) ||
-          (prior.referencePeriod !== undefined && !PERIOD_PATTERN.test(prior.referencePeriod)) ||
+          (prior.referencePeriod !== undefined && !periodPattern.test(prior.referencePeriod)) ||
           (prior.policyAction != null && !['hike', 'hold', 'cut'].includes(prior.policyAction)) ||
           (prior.effectiveAt !== null && !isValidIsoTimestamp(prior.effectiveAt)) ||
           !Array.isArray(prior.overlappingReleases) || !prior.overlappingReleases.every(label => typeof label === 'string') ||
@@ -972,7 +992,7 @@ export function validateMacroCatalog(
 
     // Validate linked window file if activeWindowRevision is set
     if (e.activeWindowRevision !== null) {
-      const key = `${e.slug}/${String(e.activeWindowRevision)}`
+      const key = `${windowSlug(e)}/${String(e.activeWindowRevision)}`
       const win = windowsByKey.get(key)
       if (!win) {
         issues.push({
@@ -1077,7 +1097,7 @@ export function validateMacroCatalog(
           })
         }
         if (peerRef.windowRevision !== null) {
-          const pinnedKey = `${peerRef.slug}/${String(peerRef.windowRevision)}`
+          const pinnedKey = `${windowSlug(target)}/${String(peerRef.windowRevision)}`
           const pinnedWin = windowsByKey.get(pinnedKey)
           if (!pinnedWin) {
             issues.push({
@@ -1099,6 +1119,15 @@ export function validateMacroCatalog(
     }
   }
 
+  for (const kind of ['pce', 'gdp']) {
+    const reports = beaEditions.filter(e => e.report.kind === kind)
+      .sort((a, b) => Date.parse(a.report.publishedAt) - Date.parse(b.report.publishedAt))
+    for (let i = 1; i < reports.length; i++) {
+      const { report, path } = reports[i]
+      const message = beaHistoryIssue(report, reports[i - 1].report)
+      if (message) issues.push({ severity: 'error', code: 'invalid_release_report', path, message })
+    }
+  }
   ppiEditions.sort((a, b) => Date.parse(a.report.publishedAt) - Date.parse(b.report.publishedAt))
   for (let i = 1; i < ppiEditions.length; i++) {
     const { report, path } = ppiEditions[i]

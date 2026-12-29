@@ -1,3 +1,4 @@
+import type { JointRelease } from './bea'
 import type { ReleaseReport } from './report'
 
 export interface SummarySource {
@@ -26,6 +27,7 @@ export interface SummaryRelease {
   slug: string
   contentRevision: number
   report?: ReleaseReport
+  companion?: JointRelease
   priorProjections?: string
 }
 
@@ -49,6 +51,7 @@ export function matchesSummary(summary: MacroSummary | undefined, asOf: string, 
       typeof source.priorRelease === 'boolean' &&
       (!source.projections || ('projections' in report && !!report.projections)) &&
       (!source.priorProjections || (source.projections && !!priorProjections)) &&
-      (!source.priorRelease || report.kind === 'ppi')
+      (!source.priorRelease || report.kind === 'ppi' || report.kind === 'pce' ||
+        (report.kind === 'gdp' && !!report.previousEstimate))
   })
 }
