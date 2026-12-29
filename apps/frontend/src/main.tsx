@@ -13,9 +13,11 @@ import { captureFrontendLog, captureReactException, scheduleAnalyticsInitializat
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { perpsBasketLatestOptions } from './api/hooks'
 import { PERPS_RELEASE_IS_DEPLOYED } from './contracts/perpsAddresses'
+import { captureReferralFromUrl } from './utils/referralCookie'
 
 captureEntryAttribution()
 captureInsightsAttributionOnce()
+captureReferralFromUrl()
 scheduleAnalyticsInitialization()
 
 const queryClient = new QueryClient({

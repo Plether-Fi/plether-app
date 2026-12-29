@@ -1,10 +1,16 @@
-import { useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
+import { useContext, useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
 import { trackInteraction } from '../analytics/client'
+import { useReferralEligibility, type ReferralCodeSummary } from '../api/referrals'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { macroCardText } from '../macro/macroCardSvg.js'
+import { useRegistrationWallet } from '../wallet/useRegistrationWallet'
 import {
+  appendReferralToShareUrl,
   buildShareCardSvg,
   buildShareTweetUrl,
+  normalizeShareCardReferralCode,
   renderShareCardPng,
   shareCardFilename,
   svgToDataUrl,
@@ -19,8 +25,22 @@ interface ShareCardDialogProps {
   initialCardId?: string
   shareUrl?: string
   disabledReason?: string | null
+  referralCodes?: ReferralCodeSummary[]
+  defaultIncludeReferral?: boolean
   isOpen: boolean
   onClose: () => void
+}
+
+interface ConnectedReferralState {
+  isConnected: boolean
+  eligible: boolean
+  codes: ReferralCodeSummary[]
+}
+
+const EMPTY_CONNECTED_REFERRAL_STATE: ConnectedReferralState = {
+  isConnected: false,
+  eligible: false,
+  codes: [],
 }
 
 function isMacroShareCard(data: ShareCardData): data is Extract<ShareCardData, { kind: 'macro_matrix' | 'macro_recap' }> {
@@ -42,11 +62,130 @@ function navigateCards(event: KeyboardEvent<HTMLButtonElement>, index: number, c
   tab?.click()
 }
 
+function ReferralsGuideLink({
+  label,
+  onNavigate,
+}: {
+  label: string
+  onNavigate: () => void
+}) {
+  const inRouter = useInRouterContext()
+  const className = 'font-semibold text-brand-peach hover:underline'
+  if (inRouter) {
+    return (
+      <Link to="/referrals" onClick={onNavigate} className={className}>
+        {label}
+      </Link>
+    )
+  }
+  return (
+    <a href="/referrals" className={className}>
+      {label}
+    </a>
+  )
+}
+
+function ConnectedReferralCodesSync({
+  ownerAddress,
+  onStateChange,
+}: {
+  ownerAddress: string | null
+  onStateChange: (state: ConnectedReferralState) => void
+}) {
+  const eligibilityQuery = useReferralEligibility(ownerAddress)
+
+  const activeCodes = useMemo(
+    () => (eligibilityQuery.data?.codes ?? []).filter((c) => c.active),
+    [eligibilityQuery.data],
+  )
+  const eligible = Boolean(eligibilityQuery.data?.eligible)
+
+  useEffect(() => {
+    onStateChange({
+      isConnected: Boolean(ownerAddress),
+      eligible,
+      codes: activeCodes,
+    })
+  }, [activeCodes, eligible, onStateChange, ownerAddress])
+
+  return null
+}
+
+function ShareCardPreview({
+  data,
+  referralCode,
+  alt,
+}: {
+  data: ShareCardData
+  referralCode: string | null
+  alt: string
+}) {
+  const previewSrc = useMemo(
+    () => svgToDataUrl(buildShareCardSvg(data, { referralCode })),
+    [data, referralCode],
+  )
+  return (
+    <img
+      src={previewSrc}
+      alt={alt}
+      width={1200}
+      height={630}
+      className="block aspect-[1200/630] w-full"
+    />
+  )
+}
+
 export function ShareCardDialog({
-  cards: displayCards, initialCardId, shareUrl, disabledReason, isOpen, onClose,
+  cards: displayCards,
+  initialCardId,
+  shareUrl,
+  disabledReason,
+  referralCodes,
+  defaultIncludeReferral = false,
+  isOpen,
+  onClose,
 }: ShareCardDialogProps) {
   const panelId = useId()
+  const hasQueryClient = useContext(QueryClientContext) !== undefined
+  const registrationWallet = useRegistrationWallet()
+
+  const connectedOwner =
+    registrationWallet.isConnected && registrationWallet.connectedAddress
+      ? registrationWallet.connectedAddress.toLowerCase()
+      : null
+
+  const activePropCodes = useMemo(
+    () => (referralCodes ?? []).filter((c) => c.active),
+    [referralCodes],
+  )
+  const [connectedState, setConnectedState] = useState<ConnectedReferralState>(
+    EMPTY_CONNECTED_REFERRAL_STATE,
+  )
+  const connectedCodes = useMemo(
+    () => (connectedOwner ? connectedState.codes : []),
+    [connectedOwner, connectedState.codes],
+  )
+
+  const availableCodes = useMemo(() => {
+    const seen = new Set<string>()
+    const merged: ReferralCodeSummary[] = []
+    for (const item of [...connectedCodes, ...activePropCodes]) {
+      const key = item.code.toLowerCase()
+      if (!seen.has(key)) {
+        seen.add(key)
+        merged.push(item)
+      }
+    }
+    return merged
+  }, [connectedCodes, activePropCodes])
+
   const [selectedId, setSelectedId] = useState<string>()
+  const [manualIncludeReferral, setManualIncludeReferral] = useState<boolean | null>(
+    defaultIncludeReferral && activePropCodes.length > 0 ? true : null,
+  )
+  const [manualReferralInput, setManualReferralInput] = useState<string | null>(
+    defaultIncludeReferral && activePropCodes.length > 0 ? activePropCodes[0].code : null,
+  )
   const [busy, setBusy] = useState<'download' | 'copy' | 'link' | null>(null)
   const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null)
 
@@ -59,11 +198,15 @@ export function ShareCardDialog({
   const activeCard =
     displayCards.find((card) => card.id === (selectedId ?? initialCardId)) ?? displayCards.at(0)
 
-  const svg = useMemo(
-    () => (isOpen && activeCard && !disabledReason ? buildShareCardSvg(activeCard.data) : ''),
-    [isOpen, activeCard, disabledReason],
-  )
-  const previewSrc = useMemo(() => (svg ? svgToDataUrl(svg) : ''), [svg])
+  const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
+  const includeReferral = !isMacro && (manualIncludeReferral ?? connectedCodes.length > 0)
+  const referralInput = manualReferralInput ?? (connectedCodes[0]?.code ?? '')
+  const trimmedReferralInput = referralInput.trim()
+  const activeReferralCode = includeReferral
+    ? normalizeShareCardReferralCode(trimmedReferralInput)
+    : null
+  const referralInputInvalid =
+    includeReferral && trimmedReferralInput.length > 0 && activeReferralCode === null
 
   const preview = usePanelSlide(isOpen && activeCard ? displayCards.indexOf(activeCard) : -1)
   const pageOrigin =
@@ -123,10 +266,26 @@ export function ShareCardDialog({
     return `${pageOrigin}/wallets/${account}`
   })()
 
-  const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
-  const resolvedShareUrl = isMacro && !disabledReason ? canonicalCardUrl : shareUrl ?? canonicalCardUrl
+  const baseShareUrl = isMacro && !disabledReason ? canonicalCardUrl : shareUrl ?? canonicalCardUrl
+  const resolvedShareUrl = isMacro
+    ? baseShareUrl
+    : appendReferralToShareUrl(baseShareUrl, activeReferralCode)
   const tweetUrl = activeCard ? buildShareTweetUrl(activeCard.data, resolvedShareUrl) : null
   const hasPicker = displayCards.length > 1
+
+  function handleToggleReferral(nextChecked: boolean) {
+    setManualIncludeReferral(nextChecked)
+    setFeedback(null)
+    if (nextChecked && !referralInput.trim() && availableCodes.length > 0) {
+      setManualReferralInput(availableCodes[0].code)
+    }
+  }
+
+  function handleSelectCodeChip(code: string) {
+    setManualIncludeReferral(true)
+    setManualReferralInput(code)
+    setFeedback(null)
+  }
 
   async function handleCopyCanonicalLink() {
     setBusy('link')
@@ -134,7 +293,11 @@ export function ShareCardDialog({
     try {
       if ('clipboard' in navigator && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(resolvedShareUrl)
-        setFeedback({ message: 'Link copied' })
+        setFeedback({
+          message: activeReferralCode
+            ? `Copied share link with referral code ${activeReferralCode}`
+            : 'Link copied',
+        })
       } else {
         setFeedback({ message: resolvedShareUrl })
       }
@@ -146,10 +309,11 @@ export function ShareCardDialog({
   }
 
   async function handleDownloadPng() {
-    if (!svg || !activeCard || disabledReason) return
+    if (!activeCard || disabledReason) return
     setBusy('download')
     setFeedback(null)
     try {
+      const svg = buildShareCardSvg(activeCard.data, { referralCode: activeReferralCode })
       const blob = await renderShareCardPng(svg)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -168,13 +332,14 @@ export function ShareCardDialog({
   }
 
   async function handleCopyImage() {
-    if (!svg || !activeCard || disabledReason) return
+    if (!activeCard || disabledReason) return
     if (typeof ClipboardItem === 'undefined' || !('clipboard' in navigator) || typeof navigator.clipboard.write !== 'function') {
       return handleDownloadPng()
     }
     setBusy('copy')
     setFeedback(null)
     try {
+      const svg = buildShareCardSvg(activeCard.data, { referralCode: activeReferralCode })
       // Safari needs the write to start during the tap, before the canvas resolves.
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderShareCardPng(svg) })])
       setFeedback({ message: 'Copied PNG image to clipboard' })
@@ -186,6 +351,14 @@ export function ShareCardDialog({
   }
 
   return (
+    <>
+      {isOpen && connectedOwner && hasQueryClient ? (
+        <ConnectedReferralCodesSync
+          ownerAddress={connectedOwner}
+          onStateChange={setConnectedState}
+        />
+      ) : null}
+
       <Modal
         isOpen={isOpen}
         onClose={close}
@@ -333,16 +506,159 @@ export function ShareCardDialog({
                 </div>
               ) : null}
 
-              {activeCard ? (
+              {!isMacro && activeCard ? (
+                <div className="space-y-2.5 border border-brand-border/25 bg-app-bg/60 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-content-primary">
+                      <input
+                        type="checkbox"
+                        checked={includeReferral}
+                        onChange={(event) => {
+                          handleToggleReferral(event.target.checked)
+                        }}
+                        className="size-4 accent-brand-orange"
+                      />
+                      <span>Include referral link</span>
+                    </label>
+
+                    {includeReferral ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {availableCodes.length > 0 ? (
+                          <SlidingGroup
+                            className="flex flex-wrap items-center gap-1.5"
+                            role="group"
+                            aria-label="Saved referral codes"
+                          >
+                            {availableCodes.map((item) => {
+                              const selected =
+                                trimmedReferralInput.toLowerCase() === item.code.toLowerCase()
+                              return (
+                                <button
+                                  key={item.code}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  onClick={() => {
+                                    handleSelectCodeChip(item.code)
+                                  }}
+                                  className={`cursor-pointer border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+                                    selected
+                                      ? 'border-transparent text-brand-peach'
+                                      : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                                  }`}
+                                >
+                                  {item.code}
+                                </button>
+                              )
+                            })}
+                          </SlidingGroup>
+                        ) : null}
+                        <input
+                          type="text"
+                          value={referralInput}
+                          onChange={(event) => {
+                            setManualIncludeReferral(true)
+                            setManualReferralInput(event.target.value)
+                            setFeedback(null)
+                          }}
+                          placeholder="Enter referral code"
+                          aria-label="Referral code"
+                          spellCheck={false}
+                          autoComplete="off"
+                          className="w-40 border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary placeholder:font-sans placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none"
+                        />
+                      </div>
+                    ) : availableCodes.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSelectCodeChip(availableCodes[0].code)
+                        }}
+                        className="font-mono text-xs font-semibold text-brand-peach hover:underline"
+                      >
+                        Use {availableCodes[0].code} →
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {includeReferral ? (
+                    referralInputInvalid ? (
+                      <p className="text-xs text-brand-orange">
+                        Use 3–32 letters, numbers, hyphens, or underscores (e.g. K7M3P9Q2).
+                      </p>
+                    ) : activeReferralCode ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2 text-xs">
+                        <span className="min-w-0 truncate font-mono text-content-secondary">
+                          {resolvedShareUrl}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void handleCopyCanonicalLink()
+                          }}
+                          className="shrink-0 font-semibold text-brand-peach hover:underline"
+                        >
+                          Copy link
+                        </button>
+                      </div>
+                    ) : null
+                  ) : null}
+
+                  {connectedCodes.length === 0 && !activeReferralCode ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2 text-xs text-content-tertiary">
+                      {connectedOwner ? (
+                        connectedState.eligible ? (
+                          <span>
+                            Silver+ unlocked — generate your permanent affiliate code on{' '}
+                            <ReferralsGuideLink
+                              label="Referrals →"
+                              onNavigate={close}
+                            />
+                          </span>
+                        ) : (
+                          <span>
+                            Reach <span className="text-content-secondary">Silver division</span> (top
+                            50% of profitable weekly traders) to unlock your own referral link.{' '}
+                            <ReferralsGuideLink
+                              label="How to unlock →"
+                              onNavigate={close}
+                            />
+                          </span>
+                        )
+                      ) : (
+                        <>
+                          <span>
+                            Reach <span className="text-content-secondary">Silver division</span> to
+                            unlock your own permanent referral link.{' '}
+                            <ReferralsGuideLink
+                              label="How to unlock →"
+                              onNavigate={close}
+                            />
+                          </span>
+                          {registrationWallet.configured ? (
+                            <button
+                              type="button"
+                              disabled={!registrationWallet.ready || registrationWallet.isSelecting}
+                              onClick={() => { registrationWallet.connect() }}
+                              className="shrink-0 border border-brand-border/35 bg-surface-panel px-2 py-0.5 font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach disabled:opacity-50"
+                            >
+                              {registrationWallet.isSelecting ? 'Connecting…' : 'Connect wallet'}
+                            </button>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {isOpen && activeCard ? (
                 <div ref={preview} id={panelId} role={hasPicker ? 'tabpanel' : undefined}
                   aria-labelledby={hasPicker ? panelId + '-' + activeCard.id : undefined}
                   className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
-                  <img
-                    src={previewSrc}
+                  <ShareCardPreview
+                    data={activeCard.data}
+                    referralCode={activeReferralCode}
                     alt={isMacroShareCard(activeCard.data) ? macroCardText(activeCard.data) : `Preview of ${activeCard.label} share card`}
-                    width={1200}
-                    height={630}
-                    className="block aspect-[1200/630] w-full"
                   />
                 </div>
               ) : null}
@@ -350,5 +666,6 @@ export function ShareCardDialog({
           )}
         </div>
       </Modal>
+    </>
   )
 }

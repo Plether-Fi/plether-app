@@ -194,7 +194,8 @@ import Plether.Handlers.InsightsRegistration
   , verifyOwnedTradingAccountForDeployment
   )
 import Plether.Handlers.DivisionsRegistration (DiscordConfig, discordPublicOrigin, registerDivisionsRegistrationRoutes)
-import Plether.Handlers.LegalTerms (registerLegalTermsRoutes)
+import Plether.Handlers.LegalTerms (registerLegalTermsWithReferralsRoutes)
+import Plether.Handlers.Referrals (registerReferralRoutes, resolveOwnerForReferrals)
 import Plether.Handlers.PasskeyNames (registerPasskeyNameRoutes)
 import Plether.Database (ChartDbBusy (..), DbPool)
 import Plether.Database.ExecutionProgress (validExecutionVersion)
@@ -317,7 +318,12 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
   middleware $ gzip defaultGzipSettings {gzipFiles = GzipCompress}
 
   case mPool of
-    Just pool -> registerLegalTermsRoutes pool
+    Just pool ->
+      registerLegalTermsWithReferralsRoutes
+        pool
+        (cfgPerpsChainId cfg)
+        deployed
+        (resolveOwnerForReferrals kernelAa cfg perpsClient)
     Nothing -> pure ()
 
   case if deployed then mPool else Nothing of
@@ -326,6 +332,7 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
       let verifyTradingAccount = verifyOwnedTradingAccountForDeployment kernelAa cfg perpsClient
       registerInsightsRegistrationRoutes pool verifyTradingAccount cfg manager
       registerDivisionsRegistrationRoutes pool verifyTradingAccount cfg manager discordConfig
+      registerReferralRoutes pool kernelAa cfg perpsClient
     Nothing -> pure ()
 
   get "/api/health" $ do

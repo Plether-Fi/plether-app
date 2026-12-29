@@ -50,6 +50,16 @@ import Plether.Insights.Registration.Rotation
   )
 import Plether.Ethereum.Client (EthClient, RpcClientOptions (..), newClientWithOptions)
 import Plether.Ethereum.Rpc (RpcBlock (..), ethGetBlockByNumber)
+import qualified Plether.Legal.TermsAcceptance as LegalTerms
+import Plether.Referrals
+  ( ReferralCodeRecord (..)
+  , assignPartnerCode
+  , listReferralCodesAdmin
+  , setPartnerCodeActive
+  , sourceFromText
+  , sourceToText
+  )
+import qualified Plether.Referrals as Referrals
 import Plether.Utils.Address (isValidAddress)
 import System.Environment (getArgs, lookupEnv)
 import Text.Read (readMaybe)
@@ -69,6 +79,8 @@ main = do
           perpsClient <-
             newClientWithOptions $
               RpcClientOptions (cfgPerpsRpcUrl cfg) (cfgPerpsRpcAuthToken cfg) "insights-admin"
+          withDb pool LegalTerms.ensureSchema
+          withDb pool Referrals.ensureSchema
           withDb pool ensureTestnetFaucetSchema
           withDb pool $ \conn ->
             ensureInsightsSchema
@@ -155,6 +167,18 @@ runCommand pool perpsClient cfg registrationConfig = \case
         rawExpectedLinks
         rawExpectedAccounts
         rawAppliedBy
+  ["referral-assign-partner-code", rawCode, rawMode, rawAddress] ->
+    referralAssignPartnerCode pool perpsClient cfg rawCode rawMode rawAddress Nothing
+  ["referral-assign-partner-code", rawCode, rawMode, rawAddress, rawLabel] ->
+    referralAssignPartnerCode pool perpsClient cfg rawCode rawMode rawAddress (Just rawLabel)
+  ["referral-list-codes"] ->
+    referralListCodes pool cfg Nothing Nothing
+  ["referral-list-codes", rawSource] ->
+    referralListCodes pool cfg (Just rawSource) Nothing
+  ["referral-list-codes", rawSource, rawWallet] ->
+    referralListCodes pool cfg (Just rawSource) (Just rawWallet)
+  ["referral-set-code-active", rawCode, rawActive] ->
+    referralSetCodeActive pool cfg rawCode rawActive
   _ -> failWith usage
 
 registrationKeyPreflight :: DbPool -> Maybe RegistrationConfig -> String -> IO ()
@@ -575,6 +599,98 @@ withCompetitionSlug rawSlug action =
 failWith :: String -> IO a
 failWith message = ioError $ userError message
 
+referralAssignPartnerCode
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> String
+  -> String
+  -> String
+  -> Maybe String
+  -> IO ()
+referralAssignPartnerCode pool perpsClient cfg rawCode rawMode rawAddress mRawLabel = do
+  let codeText = T.pack rawCode
+      addrText = canonicalAddress $ T.pack rawAddress
+      mLabelText = normalizeOptionalText (T.pack <$> mRawLabel)
+  if not (isValidAddress addrText)
+    then failWith $ "Wallet address is invalid: " <> rawAddress
+    else do
+      (mOwner, tradingAccount) <- case rawMode of
+        "trading" -> pure (Nothing, addrText)
+        "owner" -> do
+          eGateway <- loadKernelGatewayConfig
+          case eGateway of
+            Left err -> failWith $ "Kernel gateway configuration error: " <> T.unpack err
+            Right Nothing -> failWith "Kernel gateway is not configured; pass mode 'trading' with the Kernel Trading Account address instead."
+            Right (Just kernel) -> do
+              resolved <- resolveOwnedKernelTradingAccount kernel cfg perpsClient addrText
+              case resolved of
+                Left OwnerWalletIsContract ->
+                  failWith "Owner wallet is a smart contract; pass mode 'trading' with the partner wallet address directly."
+                Left OwnedTradingAccountProofUnavailable ->
+                  failWith "Unable to verify Kernel Trading Account ownership from RPC right now."
+                Right proof ->
+                  pure (Just addrText, ktapAddress proof)
+        _ -> failWith "MODE must be 'owner' or 'trading'."
+      result <- withDb pool $ \conn ->
+        assignPartnerCode conn (cfgPerpsChainId cfg) codeText mOwner tradingAccount mLabelText
+      case result of
+        Left err -> failWith $ T.unpack err
+        Right ReferralCodeRecord {..} ->
+          putStrLn $
+            "Assigned partner referral code: code="
+              <> T.unpack rcrCode
+              <> " chain_id="
+              <> show rcrChainId
+              <> " trading_account="
+              <> T.unpack rcrReferrerTradingAccount
+              <> maybe "" ((" owner_wallet=" <>) . T.unpack) rcrReferrerOwnerWallet
+              <> maybe "" ((" partner_label=" <>) . T.unpack) rcrPartnerLabel
+
+referralListCodes :: DbPool -> Config -> Maybe String -> Maybe String -> IO ()
+referralListCodes pool cfg mRawSource mRawWallet = do
+  mSource <- case mRawSource of
+    Nothing -> pure Nothing
+    Just "all" -> pure Nothing
+    Just raw ->
+      case sourceFromText (T.pack raw) of
+        Just src -> pure (Just src)
+        Nothing -> failWith "SOURCE must be 'all', 'partner', or 'self_service'."
+  let mWallet = fmap (canonicalAddress . T.pack) mRawWallet
+  rows <- withDb pool $ \conn -> listReferralCodesAdmin conn (cfgPerpsChainId cfg) mSource mWallet
+  mapM_ printRow rows
+  where
+    printRow (ReferralCodeRecord {..}, assignedCnt, pendingCnt) =
+      putStrLn $
+        T.unpack rcrCode
+          <> "\tsource="
+          <> T.unpack (sourceToText rcrSource)
+          <> "\tactive="
+          <> show rcrActive
+          <> "\ttrading_account="
+          <> T.unpack rcrReferrerTradingAccount
+          <> maybe "" (("\tpartner_label=" <>) . T.unpack) rcrPartnerLabel
+          <> "\tassigned="
+          <> show assignedCnt
+          <> "\tpending="
+          <> show pendingCnt
+
+referralSetCodeActive :: DbPool -> Config -> String -> String -> IO ()
+referralSetCodeActive pool cfg rawCode rawActive = do
+  isActive <- case rawActive of
+    "true" -> pure True
+    "false" -> pure False
+    _ -> failWith "ACTIVE must be 'true' or 'false'."
+  result <- withDb pool $ \conn -> setPartnerCodeActive conn (cfgPerpsChainId cfg) (T.pack rawCode) isActive
+  case result of
+    Left err -> failWith $ T.unpack err
+    Right ReferralCodeRecord {..} ->
+      putStrLn $
+        "Updated partner referral code: code="
+          <> T.unpack rcrCode
+          <> " active="
+          <> show rcrActive
+
 usage :: String
 usage =
   unlines
@@ -593,6 +709,9 @@ usage =
     , "  plether-insights-admin divisions-export-mainnet-seed TRANSFER_KEY_B64"
     , "  plether-insights-admin divisions-seed-mainnet-preflight TRANSFER_KEY_B64 ENCRYPTED_LINKS_B64 BADGES_URL EXPECTED_LINKS_SHA256 EXPECTED_BADGES_SHA256"
     , "  plether-insights-admin divisions-seed-mainnet-apply TRANSFER_KEY_B64 ENCRYPTED_LINKS_B64 BADGES_URL EXPECTED_LINKS_SHA256 EXPECTED_BADGES_SHA256 EXPECTED_LINKS EXPECTED_ACCOUNTS APPLIED_BY"
+    , "  plether-insights-admin referral-assign-partner-code CODE (owner|trading) ADDRESS [PARTNER_LABEL]"
+    , "  plether-insights-admin referral-list-codes [all|partner|self_service] [WALLET]"
+    , "  plether-insights-admin referral-set-code-active CODE (true|false)"
     , ""
     , "TRADER_REFERENCE is private and is never printed by list. PUBLIC_REASON is exposed by the public API."
     ]

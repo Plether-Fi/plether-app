@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { ReferralCodeSummary } from '../../../insights/src/api/referrals'
 import { ShareCardModal, type ShareCardOption } from '../../../insights/src/components/ShareCardModal'
 import { buildDefaultOgSvg, buildOgCardSvg } from '../../../insights/src/og/ogCardSvg.js'
 import {
@@ -7,6 +8,27 @@ import {
   type ShareCardData,
 } from '../../../insights/src/utils/shareCard'
 import './InsightsPositionBreakdown.css'
+
+const SAMPLE_REFERRAL_CODES: ReferralCodeSummary[] = [
+  {
+    code: 'K7M3P9Q2',
+    source: 'self_service',
+    active: true,
+    partnerLabel: null,
+    eligibleTier: 'Silver',
+    eligibleWeekStart: 1796590800,
+    createdAt: '2026-12-01T10:00:00Z',
+  },
+  {
+    code: 'alpha-desk',
+    source: 'partner',
+    active: true,
+    partnerLabel: 'Alpha Desk',
+    eligibleTier: null,
+    eligibleWeekStart: null,
+    createdAt: '2026-11-28T12:00:00Z',
+  },
+]
 
 const TRADER_A = '0x07f5bdb61891a09d58e0ee2c373c287e9526386b'
 const TRADER_B = '0x8b4c92a71d0e5f3a61b8c9d4e2f7a1b3c5d9e0f2'
@@ -477,7 +499,10 @@ function ShareCardsGallery({
             </p>
           </div>
           {showModalTrigger ? (
-            <ShareCardModal cards={MODAL_OPTIONS} />
+            <ShareCardModal
+              cards={MODAL_OPTIONS}
+              referralCodes={SAMPLE_REFERRAL_CODES}
+            />
           ) : null}
         </header>
 

@@ -74,6 +74,183 @@ const SECURITY_HEADERS = {
     "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://auth.privy.io https://*.rpc.privy.systems https://explorer-api.walletconnect.com https://arb1.arbitrum.io https://sepolia-rollup.arbitrum.io https://eu.i.posthog.com wss://relay.walletconnect.com wss://relay.walletconnect.org wss://www.walletlink.org; img-src 'self' data: blob: https://auth.privy.io https://explorer-api.walletconnect.com; font-src 'self' data:; child-src https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org; frame-src 'self' blob: https://challenges.cloudflare.com https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
 };
 
+const REFERRAL_COOKIE_NAMES = new Set(['plether_ref', 'plether_ref_sepolia']);
+const REFERRAL_COOKIE_MAX_AGE = 2592000; // 30 days
+const REFERRAL_LOOKUP_TIMEOUT_MS = 1500;
+const REFERRAL_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{2,31}$/;
+const SHORT_REFERRAL_PATH_PATTERN = /^\/r\/([^/]+)\/?$/;
+const RESERVED_REFERRAL_CODES = new Set([
+  'api', 'app', 'archive', 'assets', 'admin', 'discord', 'divisions', 'docs',
+  'execution', 'exit', 'health', 'infra', 'insights', 'keepers', 'leaderboard',
+  'liquidity', 'manifesto', 'media-kit', 'methodology', 'null', 'og', 'oracle',
+  'perps', 'plether', 'privacy', 'protocol', 'referrals', 'register', 'results',
+  'risk', 'sponsored', 'terms', 'trading-accounts', 'treasury', 'undefined',
+  'vaults', 'wallets',
+]);
+
+function hasNonReferralCookie(request) {
+  const cookieHeader = request.headers.get('Cookie');
+  if (!cookieHeader) return false;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    const name = (eqIdx >= 0 ? part.slice(0, eqIdx) : part).trim();
+    if (!name) continue;
+    if (!REFERRAL_COOKIE_NAMES.has(name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeReferralCodeEdge(raw) {
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.trim().toLowerCase();
+  if (!REFERRAL_CODE_PATTERN.test(normalized)) return null;
+  if (RESERVED_REFERRAL_CODES.has(normalized)) return null;
+  return normalized;
+}
+
+function resolveReferralCookieSpecEdge(url) {
+  const host = url.hostname.toLowerCase();
+  const isSecure = url.protocol === 'https:';
+  if (host === 'sepolia.plether.com' || host.endsWith('.sepolia.plether.com')) {
+    return { name: 'plether_ref_sepolia', domain: 'sepolia.plether.com', secure: true };
+  }
+  if (host === 'plether.com' || host.endsWith('.plether.com')) {
+    return { name: 'plether_ref', domain: 'plether.com', secure: true };
+  }
+  const name = host.includes('sepolia') || host.includes('testnet')
+    ? 'plether_ref_sepolia'
+    : 'plether_ref';
+  return { name, domain: null, secure: isSecure };
+}
+
+function readReferralCookieEdge(cookieHeader, cookieName) {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    if (part.slice(0, eqIdx).trim() === cookieName) {
+      return normalizeReferralCodeEdge(part.slice(eqIdx + 1).trim());
+    }
+  }
+  return null;
+}
+
+function buildReferralSetCookieHeaderEdge(spec, code) {
+  return [
+    `${spec.name}=${code}`,
+    ...(spec.domain ? [`Domain=${spec.domain}`] : []),
+    'Path=/',
+    `Max-Age=${REFERRAL_COOKIE_MAX_AGE}`,
+    ...(spec.secure ? ['Secure'] : []),
+    'SameSite=Lax',
+  ].join('; ');
+}
+
+function extractReferralCandidateEdge(url) {
+  const shortMatch = SHORT_REFERRAL_PATH_PATTERN.exec(url.pathname);
+  if (shortMatch) {
+    try {
+      const decoded = decodeURIComponent(shortMatch[1]);
+      return { normalized: normalizeReferralCodeEdge(decoded), isShortLink: true };
+    } catch {
+      return { normalized: null, isShortLink: true };
+    }
+  }
+  if (url.searchParams.has('ref')) {
+    return { normalized: normalizeReferralCodeEdge(url.searchParams.get('ref') ?? ''), isShortLink: false };
+  }
+  return null;
+}
+
+function isReferralMutationPath(method, pathname) {
+  return method === 'POST' && pathname === `${API_PREFIX}/referrals/codes`;
+}
+
+async function verifyReferralCodeActiveInsights(code, env) {
+  const origin = resolveBackendOrigin(
+    env.INSIGHTS_BACKEND_URL ?? env.SEPOLIA_BACKEND_URL ?? env.BACKEND_URL,
+  );
+  if (!origin) return 'unavailable';
+  const lookupUrl = new URL(`/api/insights/v1/referrals/codes/${encodeURIComponent(code)}`, origin);
+  const headers = new Headers({
+    Accept: 'application/json',
+    Host: lookupUrl.hostname,
+  });
+  if (env.ALB_ORIGIN_SECRET) {
+    headers.set('X-Plether-Origin-Secret', env.ALB_ORIGIN_SECRET);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFERRAL_LOOKUP_TIMEOUT_MS);
+  try {
+    const response = await fetch(lookupUrl.toString(), {
+      method: 'GET',
+      headers,
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+    if (response.status === 200) return 'active';
+    if (response.status === 404 || response.status === 400) return 'invalid';
+    return 'unavailable';
+  } catch {
+    return 'unavailable';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function maybeHandleInsightsReferralCapture(request, url, env) {
+  if (request.method !== 'GET') return null;
+  if (
+    url.pathname.startsWith('/og/') ||
+    isNonHtmlStaticAssetPath(url.pathname)
+  ) {
+    return null;
+  }
+  const candidate = extractReferralCandidateEdge(url);
+  if (!candidate) return null;
+
+  const cleanUrl = new URL(url.toString());
+  if (candidate.isShortLink) cleanUrl.pathname = '/';
+  cleanUrl.searchParams.delete('ref');
+
+  const cookieSpec = resolveReferralCookieSpecEdge(url);
+  const existingCode = readReferralCookieEdge(request.headers.get('Cookie'), cookieSpec.name);
+  const makeRedirect = (location, setCookie = null) => {
+    const headers = new Headers({
+      Location: location,
+      'Cache-Control': 'private, no-store, max-age=0',
+      Pragma: 'no-cache',
+    });
+    if (setCookie) headers.append('Set-Cookie', setCookie);
+    return applyResponseHeaders(new Response(null, { status: 302, headers }), url.pathname);
+  };
+
+  if (!candidate.normalized) {
+    return makeRedirect(cleanUrl.toString());
+  }
+
+  const verification = await verifyReferralCodeActiveInsights(candidate.normalized, env);
+  if (verification === 'active') {
+    return makeRedirect(
+      cleanUrl.toString(),
+      buildReferralSetCookieHeaderEdge(cookieSpec, candidate.normalized),
+    );
+  }
+  if (verification === 'invalid') {
+    return makeRedirect(cleanUrl.toString());
+  }
+  if (existingCode) {
+    return makeRedirect(cleanUrl.toString());
+  }
+  if (candidate.isShortLink) {
+    cleanUrl.searchParams.set('ref', candidate.normalized);
+    return makeRedirect(cleanUrl.toString());
+  }
+  return null;
+}
+
 const API_CACHE_TTLS = {
   status: 30,
   leaderboard: 15,
@@ -137,10 +314,23 @@ function resolvePublicApiCacheTtl(method, pathname) {
     /^\/wallets\/0x[0-9a-fA-F]{40}\/summary$/.test(apiPath) ||
     /^\/wallets\/0x[0-9a-fA-F]{40}\/exposure$/.test(apiPath) ||
     /^\/wallets\/0x[0-9a-fA-F]{40}\/events$/.test(apiPath) ||
+    /^\/wallets\/0x[0-9a-fA-F]{40}\/referrals$/.test(apiPath) ||
     /^\/wallets\/0x[0-9a-fA-F]{40}\/positions\/[a-zA-Z0-9_:%-]{1,100}$/.test(apiPath) ||
     /^\/divisions\/wallets\/0x[0-9a-fA-F]{40}$/.test(apiPath)
   ) {
     return API_CACHE_TTLS.wallet;
+  }
+
+  if (/^\/referrals\/codes\/[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}$/.test(apiPath)) {
+    return API_CACHE_TTLS.status;
+  }
+
+  if (
+    apiPath === '/referrals/overview' ||
+    apiPath === '/referrals/leaderboard' ||
+    apiPath === '/referrals/recent'
+  ) {
+    return API_CACHE_TTLS.leaderboard;
   }
 
   if (/^\/tx\/0x[0-9a-fA-F]{64}$/.test(apiPath)) {
@@ -166,8 +356,10 @@ function resolveApiCacheTtl(request, pathname) {
   // Session cookies and authorization credentials must never become part of
   // an anonymous edge-cache entry. Range requests also bypass the cache so a
   // partial response cannot poison a full-response cache key.
+  // Public functional referral attribution cookies (plether_ref / plether_ref_sepolia)
+  // are ignored here and stripped before forwarding anonymous reads upstream.
   if (
-    request.headers.has('Cookie') ||
+    hasNonReferralCookie(request) ||
     request.headers.has('Authorization') ||
     request.headers.has('Range')
   ) {
@@ -414,6 +606,12 @@ function applyResponseHeaders(response, pathname) {
     headers.set('Cache-Control', 'private, no-store, max-age=0');
     headers.set('Pragma', 'no-cache');
     headers.set('Referrer-Policy', 'no-referrer');
+  } else if (
+    pathname === `${API_PREFIX}/referrals/codes` ||
+    pathname === `${API_PREFIX}/referrals/eligibility`
+  ) {
+    headers.set('Cache-Control', 'private, no-store, max-age=0');
+    headers.set('Pragma', 'no-cache');
   } else if (isNonHtmlStaticAssetPath(pathname) && !isCacheableNonHtmlAsset) {
     headers.set('Cache-Control', 'no-store');
   }
@@ -1340,6 +1538,30 @@ export default {
         headers.set('Pragma', 'no-cache');
       }
 
+      if (isReferralMutationPath(request.method, url.pathname)) {
+        const suppliedOrigin = request.headers.get('Origin');
+        if (suppliedOrigin !== null && suppliedOrigin !== url.origin) {
+          return applyResponseHeaders(
+            new Response(
+              JSON.stringify({
+                error: {
+                  code: 'ORIGIN_NOT_ALLOWED',
+                  message: 'Referral code generation must originate from this Insights host.',
+                },
+              }),
+              {
+                status: 403,
+                headers: {
+                  'Content-Type': 'application/json; charset=utf-8',
+                  'Cache-Control': 'private, no-store, max-age=0',
+                },
+              },
+            ),
+            url.pathname,
+          );
+        }
+      }
+
       headers.set('Host', backendUrl.hostname);
       if (!registrationRequest) headers.delete('Origin');
 
@@ -1398,6 +1620,11 @@ export default {
       }
 
       return applyResponseHeaders(response, url.pathname);
+    }
+
+    const referralRedirect = await maybeHandleInsightsReferralCapture(request, url, env);
+    if (referralRedirect) {
+      return referralRedirect;
     }
 
     let response = await env.ASSETS.fetch(request);

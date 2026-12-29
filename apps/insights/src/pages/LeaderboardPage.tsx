@@ -161,6 +161,9 @@ export function LeaderboardPage() {
             <Link to="/results" className="text-brand-peach hover:underline">
               {discontinued ? 'Archived weekly results →' : 'Last week’s results →'}
             </Link>
+            <Link to="/referrals" className="text-brand-peach hover:underline">
+              Referral program →
+            </Link>
             <Link
               to="/methodology"
               className="text-content-secondary hover:text-brand-peach hover:underline"
@@ -490,6 +493,11 @@ export function LeaderboardPage() {
                 <p className="mt-3 text-xs leading-5 text-content-secondary">
                   {TIER_REQUIREMENTS[tier]}
                 </p>
+                {tier === 'Silver' ? (
+                  <p className="mt-2 font-mono text-xs font-semibold text-positive">
+                    Unlocks permanent referral link
+                  </p>
+                ) : null}
               </Panel>
             ))}
           </div>

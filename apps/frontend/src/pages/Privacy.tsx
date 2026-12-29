@@ -200,8 +200,9 @@ export function Privacy() {
           3. Cookies, Local Storage &amp; IndexedDB
         </h2>
         <p>
-          We do not use advertising or cross-site tracking cookies. We use first-party storage for operation,
-          recovery, preferences and optional analytics.
+          We do not use advertising or cross-site tracking cookies. We use minimal first-party storage for
+          essential operation, smart-account recovery, preferences, optional analytics, and functional
+          referral attribution when you arrive via a Plether referral link:
         </p>
         <ul className="list-disc list-inside space-y-1.5 ml-2">
           <li>
@@ -210,6 +211,18 @@ export function Privacy() {
             our backend sets a short-lived <span className="font-mono">HttpOnly; Secure; SameSite=Lax</span>{' '}
             cookie (<span className="font-mono">__Host-plether_divisions</span>) solely to secure the
             registration and OAuth flow.
+          </li>
+          <li>
+            <span className="text-content-primary">Functional Referral Attribution Cookie (*.plether.com):</span>{' '}
+            When you visit a valid Plether referral link across{' '}
+            <span className="text-content-primary">plether.com</span>,{' '}
+            <span className="text-content-primary">app.plether.com</span>, or{' '}
+            <span className="text-content-primary">insights.plether.com</span>, our edge proxy stores the
+            verified referral code in a first-party cookie (<span className="font-mono">plether_ref</span> on{' '}
+            <span className="font-mono">Domain=plether.com; Secure; SameSite=Lax</span>, up to 30 days) so the
+            code persists across Plether subdomains until you sign Terms or click{' '}
+            <span className="text-content-primary">Remove referral</span> in the Terms modal. This cookie is not
+            used for advertising or cross-site tracking and is cleared once Terms acceptance completes.
           </li>
           <li>
             <span className="text-content-primary">Browser localStorage:</span> Stores your slippage and UI
@@ -334,9 +347,15 @@ export function Privacy() {
             Divisions registration sessions and cookies expire automatically (typically within 30 minutes).
           </li>
           <li>
-            <span className="text-content-primary">Signed Terms Acceptance Records:</span> Retained for legal
-            compliance, version tracking, and dispute-resolution auditability while the Services operate and as
-            required by applicable law.
+            <span className="text-content-primary">Signed Terms Acceptance &amp; Referral Attribution Records:</span>{' '}
+            Signed Terms acceptances are retained for legal compliance, version tracking, and dispute-resolution
+            auditability while the Services operate and as required by applicable law. When you sign Terms with an
+            active referral code and verification succeeds, the resulting Trading Account referral connection is
+            retained permanently for program integrity and displayed publicly on{' '}
+            <span className="text-content-primary">insights.plether.com</span> (alongside your Trading Account
+            address, any voluntarily linked public Discord handle, and Divisions badge; owner wallets are not
+            published on public referral tables). Unverified or rejected referral attempts are not publicly
+            displayed.
           </li>
           <li>
             <span className="text-content-primary">Passkey Labels &amp; Divisions Links:</span> Passkey labels

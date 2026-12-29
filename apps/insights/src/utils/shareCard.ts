@@ -262,6 +262,41 @@ export type ShareCardData =
   | MacroMatrixShareCardData
   | MacroRecapShareCardData
 
+export interface ShareCardRenderOptions {
+  referralCode?: string | null
+}
+
+const REFERRAL_CODE_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}$/
+
+export function normalizeShareCardReferralCode(code: string | null | undefined): string | null {
+  if (!code) return null
+  const trimmed = code.trim()
+  return REFERRAL_CODE_PATTERN.test(trimmed) ? trimmed : null
+}
+
+export function formatShareCardReferralDisplayUrl(code: string, networkName: string): string {
+  const isSepolia = networkName.toLowerCase().includes('sepolia')
+  return isSepolia
+    ? `app.sepolia.plether.com/?ref=${code}`
+    : `plether.com/r/${code}`
+}
+
+export function appendReferralToShareUrl(
+  baseUrl: string,
+  referralCode: string | null | undefined,
+): string {
+  const validCode = normalizeShareCardReferralCode(referralCode)
+  if (!validCode) return baseUrl
+  try {
+    const parsed = new URL(baseUrl)
+    parsed.searchParams.set('ref', validCode)
+    return parsed.toString()
+  } catch {
+    const sep = baseUrl.includes('?') ? '&' : '?'
+    return `${baseUrl}${sep}ref=${encodeURIComponent(validCode)}`
+  }
+}
+
 const TIER_COLORS: Record<string, { primary: string; secondary: string; glow: string }> = {
   iron: { primary: '#FFAB96', secondary: '#F2CF71', glow: '#FFAB96' },
   bronze: { primary: '#F2CF71', secondary: '#FF572D', glow: '#FFAB96' },
@@ -996,6 +1031,26 @@ function renderSummaryRightVisual(
   return `<g data-chart="trading-summary">${barsSvg}${oiSvg}</g>`
 }
 
+function renderReferralFooterCallout(
+  referralCode: string,
+  networkName: string,
+  footerRight: string,
+): string {
+  const displayUrl = formatShareCardReferralDisplayUrl(referralCode, networkName)
+  const fontSize = displayUrl.length > 42 ? 12 : displayUrl.length > 32 ? 13 : 14
+  const tagW = 46
+  const urlW = Math.round(displayUrl.length * fontSize * 0.65 + 28)
+  const totalW = Math.min(600, tagW + urlW)
+  const boxX = 1140 - totalW
+  return `<g data-referral-badge="true">
+      <text x="1140" y="534" text-anchor="end" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">${escapeXml(footerRight)}</text>
+      <rect x="${String(boxX)}" y="546" width="${String(totalW)}" height="34" fill="#3b212d" fill-opacity="0.9" stroke="#ffab96" stroke-opacity="0.72" stroke-width="1.2" />
+      <rect x="${String(boxX)}" y="546" width="${String(tagW)}" height="34" fill="#ff572d" />
+      <text x="${String(boxX + Math.round(tagW / 2))}" y="567" text-anchor="middle" fill="#fff5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">REF</text>
+      <text x="1126" y="568" text-anchor="end" fill="#fff5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(fontSize)}" font-weight="700">${escapeXml(displayUrl)}</text>
+    </g>`
+}
+
 function renderFrame(
   accentGlow: string,
   eyebrow: string,
@@ -1006,10 +1061,16 @@ function renderFrame(
   footerPrefix: string | null,
   bodySvg: string,
   footerSubLabel?: string,
-  topAccentBar?: string,
+  frameOptions?: { topAccentBar?: string; referralCode?: string | null },
 ): string {
+  const topAccentBar = frameOptions?.topAccentBar
+  const referralCode = frameOptions?.referralCode ?? null
   const networkTag = releaseVersion ? `${networkName} · ${releaseVersion}` : networkName
   const footerRight = footerPrefix ? `${footerPrefix} · ${networkTag}` : networkTag
+  const validReferralCode = normalizeShareCardReferralCode(referralCode)
+  const footerRightSvg = validReferralCode
+    ? renderReferralFooterCallout(validReferralCode, networkName, footerRight)
+    : `<text x="1140" y="570" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(footerRight)}</text>`
   const footerLeftSvg = account
     ? `<g transform="translate(60, 552)">${buildAddressAvatarInnerSvg(account)}</g>
   <text x="96" y="570" fill="#fff5f9" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
@@ -1045,12 +1106,13 @@ function renderFrame(
     ${bodySvg}
 
     ${footerLeftSvg}
-    <text x="1140" y="570" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(footerRight)}</text>
+    ${footerRightSvg}
   </g>
 </svg>`
 }
 
-export function buildShareCardSvg(data: ShareCardData): string {
+export function buildShareCardSvg(data: ShareCardData, options?: ShareCardRenderOptions): string {
+  const referralCode = options?.referralCode ?? null
   if (data.kind === 'macro_matrix') {
     return buildMacroMatrixCardSvg(data, renderEmbeddedFontStyle())
   }
@@ -1079,7 +1141,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       ${renderMetricRibbon(stats, 412)}
     `
     const footerPrefix = data.txHash ? `tx ${shortAddress(data.txHash)}` : null
-    return renderFrame(color, 'Closed Position Receipt', data.networkName, data.releaseVersion, data.traderLabel, data.account, footerPrefix, body)
+    return renderFrame(color, 'Closed Position Receipt', data.networkName, data.releaseVersion, data.traderLabel, data.account, footerPrefix, body, undefined, { referralCode })
   }
 
   if (data.kind === 'open_trade') {
@@ -1106,7 +1168,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       ${renderMetricRibbon(stats, 412)}
     `
     const footerPrefix = data.txHash ? `tx ${shortAddress(data.txHash)}` : null
-    return renderFrame(sideFg, 'Opened Position Receipt', data.networkName, data.releaseVersion, data.traderLabel, data.account, footerPrefix, body)
+    return renderFrame(sideFg, 'Opened Position Receipt', data.networkName, data.releaseVersion, data.traderLabel, data.account, footerPrefix, body, undefined, { referralCode })
   }
 
   if (data.kind === 'position') {
@@ -1135,7 +1197,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       ${roe ? `<text x="60" y="358" fill="${color}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="26" font-weight="700">${escapeXml(roe)} ROE</text>` : ''}
       ${renderMetricRibbon(stats, 412)}
     `
-    return renderFrame(color, 'Live Perpetual Position', data.networkName, data.releaseVersion, data.traderLabel, data.account, 'CfdEngineAccountLens', body)
+    return renderFrame(color, 'Live Perpetual Position', data.networkName, data.releaseVersion, data.traderLabel, data.account, 'CfdEngineAccountLens', body, undefined, { referralCode })
   }
 
   if (data.kind === 'position_lifecycle') {
@@ -1188,6 +1250,8 @@ export function buildShareCardSvg(data: ShareCardData): string {
       data.account,
       data.positionId,
       body,
+      undefined,
+      { referralCode },
     )
   }
 
@@ -1244,7 +1308,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       ${renderMetricRibbon(stats, 412)}
     `
     const eyebrow = data.tier ? '' : 'Plether Divisions Live Standing'
-    return renderFrame(tierPalette.glow, eyebrow, data.networkName, undefined, data.traderLabel, data.account, null, body)
+    return renderFrame(tierPalette.glow, eyebrow, data.networkName, undefined, data.traderLabel, data.account, null, body, undefined, { referralCode })
   }
 
   if (data.kind === 'liquidity_efficiency') {
@@ -1395,6 +1459,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       null,
       body,
       'Senior & Junior Vaults',
+      { referralCode },
     )
   }
 
@@ -1505,6 +1570,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       null,
       body,
       'Pyth Hermes FX Basket',
+      { referralCode },
     )
   }
 
@@ -1599,7 +1665,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       footerPrefix,
       body,
       data.contractName,
-      categoryColor,
+      { topAccentBar: categoryColor, referralCode },
     )
   }
 
@@ -1718,7 +1784,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       null,
       body,
       footerSub,
-      categoryColor,
+      { topAccentBar: categoryColor, referralCode },
     )
   }
 
@@ -1781,7 +1847,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       null,
       body,
       'Onchain Macro',
-      categoryColor,
+      { topAccentBar: categoryColor, referralCode },
     )
   }
 
@@ -1814,7 +1880,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     ${chart.svg}
     ${renderMetricRibbon(stats, 412)}
   `
-  return renderFrame(glowAccent, 'Trading Account Summary', data.networkName, data.releaseVersion, data.traderLabel, data.account, null, body)
+  return renderFrame(glowAccent, 'Trading Account Summary', data.networkName, data.releaseVersion, data.traderLabel, data.account, null, body, undefined, { referralCode })
 }
 
 export function svgToDataUrl(svg: string): string {

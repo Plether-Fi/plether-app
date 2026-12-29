@@ -30,6 +30,9 @@ on:
           - divisions-export-mainnet-seed
           - divisions-seed-mainnet-preflight
           - divisions-seed-mainnet-apply
+          - referral-assign-partner-code
+          - referral-list-codes
+          - referral-set-code-active
       request_id:
         description: Opaque ID of the one-time SSM SecureString request
         required: true
@@ -144,6 +147,25 @@ jobs:
                 type == "string" and test("^[0-9a-f]{64}$");
               def badges_source_url:
                 . == "https://insights.sepolia.plether.com/api/insights/v1/divisions/current";
+              def referral_code:
+                type == "string" and test("^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$");
+              def referral_admin_action:
+                ($action == "referral-assign-partner-code"
+                  and ((.args | length) == 4 or (.args | length) == 5)
+                  and (.args[1] | referral_code)
+                  and (.args[2] == "owner" or .args[2] == "trading")
+                  and (.args[3] | wallet)
+                  and ((.args | length) == 4 or (.args[4] | safe_arg and nonempty(64))))
+                or
+                ($action == "referral-list-codes"
+                  and ((.args | length) == 1
+                    or ((.args | length) == 2 and (.args[1] == "all" or .args[1] == "partner" or .args[1] == "self_service"))
+                    or ((.args | length) == 3 and (.args[1] == "all" or .args[1] == "partner" or .args[1] == "self_service") and (.args[2] | wallet))))
+                or
+                ($action == "referral-set-code-active"
+                  and (.args | length) == 3
+                  and (.args[1] | referral_code)
+                  and (.args[2] == "true" or .args[2] == "false"));
 
               type == "object"
               and .requestId == $request_id
@@ -223,6 +245,8 @@ jobs:
                       and ((.args | length) == 3)
                       and (.args[1] | competition_slug)
                       and (.args[2] | nonempty(128)))
+                    or
+                    referral_admin_action
                   )
                 )
                 or
@@ -247,6 +271,8 @@ jobs:
                       and (.args[6] | test("^(0|[1-9][0-9]*)$"))
                       and (.args[7] | test("^(0|[1-9][0-9]*)$"))
                       and (.args[8] | safe_arg and nonempty(128)))
+                    or
+                    referral_admin_action
                   )
                 )
               )

@@ -24,6 +24,7 @@ export type InsightsWalletTab =
   | 'lp'
   | 'events'
   | 'divisions'
+  | 'referrals'
 
 export function getInsightsTxUrl(txHash: string): string {
   return `${INSIGHTS_BASE_URL}/tx/${txHash}`
@@ -90,4 +91,8 @@ export function getInsightsExecutionUrl(): string {
 
 export function getInsightsDivisionsUrl(): string {
   return `${INSIGHTS_BASE_URL}/divisions`
+}
+
+export function getInsightsReferralsUrl(): string {
+  return `${INSIGHTS_BASE_URL}/referrals`
 }

@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { useWalletReferrals } from '../api/referrals'
 import { formatPlxyQuantity } from '../api/wallets'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
@@ -280,6 +281,8 @@ function TraderDetails({ address }: { address: string }) {
   const contextQuery = useDivisionsWalletContext(address)
 
   const live = liveQuery.data?.status === 'ready' ? liveQuery.data : null
+  const walletReferralsQuery = useWalletReferrals(address, { limit: 5, offset: 0 })
+  const walletReferrals = walletReferralsQuery.data
   const publication = publicationQuery.data
   const walletContext = contextQuery.data
   const lowerAddress = address.toLowerCase()
@@ -420,20 +423,62 @@ function TraderDetails({ address }: { address: string }) {
             >
               Market Exposure &amp; Lifecycles →
             </Link>
+            <Link
+              to={`/wallets/${address}?tab=referrals`}
+              className="inline-flex items-center gap-1.5 border border-brand-border/35 bg-app-bg px-4 py-2 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach hover:text-brand-peach"
+            >
+              Referrals
+              {walletReferrals?.affiliate.totalReferred
+                ? ` (${String(walletReferrals.affiliate.totalReferred)})`
+                : ''} →
+            </Link>
           </div>
+          {walletReferrals?.referredBy ? (
+            <p className="font-mono text-xs text-content-tertiary">
+              Referred by{' '}
+              <Link
+                to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
+                className="font-semibold text-brand-peach hover:underline"
+              >
+                {walletReferrals.referredBy.partnerLabel ??
+                  (walletReferrals.referredBy.discordUsername
+                    ? `@${walletReferrals.referredBy.discordUsername.replace(/^@/, '')}`
+                    : shortAddress(walletReferrals.referredBy.tradingAccount))}
+              </Link>{' '}
+              ({walletReferrals.referredBy.code})
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 max-sm:w-full sm:flex-col sm:items-end">
           {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} />
+            <ShareCardModal
+              cards={shareCards}
+              referralCodes={walletReferrals?.affiliate.codes}
+            />
           ) : null}
-          <div className="space-y-1 text-right">
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
             <p className="text-xs text-content-tertiary">Current badge</p>
             <CurrentBadge
               tier={awarded?.tier}
               loading={publicationQuery.isLoading}
               unavailable={publicationQuery.isError && !publication}
             />
+            {awarded?.tier && ['Silver', 'Gold', 'Platinum', 'Diamond'].includes(awarded.tier) ? (
+              <Link
+                to="/referrals"
+                className="font-mono text-xs font-semibold text-positive hover:underline"
+              >
+                Referral links unlocked →
+              </Link>
+            ) : (
+              <Link
+                to="/referrals"
+                className="font-mono text-xs text-content-tertiary hover:text-brand-peach hover:underline"
+              >
+                Silver unlocks referrals
+              </Link>
+            )}
           </div>
         </div>
       </header>

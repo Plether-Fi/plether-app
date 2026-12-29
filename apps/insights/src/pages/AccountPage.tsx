@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   accountActivityToProtocolTrade,
+  buildAffiliateLinks,
   enrichBalanceHistory,
   extractLatestVaultSharePrices,
   formatDurationCompact,
@@ -15,6 +16,7 @@ import {
   useEventCursorPagination,
   useWalletEvents,
   useWalletExposure,
+  useWalletReferrals,
   useWalletSummary,
   vaultSharesToAssets,
   type AccountActivityRecord,
@@ -27,6 +29,7 @@ import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
+import { TraderIdentity } from '../components/TraderIdentity'
 import {
   PageBreadcrumbBar,
   WalletPerspectiveSwitcher,
@@ -68,7 +71,7 @@ import {
 import '../components/wallet-activity.css'
 import { SlidingGroup } from '../components/SlidingGroup'
 
-type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions'
+type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions' | 'referrals'
 type ActivityFilter = 'all' | 'Open' | 'Close' | 'Liquidated' | 'other'
 
 const WALLET_EVENT_SOURCE_TABS: readonly { id: WalletEventSourceFilter; label: string }[] = [
@@ -140,6 +143,7 @@ const VALID_TABS: readonly InspectorTab[] = [
   'lp',
   'events',
   'divisions',
+  'referrals',
 ]
 
 function parseTabParam(raw: string | null): InspectorTab {
@@ -361,6 +365,13 @@ function TradingAccountInspector({ address }: { address: string }) {
           : 'Live ledger RPC unavailable'
         : 'Loading Trading Account'
 
+  const [referralPage, setReferralPage] = useState(0)
+  const walletReferralsQuery = useWalletReferrals(address, {
+    limit: 25,
+    offset: referralPage * 25,
+  })
+  const walletReferrals = walletReferralsQuery.data
+
   const tabs: { id: InspectorTab; label: string; count?: number }[] = [
     { id: 'overview', label: 'Overview' },
     {
@@ -381,6 +392,11 @@ function TradingAccountInspector({ address }: { address: string }) {
       count: walletEventsQuery.data?.events.length,
     },
     { id: 'divisions', label: 'Divisions', count: divisionsHistory.length || (awarded ? 1 : 0) },
+    {
+      id: 'referrals',
+      label: 'Referrals',
+      count: walletReferrals?.affiliate.totalReferred,
+    },
   ]
 
   const linkedSmartWallet =
@@ -434,6 +450,22 @@ function TradingAccountInspector({ address }: { address: string }) {
             {summary?.identity.isDivisionsLinked ? (
               <StatusPill tone="live" label="Discord linked" />
             ) : null}
+            {walletReferrals && (walletReferrals.affiliate.codes.length > 0 || walletReferrals.affiliate.totalReferred > 0) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams)
+                  next.set('tab', 'referrals')
+                  setSearchParams(next, { replace: true })
+                }}
+                className="inline-flex items-center"
+              >
+                <StatusPill
+                  tone="live"
+                  label={`Referrer · ${String(walletReferrals.affiliate.totalReferred)} referred`}
+                />
+              </button>
+            ) : null}
           </div>
           <div className="mt-3 flex items-center gap-3">
             <AddressAvatar address={address} size="detail" className="shrink-0" />
@@ -484,10 +516,30 @@ function TradingAccountInspector({ address }: { address: string }) {
               <CopyButton value={linkedOwner} />
             </div>
           ) : null}
+          {walletReferrals?.referredBy ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-content-tertiary">
+              <span>Referred by:</span>
+              <Link
+                to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
+                className="font-semibold text-brand-peach hover:underline"
+              >
+                {walletReferrals.referredBy.partnerLabel ??
+                  (walletReferrals.referredBy.discordUsername
+                    ? `@${walletReferrals.referredBy.discordUsername.replace(/^@/, '')}`
+                    : shortAddress(walletReferrals.referredBy.tradingAccount))}
+              </Link>
+              <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-content-secondary">
+                {walletReferrals.referredBy.code}
+              </span>
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} />
+            <ShareCardModal
+              cards={shareCards}
+              referralCodes={walletReferrals?.affiliate.codes}
+            />
           ) : null}
           <div className="space-y-1 sm:text-right">
             <p className="text-xs text-content-tertiary">Current Divisions badge</p>
@@ -823,6 +875,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                           <ShareCardModal
                             cards={shareCards}
                             initialCardId="open-position"
+                            referralCodes={walletReferrals?.affiliate.codes}
                           />
                         </>
                       ) : (
@@ -1501,6 +1554,223 @@ function TradingAccountInspector({ address }: { address: string }) {
               />
             </Panel>
           )}
+        </section>
+      ) : null}
+
+      {activeTab === 'referrals' ? (
+        <section role="tabpanel" aria-label="Wallet referrals" className="space-y-6">
+          {walletReferralsQuery.isLoading ? (
+            <Panel className="p-6">
+              <LoadingState rows={4} />
+            </Panel>
+          ) : walletReferralsQuery.isError ? (
+            <Panel className="p-6">
+              <ErrorState
+                title="Referral data unavailable"
+                message="Could not load verified referral records for this Trading Account."
+                onRetry={() => { void walletReferralsQuery.refetch() }}
+              />
+            </Panel>
+          ) : walletReferrals ? (
+            <>
+              <Panel className="p-5 sm:p-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-xl font-semibold">Referred by</h2>
+                  <Link
+                    to="/referrals"
+                    className="font-mono text-xs font-semibold text-brand-peach hover:underline"
+                  >
+                    Open Referral Program →
+                  </Link>
+                </div>
+                {walletReferrals.referredBy ? (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border border-brand-border/25 bg-app-bg/60 p-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <TraderIdentity
+                        address={walletReferrals.referredBy.tradingAccount}
+                        discordUsername={walletReferrals.referredBy.discordUsername}
+                        to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
+                        avatarSize="detail"
+                      />
+                      {walletReferrals.referredBy.partnerLabel ? (
+                        <StatusPill tone="live" label={walletReferrals.referredBy.partnerLabel} />
+                      ) : null}
+                      {walletReferrals.referredBy.currentTier ? (
+                        <CurrentBadge
+                          tier={walletReferrals.referredBy.currentTier}
+                          loading={false}
+                          unavailable={false}
+                        />
+                      ) : null}
+                    </div>
+                    <div className="space-y-0.5 text-right font-mono text-xs text-content-secondary">
+                      <div>
+                        Code:{' '}
+                        <span className="font-semibold text-brand-peach">
+                          {walletReferrals.referredBy.code}
+                        </span>
+                      </div>
+                      <div className="text-content-tertiary">
+                        Verified {formatUtc(walletReferrals.referredBy.assignedAt)}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-content-secondary">
+                    Direct signup — no verified referrer assigned.
+                  </p>
+                )}
+              </Panel>
+
+              <Panel className="space-y-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-semibold">Affiliate profile &amp; referred traders</h2>
+                  {walletReferrals.affiliate.codes.length === 0 ? (
+                    <Link
+                      to="/referrals"
+                      className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-xs font-semibold text-brand-peach hover:border-brand-peach hover:bg-brand-peach/20"
+                    >
+                      {walletReferrals.affiliate.eligible
+                        ? 'Generate affiliate link →'
+                        : 'Silver+ unlocks referrals →'}
+                    </Link>
+                  ) : null}
+                </div>
+
+                {walletReferrals.affiliate.codes.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {walletReferrals.affiliate.codes.map((code) => {
+                      const primaryLink = buildAffiliateLinks(code.code, chainId)[0]
+                      return (
+                        <div
+                          key={code.code}
+                          className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 bg-app-bg/60 px-4 py-2.5"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-sm font-semibold text-brand-peach">
+                              {code.code}
+                            </span>
+                            <CopyButton value={code.code} />
+                            {code.source === 'partner' ? (
+                              <StatusPill
+                                tone="live"
+                                label={code.partnerLabel ? `Partner · ${code.partnerLabel}` : 'Partner'}
+                              />
+                            ) : null}
+                            {!code.active ? <StatusPill tone="blocked" label="Paused" /> : null}
+                          </div>
+                          {code.active ? (
+                            <div className="flex items-center gap-2 font-mono text-xs text-content-secondary">
+                              <span className="truncate">{primaryLink.url}</span>
+                              <CopyButton value={primaryLink.url} />
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
+
+                <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border border-brand-border/20 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  <Metric label="Active referred traders">
+                    <span className="text-positive">
+                      {walletReferrals.affiliate.activeReferred.toLocaleString()}
+                    </span>
+                  </Metric>
+                  <Metric label="Total verified referrals">
+                    {walletReferrals.affiliate.totalReferred.toLocaleString()}
+                  </Metric>
+                  <Metric label="Divisions ranked referees">
+                    {walletReferrals.affiliate.rankedReferred.toLocaleString()}
+                  </Metric>
+                </dl>
+
+                {walletReferrals.referrals.items.length > 0 ? (
+                  <div className="overflow-x-auto border border-brand-border/20">
+                    <table className="w-full text-left text-sm">
+                      <caption className="sr-only">Verified referred traders for this account</caption>
+                      <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
+                        <tr>
+                          <th scope="col" className="px-4 py-3">Referred Trader</th>
+                          <th scope="col" className="px-4 py-3">Badge</th>
+                          <th scope="col" className="px-4 py-3">Status</th>
+                          <th scope="col" className="px-4 py-3">Code</th>
+                          <th scope="col" className="px-4 py-3 text-right">Verified</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {walletReferrals.referrals.items.map((ref) => (
+                          <tr
+                            key={`${ref.tradingAccount}-${ref.code}`}
+                            className="border-b border-brand-border/15 last:border-0 hover:bg-surface-raised/40"
+                          >
+                            <td className="px-4 py-3">
+                              <TraderIdentity
+                                address={ref.tradingAccount}
+                                discordUsername={ref.discordUsername}
+                                to={`/wallets/${ref.tradingAccount}?tab=referrals`}
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <CurrentBadge
+                                tier={ref.currentTier ?? undefined}
+                                loading={false}
+                                unavailable={false}
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusPill
+                                tone={ref.hasTraded ? 'live' : 'ready'}
+                                label={ref.hasTraded ? 'Active Trader' : 'Signed Terms'}
+                              />
+                            </td>
+                            <td className="px-4 py-3 font-mono text-xs text-content-secondary">
+                              {ref.code}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono text-xs text-content-tertiary">
+                              {formatUtc(ref.assignedAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {walletReferrals.referrals.total > 25 ? (
+                      <div className="flex items-center justify-between border-t border-brand-border/20 px-4 py-3 text-xs text-content-secondary">
+                        <span>
+                          Showing {referralPage * 25 + 1}–
+                          {Math.min((referralPage + 1) * 25, walletReferrals.referrals.total)} of{' '}
+                          {walletReferrals.referrals.total}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={referralPage === 0}
+                            onClick={() => { setReferralPage((p) => Math.max(0, p - 1)) }}
+                            className="border border-brand-border/30 px-2.5 py-1 font-semibold hover:border-brand-peach disabled:opacity-40"
+                          >
+                            Previous
+                          </button>
+                          <button
+                            type="button"
+                            disabled={(referralPage + 1) * 25 >= walletReferrals.referrals.total}
+                            onClick={() => { setReferralPage((p) => p + 1) }}
+                            className="border border-brand-border/30 px-2.5 py-1 font-semibold hover:border-brand-peach disabled:opacity-40"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No referred traders yet"
+                    message="Verified Trading Accounts onboarded through this account's referral code(s) will appear here."
+                  />
+                )}
+              </Panel>
+            </>
+          ) : null}
         </section>
       ) : null}
     </div>

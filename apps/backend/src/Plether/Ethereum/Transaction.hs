@@ -10,6 +10,7 @@ module Plether.Ethereum.Transaction
   , normalizePrivateKey
   , ethereumAddressFromPublicKey
   , recoverSignerAddress
+  , signPersonalMessage
   ) where
 
 import Control.Exception (bracket)
@@ -160,6 +161,24 @@ signTransaction privateKeyText tx = do
             , signedTransactionHash = txHash
             , signedFrom = from
           }
+
+-- | Sign a UTF-8 message using canonical EIP-191 personal_sign (v in {27, 28}, low-s).
+signPersonalMessage :: Text -> Text -> IO (Either Text Text)
+signPersonalMessage privateKeyText messageText =
+  case parsePrivateKey privateKeyText of
+    Left err -> pure $ Left err
+    Right privateKey -> do
+      let payload = TE.encodeUtf8 messageText
+          prefixed =
+            BS.cons 0x19 $
+              "Ethereum Signed Message:\n"
+                <> TE.encodeUtf8 (T.pack $ show $ BS.length payload)
+                <> payload
+      sigResult <- signRecoverable privateKey (keccak256 prefixed)
+      pure $ do
+        (compactSig, recId) <- sigResult
+        let vByte = fromIntegral (27 + (recId `mod` 2)) :: Word8
+        Right $ "0x" <> TE.decodeUtf8 (B16.encode $ compactSig <> BS.singleton vByte)
 
 -- | Deterministic EIP-2718 transaction identifier for already-signed bytes.
 -- This is available before broadcast so callers can persist intent first and

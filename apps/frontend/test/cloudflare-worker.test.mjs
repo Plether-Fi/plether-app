@@ -2114,3 +2114,57 @@ describe('Bridge deposit edge proxy (/api/bridge/v1/*)', () => {
     assert.equal(statusBody.receiving.txLink, undefined);
   });
 });
+
+describe('Referral attribution capture and edge-cache safety', () => {
+  it('verifies ?ref= and /r/<code> before setting *.plether.com cookie and preserves existing cookies on 404/503', async () => {
+    let nextStatus = 200;
+    mock.method(globalThis, 'fetch', async () =>
+      new Response(JSON.stringify({ data: { code: 'k7m4p9x2' } }), { status: nextStatus }),
+    );
+
+    const mainnetOk = await worker.fetch(
+      new Request('https://app.plether.com/vaults?ref=K7M4P9X2&utm=1'),
+      workerEnv(),
+    );
+    assert.equal(mainnetOk.status, 302);
+    assert.equal(mainnetOk.headers.get('Location'), 'https://app.plether.com/vaults?utm=1');
+    assert.match(
+      mainnetOk.headers.get('Set-Cookie') ?? '',
+      /^plether_ref=k7m4p9x2; Domain=plether\.com; Path=\/; Max-Age=2592000; Secure; SameSite=Lax$/,
+    );
+    assert.equal(mainnetOk.headers.get('Cache-Control'), 'private, no-store, max-age=0');
+
+    nextStatus = 404;
+    const invalidRes = await worker.fetch(
+      new Request('https://app.plether.com/?ref=nonexistent99', {
+        headers: { Cookie: 'plether_ref=k7m4p9x2' },
+      }),
+      workerEnv(),
+    );
+    assert.equal(invalidRes.status, 302);
+    assert.equal(invalidRes.headers.get('Location'), 'https://app.plether.com/');
+    assert.equal(invalidRes.headers.get('Set-Cookie'), null);
+
+    nextStatus = 503;
+    const outageWithCookie = await worker.fetch(
+      new Request('https://app.plether.com/?ref=othercode', {
+        headers: { Cookie: 'plether_ref=k7m4p9x2' },
+      }),
+      workerEnv(),
+    );
+    assert.equal(outageWithCookie.status, 302);
+    assert.equal(outageWithCookie.headers.get('Set-Cookie'), null);
+
+    nextStatus = 200;
+    const sepoliaShort = await worker.fetch(
+      new Request('https://app.sepolia.plether.com/r/partner_1'),
+      workerEnv(),
+    );
+    assert.equal(sepoliaShort.status, 302);
+    assert.equal(sepoliaShort.headers.get('Location'), 'https://app.sepolia.plether.com/');
+    assert.match(
+      sepoliaShort.headers.get('Set-Cookie') ?? '',
+      /^plether_ref_sepolia=partner_1; Domain=sepolia\.plether\.com;/,
+    );
+  });
+});
