@@ -162,6 +162,8 @@ jobs:
           VITE_TURNSTILE_SITE_KEY: ${{ vars.INSIGHTS_TURNSTILE_SITE_KEY }}
           VITE_PRIVY_APP_ID: ${{ vars.PRIVY_APP_ID }}
           VITE_PRIVY_CLIENT_ID: ${{ vars.PRIVY_INSIGHTS_CLIENT_ID }}
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          VITE_DEPLOYMENT_ENV: ${{ env.TARGET_ENV }}
           VITE_DEFAULT_CHAIN_ID: ${{ steps.target.outputs.default_chain_id }}
           # Keep these origins aligned with the exact connect-src entries in the
           # Pages Worker CSP. Do not substitute a credential-bearing RPC URL.

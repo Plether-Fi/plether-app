@@ -295,6 +295,8 @@ export function OnchainEventTrace<TFilter extends string = string>({
                             <span className="min-w-0 wrap-anywhere">{summarizeEventPayload(ev.data)}</span>
                             <button
                               type="button"
+                              aria-expanded={isExpanded}
+                              data-insights-expand="event_json"
                               onClick={() => {
                                 setExpandedId((prev) => (prev === ev.id ? null : ev.id))
                               }}

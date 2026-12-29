@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { type Address } from 'viem'
 import { getAccount } from '@wagmi/core'
 import { useConfig, usePublicClient, useWriteContract } from 'wagmi'
+import { trackVaultsEvent } from '../analytics/perps'
 import { ERC20_ABI, TRANCHE_VAULT_READ_ABI } from '../contracts/abis'
 import {
   PERPS_SETTLEMENT_TOKEN_LABEL,
@@ -107,7 +108,11 @@ export function useVaultTransactions({
 
         return steps
       },
-      onSuccess,
+      onSuccess: () => {
+        // The request is confirmed. Share allocation happens in a later epoch.
+        trackVaultsEvent('deposit queued')
+        onSuccess?.()
+      },
     })
   }, [allowance, config, onSuccess, requireTransactionContext, sequence, showTransactionModal, vaultAddress, writeContractAsync])
 

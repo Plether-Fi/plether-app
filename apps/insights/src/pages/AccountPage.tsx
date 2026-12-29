@@ -763,6 +763,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               key={tab.id}
               type="button"
               role="tab"
+              data-insights-tab={`wallet_${tab.id}`}
               aria-selected={isSelected}
               onClick={() => {
                 const next = new URLSearchParams(searchParams)
@@ -959,7 +960,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                 Directional realized PnL excludes fees, VPI and adjustments. Open a transaction to see the account change.
               </p>
             </div>
-            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Filter account activity">
+            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" data-insights-filter="account_activity" aria-label="Filter account activity">
               {([
                 ['all', 'All'],
                 ['Open', 'Opens'],

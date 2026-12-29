@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { trackInteraction } from '../../analytics/client'
 import type { MacroCatalystKey, MacroHubSparklinePoint } from '../types'
 import type { Calendar } from './calendar'
 import { Choice, Move } from './Controls'
@@ -30,7 +31,10 @@ function CalendarDialog({ calendar }: { calendar: Calendar }) {
   if (sortByMove) series.sort((a, b) => (b.summary?.medianAbs15mPct ?? -1) - (a.summary?.medianAbs15mPct ?? -1))
   return (
     <>
-      <button type="button" className="md-calendar-link md-link" onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="md-calendar-link md-link" onClick={() => {
+        dialog.current?.showModal()
+        trackInteraction('dialog', 'macro_calendar')
+      }}>
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
           <path d="M3 5h14v12H3zM6 2v6m8-6v6M3 10h14" />
         </svg>
@@ -91,7 +95,12 @@ export function ReleaseRail({ calendar, selected, replay }: {
   return (
     <aside className="md-rail" aria-label="Release calendar">
       <div className="md-rail-mobile">
-        <Choice label="Pick a release" value={current} onChange={to => { void navigate(to) }}>
+        <Choice label="Pick a release" value={current} onChange={to => {
+          const series = entries.find(item => seriesLink(item.catalyst.key) === to)
+          if (series) trackInteraction('filter', `macro_${series.catalyst.key}`)
+          else trackInteraction('replay', 'macro_release')
+          void navigate(to)
+        }}>
           <optgroup label="Events">
             {entries.map(({ catalyst, next }) => (
               <option key={catalyst.key} value={seriesLink(catalyst.key)}>
@@ -121,7 +130,8 @@ export function ReleaseRail({ calendar, selected, replay }: {
           const active = selected === catalyst.key && !replay
           const [day, month] = next ? dateLabel(eventTime(next)).split(' ') : ['—', '']
           return (
-            <Link key={catalyst.key} to={seriesLink(catalyst.key)} className="md-upcoming" aria-current={active ? 'true' : undefined}>
+            <Link key={catalyst.key} to={seriesLink(catalyst.key)} className="md-upcoming" aria-current={active ? 'true' : undefined}
+              onClick={() => { if (!active) trackInteraction('filter', `macro_${catalyst.key}`) }}>
               <span className="md-date">{day.padStart(2, '0')}<small>{month}</small></span>
               <span>
                 <strong>{shortTitle(catalyst)}</strong>
@@ -140,7 +150,8 @@ export function ReleaseRail({ calendar, selected, replay }: {
         <div className="md-rail-list md-recent">
           <h2>Recent replays <span>PLXY · 15m</span></h2>
           {recent.map(({ catalyst, slug, date, change, points }) => (
-            <Link key={slug} className="md-between" to={seriesLink(catalyst.key, slug)} aria-current={replay === slug ? 'true' : undefined}>
+            <Link key={slug} className="md-between" to={seriesLink(catalyst.key, slug)} aria-current={replay === slug ? 'true' : undefined}
+              onClick={() => { if (replay !== slug) trackInteraction('replay', 'macro_release') }}>
               <span>
                 <strong>{symbol(catalyst.key)}</strong>
                 <span className="md-rail-sub">{dateLabel(date)}</span>

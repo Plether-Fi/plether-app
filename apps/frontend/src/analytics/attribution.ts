@@ -9,6 +9,7 @@ export type InsightsMacroSurface = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb
 
 export interface InsightsAttribution {
   arrival_source: InsightsArrivalSource
+  arrival_destination?: 'trade' | 'vaults'
   macro_surface?: InsightsMacroSurface
 }
 
@@ -62,7 +63,8 @@ export function parseAllowedAnalyticsEnv(value: string | null | undefined): Anal
  */
 export function captureEntryAttribution(search?: string): AttributionSource | undefined {
   const rawSearch = search ?? (typeof window !== 'undefined' ? window.location.search : '')
-  const parsed = parseAllowedAttributionSource(new URLSearchParams(rawSearch).get('src'))
+  const sources = new URLSearchParams(rawSearch).getAll('src')
+  const parsed = sources.length === 1 ? parseAllowedAttributionSource(sources[0]) : undefined
   cachedEntrySource = parsed ?? null
   return parsed
 }
@@ -115,6 +117,15 @@ export function captureInsightsAttributionOnce(search?: string): InsightsAttribu
     const rawSearch =
       search ?? (typeof window !== 'undefined' ? window.location.search : '')
     capturedAttribution = parseInsightsAttributionSearch(rawSearch)
+    if (capturedAttribution && typeof window !== 'undefined') {
+      // Remember the original destination even if consent or a conversion
+      // happens after navigating within the app. Never store the route.
+      const { pathname } = window.location
+      if (pathname === '/') capturedAttribution.arrival_destination = 'trade'
+      else if (/^\/vaults(?:\/(?:senior|junior))?\/?$/.test(pathname)) {
+        capturedAttribution.arrival_destination = 'vaults'
+      }
+    }
     entryCaptured = true
   }
   return capturedAttribution ? { ...capturedAttribution } : null

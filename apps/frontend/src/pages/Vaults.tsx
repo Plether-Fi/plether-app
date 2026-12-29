@@ -13,7 +13,7 @@ import { formatUnits, parseUnits, zeroAddress, type Address } from 'viem'
 import { getAccount } from '@wagmi/core'
 import { useAccount, useChainId, useConfig, useReadContracts } from 'wagmi'
 import { Link, useParams } from 'react-router-dom'
-import { captureAnalyticsEvent } from '../analytics/client'
+import { trackVaultsEvent } from '../analytics/perps'
 import { useSettingsStore } from '../stores/settingsStore'
 import {
   usePerpsVaultHistory,
@@ -5818,7 +5818,7 @@ function LiveVaults() {
   useEffect(() => {
     if (analyticsConsent !== 'granted' || trackedPageViewRef.current) return
     trackedPageViewRef.current = true
-    captureAnalyticsEvent('vaults page viewed', { surface: 'vaults' })
+    trackVaultsEvent('page viewed')
   }, [analyticsConsent])
   const { address, isConnected } = useAccount()
   const chainId = useChainId()

@@ -15,6 +15,7 @@ import {
 } from '../navigation/routes'
 import { resolvePerpsChain, withInsightsSource } from '../utils/chain'
 import { formatUtc } from '../utils/format'
+import { AnalyticsConsentBanner, AnalyticsSettings } from './AnalyticsConsent'
 import { GlobalSearch } from './GlobalSearch'
 import { ThemeToggle } from './InsightsTheme'
 import { SlidingGroup } from './SlidingGroup'
@@ -343,6 +344,7 @@ function Footer() {
           <a href={`${chain.tradeAppUrl}/risk`} target="_blank" rel="noopener" className={linkClass}>
             <span className="insights-label">Risk Disclosure</span>
           </a>
+          <AnalyticsSettings />
         </div>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono tabular-nums text-content-secondary lg:justify-end">
           <span>
@@ -374,6 +376,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="insights-layout flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
       <Header />
       <SectionSubNav />
+      <AnalyticsConsentBanner />
       <main ref={content} className="insights-shell flex-1 py-5 sm:py-7">
         {children}
       </main>

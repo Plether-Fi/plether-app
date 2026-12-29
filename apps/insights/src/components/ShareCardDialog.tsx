@@ -1,6 +1,7 @@
 import { QueryClientContext } from '@tanstack/react-query'
 import { useContext, useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
+import { trackInteraction } from '../analytics/client'
 import { useReferralEligibility, type ReferralCodeSummary } from '../api/referrals'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { macroCardText } from '../macro/macroCardSvg.js'
@@ -399,6 +400,7 @@ export function ShareCardDialog({
                     type="button"
                     disabled={busy !== null}
                     onClick={() => {
+                      trackInteraction('share', 'copy_image')
                       void handleCopyImage()
                     }}
                     className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
@@ -411,6 +413,7 @@ export function ShareCardDialog({
                     type="button"
                     disabled={busy !== null}
                     onClick={() => {
+                      trackInteraction('share', 'copy_link')
                       void handleCopyCanonicalLink()
                     }}
                     className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
@@ -421,6 +424,7 @@ export function ShareCardDialog({
                 {tweetUrl && !disabledReason ? (
                   <a
                     href={tweetUrl}
+                    onClick={() => { trackInteraction('share', 'post_on_x') }}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel sm:flex-none"
@@ -434,6 +438,7 @@ export function ShareCardDialog({
                   type="button"
                   disabled={busy !== null}
                   onClick={() => {
+                    trackInteraction('share', 'download_image')
                     void handleDownloadPng()
                   }}
                   className="inline-flex min-h-touch w-full items-center justify-center border primary-action px-4 py-2 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
@@ -476,6 +481,7 @@ export function ShareCardDialog({
                           id={panelId + '-' + card.id}
                           type="button"
                           role="tab"
+                          data-insights-tab="share_card_type"
                           aria-controls={panelId}
                           aria-label={card.label}
                           aria-selected={selected}

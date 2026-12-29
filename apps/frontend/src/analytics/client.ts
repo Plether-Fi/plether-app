@@ -13,6 +13,7 @@ import {
   ALLOWED_ARRIVAL_SOURCES,
   ALLOWED_MACRO_SURFACES,
   getEntryAttributionSource,
+  getInsightsAttribution,
   isAllowedAnalyticsEnv,
   isAllowedAttributionSource,
   parseAllowedAnalyticsEnv,
@@ -63,6 +64,7 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   'occurrence_count',
   'account_mode',
   'action_kind',
+  'arrival_destination',
   'arrival_source',
   'button_id',
   'chain_state',
@@ -313,6 +315,10 @@ const CONTRACT_ERROR_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,95}$/
 const REVERT_SELECTOR_PATTERN = /^0x[0-9a-fA-F]{8}$/
 const ALLOWED_REVERT_SOURCES = new Set(['simulation', 'user_op', 'post_op', 'outer_tx', 'direct_tx', 'unknown'])
 
+function validInsightsDestination(value: unknown, source: unknown): boolean {
+  return source === 'insights' && (value === 'trade' || value === 'vaults')
+}
+
 export function sanitizeFrontendLogAttributes(
   attributes?: Record<string, unknown>
 ): LogAttributes {
@@ -332,6 +338,7 @@ export function sanitizeFrontendLogAttributes(
     if (key === 'revert_source' && (typeof value !== 'string' || !ALLOWED_REVERT_SOURCES.has(value))) continue
     if (key === 'onchain_included' && typeof value !== 'boolean') continue
     if (key === 'arrival_source' && (typeof value !== 'string' || !ALLOWED_ARRIVAL_SOURCES.has(value))) continue
+    if (key === 'arrival_destination' && !validInsightsDestination(value, attributes.arrival_source)) continue
     if (
       key === 'macro_surface' &&
       (typeof value !== 'string' ||
@@ -391,6 +398,7 @@ export function sanitizeAnalyticsProperties(properties?: AnalyticsProperties): P
     if (key === 'revert_source' && (typeof value !== 'string' || !ALLOWED_REVERT_SOURCES.has(value))) continue
     if (key === 'onchain_included' && typeof value !== 'boolean') continue
     if (key === 'arrival_source' && (typeof value !== 'string' || !ALLOWED_ARRIVAL_SOURCES.has(value))) continue
+    if (key === 'arrival_destination' && !validInsightsDestination(value, properties.arrival_source)) continue
     if (
       key === 'macro_surface' &&
       (typeof value !== 'string' ||
@@ -501,6 +509,10 @@ function sanitizePostHogEvent(event: CaptureResult): CaptureResult {
     }
     if (key === 'arrival_source') {
       if (typeof value === 'string' && ALLOWED_ARRIVAL_SOURCES.has(value)) sanitizedProperties[key] = value
+      continue
+    }
+    if (key === 'arrival_destination') {
+      if (validInsightsDestination(value, rawProperties.arrival_source)) sanitizedProperties[key] = value
       continue
     }
     if (key === 'macro_surface') {
@@ -700,6 +712,12 @@ export function scheduleAnalyticsInitialization(): void {
   if (getAnalyticsConsentPreference() !== 'granted') return
   if (initializationScheduled || initialized || import.meta.env.MODE === 'test') return
   if (!envString('VITE_POSTHOG_KEY')) return
+
+  // Avoid losing short, consented referrals while waiting for load + idle.
+  if (getInsightsAttribution()?.arrival_destination) {
+    void initAnalytics()
+    return
+  }
 
   initializationScheduled = true
   const scheduleImport = () => {

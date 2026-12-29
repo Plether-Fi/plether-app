@@ -357,6 +357,26 @@ views label their independent minute-close calculation separately. Review
 and commit the derived archive and rebuilt public snapshots together. Builds
 and browser requests need no Pyth credential.
 
+## Optional analytics
+
+The [mainnet dashboard and rollout guide](../../docs/operations/insights-dashboard.md)
+cover traffic, engagement, feature use and trading app referrals. Analytics
+is off until the visitor opts in. The footer's **Analytics settings** control
+lets them change their choice and remove the browser and session identifiers.
+
+The Insights workflow passes the existing public ingestion token
+(`VITE_POSTHOG_KEY`) and `VITE_DEPLOYMENT_ENV`. The client checks the hostname
+and chain before enabling the consent controls. It sends events only to the EU
+ingestion endpoint. Local development requires an explicit `development`
+environment and a test project key. Leave the key blank for everyday development.
+
+Add new page categories in [pages.ts](src/analytics/pages.ts) and new control
+categories in [interactionTypes.ts](src/analytics/interactionTypes.ts).
+Use `trackInteraction` for actions outside the shared handlers. Do not send
+raw URLs, DOM text, search terms, wallet or transaction identifiers.
+Run `npm test -- src/analytics` to check the event contract and SDK payloads
+without submitting data to PostHog.
+
 ## Local development
 
 ```sh
