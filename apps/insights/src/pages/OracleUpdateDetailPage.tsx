@@ -10,6 +10,7 @@ import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OracleBasketPieChart } from '../components/OracleBasketPieChart'
 import { OraclePriceLink } from '../components/OraclePriceLink'
+import { oracleUpdateCard, updateStatus as statusLabel } from '../share/markets'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
@@ -34,15 +35,8 @@ import {
 function statusTone(status: string | undefined): StatusTone {
   if (status === 'admitted') return 'live'
   if (status === 'warning') return 'degraded'
-  if (status === 'degraded') return 'blocked'
+  if (status === 'degraded' || status === 'rejected') return 'blocked'
   return 'unknown'
-}
-
-function statusLabel(status: string | undefined): string {
-  if (status === 'admitted') return 'Admitted'
-  if (status === 'warning') return 'Spread warning'
-  if (status === 'degraded') return 'Guard alert'
-  return 'Unknown'
 }
 
 function checkTone(status: string): StatusTone {
@@ -154,47 +148,7 @@ export function OracleUpdateDetailPage() {
     data?.thresholds.adverseConfidenceMultiplierBps != null
       ? `${(data.thresholds.adverseConfidenceMultiplierBps / 10000).toFixed(2)}x adverse mult`
       : null
-  const updateShareCards =
-    data?.update.basketPrice
-      ? [
-          {
-            id: `oracle-update-${data.update.id}`,
-            label: `Oracle Update #${data.update.id}`,
-            data: {
-              kind: 'oracle_price' as const,
-              networkName: chain.name,
-              releaseVersion,
-              market: 'PLXY',
-              basketPrice: data.update.basketPrice,
-              updateId: data.update.id,
-              regime: statusLabel(data.update.status),
-              statusTone:
-                data.update.status === 'admitted'
-                  ? ('positive' as const)
-                  : data.update.status === 'degraded'
-                    ? ('negative' as const)
-                    : ('warning' as const),
-              displayDeltaBps: data.update.displayDeltaBps,
-              change24hBps: data.update.displayChange24hBps ?? null,
-              maxConfidenceBps: data.update.maxComponentConfidenceBps,
-              spreadSeconds: data.update.spreadSeconds,
-              vaaCount: data.update.vaaCount,
-              observedAt: data.update.maxPublishTime,
-              priceHistory24h: data.priceHistory24h ?? [],
-              components: data.components.map((comp) => ({
-                symbol: comp.symbol,
-                feedSymbol: comp.feedSymbol,
-                price: comp.price,
-                rawPrice: comp.rawPrice,
-                exponent: comp.exponent,
-                weightBps: comp.weightBps,
-                confidenceBps: comp.confidenceBps,
-                healthy: !comp.confidenceExceeded,
-              })),
-            },
-          },
-        ]
-      : []
+  const shareCard = oracleUpdateCard(data)
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -347,7 +301,9 @@ export function OracleUpdateDetailPage() {
             </div>
 
             <div className="flex shrink-0 flex-col items-start gap-2.5 sm:items-end">
-              {updateShareCards.length > 0 ? <ShareCardModal cards={updateShareCards} /> : null}
+              {shareCard && (
+                <ShareCardModal cards={[{ id: 'oracle-update', label: 'Oracle update', data: shareCard }]} />
+              )}
               <div className="space-y-1 font-mono text-xs text-content-tertiary sm:text-right">
                 <p>
                   Published:{' '}

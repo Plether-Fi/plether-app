@@ -1,4 +1,4 @@
-import { isMacroCardId } from '../src/macro/shareStories.ts';
+import { defaultOgPath, readCardStyle } from '../src/share/style.ts';
 import {
   archivedSnapshotToLiveWindow,
   fetchLiveMacroWindow,
@@ -10,6 +10,11 @@ import {
 import {
   buildDefaultOgSvg,
   buildOgCardSvg,
+  ogCardText,
+  selectProtocolOgCardData,
+  selectResultsOgCardData,
+  selectScannerOgCardData,
+  unavailableCard,
   selectDivisionOgCardData,
   selectLiquidityEfficiencyOgCardData,
   selectMacroEventOgCardData,
@@ -23,8 +28,7 @@ import {
   selectWalletOgCardData,
 } from '../src/og/ogCardSvg.js';
 import {
-  isValidLogIndexParam,
-  isValidTradeIdParam,
+  previewQuery,
   parseOgImageRoute,
   resolveRouteOgMeta,
   rewriteHtmlOgTags,
@@ -576,7 +580,7 @@ function applyResponseHeaders(response, pathname) {
       'Cache-Control',
       isCacheableNonHtmlAsset ? 'public, max-age=86400' : 'no-store',
     );
-  } else if (pathname === '/og/default.png') {
+  } else if (pathname === '/og/default.png' || pathname === '/og/default-plum.png') {
     headers.set(
       'Cache-Control',
       isCacheableNonHtmlAsset ? 'public, max-age=3600' : 'no-store',
@@ -761,8 +765,9 @@ async function fetchBackendJsonForOg(env, backendOrigin, apiPath) {
 }
 
 async function serveDefaultOgImage(env, requestUrl, pathname, method) {
+  const style = readCardStyle(new URL(requestUrl).searchParams);
   try {
-    const fallback = await env.ASSETS.fetch(new URL('/og/default.png', requestUrl));
+    const fallback = await env.ASSETS.fetch(new URL(defaultOgPath(style), requestUrl));
     if (fallback.ok && fallback.headers.get('Content-Type')?.toLowerCase().includes('image/png')) {
       const headers = new Headers(fallback.headers);
       headers.set('Content-Type', 'image/png');
@@ -781,7 +786,7 @@ async function serveDefaultOgImage(env, requestUrl, pathname, method) {
   if (svgToPngRenderer) {
     try {
       const fontBuffers = await loadOgFontBuffers(env, requestUrl);
-      const pngBytes = await svgToPngRenderer(buildDefaultOgSvg(), fontBuffers);
+      const pngBytes = await svgToPngRenderer(buildDefaultOgSvg(style), fontBuffers);
       return applyResponseHeaders(
         new Response(method === 'HEAD' ? null : pngBytes, {
           status: 200,
@@ -1239,30 +1244,119 @@ async function handleMacroWindowRequest(request, env, ctx, url) {
     : response;
 }
 
+async function macroPreview(env, url, route, params, manifest) {
+  if (route.kind === 'macro_methodology') {
+    return { kind: 'summary', section: 'Macro', title: 'Methodology', value: 'PLXY reactions', caption: 'Price windows, evidence and exclusions' };
+  }
+  if (!manifest?.features?.enabled) return null;
+  switch (route.kind) {
+    case 'macro_hub': return selectMacroHubOgCardData(manifest, url.origin);
+    case 'macro_series': return selectMacroSeriesOgCardData(manifest, route.catalyst, url.origin);
+    case 'macro_event': {
+      const ev = manifest.events.find(item => item.slug === route.slug && item.contentRevision === route.revision);
+      if (!ev) return null;
+      const snapshot = await loadMacroAssetJson(env, url, ev.assetPath);
+      return selectMacroEventOgCardData(snapshot, url.origin, params.get('card') ?? undefined);
+    }
+    case 'macro_scanner': {
+      const key = params.get('series');
+      const series = manifest.catalysts.filter(cat => (!key || cat.key === key) && manifest.events.some(event =>
+        event.catalyst === cat.key && event.activeWindowRevision != null && event.effectiveAt &&
+        (!event.timingPrecision || event.timingPrecision === 'confirmed_minute')));
+      const snapshots = await Promise.all(series.map(cat => loadMacroAssetJson(env, url, manifest.seriesAssets?.[cat.key])));
+      if (snapshots.some(snapshot => !Array.isArray(snapshot?.releases))) return null;
+      return selectScannerOgCardData(snapshots, params);
+    }
+    default: return null;
+  }
+}
+
+async function backendPreview(env, origin, route, params) {
+  const get = path => fetchBackendJsonForOg(env, origin, API_PREFIX + path);
+  const card = params.get('card');
+  const week = params.has('week') ? Number(params.get('week')) : null;
+  const { account } = route;
+  switch (route.kind) {
+    case 'wallet': {
+      const tradeId = params.get('trade');
+      if (tradeId) {
+        const [hash, logIndex] = tradeId.split(':');
+        const tx = await get('/tx/' + hash.toLowerCase());
+        const fill = selectTxOgCardData(tx, { logIndex });
+        if (fill) return fill.account === account && fill.txHash?.toLowerCase() === hash.toLowerCase()
+          ? fill : unavailableCard('Trade receipt');
+      }
+      const [wallet, exposure] = await Promise.all([
+        get(`/wallets/${account}/summary?limit=50`),
+        params.has('position') ? get(`/wallets/${account}/exposure`) : null,
+      ]);
+      if (params.has('position') && exposure?.data?.activeExposure?.positionId !== params.get('position')) {
+        return unavailableCard('Open position');
+      }
+      const selected = selectWalletOgCardData(wallet, { tradeId, cardMode: card });
+      if (selected?.account === account) return selected;
+      return tradeId || card ? unavailableCard(tradeId ? 'Trade receipt' : 'Open position') : null;
+    }
+    case 'divisions': {
+      const [live, publication, wallet] = await Promise.all([
+        card === 'published' ? null : get('/divisions/live'),
+        card === 'live' ? null : get(week ? '/divisions/history?week=' + week : '/divisions/current'),
+        get(`/divisions/wallets/${account}`),
+      ]);
+      const selected = selectDivisionOgCardData(account, live, publication, wallet, { card, week });
+      if (!selected && (week || card)) return unavailableCard(card === 'live' ? 'Provisional rank' : 'Published badge');
+      return selected;
+    }
+    case 'results': {
+      const history = await get('/divisions/history' + (week ? '?week=' + week : ''));
+      return selectResultsOgCardData(history, week) ?? unavailableCard('Weekly results');
+    }
+    case 'liquidity':
+      return selectLiquidityEfficiencyOgCardData(await get('/liquidity/efficiency'), card ?? 'turnover')
+        ?? (card ? unavailableCard('Pool ' + card) : null);
+    case 'execution': {
+      const [quality, efficiency] = await Promise.all([get('/execution/quality'), get('/liquidity/efficiency')]);
+      const summary = selectTradingSummaryOgCardData(quality, efficiency, card ?? '24h');
+      return summary ?? (card ? unavailableCard(card + ' trading summary') : null);
+    }
+    case 'position_lifecycle': {
+      const detail = await get(`/wallets/${account}/positions/${encodeURIComponent(route.positionId)}`);
+      const selected = selectPositionLifecycleOgCardData(detail);
+      return selected?.account === account && selected.positionId === route.positionId
+        ? selected : unavailableCard('Position lifecycle');
+    }
+    case 'tx': {
+      const tx = await get('/tx/' + route.txHash);
+      const fill = selectTxOgCardData(tx, { logIndex: params.get('log') });
+      if (fill && fill.txHash?.toLowerCase() === route.txHash) return fill;
+      return params.has('log') ? unavailableCard('Trade receipt') : null;
+    }
+    case 'oracle': {
+      if (!route.updateId) {
+        return selectOracleHealthOgCardData(await get('/oracle/health'), card ?? 'health')
+          ?? (card ? unavailableCard('Oracle ' + card) : null);
+      }
+      const selected = selectOracleUpdateOgCardData(await get('/oracle/updates/' + route.updateId));
+      return selected && (route.updateId === 'latest' || selected.updateId === route.updateId)
+        ? selected : unavailableCard('Oracle update');
+    }
+    case 'protocol': {
+      const key = params.get('param');
+      const block = params.get('block');
+      const selected = selectProtocolOgCardData(await get('/protocol/manifest'), key, block);
+      return selected ?? unavailableCard('Protocol parameter', 'No verified snapshot for block ' + block);
+    }
+    default: return null;
+  }
+}
+
 async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return applyResponseHeaders(new Response(null, { status: 405 }), url.pathname);
   }
-
-  const cache = typeof caches !== 'undefined' ? caches?.default ?? null : null;
-  const cacheKeyUrl = new URL(url.pathname, url.origin);
-  const tradeParam = url.searchParams.get('trade');
-  const cardParam = url.searchParams.get('card');
-  const logParam = url.searchParams.get('log');
-  const macroCardId = ogRoute.kind === 'macro_event' && isMacroCardId(cardParam) ? cardParam : undefined;
-  if (macroCardId) {
-    cacheKeyUrl.searchParams.set('card', macroCardId);
-  } else if (ogRoute.kind === 'wallet') {
-    if (isValidTradeIdParam(tradeParam)) {
-      cacheKeyUrl.searchParams.set('trade', tradeParam);
-    } else if (cardParam === 'position') {
-      cacheKeyUrl.searchParams.set('card', 'position');
-    }
-  } else if (ogRoute.kind === 'tx' && isValidLogIndexParam(logParam)) {
-    cacheKeyUrl.searchParams.set('log', logParam);
-  }
-  const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
-
+  const query = previewQuery(ogRoute.kind, url.searchParams);
+  const cache = query != null && typeof caches !== 'undefined' ? caches?.default : null;
+  const cacheKey = new Request(url.origin + url.pathname + (query ?? ''), { method: 'GET' });
   if (cache) {
     const cached = await cache.match(cacheKey);
     if (cached) {
@@ -1272,107 +1366,24 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
     }
   }
 
-  const isMacroOg =
-    ogRoute.kind === 'macro_hub' ||
-    ogRoute.kind === 'macro_series' ||
-    ogRoute.kind === 'macro_event';
-
-  const configuredOrigin = env.INSIGHTS_BACKEND_URL ?? env.BACKEND_URL;
-  const backendOrigin = resolveBackendOrigin(configuredOrigin);
-  if ((!isMacroOg && !backendOrigin) || !svgToPngRenderer) {
-    return serveDefaultOgImage(env, request.url, url.pathname, request.method);
-  }
-
-  let cardData = null;
-  if (ogRoute.kind === 'macro_hub') {
-    const loaded = await loadMacroManifest(env, request.url);
-    cardData = loaded?.manifest?.features?.enabled
-      ? selectMacroHubOgCardData(loaded.manifest, url.origin)
-      : null;
-  } else if (ogRoute.kind === 'macro_series') {
-    const loaded = await loadMacroManifest(env, request.url);
-    cardData = loaded?.manifest?.features?.enabled
-      ? selectMacroSeriesOgCardData(loaded.manifest, ogRoute.catalyst, url.origin)
-      : null;
-  } else if (ogRoute.kind === 'macro_event') {
-    const loaded = await loadMacroManifest(env, request.url);
-    const ev = loaded?.manifest?.features?.enabled
-      ? loaded.manifest.events.find((item) => item.slug === ogRoute.slug)
-      : null;
-    if (ev) {
-      const snapshot = await loadMacroAssetJson(env, request.url, ev.assetPath);
-      cardData = selectMacroEventOgCardData(snapshot, url.origin, macroCardId);
-    }
-  } else if (ogRoute.kind === 'wallet') {
-    const summaryPayload = await fetchBackendJsonForOg(
-      env,
-      backendOrigin,
-      `${API_PREFIX}/wallets/${ogRoute.account}/summary?limit=30`,
-    );
-    cardData = selectWalletOgCardData(summaryPayload, {
-      tradeId: isValidTradeIdParam(tradeParam) ? tradeParam : null,
-      cardMode: cardParam === 'position' ? 'position' : null,
-    });
-  } else if (ogRoute.kind === 'divisions') {
-    const [livePayload, divisionsWalletPayload] = await Promise.all([
-      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/divisions/live`),
-      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/divisions/wallets/${ogRoute.account}`),
-    ]);
-    cardData = selectDivisionOgCardData(ogRoute.account, livePayload, null, divisionsWalletPayload);
-  } else if (ogRoute.kind === 'liquidity') {
-    const efficiencyPayload = await fetchBackendJsonForOg(
-      env,
-      backendOrigin,
-      `${API_PREFIX}/liquidity/efficiency`,
-    );
-    cardData = selectLiquidityEfficiencyOgCardData(efficiencyPayload);
-  } else if (ogRoute.kind === 'execution') {
-    const [qualityPayload, efficiencyPayload] = await Promise.all([
-      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/execution/quality`),
-      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/liquidity/efficiency`),
-    ]);
-    cardData = selectTradingSummaryOgCardData(qualityPayload, efficiencyPayload);
-  } else if (ogRoute.kind === 'position_lifecycle') {
-    const positionPayload = await fetchBackendJsonForOg(
-      env,
-      backendOrigin,
-      `${API_PREFIX}/wallets/${ogRoute.account}/positions/${encodeURIComponent(ogRoute.positionId)}`,
-    );
-    cardData = selectPositionLifecycleOgCardData(positionPayload);
-  } else if (ogRoute.kind === 'tx') {
-    const txPayload = await fetchBackendJsonForOg(
-      env,
-      backendOrigin,
-      `${API_PREFIX}/tx/${ogRoute.txHash}`,
-    );
-    cardData = selectTxOgCardData(txPayload, {
-      logIndex: isValidLogIndexParam(logParam) ? logParam : null,
-    });
-  } else if (ogRoute.kind === 'oracle') {
-    if (ogRoute.updateId) {
-      const updatePayload = await fetchBackendJsonForOg(
-        env,
-        backendOrigin,
-        `${API_PREFIX}/oracle/updates/${encodeURIComponent(ogRoute.updateId)}`,
-      );
-      cardData = selectOracleUpdateOgCardData(updatePayload);
-    } else {
-      const healthPayload = await fetchBackendJsonForOg(
-        env,
-        backendOrigin,
-        `${API_PREFIX}/oracle/health`,
-      );
-      cardData = selectOracleHealthOgCardData(healthPayload);
-    }
-  }
-
-  if (!cardData) {
-    return serveDefaultOgImage(env, request.url, url.pathname, request.method);
-  }
-
+  const fallback = () => serveDefaultOgImage(env, request.url, url.pathname, request.method);
+  if (!svgToPngRenderer) return fallback();
   try {
+    let cardData;
+    const params = new URLSearchParams(query ?? '');
+    if (query == null || ogRoute.kind === 'unavailable') {
+      cardData = unavailableCard('Shared selection');
+    } else if (ogRoute.kind.startsWith('macro_')) {
+      const loaded = await loadMacroManifest(env, request.url);
+      cardData = await macroPreview(env, url, ogRoute, params, loaded?.manifest);
+    } else {
+      const origin = resolveBackendOrigin(env.INSIGHTS_BACKEND_URL ?? env.BACKEND_URL);
+      if (!origin) return fallback();
+      cardData = await backendPreview(env, origin, ogRoute, params);
+    }
+    if (!cardData) return fallback();
     const fontBuffers = await loadOgFontBuffers(env, request.url);
-    const svg = buildOgCardSvg(cardData);
+    const svg = buildOgCardSvg(cardData, readCardStyle(url.searchParams));
     const pngBytes = await svgToPngRenderer(svg, fontBuffers);
     const response = applyResponseHeaders(
       new Response(pngBytes, {
@@ -1657,10 +1668,23 @@ export default {
         }
       }
       const html = await response.text();
-      const rewritten = rewriteHtmlOgTags(
-        html,
-        resolveRouteOgMeta(url, { macroManifest: forceNotFound ? null : macroManifest }),
-      );
+      const meta = resolveRouteOgMeta(url, { macroManifest: forceNotFound ? null : macroManifest });
+      if (isMacroRoute && !forceNotFound) {
+        const image = new URL(meta.imageUrl);
+        const route = parseOgImageRoute(image.pathname);
+        if (route && route.kind !== 'macro_scanner') {
+          // Reuse the published story for alt and descriptions. Never call
+          // the live price service or block the page on an unavailable asset.
+          try {
+            const selected = await macroPreview(env, url, route, image.searchParams, macroManifest);
+            if (selected) {
+              meta.imageAlt = ogCardText(selected);
+              if (route.kind === 'macro_event') meta.description = meta.imageAlt;
+            }
+          } catch { /* Keep the route description. */ }
+        }
+      }
+      const rewritten = rewriteHtmlOgTags(html, meta);
       const headers = new Headers(response.headers);
       headers.delete('Content-Length');
       if (forceNotFound) {

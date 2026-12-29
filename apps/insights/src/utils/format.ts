@@ -34,11 +34,20 @@ export function formatAssets(value: string | null | undefined): string {
   return `${negative ? '-' : ''}${formatWhole(whole)}${fractionText} USDG`
 }
 
-export function formatSignedAssets(value: string | null | undefined): string {
+// Signed settlement amounts must not turn a nonzero gain or loss into ±0.00.
+function formatSignedAmount(value: string | null | undefined, compact: boolean): string {
   const units = value == null ? null : parseUnits(value)
-  const formatted = formatAssets(value)
-  if (units == null || units <= 0n) return formatted
-  return `+${formatted}`
+  if (units == null) return '—'
+  const magnitude = units < 0n ? -units : units
+  const sign = units < 0n ? '-' : units > 0n ? '+' : ''
+  if (magnitude > 0n && magnitude < 10_000n) {
+    return sign + '0.' + magnitude.toString().padStart(ASSET_DECIMALS, '0').replace(/0+$/, '') + ' USDG'
+  }
+  return sign + (compact ? formatCompactAssets : formatAssets)(String(magnitude))
+}
+
+export function formatSignedAssets(value: string | null | undefined): string {
+  return formatSignedAmount(value, false)
 }
 
 export function formatCompactAssets(value: string | null | undefined): string {
@@ -62,10 +71,7 @@ export function formatCompactAssets(value: string | null | undefined): string {
 }
 
 export function formatSignedCompactAssets(value: string | null | undefined): string {
-  const units = value == null ? null : parseUnits(value)
-  const formatted = formatCompactAssets(value)
-  if (units == null || units <= 0n) return formatted
-  return `+${formatted}`
+  return formatSignedAmount(value, true)
 }
 
 export function formatRoi(roiBps: number | null | undefined): string {

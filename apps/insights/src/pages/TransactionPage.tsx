@@ -56,6 +56,8 @@ import {
   isTxHash,
   shortAddress,
 } from '../utils/format'
+import { fillCard, selectTransactionEvent } from '../share/receipts'
+import { networkInfo } from '../share/format'
 import { deriveTradeBreakdown } from '../utils/tradeBreakdown'
 import { SlidingGroup } from '../components/SlidingGroup'
 
@@ -99,21 +101,6 @@ function resolveEventOrderId(ev: ProtocolTradeRecord): string | null {
   return ev.orderId ?? ev.execution?.orderId ?? null
 }
 
-function pickInitialEvent(
-  events: ProtocolTradeRecord[],
-  logParam: string | null,
-): ProtocolTradeRecord | null {
-  if (events.length === 0) return null
-  if (logParam) {
-    const matched = events.find((ev) => extractLogIndex(ev.id) === logParam)
-    if (matched) return matched
-  }
-  const withReceipt = events.find(
-    (ev) => ev.execution != null && (ev.activityType === 'Open' || ev.activityType === 'Close'),
-  )
-  return withReceipt ?? events[0]
-}
-
 export function TransactionPage() {
   const { txHash = '' } = useParams()
   const location = useLocation()
@@ -152,7 +139,7 @@ export function TransactionPage() {
     : routeState?.trade
       ? [routeState.trade]
       : []
-  const selectedEvent = pickInitialEvent(events, logParam)
+  const selectedEvent = selectTransactionEvent(events, logParam)
   const exposureQuery = useWalletExposure(validHash ? selectedEvent?.account : undefined)
 
   const finalizedOrders = txData?.finalizedOrders ?? []
@@ -339,6 +326,14 @@ export function TransactionPage() {
     )
   }
 
+  if (!selectedEvent && logParam != null) {
+    return (
+      <div className="space-y-4">
+        <PageBreadcrumbBar items={txCrumbs} />
+        <EmptyState pageHeading title="Trade receipt unavailable" message="This transaction has no matching fill at the requested log." />
+      </div>
+    )
+  }
   if (!selectedEvent) {
     if (!hasAnyProtocolData) {
       return (
@@ -532,9 +527,9 @@ export function TransactionPage() {
     /^\d+$/.test(selectedEvent.price)
       ? (quantityDelta * BigInt(selectedEvent.price)) / 10n ** 20n
       : null)
-  const effectiveNotional = notional ?? liquidationNotional
+  const effectiveNotional = notional != null && notional > 0n ? notional : liquidationNotional
   const effectivePnlAssets =
-    selectedEvent.pnlAssets ?? liquidation?.settlement.directionalPnlAssets ?? null
+    selectedEvent.pnlAssets ?? (isClose ? receipt?.realizedPnlAssets : null) ?? liquidation?.settlement.directionalPnlAssets ?? null
   const positionStatus = isLiquidation
     ? 'Liquidated (Flat)'
     : remaining === null
@@ -547,7 +542,6 @@ export function TransactionPage() {
           ? 'Open'
           : 'Unavailable'
 
-  const traderLabel = routeState?.traderLabel ?? shortAddress(selectedEvent.account)
   const effectiveOrderId =
     resolveEventOrderId(selectedEvent) ??
     (events.length === 1 &&
@@ -618,15 +612,10 @@ export function TransactionPage() {
   const positionHref = matchedPosition
     ? positionPath(selectedEvent.account, matchedPosition.positionId)
     : `/wallets/${selectedEvent.account.toLowerCase()}?tab=exposure`
-  const pageOrigin =
-    typeof window !== 'undefined' && window.location.origin.startsWith('http')
-      ? window.location.origin
-      : 'https://insights.plether.com'
-  const selectedLogIndex = extractLogIndex(selectedEvent.id)
-  const txShareUrl =
-    events.length > 1 && selectedLogIndex
-      ? `${pageOrigin}/tx/${normalizedHash}?log=${encodeURIComponent(selectedLogIndex)}`
-      : `${pageOrigin}/tx/${normalizedHash}`
+  const shareNetwork = networkInfo(txData?.network ?? {
+    chainId: chainId ?? undefined, releaseVersion: releaseVersion ?? undefined,
+  })
+  const shareReceipt = fillCard(selectedEvent, selectedEvent.account, shareNetwork)
 
   return (
     <div ref={receiptTopRef} className="space-y-6">
@@ -685,64 +674,9 @@ export function TransactionPage() {
           </div>
           <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
             <div className="flex items-center gap-2">
-              {isClose && selectedEvent.pnlAssets != null ? (
-                <ShareCardModal
-                  shareUrl={txShareUrl}
-                  cards={[
-                    {
-                      id: `trade-${selectedEvent.id}`,
-                      label: 'Closed Position PnL',
-                      data: {
-                        kind: 'trade',
-                        traderLabel,
-                        account: selectedEvent.account,
-                        networkName: chain.name,
-                        releaseVersion,
-                        market: 'PLXY-PERP',
-                        side:
-                          selectedEvent.side === 'long' || selectedEvent.side === 'short'
-                            ? selectedEvent.side
-                            : null,
-                        realizedPnlAssets: selectedEvent.pnlAssets,
-                        price: selectedEvent.price ?? null,
-                        sizeDelta: selectedEvent.sizeDelta ?? null,
-                        notionalAssets:
-                          receipt?.executionNotionalAssets ?? selectedEvent.amountAssets ?? null,
-                        occurredAt: selectedEvent.occurredAt,
-                        txHash: selectedEvent.txHash,
-                      },
-                    },
-                  ]}
-                />
-              ) : selectedEvent.activityType === 'Open' ? (
-                <ShareCardModal
-                  shareUrl={txShareUrl}
-                  cards={[
-                    {
-                      id: `open-${selectedEvent.id}`,
-                      label: 'Opened Position Receipt',
-                      data: {
-                        kind: 'open_trade',
-                        traderLabel,
-                        account: selectedEvent.account,
-                        networkName: chain.name,
-                        releaseVersion,
-                        market: 'PLXY-PERP',
-                        side:
-                          selectedEvent.side === 'long' || selectedEvent.side === 'short'
-                            ? selectedEvent.side
-                            : null,
-                        price: selectedEvent.price ?? null,
-                        sizeDelta: selectedEvent.sizeDelta ?? null,
-                        notionalAssets:
-                          receipt?.executionNotionalAssets ?? selectedEvent.amountAssets ?? null,
-                        occurredAt: selectedEvent.occurredAt,
-                        txHash: selectedEvent.txHash,
-                      },
-                    },
-                  ]}
-                />
-              ) : null}
+              {shareReceipt && (
+                <ShareCardModal cards={[{ id: 'fill-' + selectedEvent.id, label: 'Trade receipt', data: shareReceipt }]} />
+              )}
             </div>
             <div className="text-left sm:text-right">
               <p className="text-xs text-content-tertiary">Executed at</p>
@@ -884,9 +818,7 @@ export function TransactionPage() {
             <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
               {effectiveNotional !== null
                 ? formatAssets(effectiveNotional.toString())
-                : !isLiquidation && selectedEvent.amountAssets
-                  ? formatCompactAssets(selectedEvent.amountAssets)
-                  : 'Unavailable'}
+                : 'Unavailable'}
             </p>
             <p className="mt-1 font-mono text-xs text-content-tertiary">
               {isLiquidation
@@ -974,7 +906,7 @@ export function TransactionPage() {
                 <dd
                   className={`mt-1 font-mono text-xl font-bold tabular-nums ${
                     effectivePnlAssets.startsWith('-')
-                      ? 'text-brand-orange'
+                      ? 'text-negative'
                       : effectivePnlAssets === '0'
                         ? 'text-content-primary'
                         : 'text-positive'

@@ -146,6 +146,49 @@ async function checkTimeline(page, width, updateId) {
   return issues
 }
 
+// Oracle has two views in the standard fixtures and exercises the shared dialog.
+async function checkShareDialog(page, file) {
+  const issues = []
+  const trigger = page.getByRole('button', { name: 'Share card', exact: true })
+  await trigger.tap({ timeout: 5000 })
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('tab', { name: 'Price movement' }).tap({ timeout: 5000 })
+  const preview = modal.getByRole('img')
+  const styles = modal.getByRole('group', { name: 'Card style' })
+  const choices = await styles.getByRole('button').allTextContents()
+  if (choices.join(',') !== 'Orange,Plum') issues.push('4. Expected Orange first and Plum second')
+  for (const [style, color] of [['Orange', '#ff572d'], ['Plum', '#200b18']]) {
+    const control = styles.getByRole('button', { name: style, exact: true })
+    if (style === 'Plum') await control.tap({ timeout: 5000 })
+    if (await control.getAttribute('aria-pressed') !== 'true') issues.push('4. Wrong selected style for ' + style)
+    const source = decodeURIComponent(await preview.getAttribute('src'))
+    if (!source.includes(`<rect width="1200" height="630" fill="${color}"`)) issues.push('4. Wrong background for ' + style)
+    await modal.locator('.overflow-y-auto').first().evaluate(panel => { panel.scrollTop = 0 })
+    await preview.evaluate(image => image.decode())
+    for (const [width, height] of [[320, 568], [375, 320], [568, 320], [880, 481]]) {
+      const size = style.toLowerCase() + '-' + width + 'x' + height
+      await page.setViewportSize({ width, height })
+      await page.screenshot({ path: file.replace(/\.png$/, '-share-' + size + '.png'), animations: 'disabled' })
+      const visible = await preview.evaluate(image => new Promise(resolve => {
+        const observer = new IntersectionObserver(([entry]) => {
+          observer.disconnect()
+          resolve(entry.intersectionRatio >= 0.995)
+        })
+        observer.observe(image)
+      }))
+      if (!visible) issues.push('4. Share preview cut off at ' + size)
+      const clipped = await modal.locator('button, a').evaluateAll(elements => elements.filter(el =>
+        el.offsetWidth < 44 || el.offsetHeight < 44 || el.scrollWidth > el.clientWidth + 1,
+      ).map(el => el.innerText))
+      if (clipped.length) issues.push('4. Share controls too small at ' + size + ' — ' + clipped.join(', '))
+    }
+  }
+  await page.keyboard.press('Escape')
+  await modal.waitFor({ state: 'hidden', timeout: 3000 })
+  if (!await trigger.evaluate(el => el === document.activeElement)) issues.push('4. Share dialog lost focus on close')
+  return issues
+}
+
 const server = await createServer({ server: { host: '127.0.0.1', port: 0, ws: false }, logLevel: 'error' })
 const results = []
 let browser
@@ -203,6 +246,7 @@ try {
           try {
             const { live } = fixtureData('/oracle/health', url.pathname)
             issues.push(...await checkTimeline(page, width, live.latestUpdateId ?? 'latest'))
+            if (width === widths.at(-1)) issues.push(...await checkShareDialog(page, file))
           } catch (error) {
             issues.push('4. Oracle interaction failed — ' + error.message)
           }

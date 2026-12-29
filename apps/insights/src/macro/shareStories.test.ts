@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildOgCardSvg, selectMacroEventOgCardData } from '../og/ogCardSvg.js'
+import { buildOgCardSvg, ogCardText, selectMacroEventOgCardData, selectMacroHubOgCardData, selectMacroSeriesOgCardData } from '../og/ogCardSvg.js'
 import { ARBITRUM_ONE_CHAIN_ID, ARBITRUM_SEPOLIA_CHAIN_ID, resolvePerpsChain } from '../utils/chain'
-import { buildShareTweetUrl, shareCardFilename } from '../utils/shareCard'
+import { buildShareTweetUrl, shareCardFilename, shareCardUrl } from '../utils/shareCard'
 import { buildMacroMatrixCardSvg, buildMacroRecapCardSvg, macroCardText } from './macroCardSvg.js'
 import { isMacroCardId, macroShareOptions } from './shareStories'
 import type { MacroEventSnapshot, MacroManifest } from './types'
@@ -40,11 +40,33 @@ describe('Macro share stories', () => {
         expect(params.get('text')).toBe(text)
         expect(params.get('url')).toBe(data.canonicalUrl)
         const svg = data.kind === 'macro_matrix' ? buildMacroMatrixCardSvg(data) : buildMacroRecapCardSvg(data)
-        expect(svg).toBe(buildOgCardSvg(selectMacroEventOgCardData(published, origin, id)))
+        const preview = selectMacroEventOgCardData(published, origin, id)
+        expect(svg).toBe(buildOgCardSvg(preview))
+        expect(svg).toContain('<rect width="1200" height="630" fill="#ff572d"/>')
+        const plum = data.kind === 'macro_matrix' ? buildMacroMatrixCardSvg(data, '', 'plum') : buildMacroRecapCardSvg(data, '', 'plum')
+        expect(plum).toBe(buildOgCardSvg(preview, 'plum'))
+        expect(plum).toContain('<rect width="1200" height="630" fill="#200b18"/>')
+        expect(shareCardUrl(data, origin, 'plum')).toBe(data.canonicalUrl + '&style=plum')
         expect(svg.includes('Sepolia')).toBe(sepolia)
         expect(svg).not.toMatch(/NaN|undefined|Infinity|localhost/)
       }
     }
+  })
+
+  it('distinguishes past releases without a reaction from future schedules, including the Tokyo session', () => {
+    for (const slug of ['nfp-2026-01-09', 'boj-2026-01-23']) {
+      const [card] = options(event(slug))
+      expect(card.id).toBe('schedule')
+      expect(macroCardText(card.data)).toContain('Past release · PLXY reaction unavailable')
+      expect(buildOgCardSvg(card.data)).not.toContain('Scheduled release')
+    }
+    const next = options(event('nfp-2027-01-08')).find(option => option.id === 'schedule')!
+    expect(macroCardText(next.data)).toContain('Scheduled release')
+    expect(macroCardText(next.data)).not.toContain('unavailable')
+    const tokyo = selectMacroSeriesOgCardData(manifest, 'boj', origin)
+    expect(ogCardText(tokyo)).toContain('Tokyo window · UTC')
+    expect(ogCardText(tokyo)).toContain('Conference · UTC')
+    expect(ogCardText(selectMacroHubOgCardData(manifest, origin))).toContain('Next release ·')
   })
 
   it('uses locked surprises, excluding in-line reports, missing returns and later peers', () => {

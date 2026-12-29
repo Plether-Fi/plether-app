@@ -811,19 +811,7 @@ export function useTransactionTrace(txHash: string | undefined, enabled: boolean
   })
 }
 
-export function extractLogIndex(eventId: string | null | undefined): string | null {
-  if (!eventId) return null
-  const colonIdx = eventId.lastIndexOf(':')
-  if (colonIdx < 0) return null
-  const suffix = eventId.slice(colonIdx + 1)
-  return /^\d+$/.test(suffix) ? suffix : null
-}
-
-export function transactionPath(txHash: string, eventId?: string | null): string {
-  const logIndex = extractLogIndex(eventId)
-  const base = `/tx/${txHash.toLowerCase()}`
-  return logIndex ? `${base}?log=${logIndex}` : base
-}
+export { extractLogIndex, transactionPath } from '../utils/transactionPath'
 
 export const keeperKeys = {
   status: ['insights', 'keepers', 'status'] as const,

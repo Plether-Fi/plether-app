@@ -451,16 +451,16 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     expect(within(contractsTable).queryByText('CfdEngine')).not.toBeInTheDocument()
   })
 
-  it('offers verified drift share cards only when parameters differ from manifest defaults and uses canonical contract keys', async () => {
+  it('offers verified drift share cards only when parameters differ from manifest defaults and pins the parameter and verified block', async () => {
     show()
 
     fireEvent.click(screen.getByRole('button', { name: 'Share param card' }))
-    const postLink = await screen.findByRole('link', { name: 'Post on X ↗' })
+    const postLink = await screen.findByRole('link', { name: 'Post link on X ↗' })
     expect(postLink).toHaveAttribute(
       'href',
-      expect.stringContaining(encodeURIComponent('/protocol/contracts/cfdEngine')),
+      expect.stringContaining(encodeURIComponent('/protocol?param=executionFeeBps&block=332900000')),
     )
-    expect(postLink).toHaveAttribute('href', expect.stringContaining('release+default'))
+    expect(postLink).toHaveAttribute('href', expect.stringContaining('Release+default'))
   })
 
   it('hides the Share param card button when no parameters are drifted', () => {

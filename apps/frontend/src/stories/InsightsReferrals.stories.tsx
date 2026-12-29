@@ -672,7 +672,7 @@ export const DivisionsWalletWithReferralLinks: Story = {
 const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
   {
     id: 'division-gold',
-    label: 'Published Divisions Badge',
+    label: 'Badge',
     data: {
       kind: 'division',
       traderLabel: '@alpha_trader',
@@ -683,6 +683,8 @@ const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
       weeklyReturnLabel: '+14.20%',
       weeklyPnlAssets: '2840000000',
       activeDays: 4,
+      qualifying: true,
+      weekStart: 1796590800,
       movement: 'promoted',
       weekLabel: 'Ended 11 Dec 2026',
       provisional: false,
@@ -690,7 +692,7 @@ const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
   },
   {
     id: 'position-long',
-    label: 'Open Position',
+    label: 'Position',
     data: {
       kind: 'position',
       traderLabel: '@alpha_trader',
@@ -699,8 +701,7 @@ const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
       releaseVersion: 'v2.2.0',
       market: 'PLXY-PERP',
       side: 'long',
-      size: '85000000000000000000000',
-      entryPrice: '95820000',
+      observedAt: '2026-12-11T21:00:00Z',
       marginAssets: '6000000000',
       unrealizedPnlAssets: '1480000000',
       liquidatable: false,
@@ -708,7 +709,7 @@ const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
   },
   {
     id: 'account-summary',
-    label: 'Account Overview',
+    label: 'Account',
     data: {
       kind: 'account',
       traderLabel: '@alpha_trader',
@@ -720,13 +721,7 @@ const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
       volumeAssets: '1850000000000',
       totalTrades: 42,
       activeDays: 5,
-      firstActivityAt: '2026-11-18T15:00:00Z',
-      tier: 'Gold',
-      balancePoints: [
-        { timestamp: 1794996000, balanceAssets: '32000000000' },
-        { timestamp: 1795400000, balanceAssets: '41200000000' },
-        { timestamp: 1796590800, balanceAssets: '47850000000' },
-      ],
+      observedAt: '2026-12-11T21:00:00Z',
     },
   },
 ]

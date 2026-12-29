@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   formatRateBps,
@@ -8,6 +8,7 @@ import {
   useExecutionQuality,
   useExecutionTrades,
   useMarketFadRisk,
+  useLiquidityEfficiency,
   type ExecutionEventCategory,
   type ProtocolTradeRecord,
   type TransactionRouteState,
@@ -21,7 +22,9 @@ import {
   OrderOutcomeProportionCard,
 } from '../components/ExecutionVisuals'
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
-import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
+import { tradingCard } from '../share/markets'
+import { SharedSelection } from '../components/SharedSelection'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { VpiImpact } from '../components/VpiImpact'
@@ -130,30 +133,14 @@ export function ExecutionPage() {
       tradeFilter === 'all' ? true : row.activityType === tradeFilter,
     ) ?? []
 
-  const executionShareCards: ShareCardOption[] = quality
-    ? [
-        {
-          id: 'trading-summary-24h',
-          label: '24h Trading Summary',
-          data: {
-            kind: 'trading_summary',
-            networkName: chain.name,
-            releaseVersion,
-            badgeLabel: '24H TAPE',
-            periodLabel: '24H NOTIONAL VOLUME',
-            headlineMetricAssets: quality.volume24hAssets,
-            volume24hAssets: quality.volume24hAssets,
-            executedFills: cohort24h?.executedOrders ?? null,
-            fillRateBps: cohort24h?.fillRateBps ?? null,
-            medianLatencySeconds: quality.executionLatency.seconds.p50 ?? null,
-            activeTraders: cohort24h?.activeAccounts ?? null,
-            badDebtAssets: null,
-            dailyActivitySeries: cohort24h?.timeline?.map((b) => b.executedOrders) ?? [],
-            observedAt: quality.observedAt,
-          },
-        },
-      ]
-    : []
+  const [params] = useSearchParams()
+  const efficiency = useLiquidityEfficiency()
+  const executionShareCards = (['24h', '7d'] as const).flatMap(window => {
+    const data = tradingCard(quality, efficiency.data, window)
+    return data ? [{ id: window, label: window + ' summary', data }] : []
+  })
+  const shareWindow = params.get('card')
+  const selectedShare = executionShareCards.find(card => card.id === shareWindow)
 
   return (
     <div className="space-y-8">
@@ -187,9 +174,13 @@ export function ExecutionPage() {
           Accounts.
         </DashboardHeading>
         {executionShareCards.length > 0 ? (
-          <ShareCardModal cards={executionShareCards} triggerLabel="Share summary" />
+          <ShareCardModal cards={executionShareCards} initialCardId={selectedShare?.id} triggerLabel="Share summary" />
         ) : null}
       </header>
+      {(shareWindow === '24h' || shareWindow === '7d') && (
+        <SharedSelection card={selectedShare} loading={qualityQuery.isLoading || efficiency.isLoading}
+          unavailable="The selected trading period is unavailable." />
+      )}
 
       {awaitingDeploy ? (
         <div

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Resvg, initWasm } from '@resvg/resvg-wasm';
+import { CARD_STYLES, DEFAULT_CARD_STYLE } from '../src/share/style.ts';
 import { buildMacroArtifacts } from '../src/macro/builder.ts';
 import { macroShareOptions } from '../src/macro/shareStories.ts';
 import {
@@ -131,6 +132,7 @@ export async function renderMacroCardToPng({
   slug,
   horizon = '15m',
   variant = 'recap',
+  style = DEFAULT_CARD_STYLE,
   priceOnly = false,
   manifestSource = null,
   actualInt = undefined,
@@ -148,11 +150,14 @@ export async function renderMacroCardToPng({
 }) {
   if (!slug) {
     throw new Error(
-      'Usage: npm run macro:card -- --slug <slug> [--horizon 15m|60m|90m] [--variant recap|matrix] [--price-only] [--manifest <path-or-url>] [--actual <int> --source-url <url>] [--write-event] [--out <file.png>]',
+      'Usage: npm run macro:card -- --slug <slug> [--horizon 15m|60m|90m] [--variant recap|matrix] [--style orange|plum] [--price-only] [--manifest <path-or-url>] [--actual <int> --source-url <url>] [--write-event] [--out <file.png>]',
     );
   }
   if (horizon !== '15m' && horizon !== '60m' && horizon !== '90m') {
     throw new Error(`Invalid --horizon "${String(horizon)}". Expected 15m, 60m, or 90m.`);
+  }
+  if (!CARD_STYLES.includes(style)) {
+    throw new Error('Invalid --style. Expected orange or plum.');
   }
   if (variant !== 'recap' && variant !== 'matrix') {
     throw new Error(`Invalid --variant "${String(variant)}". Expected recap or matrix.`);
@@ -327,7 +332,7 @@ export async function renderMacroCardToPng({
     const choices = macroShareOptions(vm, snapshot, networkName, pageOrigin);
     payload = choices.find(card => card.id === 'history' || card.id === 'schedule')?.data ??
       buildMacroMatrixCardPayload(vm, snapshot, networkName, pageOrigin);
-    svg = buildMacroMatrixCardSvg(payload);
+    svg = buildMacroMatrixCardSvg(payload, '', style);
   } else {
     // Keep an explicit horizon and --price-only override. Otherwise pair
     // the selected move with the same verified surprise as the dialog.
@@ -341,7 +346,7 @@ export async function renderMacroCardToPng({
         `Finalized +${horizon} price path is incomplete or unavailable for "${slug}". Verify priceComplete and finalizedThrough.`,
       );
     }
-    svg = buildMacroRecapCardSvg(payload);
+    svg = buildMacroRecapCardSvg(payload, '', style);
   }
 
   const fontBuffers = await ensureResvgAndFonts();
@@ -358,10 +363,11 @@ export async function renderMacroCardToPng({
   const pngBytes = resvg.render().asPng();
 
   const priceOnlySuffix = variant === 'recap' && payload.priceOnly ? '-price-only' : '';
+  const suffix = style === 'plum' ? '-plum.png' : '.png';
   const defaultFilename =
     variant === 'matrix'
-      ? `plether-macro-matrix-${slug}-r${String(event.contentRevision)}.png`
-      : `plether-macro-recap-${slug}-r${String(event.contentRevision)}-${horizon}${priceOnlySuffix}.png`;
+      ? `plether-macro-matrix-${slug}-r${String(event.contentRevision)}${suffix}`
+      : `plether-macro-recap-${slug}-r${String(event.contentRevision)}-${horizon}${priceOnlySuffix}${suffix}`;
   const finalOutPath = outPath ? resolve(outPath) : resolve(INSIGHTS_ROOT, 'dist', 'cards', defaultFilename);
   mkdirSync(dirname(finalOutPath), { recursive: true });
   writeFileSync(finalOutPath, pngBytes);
@@ -405,6 +411,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     slug,
     horizon,
     variant,
+    style: flags.get('style') ?? DEFAULT_CARD_STYLE,
     priceOnly,
     manifestSource,
     actualInt,

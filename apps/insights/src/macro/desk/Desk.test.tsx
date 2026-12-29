@@ -374,10 +374,10 @@ describe('Event detail with published release snapshots', () => {
     expect(dialog.getByRole('img')).toHaveAccessibleName(/PLXY \+0.03% after 90 min/)
     fireEvent.keyDown(dialog.getByRole('tab', { name: 'PLXY +90m', selected: true }), { key: 'ArrowLeft' })
     expect(dialog.getByRole('img')).toHaveAccessibleName(/PLXY −0.07% after 60 min/)
-    const text = new URL(dialog.getByRole('link', { name: /Post on X/ }).getAttribute('href')!).searchParams.get('text')
+    const text = new URL(dialog.getByRole('link', { name: /Post link on X/ }).getAttribute('href')!).searchParams.get('text')
     expect(text).toContain('PLXY −0.07% after 60 min')
     expect(text).not.toContain('90 min')
-    expect(decodeURIComponent(dialog.getByRole('link', { name: /Post on X/ }).getAttribute('href')!))
+    expect(decodeURIComponent(dialog.getByRole('link', { name: /Post link on X/ }).getAttribute('href')!))
       .toContain('/macro/fomc-2026-12-09?card=60m')
   })
 

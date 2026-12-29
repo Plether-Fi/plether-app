@@ -1,4 +1,4 @@
-import { median, SAMPLE_MEDIAN_MIN } from '../math'
+import { median, SAMPLE_MEDIAN_MIN } from '../math.ts'
 import type { MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
 
 export type Side = 'long' | 'short'

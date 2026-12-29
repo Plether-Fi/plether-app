@@ -71,6 +71,10 @@
   --grid-template-columns-fields-wide: minmax(0, 18rem) minmax(0, 1fr);
   --grid-template-columns-breakdown: minmax(0, 7.5rem) 1fr minmax(0, 6.5rem);
 
+  /* Fixed export swatches stay the same in both interface themes. */
+  --color-share-orange: #ff572d;
+  --color-share-plum: #200b18;
+
   /* Plum. Keep action, editorial, status and series colors independent. */
   --color-app-bg: #200b18;
   --color-app-bg-deep: #190812;

@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { StatusTone } from '../components/StatusPill'
 import { formatAssets, formatCompactAssets } from '../utils/format'
+import { formatProtocolParamValue } from '../utils/protocolParam'
 import { InsightsApiError } from './client'
 import type { ApiErrorBody } from './types'
 
+export { formatProtocolParamValue }
+
 const API_ROOT = '/api/insights/v1'
-const COMPACT_ASSET_THRESHOLD = 100_000_000_000n // 100,000 USDG in 1e6 units
-const WAD_SCALE = 1_000_000_000_000_000_000n
 
 export interface ProtocolNetworkMeta {
   chainId: number
@@ -313,62 +314,6 @@ export function useProtocolManifest() {
     refetchIntervalInBackground: false,
     retry: shouldRetryProtocol,
   })
-}
-
-export function formatProtocolParamValue(
-  raw: string | null | undefined,
-  unit: ProtocolParameterUnit,
-): string {
-  if (raw == null) return 'Unavailable'
-  const trimmed = raw.trim()
-  if (trimmed === '' || !/^\d+$/.test(trimmed)) return 'Unavailable'
-
-  switch (unit) {
-    case 'bps': {
-      const bps = Number(trimmed)
-      if (!Number.isSafeInteger(bps)) return 'Unavailable'
-      const pct = (bps / 100).toFixed(2)
-      const formattedBps = bps.toLocaleString('en-US')
-      return `${pct}% (${formattedBps} bps)`
-    }
-    case 'wad': {
-      const wad = BigInt(trimmed)
-      const hundredthsPct = (wad * 10_000n + WAD_SCALE / 2n) / WAD_SCALE
-      const whole = hundredthsPct / 100n
-      const frac = hundredthsPct % 100n
-      return `${whole.toString()}.${frac.toString().padStart(2, '0')}%`
-    }
-    case 'assets': {
-      const units = BigInt(trimmed)
-      return units >= COMPACT_ASSET_THRESHOLD
-        ? formatCompactAssets(trimmed)
-        : formatAssets(trimmed)
-    }
-    case 'seconds': {
-      const total = Number(trimmed)
-      if (!Number.isSafeInteger(total)) return 'Unavailable'
-      if (total < 60) return `${String(total)}s`
-      if (total % 86_400 === 0) {
-        const days = total / 86_400
-        const hours = total / 3_600
-        return `${String(days)}d (${String(hours)}h)`
-      }
-      if (total % 3_600 === 0) {
-        return `${String(total / 3_600)}h`
-      }
-      if (total % 60 === 0) {
-        return `${String(total / 60)}m`
-      }
-      const mins = Math.floor(total / 60)
-      const secs = total % 60
-      return `${String(mins)}m ${String(secs)}s`
-    }
-    case 'count': {
-      const count = Number(trimmed)
-      if (!Number.isSafeInteger(count)) return 'Unavailable'
-      return count.toLocaleString('en-US')
-    }
-  }
 }
 
 export function parameterImpactHint(param: ProtocolParameterRecord): string | null {

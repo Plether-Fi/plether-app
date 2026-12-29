@@ -7,7 +7,6 @@ import {
   deriveProtocolStateSummary,
   formatDurationCompact,
   formatPoolBpsPercent,
-  formatProtocolParamValue,
   parameterImpactHint,
   protocolCommitGitHubUrl,
   protocolContractGitHubUrl,
@@ -30,7 +29,10 @@ import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import { OraclePriceLink } from '../components/OraclePriceLink'
-import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
+import { protocolComparison } from '../utils/protocolParam'
+import { protocolCards } from '../share/markets'
+import { SharedSelection } from '../components/SharedSelection'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
@@ -165,11 +167,8 @@ function CopyableValue({
 function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
   const badge = paramStatusPill(param.status)
   const hint = parameterImpactHint(param)
-  const liveFormatted = formatProtocolParamValue(param.liveValue, param.unit)
-  const manifestFormatted =
-    param.manifestDefault != null
-      ? formatProtocolParamValue(param.manifestDefault, param.unit)
-      : null
+  const { oldValue, newValue: liveFormatted } = protocolComparison(param.manifestDefault, param.liveValue, param.unit)
+  const manifestFormatted = param.manifestDefault == null ? null : oldValue
   const range = resolveParameterRange(param)
   const isDrifted = param.status === 'drifted'
   const showDefaultTick =
@@ -545,45 +544,13 @@ export function ProtocolPage() {
     ? data.parameters.filter((p) => p.status === 'live_only').length
     : 0
 
-  const protocolShareCards: ShareCardOption[] = (() => {
-    if (!data) return []
-    const drifted = data.parameters
-      .filter(
-        (p) =>
-          p.status === 'drifted' &&
-          p.liveValue != null &&
-          p.manifestDefault != null &&
-          p.liveValue !== p.manifestDefault,
-      )
-      .slice(0, 4)
-    return drifted.map((param) => {
-      const oldVal = formatProtocolParamValue(param.manifestDefault, param.unit)
-      const newVal = formatProtocolParamValue(param.liveValue, param.unit)
-      const matchedContract = data.contracts.find(
-        (c) =>
-          c.name.toLowerCase() === param.contract.toLowerCase() ||
-          c.key.toLowerCase() === param.contract.toLowerCase(),
-      )
-      return {
-        id: `protocol-param-${param.key}`,
-        label: param.label,
-        data: {
-          kind: 'protocol_timelock',
-          networkName: chain.name,
-          releaseVersion: data.network.releaseVersion,
-          phase: 'verified_drift',
-          parameterName: param.label,
-          oldValue: oldVal,
-          newValue: newVal,
-          contractName: matchedContract?.name ?? param.contract,
-          contractId: matchedContract?.key ?? param.contract,
-          effectiveAt: data.observedAt,
-          blockNumber: data.verifiedAtBlock,
-          rationale: param.description,
-        },
-      }
-    })
-  })()
+  const protocolShareCards = protocolCards(data).map(param => ({
+    id: 'protocol-param-' + (param.parameterKey ?? param.parameterName), label: param.parameterName, data: param,
+  }))
+  const requestedParam = searchParams.get('param')
+  const requestedBlock = searchParams.get('block')
+  const selectedShare = protocolShareCards.find(card =>
+    card.data.parameterKey === requestedParam && card.data.blockNumber === requestedBlock)
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -609,7 +576,7 @@ export function ProtocolPage() {
 
         <div className="flex flex-wrap items-end gap-3">
           {protocolShareCards.length > 0 ? (
-            <ShareCardModal cards={protocolShareCards} triggerLabel="Share param card" />
+            <ShareCardModal cards={protocolShareCards} initialCardId={selectedShare?.id} triggerLabel="Share param card" />
           ) : null}
           {data?.settlementToken ? (
           <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-4 py-2.5 text-xs">
@@ -641,6 +608,10 @@ export function ProtocolPage() {
           ) : null}
         </div>
       </header>
+      {requestedParam && (
+        <SharedSelection card={selectedShare} loading={manifestQuery.isLoading}
+          unavailable="The requested parameter was verified at another block or is unavailable. The dashboard below shows current values." />
+      )}
 
       {/* Compact Verification Verdict Ribbon — promotes Total Protocol TVL above the fold */}
       <Panel className="px-4 py-3 sm:px-5">

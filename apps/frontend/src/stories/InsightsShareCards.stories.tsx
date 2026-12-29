@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fireEvent, within } from 'storybook/test'
 import type { ReferralCodeSummary } from '../../../insights/src/api/referrals'
-import { ShareCardModal, type ShareCardOption } from '../../../insights/src/components/ShareCardModal'
-import { buildDefaultOgSvg, buildOgCardSvg } from '../../../insights/src/og/ogCardSvg.js'
+import { ShareCardModal } from '../../../insights/src/components/ShareCardModal'
+import { buildOgCardSvg, ogCardText } from '../../../insights/src/og/ogCardSvg.js'
+import { CARD_STYLES } from '../../../insights/src/share/style'
 import {
   buildShareCardSvg,
   svgToDataUrl,
@@ -35,15 +37,17 @@ const TRADER_B = '0x8b4c92a71d0e5f3a61b8c9d4e2f7a1b3c5d9e0f2'
 const TRADER_C = '0x31a9f0c2e4b7d81256a3c9e0b1f4d7a2c8e6b301'
 const TX_HASH_A = `0x${'a1b2c3d4'.repeat(8)}`
 const TX_HASH_B = `0x${'f9e8d7c6'.repeat(8)}`
+const TX_HASH_C = `0x${'11223344'.repeat(8)}`
 
-interface GalleryEntry {
-  id: string
-  category: string
-  title: string
-  subtitle: string
-  svg: string
-  cardData?: ShareCardData
-}
+type Category = 'Divisions' | 'Trading Account' | 'Trade Receipts' | 'Positions & Lifecycles' | 'Liquidity Pool' | 'Oracle'
+type GalleryEntry = { id: string; title: string } & (
+  | { category: Category; data: ShareCardData }
+  | { category: 'Default OG'; data: ShareCardData | null }
+)
+
+const OBSERVED_AT = '2026-11-28T18:30:00Z'
+const LIVE_WEEK = Date.parse('2026-11-22T21:00:00Z') / 1000
+const PUBLISHED_WEEK = Date.parse('2026-11-15T21:00:00Z') / 1000
 
 const DIVISION_LIVE_IRON: ShareCardData = {
   kind: 'division',
@@ -54,6 +58,8 @@ const DIVISION_LIVE_IRON: ShareCardData = {
   rank: 7,
   weeklyReturnLabel: '+3.40%',
   activeDays: 0,
+  qualifying: false,
+  weekStart: LIVE_WEEK,
   weekLabel: 'Week of 22 Nov 2026',
   provisional: true,
 }
@@ -69,6 +75,8 @@ const DIVISION_PUBLISHED_GOLD: ShareCardData = {
   weeklyPnlAssets: '11688270000',
   activeDays: 4,
   movement: 'promoted',
+  qualifying: true,
+  weekStart: PUBLISHED_WEEK,
   weekLabel: 'Ended 20 Nov 2026',
   provisional: false,
 }
@@ -84,6 +92,8 @@ const DIVISION_DIAMOND_5_OF_5: ShareCardData = {
   weeklyPnlAssets: '48920500000',
   activeDays: 5,
   movement: 'unchanged',
+  qualifying: true,
+  weekStart: PUBLISHED_WEEK,
   weekLabel: 'Ended 20 Nov 2026',
   provisional: false,
 }
@@ -97,6 +107,8 @@ const DIVISION_PENDING_BADGE: ShareCardData = {
   rank: 14,
   weeklyReturnLabel: '+6.82%',
   activeDays: 2,
+  qualifying: null,
+  weekStart: LIVE_WEEK,
   weekLabel: 'Week of 22 Nov 2026',
   provisional: true,
 }
@@ -112,20 +124,12 @@ const ACCOUNT_OVERVIEW: ShareCardData = {
   volumeAssets: '731020000000',
   totalTrades: 42,
   activeDays: 11,
-  firstActivityAt: '2026-11-10T10:00:00Z',
-  tier: 'Silver',
-  balancePoints: [
-    { timestamp: 1794300000, balanceAssets: '75000000000' },
-    { timestamp: 1794600000, balanceAssets: '84200000000' },
-    { timestamp: 1794900000, balanceAssets: '96500000000' },
-    { timestamp: 1795150000, balanceAssets: '91000000000' },
-    { timestamp: 1795400000, balanceAssets: '122000000000' },
-    { timestamp: 1795690000, balanceAssets: '146935680000' },
-  ],
+  observedAt: OBSERVED_AT,
 }
 
 const TRADE_CLOSED_PROFIT: ShareCardData = {
   kind: 'trade',
+  action: 'Closed',
   traderLabel: '@alice_fx',
   account: TRADER_A,
   networkName: 'Arbitrum Sepolia',
@@ -134,7 +138,7 @@ const TRADE_CLOSED_PROFIT: ShareCardData = {
   side: 'long',
   realizedPnlAssets: '4205000000',
   price: '94756243',
-  sizeDelta: '50000000000000000000000',
+  logIndex: '1',
   notionalAssets: '50000000000',
   occurredAt: '2026-11-26T12:00:00Z',
   txHash: TX_HASH_A,
@@ -142,6 +146,7 @@ const TRADE_CLOSED_PROFIT: ShareCardData = {
 
 const TRADE_CLOSED_LOSS: ShareCardData = {
   kind: 'trade',
+  action: 'Closed',
   traderLabel: '@short_dxy',
   account: TRADER_C,
   networkName: 'Arbitrum Sepolia',
@@ -150,7 +155,7 @@ const TRADE_CLOSED_LOSS: ShareCardData = {
   side: 'short',
   realizedPnlAssets: '-1280400000',
   price: '95412000',
-  sizeDelta: '30000000000000000000000',
+  logIndex: '2',
   notionalAssets: '31376400000',
   occurredAt: '2026-11-25T16:45:00Z',
   txHash: TX_HASH_B,
@@ -158,6 +163,7 @@ const TRADE_CLOSED_LOSS: ShareCardData = {
 
 const TRADE_OPENED_SHORT: ShareCardData = {
   kind: 'open_trade',
+  action: 'Opened',
   traderLabel: '@alice_fx',
   account: TRADER_A,
   networkName: 'Arbitrum Sepolia',
@@ -165,10 +171,10 @@ const TRADE_OPENED_SHORT: ShareCardData = {
   market: 'PLXY-PERP',
   side: 'short',
   price: '94589000',
-  sizeDelta: '47433000000000000000000',
+  logIndex: '3',
   notionalAssets: '50000000000',
   occurredAt: '2026-11-23T11:53:00Z',
-  txHash: TX_HASH_B,
+  txHash: TX_HASH_C,
 }
 
 const POSITION_LIVE_HEALTHY: ShareCardData = {
@@ -179,8 +185,8 @@ const POSITION_LIVE_HEALTHY: ShareCardData = {
   releaseVersion: 'v2.0.0',
   market: 'PLXY-PERP',
   side: 'long',
-  size: '85000000000000000000000',
-  entryPrice: '95820000',
+  positionId: 'pos-100-1',
+  observedAt: OBSERVED_AT,
   marginAssets: '6000000000',
   unrealizedPnlAssets: '1480000000',
   liquidatable: false,
@@ -194,8 +200,8 @@ const POSITION_LIVE_LIQUIDATABLE: ShareCardData = {
   releaseVersion: 'v2.0.0',
   market: 'PLXY-PERP',
   side: 'short',
-  size: '120000000000000000000000',
-  entryPrice: '94100000',
+  positionId: 'pos-100-2',
+  observedAt: OBSERVED_AT,
   marginAssets: '3500000000',
   unrealizedPnlAssets: '-3120000000',
   liquidatable: true,
@@ -213,13 +219,8 @@ const LIFECYCLE_CLOSED_PROFIT: ShareCardData = {
   status: 'closed',
   netPnlAssets: '1250400000',
   roiBps: 1840,
-  entryPrice: '95800000',
-  exitOrMarkPrice: '93500000',
-  peakNotionalAssets: '50000000000',
+  observedAt: OBSERVED_AT,
   maxLeverageLabel: '7.4x',
-  mfePnlAssets: '1500000000',
-  maePnlAssets: '-210000000',
-  liqBufferLabel: '14.2%',
   durationLabel: '3h 42m',
 }
 
@@ -235,18 +236,16 @@ const LIFECYCLE_LIQUIDATED: ShareCardData = {
   status: 'liquidated',
   netPnlAssets: '-2450000000',
   roiBps: -8920,
-  entryPrice: '94900000',
-  exitOrMarkPrice: '96850000',
-  peakNotionalAssets: '110000000000',
+  observedAt: OBSERVED_AT,
   maxLeverageLabel: '40.0x',
-  mfePnlAssets: '180000000',
-  maePnlAssets: '-2450000000',
-  liqBufferLabel: '0.00% (Liq)',
   durationLabel: '41m',
 }
 
+const SIX_HOURS = 6 * 60 * 60 * 1000
+const FIRST_BUCKET = Date.parse('2026-11-21T18:00:00Z')
 const LIQUIDITY_EFFICIENCY: ShareCardData = {
   kind: 'liquidity_efficiency',
+  view: 'turnover',
   networkName: 'Arbitrum Sepolia',
   releaseVersion: 'v2.0.0',
   poolTvlAssets: '266324039691594',
@@ -265,63 +264,42 @@ const LIQUIDITY_EFFICIENCY: ShareCardData = {
   currentNetSkewAssets: '14093758075782',
   grossOiToPoolBps: 8449,
   netSkewToPoolBps: 529,
-  turnoverSeriesX100: [
-    72, 118, 165, 134, 98, 210, 184, 152, 88, 145, 232, 194, 128, 112, 167, 262, 171, 71, 29, 71,
-    109, 66,
-  ],
+  turnoverSeries: [
+    0.94, 1.18, 1.52, 1.08, 0.72, 0.65, 0.72, 1.18, 1.65, 1.34, 0.98, 2.10, 1.84, 1.52,
+    0.88, 1.45, 2.32, 1.94, 1.28, 1.12, 1.67, 2.62, 1.71, 0.71, 0.29, 0.71, 1.09, 0.66,
+  ].map((value, i) => ({
+    start: FIRST_BUCKET + i * SIX_HOURS,
+    end: FIRST_BUCKET + (i + 1) * SIX_HOURS,
+    value,
+  })),
   observedAt: '2026-11-28T14:21:14Z',
-}
-
-function entryFor(
-  id: string,
-  category: string,
-  title: string,
-  subtitle: string,
-  cardData: ShareCardData,
-): GalleryEntry {
-  return {
-    id,
-    category,
-    title,
-    subtitle,
-    svg: buildShareCardSvg(cardData),
-    cardData,
-  }
 }
 
 const ORACLE_PRICE_LIVE: ShareCardData = {
   kind: 'oracle_price',
+  view: 'price',
   networkName: 'Arbitrum Sepolia',
   releaseVersion: 'v2.0.0',
   market: 'PLXY',
-  basketPrice: '94740000',
+  basketPrice: '94589000',
   updateId: '481920',
   regime: 'Live',
   statusTone: 'positive',
   displayDeltaBps: 1.2,
   change24hBps: 42,
-  maxConfidenceBps: 3.4,
-  spreadSeconds: 1,
   admissionRateBps: 9992,
-  observedAt: '2026-11-28T18:30:00Z',
+  observedAt: OBSERVED_AT,
+  publishedAt: '2026-11-28T18:29:55Z',
   priceHistory24h: [
-    { timestamp: '2026-11-27T18:30:00Z', basketPrice: '95180000' },
-    { timestamp: '2026-11-27T21:30:00Z', basketPrice: '95240000' },
-    { timestamp: '2026-11-28T00:30:00Z', basketPrice: '95110000' },
-    { timestamp: '2026-11-28T03:30:00Z', basketPrice: '95030000' },
-    { timestamp: '2026-11-28T06:30:00Z', basketPrice: '95080000' },
-    { timestamp: '2026-11-28T09:30:00Z', basketPrice: '94920000' },
-    { timestamp: '2026-11-28T12:30:00Z', basketPrice: '94850000' },
-    { timestamp: '2026-11-28T15:30:00Z', basketPrice: '94810000' },
-    { timestamp: '2026-11-28T18:30:00Z', basketPrice: '94740000' },
-  ],
-  components: [
-    { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 1.2, healthy: true },
-    { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '15300000000', exponent: -8, weightBps: 1360, confidenceBps: 2.1, healthy: true },
-    { symbol: 'GBP/USD', feedSymbol: 'GBP/USD', rawPrice: '126400000', exponent: -8, weightBps: 1190, confidenceBps: 1.8, healthy: true },
-    { symbol: 'CAD/USD', feedSymbol: 'USD/CAD', rawPrice: '139450000', exponent: -8, weightBps: 910, confidenceBps: 2.4, healthy: true },
-    { symbol: 'SEK/USD', feedSymbol: 'USD/SEK', rawPrice: '1092100000', exponent: -8, weightBps: 420, confidenceBps: 3.4, healthy: true },
-    { symbol: 'CHF/USD', feedSymbol: 'USD/CHF', rawPrice: '88420000', exponent: -8, weightBps: 360, confidenceBps: 1.9, healthy: true },
+    { timestamp: '2026-11-27T18:30:00Z', basketPrice: '95029000' },
+    { timestamp: '2026-11-27T21:30:00Z', basketPrice: '95089000' },
+    { timestamp: '2026-11-28T00:30:00Z', basketPrice: '94959000' },
+    { timestamp: '2026-11-28T03:30:00Z', basketPrice: '94879000' },
+    { timestamp: '2026-11-28T06:30:00Z', basketPrice: '94929000' },
+    { timestamp: '2026-11-28T09:30:00Z', basketPrice: '94769000' },
+    { timestamp: '2026-11-28T12:30:00Z', basketPrice: '94699000' },
+    { timestamp: '2026-11-28T15:30:00Z', basketPrice: '94659000' },
+    { timestamp: '2026-11-28T18:30:00Z', basketPrice: '94589000' },
   ],
 }
 
@@ -329,7 +307,6 @@ const ORACLE_PRICE_DOWN: ShareCardData = {
   ...ORACLE_PRICE_LIVE,
   basketPrice: '95140000',
   updateId: '481921',
-  regime: 'Admitted',
   displayDeltaBps: -0.9,
   change24hBps: -38,
   priceHistory24h: [
@@ -346,199 +323,84 @@ const ORACLE_PRICE_DOWN: ShareCardData = {
 }
 
 const ALL_ENTRIES: GalleryEntry[] = [
-  entryFor(
-    'division-live-iron',
-    'Divisions',
-    'Divisions — Live Provisional (Iron, 0/5 FX days)',
-    '5-pip FX session strip, Fri 21:00 UTC cutoff, and live qualification status (zero duplicate tier/status)',
-    DIVISION_LIVE_IRON,
-  ),
-  entryFor(
-    'division-published-gold',
-    'Divisions',
-    'Divisions — Published & Promoted (Gold, 4/5 FX days)',
-    'Published weekly PnL, official Gold crest, and Verified & ranked audit status',
-    DIVISION_PUBLISHED_GOLD,
-  ),
-  entryFor(
-    'division-diamond',
-    'Divisions',
-    'Divisions — Diamond Crest (5/5 FX days, Rank #1)',
-    'Full 5/5 green FX session pips with Diamond crest',
-    DIVISION_DIAMOND_5_OF_5,
-  ),
-  entryFor(
-    'division-pending',
-    'Divisions',
-    'Divisions — New Entrant (Pending Monday Badge)',
-    'No crest yet; Column 3 shows Pending Monday without empty placeholder artwork',
-    DIVISION_PENDING_BADGE,
-  ),
-  entryFor(
-    'account-overview',
-    'Trading Account',
-    'Trading Account — All-Time Overview & Balance Curve',
-    'Step-line lifetime balance curve paired with unified 4-column hairline ribbon (no duplicate balance line)',
-    ACCOUNT_OVERVIEW,
-  ),
-  entryFor(
-    'trade-closed-profit',
-    'Trade Receipts',
-    'Closed Position Receipt — Profitable Long',
-    'Realized PnL hero + ROE on notional + 4-column hairline execution ribbon',
-    TRADE_CLOSED_PROFIT,
-  ),
-  entryFor(
-    'trade-closed-loss',
-    'Trade Receipts',
-    'Closed Position Receipt — Realized Loss Short',
-    'Negative PnL treatment with brand-orange glow and 4-column hairline ribbon',
-    TRADE_CLOSED_LOSS,
-  ),
-  entryFor(
-    'trade-opened-short',
-    'Trade Receipts',
-    'Opened Position Receipt — Short Exposure',
-    'Deduplicated 3-column hairline ribbon (Entry price, Quantity opened, Executed UTC)',
-    TRADE_OPENED_SHORT,
-  ),
-  entryFor(
-    'position-live-healthy',
-    'Positions & Lifecycles',
-    'Live Perpetual Position — Healthy Long',
-    'Unrealized PnL + ROE + 4-column hairline ribbon with green Healthy status dot',
-    POSITION_LIVE_HEALTHY,
-  ),
-  entryFor(
-    'position-live-liquidatable',
-    'Positions & Lifecycles',
-    'Live Perpetual Position — Liquidatable Short',
-    'Danger state glow + orange Liquidatable status dot',
-    POSITION_LIVE_LIQUIDATABLE,
-  ),
-  entryFor(
-    'lifecycle-closed-profit',
-    'Positions & Lifecycles',
-    'Position Lifecycle Audit — Closed Long (MFE/MAE Bar)',
-    'Includes proportional green/orange MFE vs. MAE excursion micro-bar inside the ribbon',
-    LIFECYCLE_CLOSED_PROFIT,
-  ),
-  entryFor(
-    'lifecycle-liquidated',
-    'Positions & Lifecycles',
-    'Position Lifecycle Audit — Liquidated Short',
-    'High-drawdown excursion micro-bar and 0.00% (Liq) buffer treatment',
-    LIFECYCLE_LIQUIDATED,
-  ),
-  entryFor(
-    'liquidity-efficiency',
-    'Liquidity Pool',
-    'LP Pool Capital Efficiency — Vol / Pool & Open Interest',
-    'Daily Vol/Pool turnover velocity bar strip, Long/Short OI split, Senior/Junior TVL micro-bar, and 7d fee APR ribbon',
-    LIQUIDITY_EFFICIENCY,
-  ),
-  entryFor(
-    'oracle-price-live',
-    'Oracle',
-    'Oracle Price Snapshot — 24h Up (Green Glow)',
-    'Displays PLXY mark, +0.42% 24h pill with green ambient glow, frameless 24h PLXY chart with floating high/low callouts, and confidence',
-    ORACLE_PRICE_LIVE,
-  ),
-  entryFor(
-    'oracle-price-down',
-    'Oracle',
-    'Oracle Price Snapshot — 24h Down (Plether Orange Glow)',
-    'Displays PLXY mark, -0.38% 24h pill with Plether orange ambient glow, frameless 24h PLXY chart with floating high/low callouts, and confidence',
-    ORACLE_PRICE_DOWN,
-  ),
+  { id: 'division-live-iron', category: 'Divisions', title: 'Provisional rank', data: DIVISION_LIVE_IRON },
+  { id: 'division-published-gold', category: 'Divisions', title: 'Promoted to Gold', data: DIVISION_PUBLISHED_GOLD },
+  { id: 'division-diamond', category: 'Divisions', title: 'Published Diamond badge', data: DIVISION_DIAMOND_5_OF_5 },
+  { id: 'division-pending', category: 'Divisions', title: 'Qualification pending', data: DIVISION_PENDING_BADGE },
+  { id: 'account-overview', category: 'Trading Account', title: 'Realized P&L this release', data: ACCOUNT_OVERVIEW },
   {
-    id: 'og-liquidity',
-    category: 'Default OG',
-    title: 'Server OG Card — /og/liquidity.png (ogCardSvg.js)',
-    subtitle: 'Server-rendered 1200×630 Open Graph card for insights.plether.com/liquidity',
-    svg: buildOgCardSvg(LIQUIDITY_EFFICIENCY as unknown as Record<string, unknown>),
+    id: 'return-only', category: 'Trading Account', title: 'Anonymous return',
+    data: { kind: 'return_only', basis: 'posted margin', returnPct: 24.67, testnet: false },
   },
+  { id: 'trade-closed-profit', category: 'Trade Receipts', title: 'Profitable long', data: TRADE_CLOSED_PROFIT },
+  { id: 'trade-closed-loss', category: 'Trade Receipts', title: 'Short closed at a loss', data: TRADE_CLOSED_LOSS },
+  { id: 'trade-opened-short', category: 'Trade Receipts', title: 'Opening fill', data: TRADE_OPENED_SHORT },
+  { id: 'position-live-healthy', category: 'Positions & Lifecycles', title: 'Open long', data: POSITION_LIVE_HEALTHY },
+  { id: 'position-live-liquidatable', category: 'Positions & Lifecycles', title: 'Liquidatable short', data: POSITION_LIVE_LIQUIDATABLE },
+  { id: 'lifecycle-closed-profit', category: 'Positions & Lifecycles', title: 'Closed long', data: LIFECYCLE_CLOSED_PROFIT },
+  { id: 'lifecycle-liquidated', category: 'Positions & Lifecycles', title: 'Liquidated short', data: LIFECYCLE_LIQUIDATED },
+  { id: 'liquidity-efficiency', category: 'Liquidity Pool', title: 'Turnover and yield', data: LIQUIDITY_EFFICIENCY },
   {
-    id: 'og-default',
-    category: 'Default OG',
-    title: 'Default Protocol OG Card (insights.plether.com)',
-    subtitle: 'Server-rendered 1200×630 Open Graph fallback card from ogCardSvg.js',
-    svg: buildDefaultOgSvg(),
+    id: 'liquidity-utilization', category: 'Liquidity Pool', title: 'Pool utilization',
+    data: { ...LIQUIDITY_EFFICIENCY, view: 'utilization' },
   },
+  { id: 'oracle-price-live', category: 'Oracle', title: 'PLXY price increase', data: ORACLE_PRICE_LIVE },
+  { id: 'oracle-price-down', category: 'Oracle', title: 'PLXY price decrease', data: ORACLE_PRICE_DOWN },
+  { id: 'oracle-health', category: 'Oracle', title: 'Feed health', data: { ...ORACLE_PRICE_LIVE, view: 'health' } },
+  {
+    id: 'oracle-update', category: 'Oracle', title: 'Admitted update',
+    data: { ...ORACLE_PRICE_LIVE, view: 'update', regime: 'Admitted' },
+  },
+  { id: 'og-liquidity', category: 'Default OG', title: 'Liquidity link preview', data: LIQUIDITY_EFFICIENCY },
+  { id: 'og-default', category: 'Default OG', title: 'Fallback link preview', data: null },
 ]
 
-const MODAL_OPTIONS: ShareCardOption[] = ALL_ENTRIES.filter((e) => e.cardData != null).map((e) => ({
-  id: e.id,
-  label: e.title.replace(/^[^—]+—\s*/, ''),
-  data: e.cardData!,
-}))
-
-function ShareCardsGallery({
-  entries,
-  columns = 2,
-  showModalTrigger = true,
-}: {
-  entries: GalleryEntry[]
-  columns?: 1 | 2
-  showModalTrigger?: boolean
-}) {
+function ShareCardsGallery({ category }: { category?: GalleryEntry['category'] }) {
+  const entries = category ? ALL_ENTRIES.filter(entry => entry.category === category) : ALL_ENTRIES
   return (
-    <div className="min-h-screen bg-app-bg p-6 text-content-primary sm:p-8">
+    <div className="min-h-screen bg-app-bg p-3 text-content-primary sm:p-8">
       <div className="mx-auto max-w-[1440px] space-y-6">
-        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-brand-border/25 pb-5">
-          <div className="space-y-1.5">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-              Plether Insights · Social &amp; OG Cards
-            </p>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Shareable Card Gallery ({String(entries.length)})
-            </h1>
-            <p className="text-sm text-content-secondary">
-              1200×630 SVG templates (exported at 2400×1260 retina PNG) with unified hairline metric
-              ribbons, domain micro-visuals, and deduplicated stats.
-            </p>
-          </div>
-          {showModalTrigger ? (
-            <ShareCardModal
-              cards={MODAL_OPTIONS}
-              referralCodes={SAMPLE_REFERRAL_CODES}
-            />
-          ) : null}
+        <header className="space-y-1.5 border-b border-brand-border/25 pb-5">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+            Plether Insights
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            {category ?? 'Share cards'} ({String(entries.length)})
+          </h1>
+          <p className="text-sm text-content-secondary">
+            Compare the default Orange style with Plum. Downloads are 2400 × 1260 and link previews are 1200 × 630.
+          </p>
         </header>
-
-        <div
-          className={
-            columns === 1
-              ? 'mx-auto grid max-w-4xl grid-cols-1 gap-8'
-              : 'grid grid-cols-1 gap-6 xl:grid-cols-2'
-          }
-        >
-          {entries.map((entry) => (
-            <article
-              key={entry.id}
-              className="flex flex-col overflow-hidden border border-brand-border/25 bg-surface-panel"
-            >
-              <div className="flex items-baseline justify-between gap-3 border-b border-brand-border/20 px-4 py-3">
-                <div className="min-w-0">
-                  <h2 className="truncate text-sm font-semibold text-content-primary">
-                    {entry.title}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-content-tertiary">{entry.subtitle}</p>
+        {entries.map(({ id, title, category: section, data }) => {
+          const preview = section === 'Default OG'
+          const caption = ogCardText(data)
+          return (
+            <article key={id} aria-labelledby={id} className="space-y-3 border border-brand-border/25 bg-surface-panel p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-peach">
+                    {section}
+                  </p>
+                  <h2 id={id} className="text-lg font-semibold">{title}</h2>
                 </div>
-                <span className="shrink-0 border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-brand-peach">
-                  {entry.category}
-                </span>
+                {!preview && <ShareCardModal cards={[{ id, label: title, data }]} referralCodes={SAMPLE_REFERRAL_CODES} />}
               </div>
-              <div className="bg-app-bg/70 p-3 sm:p-4">
-                <img
-                  src={svgToDataUrl(entry.svg)}
-                  alt={entry.title}
-                  className="block w-full border border-brand-border/20 shadow-lg"
-                />
+              <div className="grid gap-4 md:grid-cols-2">
+                {CARD_STYLES.map(style => {
+                  const label = style === 'orange' ? 'Orange' : 'Plum'
+                  const svg = preview ? buildOgCardSvg(data, style) : buildShareCardSvg(data, style)
+                  return (
+                    <figure key={style} className="min-w-0 space-y-2">
+                      <figcaption className="text-sm font-semibold text-content-secondary">{label}</figcaption>
+                      <img src={svgToDataUrl(svg)} alt={label + ' · ' + caption}
+                        width={1200} height={630} className="block h-auto w-full border border-brand-border/20" />
+                    </figure>
+                  )
+                })}
               </div>
             </article>
-          ))}
-        </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -553,58 +415,25 @@ const meta: Meta<typeof ShareCardsGallery> = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const AllCardsGallery: Story = {
-  args: {
-    entries: ALL_ENTRIES,
-    columns: 2,
-    showModalTrigger: true,
-  },
-}
-
-export const DivisionsVariants: Story = {
-  args: {
-    entries: ALL_ENTRIES.filter((e) => e.category === 'Divisions'),
-    columns: 2,
-    showModalTrigger: false,
-  },
-}
-
-export const TradingAccountCard: Story = {
-  args: {
-    entries: ALL_ENTRIES.filter((e) => e.category === 'Trading Account'),
-    columns: 1,
-    showModalTrigger: false,
-  },
-}
-
-export const TradeReceipts: Story = {
-  args: {
-    entries: ALL_ENTRIES.filter((e) => e.category === 'Trade Receipts'),
-    columns: 1,
-    showModalTrigger: false,
-  },
-}
-
-export const PositionsAndLifecycles: Story = {
-  args: {
-    entries: ALL_ENTRIES.filter((e) => e.category === 'Positions & Lifecycles'),
-    columns: 2,
-    showModalTrigger: false,
-  },
-}
-
+export const AllCardsGallery: Story = {}
+export const DivisionsVariants: Story = { args: { category: 'Divisions' } }
+export const TradingAccountCard: Story = { args: { category: 'Trading Account' } }
+export const TradeReceipts: Story = { args: { category: 'Trade Receipts' } }
+export const PositionsAndLifecycles: Story = { args: { category: 'Positions & Lifecycles' } }
+export const LiquidityPool: Story = { args: { category: 'Liquidity Pool' } }
 export const OraclePriceCard: Story = {
-  args: {
-    entries: ALL_ENTRIES.filter((e) => e.category === 'Oracle'),
-    columns: 1,
-    showModalTrigger: true,
+  args: { category: 'Oracle' },
+  play: async ({ canvasElement }) => {
+    const example = within(canvasElement).getByRole('article', { name: 'PLXY price increase' })
+    const [orange, plum] = within(example).getAllByRole('img')
+    await fireEvent.click(within(example).getByRole('button', { name: 'Share card' }))
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Share card' }))
+    const preview = dialog.getByRole('img', { name: /PLXY mark price 1\.05411/ })
+    await expect(dialog.getByRole('button', { name: 'Orange' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(preview).toHaveAttribute('src', orange.getAttribute('src'))
+    await fireEvent.click(dialog.getByRole('button', { name: 'Plum' }))
+    await expect(preview).toHaveAttribute('src', plum.getAttribute('src'))
+    await fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
   },
 }
-
-export const DefaultProtocolOgCard: Story = {
-  args: {
-    entries: ALL_ENTRIES.filter((e) => e.category === 'Default OG'),
-    columns: 1,
-    showModalTrigger: false,
-  },
-}
+export const DefaultProtocolOgCard: Story = { args: { category: 'Default OG' } }

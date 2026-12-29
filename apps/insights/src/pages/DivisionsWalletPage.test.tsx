@@ -112,6 +112,12 @@ describe('Divisions trader navigation', () => {
   })
 
   it('renders prominent Trading Account CTAs, live tier projection, cutoff balance/position snapshot, equity bridge, FX sessions, and multi-week history', () => {
+    // The audited cutoff snapshot must belong to this exact published week.
+    queries.publication.mockReturnValue({ data: {
+      ...publishWeek(input(0, [account(1)]), null),
+      week: { startsAt: '2026-11-15T21:00:00Z', closesAt: '2026-11-20T21:00:00Z', publishesAt: '2026-11-23T00:00:00Z' },
+      publishedAt: '2026-11-23T00:00:00Z',
+    } })
     queries.live.mockReturnValue({
       data: {
         status: 'ready',

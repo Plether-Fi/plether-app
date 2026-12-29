@@ -257,6 +257,7 @@ interface ReleaseCard {
 export interface MacroMatrixCardPayload extends ReleaseCard {
   kind: 'macro_matrix'
   scheduleOnly: boolean
+  reactionUnavailable?: boolean
   medianAbs15mPct: number | null
   eligiblePriceCount: number
   sessionWindow: MacroEventSnapshot['event']['sessionWindow']

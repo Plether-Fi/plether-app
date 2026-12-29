@@ -1,3 +1,4 @@
+import type { ShareCardStyle } from '../share/style'
 import type { MacroMatrixCardPayload, MacroRecapCardPayload } from './viewModel.ts'
 
 export declare const MACRO_CARD_WIDTH: number
@@ -8,10 +9,12 @@ export declare function macroCardReturnText(value: number): string
 export declare function buildMacroMatrixCardSvg(
   data: MacroMatrixCardPayload,
   embeddedStyle?: string,
+  style?: ShareCardStyle,
 ): string
 export declare function buildMacroRecapCardSvg(
   data: MacroRecapCardPayload,
   embeddedStyle?: string,
+  style?: ShareCardStyle,
 ): string
 export declare function buildMacroOgScheduleSvg(options: {
   title: string
@@ -20,4 +23,4 @@ export declare function buildMacroOgScheduleSvg(options: {
   evidenceLabel?: string
   canonicalUrl?: string
   networkName?: string
-}): string
+}, style?: ShareCardStyle): string
