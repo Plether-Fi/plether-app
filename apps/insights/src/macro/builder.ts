@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { FomcPrior } from './fomc.ts'
+import type { ReleaseReport } from './report.ts'
 import {
   buildCohortComparison,
   buildHubSeriesSummary,
@@ -57,6 +57,32 @@ function eventSortTime(event: MacroEventRecord): number {
   const sessionStart = event.sessionWindow ? Date.parse(event.sessionWindow.startAt) : Number.NaN
   if (Number.isFinite(sessionStart)) return sessionStart
   return Date.parse(event.originalScheduledAt)
+}
+
+interface PolicyStatement<T> { publishedAt: string; sourceUrl: string; topics: T }
+interface PolicyPrior<T, P> { statement?: PolicyStatement<T>; projections?: P; projectionSlug?: string }
+
+// Statements advance at each decision, projections only at a forecast round.
+// Clear the relevant comparison if a release is missing its verified report.
+function policyPriors<T, P>(
+  meetings: MacroEventRecord[], key: 'fomc' | 'ecb', baseline: PolicyPrior<T, P> | undefined,
+  select: (report?: ReleaseReport) => (PolicyStatement<T> & { projections?: P }) | undefined,
+) {
+  const result = new Map<string, PolicyPrior<T, P>>()
+  let prior: PolicyPrior<T, P> = baseline ?? {}
+  for (const meeting of meetings) {
+    if (meeting.catalyst !== key || !meeting.effectiveAt || meeting.schedulingStatus === 'cancelled') continue
+    result.set(meeting.slug, prior)
+    if (meeting.schedulingStatus !== 'released') continue
+    const report = select(meeting.values.report)
+    const refresh = !!report?.projections || meeting.projectionsScheduled
+    prior = {
+      statement: report && { publishedAt: report.publishedAt, sourceUrl: report.sourceUrl, topics: report.topics },
+      projections: refresh ? report?.projections : prior.projections,
+      projectionSlug: refresh ? (report?.projections ? meeting.slug : undefined) : prior.projectionSlug,
+    }
+  }
+  return result
 }
 
 function subtractUtcMonthsMs(anchorMs: number, months: number): number {
@@ -545,23 +571,8 @@ export function buildMacroArtifacts(
   // Sort chronologically ascending to resolve prev/next links cleanly across all published events
   const chronologicalAll = [...publishedEvents].sort((a, b) => eventSortTime(a) - eventSortTime(b))
 
-  // Carry only the immediately preceding statement and last actual SEP to
-  // an event. A meeting without new projections never gets its own dots.
-  const priorByMeeting = new Map<string, FomcPrior>()
-  let prior: FomcPrior = eventsCatalog.fomcBaseline ?? {}
-  for (const meeting of chronologicalAll) {
-    if (meeting.catalyst !== 'fomc' || !meeting.effectiveAt || meeting.schedulingStatus === 'cancelled') continue
-    priorByMeeting.set(meeting.slug, prior)
-    if (meeting.schedulingStatus !== 'released') continue
-    const report = meeting.values.report
-    const fed = report?.kind === 'fomc' ? report : undefined
-    const newSep = !!fed?.projections || meeting.projectionsScheduled
-    prior = {
-      statement: fed && { publishedAt: fed.publishedAt, sourceUrl: fed.sourceUrl, topics: fed.topics },
-      projections: newSep ? fed?.projections : prior.projections,
-      projectionSlug: newSep ? (fed?.projections ? meeting.slug : undefined) : prior.projectionSlug,
-    }
-  }
+  const fedPriors = policyPriors(chronologicalAll, 'fomc', eventsCatalog.fomcBaseline, r => r?.kind === 'fomc' ? r : undefined)
+  const ecbPriors = policyPriors(chronologicalAll, 'ecb', eventsCatalog.ecbBaseline, r => r?.kind === 'ecb' ? r : undefined)
 
   for (const event of publishedEvents) {
     const catalyst = catalystByKey.get(event.catalyst)
@@ -649,7 +660,8 @@ export function buildMacroArtifacts(
       schemaVersion: 1,
       jobsDay: context?.jobsDay,
       cpiAtRelease: context?.cpiAtRelease,
-      fomcPrior: priorByMeeting.get(event.slug),
+      fomcPrior: fedPriors.get(event.slug),
+      ecbPrior: ecbPriors.get(event.slug),
       publicationId: eventsCatalog.publicationId,
       asOf: eventsCatalog.asOf,
       network: targetNetwork,

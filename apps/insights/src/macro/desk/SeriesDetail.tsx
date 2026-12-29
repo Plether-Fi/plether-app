@@ -1,17 +1,12 @@
 import { Link } from 'react-router-dom'
 import { formatReferencePeriod } from '../math'
 import { Move } from './Controls'
-import { dateLabel, symbol, tone } from './format'
+import { basisPoints, dateLabel, symbol, tone } from './format'
 import { overlaps } from './analysis'
 import { breakdown, horizonLabel, reaction, type Horizon, type Observation, type Study } from './series'
 import { reportNumber } from './reportRows'
 import { voteTally } from './fedFormat'
-
-function basisPoints(value: number) {
-  const size = Math.abs(value)
-  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
-  return sign + (size > 0 && size < 0.005 ? '<0.01' : size.toFixed(2))
-}
+import { policyRate } from './policyFormat'
 
 function CurrencyMoves({ item, end }: { item: Observation; end: Horizon }) {
   const data = breakdown(item, end)
@@ -84,6 +79,9 @@ export function SeriesDetail({ study, index, select }: {
         {report && <span className="series-report-fact">
           {report.kind === 'fomc'
             ? 'Vote ' + voteTally(report) + (report.projections ? ' · New projections' : '')
+            : report.kind === 'ecb'
+              ? 'Refinancing ' + policyRate(report.refinancing) + ' · Lending ' + policyRate(report.lending) +
+                (report.projections ? ' · New projections' : '')
             : report.kind === 'nfp'
             ? 'Private ' + reportNumber(report.private, 'jobs') + ' · Government ' + reportNumber(report.industries.government, 'jobs')
             : report.kind === 'ppi'

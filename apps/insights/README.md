@@ -581,6 +581,66 @@ Compare two decisions at `/macro/fomc?a=fomc-2026-04-29&b=fomc-2026-07-29&breakd
 or all projection releases at `/macro/fomc?meeting=sep&breakdown=dots&year=2027&history=all#decision`.
 For one edition’s full rate path use `/macro/fomc-2026-12-09?breakdown=dots&plot=path`.
 
+### ECB decisions and staff projections
+
+The archive covers all eight [2026 Governing Council decisions](https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html).
+`ecbBaseline` holds the December 2025 statement and projections for the first comparisons.
+February and March have dated decisions but no verified consensus or price window.
+The six covered decisions keep their original first prints, forecasts and PLXY evidence.
+Frozen peer sets retain the historical inputs. Upcoming meetings can link to the latest
+published forecasts without receiving a report.
+
+1. Verify the decision time in Frankfurt, the previous release, all three rates and the
+   [date the rates took effect](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html).
+   Store rates in integer basis points. A hold retains the original effective date.
+   The announced deposit facility rate drives the forecast surprise and the gap to the
+   last known Fed upper bound. Set `projectionsScheduled` on the event.
+2. Save the visible English decision text including its date, interest rate paragraph and
+   press conference time. Prepare review JSON matching [EcbReport](src/macro/ecb.ts)
+   with `sourceUrl`, `capturedAt`, `verifiedAt`, `previous`, `takeaway` and `topics`.
+   Compare all seven summaries with the previous decision and keep the same text where
+   the substance is unchanged. The importer parses the new rates and effective date.
+3. For a [staff projection round](https://www.ecb.europa.eu/press/projections/html/index.en.html)
+   include `projections.sourceUrl`, `assumptionsAsOf` and, when alternatives are published,
+   `scenarioNote` in the projection block. Use [the December TSV](src/macro/__fixtures__/ecb-2026-12-17.tsv)
+   for row names, precision and order of horizons. Omit the projection block and
+   `--projections` on other dates. Match the ECB staff edition in March and September
+   and the Eurosystem staff edition in June and December.
+4. Transcribe the final baseline from the activity, price and technical assumption tables.
+   Use unmodified real GDP and GDP per employee. Match the years in the scenario table
+   and check its baseline against the headline forecasts. Exclude revision columns,
+   prior annual outturns and preliminary cutoffs. The importer stores percentage rates,
+   oil in USD/barrel and gas in EUR/MWh in tenths, and USD per EUR in cents.
+   Keep `NA` for unpublished rows or years, including March services, goods and unit profits
+   and December’s missing 2026 alternatives. Use the original release levels to compute
+   comparisons. Rounding can affect the last decimal.
+5. Add `briefing` only after checking the dated transcript. Record credit rates and annual
+   loan growth in tenths and keep their reference months separate. Include Council
+   support only when explicit. Attach the [meeting account](https://www.ecb.europa.eu/press/accounts/html/index.en.html)
+   later under `account` with its publication date. Update the verification time on each pass.
+6. For selected US releases, check the exact US publication instant against the source.
+   Optional `nearby` entries cover US PPI and simultaneous advance GDP and income releases.
+   Match a release during the window to an `overlap` marker on the event. Include outside
+   releases in `overlappingReleases` when they actually overlap. The builder already detects
+   the in-catalog PPI pairs. October's 08:30 EDT announcement preceded the decision by
+   45 minutes and stays out of that filter.
+
+Use the importer after publishing the deposit rate. It prints a candidate and makes
+no network requests or catalog changes. Use the current revision for each dry run.
+
+```sh
+node scripts/prepare-ecb-report.mjs --slug ecb-2026-12-17 \
+  --review /tmp/review.json --decision /tmp/decision.txt \
+  --projections /tmp/projections.tsv > /tmp/meeting.json
+npm run macro:publish-actual -- --slug ecb-2026-12-17 --report /tmp/meeting.json --expected-revision 2 --dry-run
+```
+
+Follow the local build and verification steps above. Recheck the parser and the dated
+permalink rules when source layouts change. Example views include
+`/macro/ecb-2026-12-17?breakdown=projections&year=2027`,
+`/macro/ecb?a=ecb-2026-09-10&b=ecb-2026-12-17&breakdown=scenarios&year=2027#decision`
+and `/macro/ecb?history=all&breakdown=statement&topic=inflation#decision`.
+
 ## Optional analytics
 
 The [mainnet dashboard and rollout guide](../../docs/operations/insights-dashboard.md)

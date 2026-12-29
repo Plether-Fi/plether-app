@@ -57,7 +57,9 @@ function inspect({ dashboard, requireKeeperRows }) {
   for (const table of main.querySelectorAll('.report-table, .fed-table:not(.fed-log)')) {
     for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
       if (!visible(header)) continue
-      const cells = table.querySelectorAll('tbody td:not([colspan]):nth-child(' + (header.cellIndex + 1) + ')')
+      // A briefing date can span two rows. Numeric columns still align from the right.
+      const position = header.parentElement.cells.length - header.cellIndex
+      const cells = table.querySelectorAll('tbody tr > :is(td, th[scope="row"]):not([colspan]):nth-last-child(' + position + ')')
       if (!cells.length || [header, ...cells].some(cell => !['right', 'end'].includes(getComputedStyle(cell).textAlign) ||
           Math.abs(bounds(cell).right - bounds(header).right) > 1 || cell.scrollWidth > cell.clientWidth + 1))
         issues.push('10. Report column alignment or clipping — ' + header.innerText)
@@ -67,13 +69,16 @@ function inspect({ dashboard, requireKeeperRows }) {
         issues.push('10. Report number overflows — ' + number.innerText)
     }
   }
-  for (const plot of main.querySelectorAll('.fed-plot svg')) {
+  for (const plot of main.querySelectorAll('.fed-plot svg, .ecb-plot svg, .md-active-plot svg')) {
     const box = bounds(plot)
     const labels = [...plot.querySelectorAll('text')].map(bounds)
-    if (!plot.querySelector('circle') || labels.some((label, i) =>
+    const empty = (plot.closest('.ecb-plot') && !plot.querySelector('rect[data-value]')) ||
+      (plot.closest('.fed-plot') && !plot.querySelector('circle'))
+    if (empty || labels.some((label, i) =>
       label.left < box.left - 1 || label.right > box.right + 1 ||
+      label.top < box.top - 1 || label.bottom > box.bottom + 1 ||
       labels.slice(i + 1).some(b => label.left < b.right && label.right > b.left && label.top < b.bottom && label.bottom > b.top)))
-      issues.push('8. Empty Fed dot plot or overlapping labels')
+      issues.push('8. Empty projection chart or clipped or overlapping chart labels')
   }
   if (dashboard) {
     const title = main.querySelector('h1')

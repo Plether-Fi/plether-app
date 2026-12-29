@@ -72,12 +72,10 @@ function SeriesFilters({ study, change }: { study: Study; change: (update: Param
           ))}
         </SlidingGroup>
       )}
-      {study.fedCount > 0 && (
+      {study.meetingOptions.length > 0 && (
         <Choice label="Meeting type" value={study.meeting ?? ''} onChange={value => { change({ meeting: value || null }) }}>
           <option value="">All meetings</option>
-          <option value="split">Split votes</option>
-          <option value="unanimous">Unanimous votes</option>
-          <option value="sep">With projections</option>
+          {study.meetingOptions.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
         </Choice>
       )}
       {study.opposedCount > 0 && (
@@ -148,7 +146,8 @@ function SeriesSources({ study }: { study: Study }) {
             : 'PLXY changes are measured from the last close before release. Missing minutes break the comparison.'}</p>
         {catalyst.key === 'ppi' && <p>PPI tracks prices received by domestic producers. CPI tracks prices paid by urban consumers.
           The latest CPI at release uses only figures already public. The same-month comparison looks back at both reports, even when CPI came later.</p>}
-        {catalyst.key === 'ecb' && <p>The policy gap uses the latest published Fed upper bound at the time of each ECB decision.</p>}
+        {catalyst.key === 'ecb' && <p>The policy gap subtracts the announced deposit rate from the latest Fed upper bound
+          published by that decision. Forecast comparisons match calendar years across staff projection rounds.</p>}
         {stats && <p>Across {stats.eligibleCount} complete 90-minute windows, {stats.fullReversalCount} full reversals.
           {' '}Statement moves use the first 15 minutes. Conference moves run from +30 to +90 minutes.
           {' '}The directional threshold is {stats.noiseFloorPct}%.</p>}

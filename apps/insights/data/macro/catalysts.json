@@ -197,14 +197,14 @@
       },
       "consensusPolicy": "Pre-release EUR OIS / Reuters modal deposit facility rate locked prior to the 14:15 CET/CEST announcement. Note EUR/USD makes up 57.6% of PLXY (inverse USD polarity).",
       "eventBrief": {
-        "whatItMeasures": "The ECB sets the deposit facility rate.",
-        "whyItMovesUsd": "A stronger euro weighs on PLXY through its EUR/USD component.",
-        "whipsawLead": "Watch the press conference.",
-        "whipsawDrivers": "Guidance on future rates and nearby US releases can change the initial reaction.",
+        "whatItMeasures": "The ECB steers short-term rates through its deposit facility. Compare the rate banks earn on deposits with the two rates they pay to borrow.",
+        "whyItMovesUsd": "Changes in the gap between US and euro area rates can move EUR/USD. A stronger euro weighs on PLXY.",
+        "whipsawLead": "Separate the decision from the press conference 30 minutes later.",
+        "whipsawDrivers": "A shift in the inflation outlook, new guidance or a nearby US release can reverse the initial move.",
         "companionReleases": [
-          "Main Refinancing Operations (MRO) rate",
-          "Quarterly Eurosystem staff projections",
-          "President press conference at T+30m"
+          "Main refinancing and marginal lending rates",
+          "Quarterly ECB or Eurosystem staff projections",
+          "President’s press conference at T+30m"
         ]
       }
     },

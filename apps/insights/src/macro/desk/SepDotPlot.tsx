@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { chartInspection } from '../../components/chartInspection'
 import { useContainerWidth } from '../../hooks/useContainerWidth'
 import { dotCount, type SepHorizon, type SepRelease } from '../fomc'
-import { dotLevel, forecastRate } from './fedFormat'
+import { dotLevel } from './fedFormat'
+import { forecastRate } from './policyFormat'
 import { dateLabel } from './format'
 
 interface Panel {
