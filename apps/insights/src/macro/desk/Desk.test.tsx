@@ -93,6 +93,14 @@ describe('Macro workspace with published PLXY data', () => {
     await checkBrief()
   })
 
+  it('opens Events on all releases from the pre-release close through +15m', async () => {
+    renderDesk('/macro')
+    expect(await screen.findByRole('button', { name: 'All 9 releases', pressed: true })).toBeVisible()
+    expect(screen.getByLabelText('Start minute')).toHaveValue('0')
+    expect(screen.getByRole('img', { name: /pre-release close through \+15m for 9 releases/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Share card' })).toHaveClass('primary-action')
+  })
+
   it('orders the tooltip by signed performance at the cursor while keeping release colors stable', async () => {
     renderDesk('/macro?series=nfp&group=all')
     const graph = await screen.findByRole('img', { name: /PLXY percentage change/ })
@@ -131,7 +139,7 @@ describe('Macro workspace with published PLXY data', () => {
     fireEvent.pointerUp(graph, pointer)
     fireEvent.click(graph, pointer)
     expect(document.querySelector('.md-tooltip')).toBeNull()
-    expect(screen.getByLabelText('Start minute')).toHaveValue('5')
+    expect(screen.getByLabelText('Start minute')).toHaveValue('0')
     fireEvent.pointerDown(graph, pointer)
     fireEvent.pointerUp(graph, pointer)
     fireEvent.click(graph, pointer)
@@ -139,7 +147,7 @@ describe('Macro workspace with published PLXY data', () => {
   })
 
   it('switches forecast groups and rebases without changing the table or losing the selected minute', async () => {
-    const mock = renderDesk('/macro?series=nfp&group=negative')
+    const mock = renderDesk('/macro?series=nfp&group=negative&start=5')
     const paths = await screen.findByRole('img', { name: /pre-release close through \+15m for 4 releases/ })
     expect(paths).toBeInTheDocument()
     expect(screen.getByText('Pre-release', { selector: 'button' })).toHaveAttribute('aria-pressed', 'true')
@@ -579,7 +587,7 @@ describe('Event detail with published release snapshots', () => {
     renderDesk('/macro/nfp-2027-01-08')
     fireEvent.click(await screen.findByRole('button', { name: /^Below forecast 4/ }))
     expect(screen.getByRole('img')).toHaveAccessibleName(/for 4 releases/)
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
     const preview = within(await screen.findByRole('dialog')).getByRole('img')
     expect(preview).toHaveAccessibleName(/8 of 9.*USD rose on a beat or fell on a miss/i)
     const svg = decodeURIComponent(preview.getAttribute('src')!)
@@ -591,7 +599,7 @@ describe('Event detail with published release snapshots', () => {
 
   it('defaults to the reversal and keeps the selected horizon, preview and link in sync', async () => {
     renderDesk('/macro/fomc-2026-12-09')
-    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Share card' }))
     const dialog = within(await screen.findByRole('dialog'))
     const reversal = dialog.getByRole('tab', { name: 'Reversal', selected: true })
     expect(dialog.getByRole('img')).toHaveAccessibleName(/PLXY at 15 min \+0.42%.*PLXY at 60 min −0.07%/)
@@ -609,7 +617,7 @@ describe('Event detail with published release snapshots', () => {
   it('waits for Share to fetch the full release and still offers its link when unavailable', async () => {
     const asset = manifest.events.find(e => e.slug === 'nfp-2027-01-08')!.assetPath
     const fetches = renderDesk('/macro?series=nfp', asset)
-    const share = await screen.findByRole('button', { name: 'Share' })
+    const share = await screen.findByRole('button', { name: 'Share card' })
     expect(fetches.mock.calls.some(([path]) => path === asset)).toBe(false)
     fireEvent.click(share)
     expect(share).toHaveAttribute('aria-busy', 'true')
@@ -625,7 +633,7 @@ describe('Event detail with published release snapshots', () => {
 
   it('reuses the selected replay snapshot when sharing from Events', async () => {
     const fetches = renderDesk('/macro?series=nfp&replay=nfp-2026-12-04')
-    const share = await screen.findByRole('button', { name: 'Share' })
+    const share = await screen.findByRole('button', { name: 'Share card' })
     const asset = manifest.events.find(e => e.slug === 'nfp-2026-12-04')!.assetPath
     fireEvent.click(share)
     const dialog = within(await screen.findByRole('dialog'))
@@ -637,14 +645,14 @@ describe('Event detail with published release snapshots', () => {
 
   it('opens the shared choice if available and restores it on reopen', async () => {
     renderDesk('/macro/nfp-2026-12-04?card=move')
-    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Share card' }))
     const dialog = within(await screen.findByRole('dialog'))
     const tab = dialog.getByRole('tab', { name: 'Surprise + PLXY', selected: true })
     expect(dialog.getByRole('img')).toHaveAccessibleName(/96k below forecast.*PLXY −0.37%/)
     fireEvent.keyDown(tab, { key: 'Home' })
     expect(dialog.getByRole('img')).toHaveAccessibleName(/USD fell against 6 of 6/)
     fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
     expect(within(await screen.findByRole('dialog')).getByRole('tab', { name: 'Surprise + PLXY', selected: true })).toBeVisible()
   })
 })

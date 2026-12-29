@@ -95,9 +95,7 @@ p.md-warning { padding-block: var(--space-10); }
 .md-event-header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-8) var(--space-12); padding: var(--space-20) 0 var(--space-12); }
 .md-event-actions { display: flex; gap: var(--space-6); grid-column: 2; grid-row: 1 / 3; }
 .md-event-actions:empty { display: none; }
-.md-event-actions [aria-haspopup="dialog"] { width: var(--md-target); height: var(--md-target); padding: 0; background: transparent; }
-.md-event-actions [aria-busy] { color: var(--md-muted); cursor: wait; }
-.md-event-actions .insights-label { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); }
+.md-event-actions [aria-busy] { cursor: wait; }
 .md-meta, .md-linked { display: flex; gap: var(--space-6) var(--space-16); flex-wrap: wrap; font-size: var(--text-sm); color: var(--md-muted); align-items: center; }
 .md-meta b { color: var(--md-sub); font-weight: 550; }
 .md-meta > span { white-space: nowrap; }
@@ -337,7 +335,9 @@ button.md-scan-row { min-height: calc(4 * var(--space-16)); }
   .md-calendar-item { grid-template-columns: var(--space-48) 1fr auto; }
   .md-calendar .md-link { white-space: normal; }
   .macro-desk h1 { font-size: clamp(var(--text-xl), 5.6cqw, var(--text-2xl)); }
-  .md-event-header { gap: var(--space-8); padding: var(--space-12) 0 var(--space-6); }
+  .md-event-header { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding: var(--space-12) 0 var(--space-6); }
+  .md-event-actions { grid-column: 1; grid-row: auto; }
+  .md-event-actions [aria-haspopup="dialog"] { margin-left: auto; }
   .md-btn { font-size: var(--text-xs); padding-inline: var(--space-8); }
   .md-meta { gap: 0 var(--space-12); font-size: var(--text-xs); }
   .md-brief { padding-block: var(--space-6); }
@@ -417,5 +417,4 @@ button.md-scan-row { min-height: calc(4 * var(--space-16)); }
   .md-stats .md-label { font-size: var(--text-2xs); }
   .md-dot { margin-right: var(--space-2); }
   .md-n { padding-inline: var(--space-2); margin-left: var(--space-2); }
-  .md-event-header .md-btn svg { display: none; }
 }

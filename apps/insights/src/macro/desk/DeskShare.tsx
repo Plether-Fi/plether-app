@@ -39,7 +39,7 @@ export function DeskShare({ release }: { release: Release }) {
   }
 
   return (
-    <ShareCardModal triggerLabel="Share" triggerVariant="secondary" loadMacroCards={loadCards}
+    <ShareCardModal loadMacroCards={loadCards}
       shareUrl={origin + '/macro/' + slug} disabledReason={disabledReason} />
   )
 }

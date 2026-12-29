@@ -34,22 +34,6 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
   return (
     <header className="md-event-header">
       <h1>{replay ? symbol(catalyst.key) + ' · ' + dateLabel(replay.date, true) : title}</h1>
-      <div className="md-event-actions">
-        {replay ? (
-          <button type="button" className="md-btn" onClick={onBack} aria-label={'Back to history for ' + symbol(catalyst.key)}>
-            ← Back <span className="md-extra">to history</span>
-          </button>
-        ) : latest && onReplay ? (
-          <button type="button" className="md-btn" onClick={() => { onReplay(latest); }}
-            aria-label={'Replay ' + dateLabel(latest.date) + ' ' + symbol(catalyst.key)}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6M10 8l6 4-6 4Z" />
-            </svg>
-            Replay <span className="md-extra">{dateLabel(latest.date)}</span>
-          </button>
-        ) : null}
-        {release && <DeskShare key={release.slug} release={release} />}
-      </div>
       <EventMeta catalyst={catalyst} note={!replay && next?.scheduleNotice && <p>{next.scheduleNotice}</p>}
         showNote={next?.schedulingStatus === 'rescheduled'}>
         {replay ? (
@@ -75,6 +59,22 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
           </>
         ) : <span>Next release unscheduled</span>}
       </EventMeta>
+      <div className="md-event-actions">
+        {replay ? (
+          <button type="button" className="md-btn" onClick={onBack} aria-label={'Back to history for ' + symbol(catalyst.key)}>
+            ← Back <span className="md-extra">to history</span>
+          </button>
+        ) : latest && onReplay ? (
+          <button type="button" className="md-btn" onClick={() => { onReplay(latest); }}
+            aria-label={'Replay ' + dateLabel(latest.date) + ' ' + symbol(catalyst.key)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6M10 8l6 4-6 4Z" />
+            </svg>
+            Replay <span className="md-extra">{dateLabel(latest.date)}</span>
+          </button>
+        ) : null}
+        {release && <DeskShare key={release.slug} release={release} />}
+      </div>
     </header>
   )
 }
@@ -159,12 +159,11 @@ export function EventStudy({ entry, manifest, live, offset, requestedReplay }: {
   const replay = paths.find(p => p.row.slug === requestedReplay)
   const risk = params.get('scan') === '1' ? readRisk(params) : undefined
   const ends = studyEnds(catalyst, replay)
-  const window = replay ? readWindow(params, ends, 0, true) : risk ?? readWindow(params, ends, 5)
+  const window = replay ? readWindow(params, ends, true) : risk ?? readWindow(params, ends)
   const { start, end } = window
   const available = paths.filter(path => path.returns.length > end)
   const presser = !!catalyst.supportsStatementPresserReversal
-  const defaultGroup = !params.has('series') && catalyst.key === 'nfp' ? 'negative' : 'all'
-  const requested = params.get('group') ?? defaultGroup
+  const requested = params.get('group') ?? 'all'
   const group: Group = !risk && Object.hasOwn(GROUPS, requested) && groupPaths(available, requested as Group).length
     ? requested as Group : 'all'
   const visible = replay ? [replay] : groupPaths(available, group)

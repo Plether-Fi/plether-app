@@ -78,7 +78,7 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
   const historyOnly = vm.phase === 'upcoming' || suspended || archivedWithoutPrices || (!vm.metrics && (outage || unavailable))
   const disabledReason = vm.exportDisabledReason ?? (outage ? 'Live prices are unavailable.' : null)
   const share = (
-    <ShareCardModal cards={options} initialCardId={requestedCard ?? undefined} triggerLabel="Share" triggerVariant="secondary"
+    <ShareCardModal cards={options} initialCardId={requestedCard ?? undefined}
       shareUrl={origin + vm.canonicalPath} disabledReason={disabledReason} />
   )
 
