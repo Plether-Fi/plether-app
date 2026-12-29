@@ -58,6 +58,12 @@
     <loc>https://insights.plether.com/macro/ppi</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/pce</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/fomc</loc>
   </url>
   <url>
@@ -65,6 +71,12 @@
   </url>
   <url>
     <loc>https://insights.plether.com/macro/boj</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2027-03-31</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2027-03-31</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/ecb-2027-03-18</loc>
@@ -76,10 +88,37 @@
     <loc>https://insights.plether.com/macro/fomc-2027-03-17</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/ppi-2027-03-12</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/cpi-2027-03-10</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/nfp-2027-03-05</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2027-02-25</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2027-02-25</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/ppi-2027-02-12</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/cpi-2027-02-11</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/nfp-2027-02-05</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/ecb-2027-02-04</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2027-01-28</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2027-01-28</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/fomc-2027-01-27</loc>
@@ -95,6 +134,12 @@
   </url>
   <url>
     <loc>https://insights.plether.com/macro/nfp-2027-01-08</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2026-12-23</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-12-23</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/boj-2026-12-18</loc>
@@ -115,6 +160,12 @@
     <loc>https://insights.plether.com/macro/nfp-2026-12-04</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/pce-2026-11-25</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-11-25</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/ppi-2026-11-13</loc>
   </url>
   <url>
@@ -130,6 +181,12 @@
     <loc>https://insights.plether.com/macro/ecb-2026-10-29</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/pce-2026-10-29</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-10-29</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/fomc-2026-10-28</loc>
   </url>
   <url>
@@ -140,6 +197,12 @@
   </url>
   <url>
     <loc>https://insights.plether.com/macro/nfp-2026-10-02</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2026-09-30</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-09-30</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/boj-2026-09-18</loc>
@@ -160,6 +223,12 @@
     <loc>https://insights.plether.com/macro/nfp-2026-09-04</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/pce-2026-08-26</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-08-26</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/ppi-2026-08-13</loc>
   </url>
   <url>
@@ -170,6 +239,12 @@
   </url>
   <url>
     <loc>https://insights.plether.com/macro/boj-2026-07-31</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2026-07-30</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-07-30</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/fomc-2026-07-29</loc>
@@ -185,6 +260,12 @@
   </url>
   <url>
     <loc>https://insights.plether.com/macro/nfp-2026-07-02</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2026-06-25</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-06-25</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/fomc-2026-06-17</loc>
@@ -205,6 +286,12 @@
     <loc>https://insights.plether.com/macro/nfp-2026-06-05</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/pce-2026-05-28</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-05-28</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/ppi-2026-05-13</loc>
   </url>
   <url>
@@ -212,6 +299,12 @@
   </url>
   <url>
     <loc>https://insights.plether.com/macro/nfp-2026-05-08</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2026-04-30</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-04-30</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/ecb-2026-04-30</loc>
@@ -229,6 +322,12 @@
     <loc>https://insights.plether.com/macro/cpi-2026-04-10</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/pce-2026-04-09</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-04-09</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/nfp-2026-04-03</loc>
   </url>
   <url>
@@ -244,6 +343,12 @@
     <loc>https://insights.plether.com/macro/ppi-2026-03-12</loc>
   </url>
   <url>
+    <loc>https://insights.plether.com/macro/pce-2026-03-13</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-03-13</loc>
+  </url>
+  <url>
     <loc>https://insights.plether.com/macro/cpi-2026-03-11</loc>
   </url>
   <url>
@@ -251,6 +356,12 @@
   </url>
   <url>
     <loc>https://insights.plether.com/macro/ppi-2026-02-12</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/pce-2026-02-20</loc>
+  </url>
+  <url>
+    <loc>https://insights.plether.com/macro/gdp-2026-02-20</loc>
   </url>
   <url>
     <loc>https://insights.plether.com/macro/cpi-2026-02-13</loc>

@@ -4,7 +4,7 @@ const PAGE_SPAN_SECONDS = INTERVAL_SECONDS * PAGE_BUCKETS; // 30,000s
 const WINDOW_PRE_SECONDS = 960; // 16m -> offsets -15..0
 const WINDOW_POST_SECONDS_DEFAULT = 3600; // 60m -> offsets +1..+60
 const VALID_QUALITIES = new Set(['observed', 'legacy_sampled', 'mixed']);
-const VALID_CATALYST_KEYS = new Set(['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj']);
+const VALID_CATALYST_KEYS = new Set(['nfp', 'cpi', 'ppi', 'pce', 'gdp', 'fomc', 'ecb', 'boj']);
 const VALID_WINDOW_PARTS = new Set(['decision', 'press_conference']);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -805,7 +805,9 @@ export function archivedSnapshotToLiveWindow(eventSnapshot, nowSec, windowPart =
     eventSnapshot?.catalyst?.windowPostMinutes === 90 && windowPart === 'decision' ? 90 : 60;
   return {
     data: {
-      slug: win.slug,
+      // Keep the API keyed by the requested report. A paired GDP snapshot
+      // carries the PCE recording without renaming the archived evidence.
+      slug: eventSnapshot.event?.sharedWindowSlug === win.slug ? eventSnapshot.event?.slug ?? win.slug : win.slug,
       windowPart,
       mode,
       effectiveAt: win.effectiveAt,

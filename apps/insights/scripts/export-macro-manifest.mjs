@@ -17,8 +17,9 @@ export function buildMacroExportManifest({
   const requests = [];
 
   for (const ev of events.events) {
-    if (!ev.published) continue;
-    if (catalystFilter && ev.catalyst !== catalystFilter) continue;
+    if (!ev.published || ev.sharedWindowSlug) continue;
+    if (catalystFilter && ev.catalyst !== catalystFilter &&
+        !events.events.some(other => other.published && other.catalyst === catalystFilter && other.sharedWindowSlug === ev.slug)) continue;
     if (ev.schedulingStatus !== 'released') continue;
     const cat = catalystByKey.get(ev.catalyst);
     const windowPostMinutes = cat?.windowPostMinutes === 90 ? 90 : 60;

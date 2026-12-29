@@ -5,7 +5,7 @@ export const ALLOWED_ANALYTICS_ENVS = ['mainnet', 'sepolia', 'development'] as c
 export type AnalyticsEnv = (typeof ALLOWED_ANALYTICS_ENVS)[number]
 
 export type InsightsArrivalSource = 'insights'
-export type InsightsMacroSurface = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj'
+export type InsightsMacroSurface = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'pce' | 'gdp' | 'fomc' | 'ecb' | 'boj'
 
 export interface InsightsAttribution {
   arrival_source: InsightsArrivalSource
@@ -19,6 +19,8 @@ export const ALLOWED_MACRO_SURFACES = new Set<string>([
   'nfp',
   'cpi',
   'ppi',
+  'pce',
+  'gdp',
   'fomc',
   'ecb',
   'boj',
@@ -83,7 +85,7 @@ export function resetEntryAttributionForTests(): void {
 /**
  * Parses coarse, allowlisted Insights arrival parameters from a URL query string.
  * Accepts `macro` ONLY when paired with `src=insights` and matching
- * `hub | nfp | cpi | ppi | fomc | ecb | boj`.
+ * `hub | nfp | cpi | ppi | pce | gdp | fomc | ecb | boj`.
  * Discards raw URLs, UTMs, event slugs, wallet IDs, duplicate keys, and unknown values.
  */
 export function parseInsightsAttributionSearch(search: string): InsightsAttribution | null {

@@ -1,3 +1,4 @@
+import { estimateNames, estimates } from '../bea.ts'
 import { median, SAMPLE_MEDIAN_MIN } from '../math.ts'
 import type { MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
 
@@ -86,10 +87,20 @@ export function measureRisk(paths: ReleasePath[], settings: RiskSettings) {
 }
 
 export function rankSeries(snapshots: MacroSeriesSnapshot[], settings: RiskSettings) {
-  return snapshots
+  const results = snapshots
     .map(snapshot => ({ catalyst: snapshot.catalyst, ...measureRisk(releasePaths(snapshot), settings) }))
     .filter(result => result.observations.length > 0)
     .sort((a, b) => b.fraction - a.fraction || b.worst - a.worst || a.catalyst.key.localeCompare(b.catalyst.key))
+  // Collapse only truly identical samples. Unpaired, rescheduled or missing
+  // releases must not cause another series' independent observations to vanish.
+  const pce = results.find(item => item.catalyst.key === 'pce')
+  const gdp = results.find(item => item.catalyst.key === 'gdp')
+  const joint = pce && pce.observations.length === gdp?.observations.length && pce.observations.every(({ path }) =>
+    gdp.observations.some(({ path: peer }) => path.row.companion?.slug === peer.row.slug &&
+      peer.row.companion?.slug === path.row.slug && path.date === peer.date &&
+      path.row.activeWindowRevision === peer.row.activeWindowRevision))
+  return results.filter(result => !joint || result !== gdp).map(result => joint && result === pce
+    ? { ...result, catalyst: { ...result.catalyst, shortTitle: 'PCE + GDP' }, paired: true } : { ...result, paired: false })
 }
 
 export const GROUPS = {
@@ -97,14 +108,31 @@ export const GROUPS = {
   positive: 'Above forecast',
   zero: 'In line',
   negative: 'Below forecast',
+  ...estimateNames,
 }
 
 export type Group = keyof typeof GROUPS
 
+export function estimateAtRelease(row: MacroSeriesReleaseRow) {
+  return row.gdpEstimate ?? (row.companion?.catalyst === 'gdp' ? row.companion.estimate : undefined)
+}
+
+// Without verified forecasts, compare joint release windows by GDP stage.
+// A prior estimate cannot be interpreted as a market expectation.
+export function groupByEstimate(paths: ReleasePath[]) {
+  return paths.length > 0 && paths.every(p => !p.row.eligibleForSurprise && !!estimateAtRelease(p.row))
+}
+
+export function reactionGroups(paths: ReleasePath[]) {
+  return groupByEstimate(paths) ? estimates : ['positive', 'zero', 'negative'] as const
+}
+
 export function groupPaths(paths: ReleasePath[], filter: Group) {
-  return filter === 'all' ? paths : paths.filter(path =>
-    path.row.eligibleForSurprise && path.row.surprise.direction === filter,
-  )
+  if (filter === 'all') return paths
+  if (Object.hasOwn(estimateNames, filter)) {
+    return groupByEstimate(paths) ? paths.filter(path => estimateAtRelease(path.row) === filter) : []
+  }
+  return paths.filter(path => path.row.eligibleForSurprise && path.row.surprise.direction === filter)
 }
 
 export function evidenceType(row: MacroSeriesReleaseRow) {

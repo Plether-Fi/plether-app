@@ -49,8 +49,8 @@ export function MacroHubPage({ view = 'events' }: { view?: 'events' | 'risk' }) 
       )}
       <footer className="md-publication">
         <span title={manifest.publicationId}>PLXY · {manifest.expectedBasket.seriesId} · As of {formatUtc(manifest.asOf)}</span>
-        <Link to="/macro/methodology">Methodology &amp; formulas</Link>
-        {trade && <a className="md-link" href={trade.href} target="_blank" rel="noopener noreferrer">{trade.label} ↗</a>}
+        <Link className="action-target" to="/macro/methodology">Methodology &amp; formulas</Link>
+        {trade && <a className="md-link action-target" href={trade.href} target="_blank" rel="noopener noreferrer">{trade.label} ↗</a>}
       </footer>
     </div>
   )

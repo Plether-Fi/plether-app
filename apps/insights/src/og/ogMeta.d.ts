@@ -9,7 +9,7 @@ export interface RouteOgMeta {
 export type OgImageRoute =
   | { kind: 'unavailable' | 'protocol' | 'results' | 'macro_scanner' | 'macro_methodology' }
   | { kind: 'macro_hub' }
-  | { kind: 'macro_series'; catalyst: 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj' }
+  | { kind: 'macro_series'; catalyst: 'nfp' | 'cpi' | 'ppi' | 'pce' | 'gdp' | 'fomc' | 'ecb' | 'boj' }
   | { kind: 'macro_event'; slug: string; revision: number }
   | { kind: 'liquidity' }
   | { kind: 'execution' }

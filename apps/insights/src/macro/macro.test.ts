@@ -1319,7 +1319,7 @@ describe('Plether Macro pure math & calculation rules', () => {
         const key = ev.slug + '/' + String(ev.sessionWindow.archiveRevision)
         windows.set(key, JSON.parse(readFileSync(resolve(dataDir, 'windows', key + '.json'), 'utf8')) as MacroWindowFile)
       }
-      if (ev.activeWindowRevision !== null) {
+      if (ev.activeWindowRevision !== null && !ev.sharedWindowSlug) {
         const winPath = resolve(dataDir, `windows/${ev.slug}/${ev.activeWindowRevision}.json`)
         windows.set(
           `${ev.slug}/${ev.activeWindowRevision}`,

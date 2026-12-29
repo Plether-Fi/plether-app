@@ -21,9 +21,9 @@ URL hashes, UTM/click-ID parameters, and referrer paths/queries are stripped in
 ## Coarse Insights & Macro arrival attribution
 
 When a visitor arrives at the trading app or Vaults with `src=insights` (and optionally
-`macro=hub`, `macro=nfp`, `macro=cpi`, `macro=ppi`, `macro=fomc`, `macro=ecb`, or
-`macro=boj`), `attribution.ts` captures the allowlisted coarse fields
-(`arrival_source=insights`, `arrival_destination=trade|vaults`, `macro_surface=hub|nfp|cpi|ppi|fomc|ecb|boj`) once on entry
+`macro=hub`, `macro=nfp`, `macro=cpi`, `macro=ppi`, `macro=pce`, `macro=gdp`,
+`macro=fomc`, `macro=ecb`, or `macro=boj`), `attribution.ts` captures the allowlisted coarse fields
+(`arrival_source=insights`, `arrival_destination=trade|vaults`, `macro_surface=hub|nfp|cpi|ppi|pce|gdp|fomc|ecb|boj`) once on entry
 strictly in memory (never in `localStorage`, `sessionStorage`, or cookies).
 `macro_surface` is accepted only when `src=insights` is present and matches the fixed
 allowlist; unknown parameters, UTMs, raw URLs, event slugs, wallet IDs, and exact trade

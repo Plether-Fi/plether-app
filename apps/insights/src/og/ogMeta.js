@@ -14,6 +14,8 @@ const MACRO_REVISION_RE = /^\d+$/;
 const MACRO_SERIES_DEFAULT_TITLES = {
   nfp: { title: 'US Nonfarm Payrolls (NFP)', short: 'US Payrolls (NFP)' },
   cpi: { title: 'US Consumer Price Index (CPI)', short: 'US CPI' },
+  pce: { title: 'US PCE Price Index', short: 'US PCE' },
+  gdp: { title: 'US Real GDP', short: 'US GDP' },
   ppi: { title: 'US Producer Price Index (PPI)', short: 'US PPI' },
   fomc: { title: 'Federal Reserve Rate Decision (FOMC)', short: 'FOMC' },
   ecb: { title: 'ECB Monetary Policy Decision', short: 'ECB' },
@@ -52,7 +54,7 @@ export function previewQuery(kind, input) {
   const week = input.get('week');
   if (kind === 'macro_scanner') {
     const risk = readRisk(input);
-    if (['nfp', 'ppi', 'cpi', 'fomc', 'ecb'].includes(input.get('series'))) params.set('series', input.get('series'));
+    if (Object.hasOwn(MACRO_SERIES_DEFAULT_TITLES, input.get('series'))) params.set('series', input.get('series'));
     if (risk.side === 'short') params.set('side', 'short');
     if (risk.start) params.set('start', String(risk.start));
     if (risk.end !== 15) params.set('end', String(risk.end));
@@ -518,7 +520,7 @@ export function parseOgImageRoute(pathname) {
   if (pathname === '/og/macro.png') {
     return { kind: 'macro_hub' };
   }
-  const macroSeriesMatch = pathname.match(/^\/og\/macro\/(nfp|cpi|ppi|fomc|ecb|boj)\.png$/);
+  const macroSeriesMatch = pathname.match(/^\/og\/macro\/(nfp|cpi|ppi|pce|gdp|fomc|ecb|boj)\.png$/);
   if (macroSeriesMatch) {
     return { kind: 'macro_series', catalyst: macroSeriesMatch[1] };
   }

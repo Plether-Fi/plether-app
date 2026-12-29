@@ -1,0 +1,966 @@
+{
+  "schemaVersion": 1,
+  "aiSummary": {
+    "text": "The target range held at 3.50–3.75% on a 10–2 vote. Miran and Waller both preferred a cut to 3.25–3.50%. The Committee described hiring as slow but saw signs that unemployment was stabilizing.",
+    "sources": [
+      {
+        "slug": "fomc-2026-01-28",
+        "revision": 2,
+        "publishedAt": "2026-01-28T19:00:00Z",
+        "projections": false,
+        "priorRelease": false,
+        "priorProjections": false
+      }
+    ],
+    "model": "OpenAI Codex (GPT-6)",
+    "generatedAt": "2026-12-29T13:11:43Z"
+  },
+  "fomcPrior": {
+    "statement": {
+      "publishedAt": "2025-12-10T19:00:00Z",
+      "sourceUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20251210a.htm",
+      "topics": {
+        "growth": "Growth was moderate.",
+        "jobs": "Hiring slowed and unemployment edged up through September.",
+        "inflation": "Inflation had risen since early in the year and remained somewhat elevated.",
+        "risks": "Downside risks to employment had increased.",
+        "guidance": "Further rate adjustments would depend on incoming data, the outlook and risks.",
+        "reserves": "The Fed announced short-term Treasury purchases to maintain ample reserves."
+      }
+    },
+    "projections": {
+      "publishedAt": "2025-12-10T19:00:00Z",
+      "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20251210.htm",
+      "horizons": {
+        "2025": {
+          "dots": [
+            [
+              3375,
+              1
+            ],
+            [
+              3625,
+              12
+            ],
+            [
+              3875,
+              6
+            ]
+          ],
+          "distribution": {
+            "gdp": [
+              [
+                14,
+                1
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                18,
+                5
+              ],
+              [
+                20,
+                1
+              ]
+            ],
+            "unemployment": [
+              [
+                44,
+                12
+              ],
+              [
+                46,
+                7
+              ]
+            ],
+            "pce": [
+              [
+                27,
+                4
+              ],
+              [
+                29,
+                15
+              ]
+            ],
+            "core": [
+              [
+                27,
+                2
+              ],
+              [
+                29,
+                15
+              ],
+              [
+                31,
+                2
+              ]
+            ]
+          },
+          "gdp": [
+            17,
+            16,
+            18,
+            15,
+            20
+          ],
+          "unemployment": [
+            45,
+            45,
+            46,
+            44,
+            46
+          ],
+          "pce": [
+            29,
+            28,
+            29,
+            27,
+            29
+          ],
+          "core": [
+            30,
+            29,
+            30,
+            27,
+            31
+          ],
+          "funds": [
+            36,
+            36,
+            39,
+            34,
+            39
+          ]
+        },
+        "2026": {
+          "dots": [
+            [
+              2125,
+              1
+            ],
+            [
+              2625,
+              1
+            ],
+            [
+              2875,
+              2
+            ],
+            [
+              3125,
+              4
+            ],
+            [
+              3375,
+              4
+            ],
+            [
+              3625,
+              4
+            ],
+            [
+              3875,
+              3
+            ]
+          ],
+          "distribution": {
+            "gdp": [
+              [
+                20,
+                4
+              ],
+              [
+                22,
+                7
+              ],
+              [
+                24,
+                7
+              ],
+              [
+                26,
+                1
+              ]
+            ],
+            "unemployment": [
+              [
+                42,
+                4
+              ],
+              [
+                44,
+                14
+              ],
+              [
+                46,
+                1
+              ]
+            ],
+            "pce": [
+              [
+                21,
+                2
+              ],
+              [
+                23,
+                11
+              ],
+              [
+                25,
+                5
+              ],
+              [
+                27,
+                1
+              ]
+            ],
+            "core": [
+              [
+                21,
+                1
+              ],
+              [
+                23,
+                7
+              ],
+              [
+                25,
+                8
+              ],
+              [
+                27,
+                3
+              ]
+            ]
+          },
+          "gdp": [
+            23,
+            21,
+            25,
+            20,
+            26
+          ],
+          "unemployment": [
+            44,
+            43,
+            44,
+            42,
+            46
+          ],
+          "pce": [
+            24,
+            23,
+            25,
+            22,
+            27
+          ],
+          "core": [
+            25,
+            24,
+            26,
+            22,
+            27
+          ],
+          "funds": [
+            34,
+            29,
+            36,
+            21,
+            39
+          ]
+        },
+        "2027": {
+          "dots": [
+            [
+              2375,
+              1
+            ],
+            [
+              2625,
+              2
+            ],
+            [
+              2875,
+              3
+            ],
+            [
+              3125,
+              6
+            ],
+            [
+              3375,
+              3
+            ],
+            [
+              3625,
+              2
+            ],
+            [
+              3875,
+              2
+            ]
+          ],
+          "distribution": {
+            "gdp": [
+              [
+                18,
+                4
+              ],
+              [
+                20,
+                9
+              ],
+              [
+                22,
+                4
+              ],
+              [
+                24,
+                1
+              ],
+              [
+                26,
+                1
+              ]
+            ],
+            "unemployment": [
+              [
+                40,
+                3
+              ],
+              [
+                42,
+                15
+              ],
+              [
+                44,
+                1
+              ]
+            ],
+            "pce": [
+              [
+                19,
+                7
+              ],
+              [
+                21,
+                10
+              ],
+              [
+                23,
+                2
+              ]
+            ],
+            "core": [
+              [
+                19,
+                5
+              ],
+              [
+                21,
+                12
+              ],
+              [
+                23,
+                1
+              ],
+              [
+                25,
+                1
+              ]
+            ]
+          },
+          "gdp": [
+            20,
+            19,
+            23,
+            18,
+            26
+          ],
+          "unemployment": [
+            42,
+            42,
+            43,
+            40,
+            45
+          ],
+          "pce": [
+            21,
+            20,
+            22,
+            20,
+            23
+          ],
+          "core": [
+            21,
+            20,
+            22,
+            20,
+            25
+          ],
+          "funds": [
+            31,
+            29,
+            36,
+            24,
+            39
+          ]
+        },
+        "2028": {
+          "dots": [
+            [
+              2625,
+              3
+            ],
+            [
+              2750,
+              1
+            ],
+            [
+              2875,
+              3
+            ],
+            [
+              3125,
+              6
+            ],
+            [
+              3375,
+              2
+            ],
+            [
+              3625,
+              2
+            ],
+            [
+              3875,
+              2
+            ]
+          ],
+          "distribution": {
+            "gdp": [
+              [
+                16,
+                1
+              ],
+              [
+                18,
+                10
+              ],
+              [
+                20,
+                5
+              ],
+              [
+                22,
+                1
+              ],
+              [
+                24,
+                1
+              ],
+              [
+                26,
+                1
+              ]
+            ],
+            "unemployment": [
+              [
+                40,
+                7
+              ],
+              [
+                42,
+                11
+              ],
+              [
+                44,
+                1
+              ]
+            ],
+            "pce": [
+              [
+                19,
+                19
+              ]
+            ],
+            "core": [
+              [
+                19,
+                19
+              ]
+            ]
+          },
+          "gdp": [
+            19,
+            18,
+            21,
+            17,
+            26
+          ],
+          "unemployment": [
+            42,
+            40,
+            43,
+            40,
+            45
+          ],
+          "pce": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "core": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "funds": [
+            31,
+            28,
+            36,
+            26,
+            39
+          ]
+        },
+        "longer": {
+          "dots": [
+            [
+              2625,
+              3
+            ],
+            [
+              2750,
+              1
+            ],
+            [
+              2875,
+              1
+            ],
+            [
+              3000,
+              5
+            ],
+            [
+              3125,
+              2
+            ],
+            [
+              3250,
+              1
+            ],
+            [
+              3375,
+              2
+            ],
+            [
+              3500,
+              1
+            ],
+            [
+              3625,
+              1
+            ],
+            [
+              3750,
+              1
+            ],
+            [
+              3875,
+              1
+            ]
+          ],
+          "distribution": {
+            "core": null,
+            "gdp": [
+              [
+                16,
+                3
+              ],
+              [
+                18,
+                11
+              ],
+              [
+                20,
+                3
+              ],
+              [
+                24,
+                2
+              ]
+            ],
+            "unemployment": [
+              [
+                38,
+                1
+              ],
+              [
+                40,
+                7
+              ],
+              [
+                42,
+                9
+              ],
+              [
+                44,
+                2
+              ]
+            ],
+            "pce": [
+              [
+                19,
+                19
+              ]
+            ]
+          },
+          "gdp": [
+            18,
+            18,
+            20,
+            17,
+            25
+          ],
+          "unemployment": [
+            42,
+            40,
+            43,
+            38,
+            45
+          ],
+          "pce": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "core": null,
+          "funds": [
+            30,
+            28,
+            35,
+            26,
+            39
+          ]
+        }
+      }
+    }
+  },
+  "publicationId": "macro-2026-12-29-r7",
+  "asOf": "2026-12-29T14:47:38Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "fomc",
+    "title": "FOMC Rate Decision & Press Conference",
+    "shortTitle": "FOMC Rate Decision",
+    "currency": "USD",
+    "category": "central_bank",
+    "importance": "tier1",
+    "valueDisplayMode": "rate_pct_from_bps",
+    "windowPostMinutes": 90,
+    "secondaryHorizon": "90m",
+    "defaultCohortMonths": 24,
+    "expectationMethod": "cme_fedwatch",
+    "supportsStatementPresserReversal": true,
+    "reporter": "Board of Governors of the Federal Reserve System",
+    "seriesDefinition": "FOMC federal funds target range upper bound in integer basis points (e.g. 425 = 4.25%), paired with the +30m Chair press conference window.",
+    "reportingUnit": "basis points (displayed as %)",
+    "unitShort": "%",
+    "decimalScale": 2,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    "archiveUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    "surpriseLabels": {
+      "positive": "Higher than expected",
+      "zero": "As expected",
+      "negative": "Lower than expected"
+    },
+    "consensusPolicy": "CME FedWatch 30-Day Fed Funds futures modal target upper bound locked prior to the 14:00 ET statement. Statement-vs-Presser reversal is tracked across the 90m window.",
+    "eventBrief": {
+      "whatItMeasures": "Plether tracks the upper end of the Fed’s target rate range.",
+      "whyItMovesUsd": "The statement can shift expectations for future rates.",
+      "whipsawLead": "The first move can reverse",
+      "whipsawDrivers": "when the Fed chair discusses future rates at the press conference 30 minutes later.",
+      "companionReleases": [
+        "Policy statement & FOMC vote split",
+        "Quarterly SEP dot plot (Mar/Jun/Sep/Dec)",
+        "Chair press conference at T+30m"
+      ]
+    }
+  },
+  "event": {
+    "slug": "fomc-2026-01-28",
+    "catalyst": "fomc",
+    "referencePeriod": "2026-01",
+    "originalScheduledAt": "2026-01-28T19:00:00Z",
+    "effectiveAt": "2026-01-28T19:00:00Z",
+    "timingPrecision": "confirmed_minute",
+    "markers": [
+      {
+        "offsetMinutes": 30,
+        "atIso": "2026-01-28T19:30:00Z",
+        "kind": "press_conference",
+        "label": "Presser (+30m)"
+      }
+    ],
+    "policyAction": "hold",
+    "schedulingStatus": "released",
+    "scheduleNotice": null,
+    "scheduleHistory": [],
+    "scheduleSource": {
+      "label": "Federal Reserve FOMC Calendar",
+      "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    "checkedAt": "2026-12-29T09:12:14Z",
+    "contentRevision": 2,
+    "supersededRevision": 1,
+    "published": true,
+    "network": "all",
+    "liveEnabled": false,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 375,
+        "sourceLabel": "Federal Reserve FOMC statement",
+        "sourceUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20251210a.htm",
+        "publishedAt": "2025-12-10T19:00:00Z",
+        "capturedAt": "2026-12-29T09:12:14Z"
+      },
+      "consensus": null,
+      "firstActual": {
+        "scaledInt": 375,
+        "sourceLabel": "Federal Reserve FOMC statement",
+        "sourceUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a.htm",
+        "publishedAt": "2026-01-28T19:00:00Z",
+        "capturedAt": "2026-12-29T09:12:14Z",
+        "verifiedAt": "2026-12-29T09:12:14Z"
+      },
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": [],
+      "report": {
+        "schemaVersion": 1,
+        "kind": "fomc",
+        "publishedAt": "2026-01-28T19:00:00Z",
+        "referencePeriod": "2026-01",
+        "sourceUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a.htm",
+        "capturedAt": "2026-12-29T09:12:14Z",
+        "verifiedAt": "2026-12-29T09:12:14Z",
+        "headline": 375,
+        "lower": 350,
+        "previousUpper": 375,
+        "previousLower": 350,
+        "takeaway": "Two members preferred a quarter-point cut. The statement dropped the warning that downside risks to employment had risen.",
+        "topics": {
+          "growth": "The pace of growth was solid.",
+          "jobs": "Hiring was slow. Unemployment showed signs of stabilizing.",
+          "inflation": "Inflation was described as “somewhat elevated.”",
+          "risks": "Uncertainty remained elevated. Both sides of the mandate mattered.",
+          "guidance": "Further rate adjustments would depend on incoming data, the outlook and risks.",
+          "reserves": "The implementation note covered reserve purchases. The statement omitted them."
+        },
+        "vote": {
+          "inFavor": 10,
+          "dissenters": [
+            {
+              "name": "Stephen I. Miran",
+              "preferredChangeBp": -25,
+              "reason": "rate"
+            },
+            {
+              "name": "Christopher J. Waller",
+              "preferredChangeBp": -25,
+              "reason": "rate"
+            }
+          ],
+          "supporters": [
+            "Jerome H. Powell",
+            "John C. Williams",
+            "Michael S. Barr",
+            "Michelle W. Bowman",
+            "Lisa D. Cook",
+            "Beth M. Hammack",
+            "Philip N. Jefferson",
+            "Neel Kashkari",
+            "Lorie K. Logan",
+            "Anna Paulson"
+          ]
+        },
+        "implementation": {
+          "sourceUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a1.htm",
+          "effectiveOn": "2026-01-29",
+          "reserveInterest": 365,
+          "standingRepo": 375,
+          "reverseRepo": 350,
+          "reverseRepoLimitBn": 160,
+          "primaryCredit": 375,
+          "reserveVote": "unanimous",
+          "creditVote": "unanimous",
+          "purchases": "Buy Treasury bills and, if needed, Treasuries maturing within three years to maintain ample reserves.",
+          "reinvestment": "Roll over Treasury principal at auction. Reinvest agency principal in Treasury bills."
+        },
+        "conference": {
+          "speaker": "Jerome Powell",
+          "sourceUrl": "https://www.federalreserve.gov/mediacenter/files/FOMCpresconf20260128.pdf",
+          "page": 3,
+          "preliminary": false,
+          "note": "Asked about labor market data, Powell said shutdown distortions had diminished between November and December."
+        },
+        "minutes": {
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20260128.htm",
+          "releasedOn": "2026-02-18",
+          "supporters": [
+            "Jerome H. Powell",
+            "John C. Williams",
+            "Michael S. Barr",
+            "Michelle W. Bowman",
+            "Lisa D. Cook",
+            "Beth M. Hammack",
+            "Philip N. Jefferson",
+            "Neel Kashkari",
+            "Lorie K. Logan",
+            "Anna Paulson"
+          ]
+        }
+      }
+    },
+    "activeWindowRevision": null,
+    "frozenComparisonSet": null,
+    "projectionsScheduled": false,
+    "priorPrints": [
+      {
+        "contentRevision": 1,
+        "effectiveAt": "2026-01-28T19:00:00Z",
+        "policyAction": null,
+        "overlappingReleases": [],
+        "values": {
+          "firstActual": null,
+          "previousAsKnown": null,
+          "consensus": null
+        }
+      }
+    ]
+  },
+  "policyAction": "hold",
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": "3.75%",
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 0,
+    "eligiblePriceCount": 0,
+    "eligibleSurpriseCount": 0,
+    "eligibleExcursionCount": 0,
+    "completeOverlayCount": 0,
+    "excludedCount": 0,
+    "overlapCount": 0,
+    "dateRange": null,
+    "rangeBasis": "unavailable",
+    "rangeBasisLabel": "Unavailable",
+    "medianAbs15mPct": null,
+    "medianFirst5mRangePct": null,
+    "referenceDisplayClose": null,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Higher than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "As expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "negative",
+        "label": "Lower than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": null,
+    "statementPresserStats": {
+      "noiseFloorPct": 0.05,
+      "eligibleCount": 0,
+      "directionalStatementCount": 0,
+      "fullReversalCount": 0,
+      "fadeCount": 0,
+      "continuationCount": 0,
+      "prePresserReversalCount": 0,
+      "flatStatementCount": 0,
+      "flatPresserCount": 0,
+      "fullReversalPct": null,
+      "anyOppositePresserPct": null,
+      "smallSample": false
+    },
+    "exclusions": []
+  },
+  "peers": [],
+  "nextEventSlug": "ppi-2026-01-30",
+  "previousEventSlug": null
+}

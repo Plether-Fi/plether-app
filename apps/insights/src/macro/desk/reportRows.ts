@@ -13,13 +13,14 @@ export type ReportView = typeof payrollViews[number] | typeof cpiViews[number] |
 export type ReportData = BlsReport & { jobsDay?: JobsDay; indexes?: CpiIndexes; cpiAtRelease?: CpiAtRelease }
 export type ReportField = typeof priceFields[number] | 'Monthly' | 'Annual' | RevisionId
 export type ReportValue = number | 'missing_base' | 'not_stated' | 'unavailable' | 'first_published'
-type Unit = 'jobs' | 'rate' | 'percent' | 'effect' | 'weight' | 'dollars' | 'payChange' | 'hours' | 'hoursChange' | 'index' | 'points' | 'pace' | 'level'
+type Unit = 'contribution' | 'jobs' | 'rate' | 'percent' | 'effect' | 'weight' | 'dollars' | 'payChange' | 'hours' | 'hoursChange' | 'index' | 'points' | 'pace' | 'level'
 
 export function reportNumber(value: ReportValue, unit: Unit, difference = false) {
   if (typeof value !== 'number') return '—'
   if (unit === 'jobs') {
     return formatScaledValue(value / 100, { decimalScale: 1, unitShort: 'k' })?.replace('.0k', 'k') ?? '—'
   }
+  if (unit === 'contribution') return formatSignedPct(value / 100, 2).replace('%', ' pp')
   if (unit === 'pace') {
     const rate = formatSignedPct(value / 100, 2)
     return difference ? rate.replace('%', ' pp') : rate
@@ -49,12 +50,19 @@ export interface ReportRow {
   children?: ReportRow[]
   price?: PriceComponent
   adjustment?: 'SA' | 'NSA'
-  revision?: { period: string; was: number | null; now: number }
+  revision?: { period: string; was: number | null; now: number; unit?: Unit }
   detail?: string
 }
 
-export function revisionText({ was, now }: NonNullable<ReportRow['revision']>) {
-  return (was === null ? 'First ' : reportNumber(was, 'rate') + ' → ') + reportNumber(now, 'rate')
+export function flatten(rows: ReportRow[], expanded?: Set<string>, depth = 0): (ReportRow & { depth: number })[] {
+  return rows.flatMap(row => [
+    { ...row, depth },
+    ...(row.children && (!expanded || expanded.has(row.id)) ? flatten(row.children, expanded, depth + 1) : []),
+  ])
+}
+
+export function revisionText({ was, now, unit = 'rate' }: NonNullable<ReportRow['revision']>) {
+  return (was === null ? 'First ' : reportNumber(was, unit) + ' → ') + reportNumber(now, unit)
 }
 
 function row(id: string, label: string, value: ReportValue, unit: Unit, detail?: string): ReportRow {

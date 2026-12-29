@@ -1260,9 +1260,13 @@ async function macroPreview(env, url, route, params, manifest) {
     }
     case 'macro_scanner': {
       const key = params.get('series');
-      const series = manifest.catalysts.filter(cat => (!key || cat.key === key) && manifest.events.some(event =>
-        event.catalyst === cat.key && event.activeWindowRevision != null && event.effectiveAt &&
-        (!event.timingPrecision || event.timingPrecision === 'confirmed_minute')));
+      // Compare both samples to reproduce the scanner's joint ranking even
+      // when a link was opened through just one of the two catalysts.
+      const paired = key === 'pce' || key === 'gdp';
+      const series = manifest.catalysts.filter(cat =>
+        (!key || cat.key === key || (paired && (cat.key === 'pce' || cat.key === 'gdp'))) &&
+        manifest.events.some(event => event.catalyst === cat.key && event.activeWindowRevision != null &&
+          event.effectiveAt && (!event.timingPrecision || event.timingPrecision === 'confirmed_minute')));
       const snapshots = await Promise.all(series.map(cat => loadMacroAssetJson(env, url, manifest.seriesAssets?.[cat.key])));
       if (snapshots.some(snapshot => !Array.isArray(snapshot?.releases))) return null;
       return selectScannerOgCardData(snapshots, params);

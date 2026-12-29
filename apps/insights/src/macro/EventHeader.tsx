@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { formatUtc } from '../utils/format'
 import { dateLabel, eventTime, eventTitle, symbol, timeLabel } from './desk/format'
 import { seriesLink } from './desk/selection'
+import { estimateNames } from './bea'
 import { EventMeta } from './EventBrief'
 import { MacroCountdown } from './MacroCountdown'
 import { formatReferencePeriod, formatScaledValue } from './math'
@@ -63,7 +64,7 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
   const sessionTime = !suspended && sessionWindow
   const action = snapshot.policyAction ?? event.policyAction
   const historical = vm.phase === 'recap'
-  const periodKind = catalyst.category === 'central_bank' ? 'meeting' : 'report'
+  const periodKind = event.gdpEstimate ? estimateNames[event.gdpEstimate] + ' estimate' : catalyst.category === 'central_bank' ? 'meeting' : 'report'
   const note = (!!vm.scheduleNotice || event.scheduleHistory.length > 0) && (
     <>
       {vm.scheduleNotice && <p>{vm.scheduleNotice}</p>}
@@ -73,7 +74,7 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
   const figures = (
     <dl className="md-print">
       <div>
-        <dt>Previous</dt>
+        <dt>{event.gdpEstimate ? event.gdpEstimate === 'advance' ? 'Prior quarter' : 'Prior estimate' : 'Previous'}</dt>
         <dd>{vm.previousText ?? '—'}</dd>
       </div>
       <div>
@@ -81,7 +82,7 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
         <dd>{vm.consensusText ?? (historical ? '—' : <small>Pending</small>)}</dd>
       </div>
       <div>
-        <dt>Actual</dt>
+        <dt>{event.gdpEstimate ? 'GDP · ann.' : event.catalyst === 'pce' ? 'PCE · m/m' : 'Actual'}</dt>
         <dd>{vm.firstActualText ?? (status === 'cancelled' || (historical && (!event.liveEnabled || !vm.awaitingOfficialResult))
           ? '—' : <small>Pending</small>)}</dd>
       </div>
@@ -120,7 +121,7 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
           {action && <b className="capitalize">{action}</b>}
           {vm.surprise.direction !== 'unclassified' && (
             <b>{vm.surprise.label}{vm.surprise.formattedDelta && ' · ' + vm.surprise.formattedDelta}
-              {vm.surprise.formattedDelta && (event.catalyst === 'cpi' || event.catalyst === 'ppi') && ' vs forecast'}</b>
+              {vm.surprise.formattedDelta && (event.catalyst === 'cpi' || event.catalyst === 'ppi' || event.catalyst === 'pce' || event.catalyst === 'gdp') && ' vs forecast'}</b>
           )}
           {overlappingReleases.length > 0 && <span className="md-warning">Overlap · {overlappingReleases.join(', ')}</span>}
           {companions.map(item => <span key={item.label}>{item.label} <strong>{item.value}</strong></span>)}
@@ -145,7 +146,7 @@ export function EventSources({ snapshot }: { snapshot: MacroEventSnapshot }) {
   const source = firstActual ? { label: firstActual.sourceLabel, url: firstActual.sourceUrl } : event.scheduleSource
   return (
     <div className="md-sources md-event-sources">
-      <a className="md-link" href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a>
+      <a className="md-link action-target" href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a>
       <details>
         <summary>Data and sources</summary>
         {brief && brief.companionReleases.length > 0 && <p>Related releases · {brief.companionReleases.join(', ')}</p>}

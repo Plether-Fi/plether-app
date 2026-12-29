@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "publicationId": "macro-2026-12-29-r6",
-  "manifestRevision": 6,
-  "asOf": "2026-12-29T13:18:42Z",
+  "publicationId": "macro-2026-12-29-r7",
+  "manifestRevision": 7,
+  "asOf": "2026-12-29T14:47:38Z",
   "network": "mainnet",
   "features": {
     "enabled": true,
@@ -18,6 +18,8 @@
     "nfp",
     "cpi",
     "ppi",
+    "pce",
+    "gdp",
     "fomc",
     "ecb",
     "boj",
@@ -145,6 +147,84 @@
       }
     },
     {
+      "key": "pce",
+      "title": "US PCE Price Index",
+      "shortTitle": "US PCE",
+      "currency": "USD",
+      "category": "data_release",
+      "importance": "tier1",
+      "valueDisplayMode": "signed_change",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 12,
+      "expectationMethod": "economist_survey",
+      "supportsStatementPresserReversal": false,
+      "reporter": "U.S. Bureau of Economic Analysis (BEA)",
+      "unitShort": "%",
+      "decimalScale": 1,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+      "archiveUrl": "https://www.bea.gov/news/schedule/full",
+      "seriesDefinition": "First published seasonally adjusted monthly change in the price index for personal consumption expenditures. Core PCE excludes food and energy.",
+      "reportingUnit": "tenths of a percentage point (% m/m)",
+      "surpriseLabels": {
+        "positive": "Hotter",
+        "zero": "In line",
+        "negative": "Cooler"
+      },
+      "consensusPolicy": "Pre-release Reuters poll median for the monthly headline PCE price index. A core or annual forecast cannot substitute for this figure.",
+      "eventBrief": {
+        "whatItMeasures": "The PCE price index tracks prices paid for goods and services by or on behalf of US households.",
+        "whyItMovesUsd": "The Fed uses annual PCE inflation for its price stability goal. A surprise can shift rate expectations.",
+        "whipsawLead": "Check core prices and real spending.",
+        "whipsawDrivers": "Energy prices can move the headline even when underlying demand slows.",
+        "companionReleases": [
+          "Core PCE inflation",
+          "Real spending and disposable income",
+          "Personal saving rate"
+        ]
+      }
+    },
+    {
+      "key": "gdp",
+      "title": "US Real Gross Domestic Product (GDP)",
+      "shortTitle": "US GDP",
+      "currency": "USD",
+      "category": "data_release",
+      "importance": "tier1",
+      "valueDisplayMode": "signed_change",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 12,
+      "expectationMethod": "economist_survey",
+      "supportsStatementPresserReversal": false,
+      "reporter": "U.S. Bureau of Economic Analysis (BEA)",
+      "unitShort": "%",
+      "decimalScale": 1,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+      "archiveUrl": "https://www.bea.gov/news/schedule/full",
+      "seriesDefinition": "Seasonally adjusted annualized change in real US output from the previous quarter, as printed in the advance, second or third estimate.",
+      "reportingUnit": "tenths of a percentage point (% q/q annualized)",
+      "surpriseLabels": {
+        "positive": "Above consensus",
+        "zero": "In line",
+        "negative": "Below consensus"
+      },
+      "consensusPolicy": "Pre-release Reuters poll median for annualized real GDP growth in the same quarter and estimate. Earlier estimates never stand in for forecasts.",
+      "eventBrief": {
+        "whatItMeasures": "Real gross domestic product measures US output adjusted for inflation. Each quarter has an advance, second and third estimate.",
+        "whyItMovesUsd": "A change in demand or prices can shift the outlook for US interest rates.",
+        "whipsawLead": "Check inventories, trade and private demand.",
+        "whipsawDrivers": "A large inventory build can lift GDP even when sales slow.",
+        "companionReleases": [
+          "Real final sales to private domestic purchasers",
+          "Quarterly PCE inflation",
+          "GDP price index"
+        ]
+      }
+    },
+    {
       "key": "fomc",
       "title": "FOMC Rate Decision & Press Conference",
       "shortTitle": "FOMC Rate Decision",
@@ -264,6 +344,82 @@
   ],
   "events": [
     {
+      "slug": "pce-2027-03-31",
+      "companion": {
+        "slug": "gdp-2027-03-31",
+        "referencePeriod": "2026-Q4",
+        "effectiveAt": "2027-03-31T12:30:00Z",
+        "actual": null,
+        "catalyst": "gdp",
+        "estimate": "third"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2027-02",
+      "originalScheduledAt": "2027-03-31T12:30:00Z",
+      "effectiveAt": "2027-03-31T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-pce-2027-03-31-r1-57676ba50799.json",
+      "ogImagePath": "/og/macro/pce-2027-03-31/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "gdp-2027-03-31",
+      "companion": {
+        "slug": "pce-2027-03-31",
+        "referencePeriod": "2027-02",
+        "effectiveAt": "2027-03-31T12:30:00Z",
+        "actual": null,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "third",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q4",
+      "originalScheduledAt": "2027-03-31T12:30:00Z",
+      "effectiveAt": "2027-03-31T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-gdp-2027-03-31-r1-cfb267e3842f.json",
+      "ogImagePath": "/og/macro/gdp-2027-03-31/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
       "slug": "ecb-2027-03-18",
       "catalyst": "ecb",
       "referencePeriod": "2027-03",
@@ -285,7 +441,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2027-03-18-r2-db117ca3b3d8.json",
+      "assetPath": "/macro/assets/event-ecb-2027-03-18-r2-8582bd5a5047.json",
       "ogImagePath": "/og/macro/ecb-2027-03-18/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -326,7 +482,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2027-03-18-r2-2e9d552cc080.json",
+      "assetPath": "/macro/assets/event-boj-2027-03-18-r2-c2274ff833d1.json",
       "ogImagePath": "/og/macro/boj-2027-03-18/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -356,8 +512,174 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2027-03-17-r2-e3676c438519.json",
+      "assetPath": "/macro/assets/event-fomc-2027-03-17-r2-9272ad21286b.json",
       "ogImagePath": "/og/macro/fomc-2027-03-17/2.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "ppi-2027-03-12",
+      "catalyst": "ppi",
+      "referencePeriod": "2027-02",
+      "originalScheduledAt": "2027-03-12T13:30:00Z",
+      "effectiveAt": "2027-03-12T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-ppi-2027-03-12-r1-4ee05384ebc2.json",
+      "ogImagePath": "/og/macro/ppi-2027-03-12/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "cpi-2027-03-10",
+      "catalyst": "cpi",
+      "referencePeriod": "2027-02",
+      "originalScheduledAt": "2027-03-10T13:30:00Z",
+      "effectiveAt": "2027-03-10T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-cpi-2027-03-10-r1-7653bb7fcd14.json",
+      "ogImagePath": "/og/macro/cpi-2027-03-10/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "nfp-2027-03-05",
+      "catalyst": "nfp",
+      "referencePeriod": "2027-02",
+      "originalScheduledAt": "2027-03-05T13:30:00Z",
+      "effectiveAt": "2027-03-05T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-nfp-2027-03-05-r1-d90af20f19f3.json",
+      "ogImagePath": "/og/macro/nfp-2027-03-05/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "pce-2027-02-25",
+      "companion": {
+        "slug": "gdp-2027-02-25",
+        "referencePeriod": "2026-Q4",
+        "effectiveAt": "2027-02-25T13:30:00Z",
+        "actual": null,
+        "catalyst": "gdp",
+        "estimate": "second"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2027-01",
+      "originalScheduledAt": "2027-02-25T13:30:00Z",
+      "effectiveAt": "2027-02-25T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-pce-2027-02-25-r1-7bdc9d2b5fd0.json",
+      "ogImagePath": "/og/macro/pce-2027-02-25/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "gdp-2027-02-25",
+      "companion": {
+        "slug": "pce-2027-02-25",
+        "referencePeriod": "2027-01",
+        "effectiveAt": "2027-02-25T13:30:00Z",
+        "actual": null,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "second",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q4",
+      "originalScheduledAt": "2027-02-25T13:30:00Z",
+      "effectiveAt": "2027-02-25T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-gdp-2027-02-25-r1-752b1be93d9e.json",
+      "ogImagePath": "/og/macro/gdp-2027-02-25/1.png",
       "valuesSummary": {
         "previousText": null,
         "consensusText": null,
@@ -386,8 +708,68 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2027-02-12-r1-240d5ec932b7.json",
+      "assetPath": "/macro/assets/event-ppi-2027-02-12-r1-7748ed7a0f6a.json",
       "ogImagePath": "/og/macro/ppi-2027-02-12/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "cpi-2027-02-11",
+      "catalyst": "cpi",
+      "referencePeriod": "2027-01",
+      "originalScheduledAt": "2027-02-11T13:30:00Z",
+      "effectiveAt": "2027-02-11T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-cpi-2027-02-11-r1-355ec0535ffa.json",
+      "ogImagePath": "/og/macro/cpi-2027-02-11/1.png",
+      "valuesSummary": {
+        "previousText": null,
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "nfp-2027-02-05",
+      "catalyst": "nfp",
+      "referencePeriod": "2027-01",
+      "originalScheduledAt": "2027-02-05T13:30:00Z",
+      "effectiveAt": "2027-02-05T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-nfp-2027-02-05-r1-00c421bd99b3.json",
+      "ogImagePath": "/og/macro/nfp-2027-02-05/1.png",
       "valuesSummary": {
         "previousText": null,
         "consensusText": null,
@@ -416,10 +798,86 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2027-02-04-r2-ae9be9403f50.json",
+      "assetPath": "/macro/assets/event-ecb-2027-02-04-r2-88294a68da10.json",
       "ogImagePath": "/og/macro/ecb-2027-02-04/2.png",
       "valuesSummary": {
         "previousText": "2.75%",
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "pce-2027-01-28",
+      "companion": {
+        "slug": "gdp-2027-01-28",
+        "referencePeriod": "2026-Q4",
+        "effectiveAt": "2027-01-28T13:30:00Z",
+        "actual": null,
+        "catalyst": "gdp",
+        "estimate": "advance"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-12",
+      "originalScheduledAt": "2027-01-28T13:30:00Z",
+      "effectiveAt": "2027-01-28T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-pce-2027-01-28-r1-95cd8a3224de.json",
+      "ogImagePath": "/og/macro/pce-2027-01-28/1.png",
+      "valuesSummary": {
+        "previousText": "+0.1%",
+        "consensusText": null,
+        "firstActualText": null
+      }
+    },
+    {
+      "slug": "gdp-2027-01-28",
+      "companion": {
+        "slug": "pce-2027-01-28",
+        "referencePeriod": "2026-12",
+        "effectiveAt": "2027-01-28T13:30:00Z",
+        "actual": null,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "advance",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q4",
+      "originalScheduledAt": "2027-01-28T13:30:00Z",
+      "effectiveAt": "2027-01-28T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": true,
+      "hasConsensus": false,
+      "hasFirstActual": false,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-gdp-2027-01-28-r1-cc29b5792045.json",
+      "ogImagePath": "/og/macro/gdp-2027-01-28/1.png",
+      "valuesSummary": {
+        "previousText": "+4.3%",
         "consensusText": null,
         "firstActualText": null
       }
@@ -446,7 +904,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2027-01-27-r2-b989ff04a38e.json",
+      "assetPath": "/macro/assets/event-fomc-2027-01-27-r2-b7576fd37dc0.json",
       "ogImagePath": "/og/macro/fomc-2027-01-27/2.png",
       "valuesSummary": {
         "previousText": "4.25%",
@@ -487,7 +945,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2027-01-22-r2-9448db76d6ef.json",
+      "assetPath": "/macro/assets/event-boj-2027-01-22-r2-ee5deabeb8e2.json",
       "ogImagePath": "/og/macro/boj-2027-01-22/2.png",
       "valuesSummary": {
         "previousText": "1.50%",
@@ -517,7 +975,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2027-01-14-r1-33f01a8185ae.json",
+      "assetPath": "/macro/assets/event-ppi-2027-01-14-r1-978d0bd5c35c.json",
       "ogImagePath": "/og/macro/ppi-2027-01-14/1.png",
       "valuesSummary": {
         "previousText": "−0.1%",
@@ -547,7 +1005,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2027-01-13-r2-488a00acaded.json",
+      "assetPath": "/macro/assets/event-cpi-2027-01-13-r2-d6721f1cc4a7.json",
       "ogImagePath": "/og/macro/cpi-2027-01-13/2.png",
       "valuesSummary": {
         "previousText": "−0.1%",
@@ -577,12 +1035,88 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2027-01-08-r1-9a711cb2685b.json",
+      "assetPath": "/macro/assets/event-nfp-2027-01-08-r1-35efc3681e26.json",
       "ogImagePath": "/og/macro/nfp-2027-01-08/1.png",
       "valuesSummary": {
         "previousText": "−6k",
         "consensusText": null,
         "firstActualText": null
+      }
+    },
+    {
+      "slug": "pce-2026-12-23",
+      "companion": {
+        "slug": "gdp-2026-12-23",
+        "referencePeriod": "2026-Q3",
+        "effectiveAt": "2026-12-23T13:30:00Z",
+        "actual": 43,
+        "catalyst": "gdp",
+        "estimate": "third"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-11",
+      "originalScheduledAt": "2026-12-23T13:30:00Z",
+      "effectiveAt": "2026-12-23T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.006653261762276363,
+      "return60mPct": 0.06738810341190328,
+      "return90mPct": null,
+      "evidenceLabel": "Observed Pyth basket",
+      "assetPath": "/macro/assets/event-pce-2026-12-23-r1-087ba48d85dd.json",
+      "ogImagePath": "/og/macro/pce-2026-12-23/1.png",
+      "valuesSummary": {
+        "previousText": "+0.3%",
+        "consensusText": null,
+        "firstActualText": "+0.1%"
+      }
+    },
+    {
+      "slug": "gdp-2026-12-23",
+      "companion": {
+        "slug": "pce-2026-12-23",
+        "referencePeriod": "2026-11",
+        "effectiveAt": "2026-12-23T13:30:00Z",
+        "actual": 1,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "third",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q3",
+      "originalScheduledAt": "2026-12-23T13:30:00Z",
+      "effectiveAt": "2026-12-23T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.006653261762276363,
+      "return60mPct": 0.06738810341190328,
+      "return90mPct": null,
+      "evidenceLabel": "Observed Pyth basket",
+      "assetPath": "/macro/assets/event-gdp-2026-12-23-r1-fbd2ce2af04e.json",
+      "ogImagePath": "/og/macro/gdp-2026-12-23/1.png",
+      "valuesSummary": {
+        "previousText": "+4.3%",
+        "consensusText": null,
+        "firstActualText": "+4.3%"
       }
     },
     {
@@ -620,7 +1154,7 @@
       "return60mPct": 0.02759361482540034,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-12-18-r2-66f900c42076.json",
+      "assetPath": "/macro/assets/event-boj-2026-12-18-r2-5228b3509511.json",
       "ogImagePath": "/og/macro/boj-2026-12-18/2.png",
       "valuesSummary": {
         "previousText": "1.25%",
@@ -650,7 +1184,7 @@
       "return60mPct": 0.14371427804630307,
       "return90mPct": 0.16387439419777536,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-ecb-2026-12-17-r2-b86566b8c6cb.json",
+      "assetPath": "/macro/assets/event-ecb-2026-12-17-r2-e72c57246dd0.json",
       "ogImagePath": "/og/macro/ecb-2026-12-17/2.png",
       "valuesSummary": {
         "previousText": "2.50%",
@@ -680,7 +1214,7 @@
       "return60mPct": -0.05844424973903873,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-ppi-2026-12-15-r2-16c7cca667e3.json",
+      "assetPath": "/macro/assets/event-ppi-2026-12-15-r2-6fca00c98396.json",
       "ogImagePath": "/og/macro/ppi-2026-12-15/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -710,7 +1244,7 @@
       "return60mPct": 0.2278382855162189,
       "return90mPct": null,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-cpi-2026-12-10-r2-87298b591266.json",
+      "assetPath": "/macro/assets/event-cpi-2026-12-10-r2-889906e32df9.json",
       "ogImagePath": "/og/macro/cpi-2026-12-10/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -740,7 +1274,7 @@
       "return60mPct": -0.06753661979010656,
       "return90mPct": 0.025357797753660188,
       "evidenceLabel": "Observed Pyth basket",
-      "assetPath": "/macro/assets/event-fomc-2026-12-09-r2-c52daee97e87.json",
+      "assetPath": "/macro/assets/event-fomc-2026-12-09-r2-1ba96295c9be.json",
       "ogImagePath": "/og/macro/fomc-2026-12-09/2.png",
       "valuesSummary": {
         "previousText": "4.00%",
@@ -770,12 +1304,88 @@
       "return60mPct": -0.1691303099528137,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-nfp-2026-12-04-r2-873ea771d5df.json",
+      "assetPath": "/macro/assets/event-nfp-2026-12-04-r2-33a577d12c35.json",
       "ogImagePath": "/og/macro/nfp-2026-12-04/2.png",
       "valuesSummary": {
         "previousText": "+165k",
         "consensusText": "+90k",
         "firstActualText": "−6k"
+      }
+    },
+    {
+      "slug": "pce-2026-11-25",
+      "companion": {
+        "slug": "gdp-2026-11-25",
+        "referencePeriod": "2026-Q3",
+        "effectiveAt": "2026-11-25T13:30:00Z",
+        "actual": 43,
+        "catalyst": "gdp",
+        "estimate": "second"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-10",
+      "originalScheduledAt": "2026-11-25T13:30:00Z",
+      "effectiveAt": "2026-11-25T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.011778617423458645,
+      "return60mPct": 0.00014701930267644467,
+      "return90mPct": null,
+      "evidenceLabel": "Sampled history",
+      "assetPath": "/macro/assets/event-pce-2026-11-25-r1-d1b7d205cd77.json",
+      "ogImagePath": "/og/macro/pce-2026-11-25/1.png",
+      "valuesSummary": {
+        "previousText": "+0.5%",
+        "consensusText": null,
+        "firstActualText": "+0.3%"
+      }
+    },
+    {
+      "slug": "gdp-2026-11-25",
+      "companion": {
+        "slug": "pce-2026-11-25",
+        "referencePeriod": "2026-10",
+        "effectiveAt": "2026-11-25T13:30:00Z",
+        "actual": 3,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "second",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q3",
+      "originalScheduledAt": "2026-11-25T13:30:00Z",
+      "effectiveAt": "2026-11-25T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.011778617423458645,
+      "return60mPct": 0.00014701930267644467,
+      "return90mPct": null,
+      "evidenceLabel": "Sampled history",
+      "assetPath": "/macro/assets/event-gdp-2026-11-25-r1-1b7cdf6f5601.json",
+      "ogImagePath": "/og/macro/gdp-2026-11-25/1.png",
+      "valuesSummary": {
+        "previousText": "+3.4%",
+        "consensusText": null,
+        "firstActualText": "+4.3%"
       }
     },
     {
@@ -800,7 +1410,7 @@
       "return60mPct": 0.03971280728775072,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-ppi-2026-11-13-r2-6accce8c8ccc.json",
+      "assetPath": "/macro/assets/event-ppi-2026-11-13-r2-0c0cbe86ab34.json",
       "ogImagePath": "/og/macro/ppi-2026-11-13/2.png",
       "valuesSummary": {
         "previousText": "+1.3%",
@@ -830,7 +1440,7 @@
       "return60mPct": 0.19271303480586635,
       "return90mPct": null,
       "evidenceLabel": "Sampled history",
-      "assetPath": "/macro/assets/event-cpi-2026-11-10-r2-771ba58e1143.json",
+      "assetPath": "/macro/assets/event-cpi-2026-11-10-r2-c150c20ed20f.json",
       "ogImagePath": "/og/macro/cpi-2026-11-10/2.png",
       "valuesSummary": {
         "previousText": "+0.6%",
@@ -860,7 +1470,7 @@
       "return60mPct": 0.2543631549653761,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-11-06-r2-638be9437d51.json",
+      "assetPath": "/macro/assets/event-nfp-2026-11-06-r2-294598dcd5f3.json",
       "ogImagePath": "/og/macro/nfp-2026-11-06/2.png",
       "valuesSummary": {
         "previousText": "+29k",
@@ -903,7 +1513,7 @@
       "return60mPct": 0.019415913784055664,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-10-30-r2-5ed3d43c8038.json",
+      "assetPath": "/macro/assets/event-boj-2026-10-30-r2-680b6ab80f55.json",
       "ogImagePath": "/og/macro/boj-2026-10-30/2.png",
       "valuesSummary": {
         "previousText": "1.25%",
@@ -922,7 +1532,10 @@
       "policyAction": "hold",
       "schedulingStatus": "released",
       "scheduleNotice": null,
-      "overlappingReleases": [],
+      "overlappingReleases": [
+        "US PCE (2026-09)",
+        "US GDP (2026-Q3)"
+      ],
       "contentRevision": 2,
       "activeWindowRevision": 1,
       "liveEnabled": false,
@@ -933,12 +1546,92 @@
       "return60mPct": -0.05462021379342953,
       "return90mPct": -0.16614871652941682,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-10-29-r2-2882c9510792.json",
+      "assetPath": "/macro/assets/event-ecb-2026-10-29-r2-68c76488151e.json",
       "ogImagePath": "/og/macro/ecb-2026-10-29/2.png",
       "valuesSummary": {
         "previousText": "2.50%",
         "consensusText": "2.50%",
         "firstActualText": "2.50%"
+      }
+    },
+    {
+      "slug": "pce-2026-10-29",
+      "companion": {
+        "slug": "gdp-2026-10-29",
+        "referencePeriod": "2026-Q3",
+        "effectiveAt": "2026-10-29T12:30:00Z",
+        "actual": 34,
+        "catalyst": "gdp",
+        "estimate": "advance"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-09",
+      "originalScheduledAt": "2026-10-29T12:30:00Z",
+      "effectiveAt": "2026-10-29T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [
+        "ECB Rate Decision (2026-10)"
+      ],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.04094846283469719,
+      "return60mPct": 0.10314123438160197,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-10-29-r1-288434ce05ff.json",
+      "ogImagePath": "/og/macro/pce-2026-10-29/1.png",
+      "valuesSummary": {
+        "previousText": "+0.3%",
+        "consensusText": null,
+        "firstActualText": "+0.5%"
+      }
+    },
+    {
+      "slug": "gdp-2026-10-29",
+      "companion": {
+        "slug": "pce-2026-10-29",
+        "referencePeriod": "2026-09",
+        "effectiveAt": "2026-10-29T12:30:00Z",
+        "actual": 5,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "advance",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q3",
+      "originalScheduledAt": "2026-10-29T12:30:00Z",
+      "effectiveAt": "2026-10-29T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [
+        "ECB Rate Decision (2026-10)"
+      ],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.04094846283469719,
+      "return60mPct": 0.10314123438160197,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-10-29-r1-efdf4c196bc4.json",
+      "ogImagePath": "/og/macro/gdp-2026-10-29/1.png",
+      "valuesSummary": {
+        "previousText": "+2.2%",
+        "consensusText": null,
+        "firstActualText": "+3.4%"
       }
     },
     {
@@ -963,7 +1656,7 @@
       "return60mPct": -0.11081600459751907,
       "return90mPct": -0.19964623396274808,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-10-28-r2-0c3681887695.json",
+      "assetPath": "/macro/assets/event-fomc-2026-10-28-r2-94fe86fb850f.json",
       "ogImagePath": "/og/macro/fomc-2026-10-28/2.png",
       "valuesSummary": {
         "previousText": "4.00%",
@@ -993,7 +1686,7 @@
       "return60mPct": -0.05660580097266208,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-10-15-r2-7620444e65e7.json",
+      "assetPath": "/macro/assets/event-ppi-2026-10-15-r2-2a95f7fdf74f.json",
       "ogImagePath": "/og/macro/ppi-2026-10-15/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -1023,7 +1716,7 @@
       "return60mPct": 0.5070630394371939,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-10-14-r2-912412445bf6.json",
+      "assetPath": "/macro/assets/event-cpi-2026-10-14-r2-aee18545962a.json",
       "ogImagePath": "/og/macro/cpi-2026-10-14/2.png",
       "valuesSummary": {
         "previousText": "+0.4%",
@@ -1053,12 +1746,88 @@
       "return60mPct": -0.12866172470719228,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-10-02-r2-6f167766dd8c.json",
+      "assetPath": "/macro/assets/event-nfp-2026-10-02-r2-898fa4e82a0e.json",
       "ogImagePath": "/og/macro/nfp-2026-10-02/2.png",
       "valuesSummary": {
         "previousText": "+162k",
         "consensusText": "+90k",
         "firstActualText": "+29k"
+      }
+    },
+    {
+      "slug": "pce-2026-09-30",
+      "companion": {
+        "slug": "gdp-2026-09-30",
+        "referencePeriod": "2026-Q2",
+        "effectiveAt": "2026-09-30T12:30:00Z",
+        "actual": 22,
+        "catalyst": "gdp",
+        "estimate": "third"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-08",
+      "originalScheduledAt": "2026-09-30T12:30:00Z",
+      "effectiveAt": "2026-09-30T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.12158422722720609,
+      "return60mPct": -0.026579506108056056,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-09-30-r1-77acdfb1bd12.json",
+      "ogImagePath": "/og/macro/pce-2026-09-30/1.png",
+      "valuesSummary": {
+        "previousText": "+0.2%",
+        "consensusText": null,
+        "firstActualText": "+0.3%"
+      }
+    },
+    {
+      "slug": "gdp-2026-09-30",
+      "companion": {
+        "slug": "pce-2026-09-30",
+        "referencePeriod": "2026-08",
+        "effectiveAt": "2026-09-30T12:30:00Z",
+        "actual": 3,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "third",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q2",
+      "originalScheduledAt": "2026-09-30T12:30:00Z",
+      "effectiveAt": "2026-09-30T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.12158422722720609,
+      "return60mPct": -0.026579506108056056,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-09-30-r1-4bf8415aa96f.json",
+      "ogImagePath": "/og/macro/gdp-2026-09-30/1.png",
+      "valuesSummary": {
+        "previousText": "+1.5%",
+        "consensusText": null,
+        "firstActualText": "+2.2%"
       }
     },
     {
@@ -1096,7 +1865,7 @@
       "return60mPct": 0.01783039239784987,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-09-18-r2-3e21a1016bb0.json",
+      "assetPath": "/macro/assets/event-boj-2026-09-18-r2-416cd54733ee.json",
       "ogImagePath": "/og/macro/boj-2026-09-18/2.png",
       "valuesSummary": {
         "previousText": "1.00%",
@@ -1126,7 +1895,7 @@
       "return60mPct": 0.5718276194781192,
       "return90mPct": 0.6241415155205077,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-09-16-r2-5f31d59f20da.json",
+      "assetPath": "/macro/assets/event-fomc-2026-09-16-r2-30ba86baaedb.json",
       "ogImagePath": "/og/macro/fomc-2026-09-16/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1156,7 +1925,7 @@
       "return60mPct": -0.0759930355634197,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-09-11-r2-cfd7c588aa41.json",
+      "assetPath": "/macro/assets/event-cpi-2026-09-11-r2-a3f224da0d9e.json",
       "ogImagePath": "/og/macro/cpi-2026-09-11/2.png",
       "valuesSummary": {
         "previousText": "+0.1%",
@@ -1188,7 +1957,7 @@
       "return60mPct": 0.12330802915161232,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-09-10-r2-1af832705378.json",
+      "assetPath": "/macro/assets/event-ppi-2026-09-10-r2-bd49fca12a81.json",
       "ogImagePath": "/og/macro/ppi-2026-09-10/2.png",
       "valuesSummary": {
         "previousText": "0.0%",
@@ -1220,7 +1989,7 @@
       "return60mPct": 0.11918387344371692,
       "return90mPct": 0.0035496213432744178,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-09-10-r2-fc5cf97e2e1f.json",
+      "assetPath": "/macro/assets/event-ecb-2026-09-10-r2-df1ea12bda50.json",
       "ogImagePath": "/og/macro/ecb-2026-09-10/2.png",
       "valuesSummary": {
         "previousText": "2.25%",
@@ -1250,12 +2019,88 @@
       "return60mPct": 0.07302911840285836,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-09-04-r2-f074dd28b115.json",
+      "assetPath": "/macro/assets/event-nfp-2026-09-04-r2-25d519b53909.json",
       "ogImagePath": "/og/macro/nfp-2026-09-04/2.png",
       "valuesSummary": {
         "previousText": "−23k",
         "consensusText": "+56k",
         "firstActualText": "+162k"
+      }
+    },
+    {
+      "slug": "pce-2026-08-26",
+      "companion": {
+        "slug": "gdp-2026-08-26",
+        "referencePeriod": "2026-Q2",
+        "effectiveAt": "2026-08-26T12:30:00Z",
+        "actual": 15,
+        "catalyst": "gdp",
+        "estimate": "second"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-07",
+      "originalScheduledAt": "2026-08-26T12:30:00Z",
+      "effectiveAt": "2026-08-26T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.08969886497425755,
+      "return60mPct": 0.144266560221219,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-08-26-r1-71875d5a1d04.json",
+      "ogImagePath": "/og/macro/pce-2026-08-26/1.png",
+      "valuesSummary": {
+        "previousText": "−0.1%",
+        "consensusText": null,
+        "firstActualText": "+0.2%"
+      }
+    },
+    {
+      "slug": "gdp-2026-08-26",
+      "companion": {
+        "slug": "pce-2026-08-26",
+        "referencePeriod": "2026-07",
+        "effectiveAt": "2026-08-26T12:30:00Z",
+        "actual": 2,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "second",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q2",
+      "originalScheduledAt": "2026-08-26T12:30:00Z",
+      "effectiveAt": "2026-08-26T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.08969886497425755,
+      "return60mPct": 0.144266560221219,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-08-26-r1-10762e69aeb8.json",
+      "ogImagePath": "/og/macro/gdp-2026-08-26/1.png",
+      "valuesSummary": {
+        "previousText": "+1.5%",
+        "consensusText": null,
+        "firstActualText": "+1.5%"
       }
     },
     {
@@ -1280,7 +2125,7 @@
       "return60mPct": -0.05256910406809529,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-08-13-r2-970fb1cadb81.json",
+      "assetPath": "/macro/assets/event-ppi-2026-08-13-r2-dc8b6c4db59a.json",
       "ogImagePath": "/og/macro/ppi-2026-08-13/2.png",
       "valuesSummary": {
         "previousText": "−0.3%",
@@ -1310,7 +2155,7 @@
       "return60mPct": -0.05788629085615503,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-08-12-r2-1137b04666f6.json",
+      "assetPath": "/macro/assets/event-cpi-2026-08-12-r2-4e3a4bafb646.json",
       "ogImagePath": "/og/macro/cpi-2026-08-12/2.png",
       "valuesSummary": {
         "previousText": "−0.4%",
@@ -1340,7 +2185,7 @@
       "return60mPct": -0.3937129685493727,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-08-07-r2-953f92ad673e.json",
+      "assetPath": "/macro/assets/event-nfp-2026-08-07-r2-f6130515c776.json",
       "ogImagePath": "/og/macro/nfp-2026-08-07/2.png",
       "valuesSummary": {
         "previousText": "+57k",
@@ -1383,12 +2228,88 @@
       "return60mPct": 0.0012298018178787174,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-07-31-r2-9e034d60d389.json",
+      "assetPath": "/macro/assets/event-boj-2026-07-31-r2-2f3debb6ed00.json",
       "ogImagePath": "/og/macro/boj-2026-07-31/2.png",
       "valuesSummary": {
         "previousText": "1.00%",
         "consensusText": "1.00%",
         "firstActualText": "1.00%"
+      }
+    },
+    {
+      "slug": "pce-2026-07-30",
+      "companion": {
+        "slug": "gdp-2026-07-30",
+        "referencePeriod": "2026-Q2",
+        "effectiveAt": "2026-07-30T12:30:00Z",
+        "actual": 15,
+        "catalyst": "gdp",
+        "estimate": "advance"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-06",
+      "originalScheduledAt": "2026-07-30T12:30:00Z",
+      "effectiveAt": "2026-07-30T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.03434266847916763,
+      "return60mPct": -0.016503627970048583,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-07-30-r1-854d9c992667.json",
+      "ogImagePath": "/og/macro/pce-2026-07-30/1.png",
+      "valuesSummary": {
+        "previousText": "+0.4%",
+        "consensusText": null,
+        "firstActualText": "−0.1%"
+      }
+    },
+    {
+      "slug": "gdp-2026-07-30",
+      "companion": {
+        "slug": "pce-2026-07-30",
+        "referencePeriod": "2026-06",
+        "effectiveAt": "2026-07-30T12:30:00Z",
+        "actual": -1,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "advance",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q2",
+      "originalScheduledAt": "2026-07-30T12:30:00Z",
+      "effectiveAt": "2026-07-30T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.03434266847916763,
+      "return60mPct": -0.016503627970048583,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-07-30-r1-a378f628cf65.json",
+      "ogImagePath": "/og/macro/gdp-2026-07-30/1.png",
+      "valuesSummary": {
+        "previousText": "+2.1%",
+        "consensusText": null,
+        "firstActualText": "+1.5%"
       }
     },
     {
@@ -1413,7 +2334,7 @@
       "return60mPct": -0.43551776966758576,
       "return90mPct": -0.427630413230989,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-07-29-r2-7423717684d2.json",
+      "assetPath": "/macro/assets/event-fomc-2026-07-29-r2-4c0f28eecaea.json",
       "ogImagePath": "/og/macro/fomc-2026-07-29/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1443,7 +2364,7 @@
       "return60mPct": 0.19776936755466978,
       "return90mPct": 0.1286473289648231,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-07-23-r2-b3ba15beec26.json",
+      "assetPath": "/macro/assets/event-ecb-2026-07-23-r2-142f1ed280d0.json",
       "ogImagePath": "/og/macro/ecb-2026-07-23/2.png",
       "valuesSummary": {
         "previousText": "2.25%",
@@ -1473,7 +2394,7 @@
       "return60mPct": -0.08876669197157194,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-07-15-r2-78c46ecc8155.json",
+      "assetPath": "/macro/assets/event-ppi-2026-07-15-r2-5232ad49a901.json",
       "ogImagePath": "/og/macro/ppi-2026-07-15/2.png",
       "valuesSummary": {
         "previousText": "+1.1%",
@@ -1503,7 +2424,7 @@
       "return60mPct": -0.2652184703293246,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-07-14-r2-d77bc8e4e772.json",
+      "assetPath": "/macro/assets/event-cpi-2026-07-14-r2-40dd146b68d3.json",
       "ogImagePath": "/og/macro/cpi-2026-07-14/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -1533,12 +2454,88 @@
       "return60mPct": -0.33598030444324517,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-07-02-r2-7824ff3c661e.json",
+      "assetPath": "/macro/assets/event-nfp-2026-07-02-r2-de90770af383.json",
       "ogImagePath": "/og/macro/nfp-2026-07-02/2.png",
       "valuesSummary": {
         "previousText": "+172k",
         "consensusText": "+110k",
         "firstActualText": "+57k"
+      }
+    },
+    {
+      "slug": "pce-2026-06-25",
+      "companion": {
+        "slug": "gdp-2026-06-25",
+        "referencePeriod": "2026-Q1",
+        "effectiveAt": "2026-06-25T12:30:00Z",
+        "actual": 21,
+        "catalyst": "gdp",
+        "estimate": "third"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-05",
+      "originalScheduledAt": "2026-06-25T12:30:00Z",
+      "effectiveAt": "2026-06-25T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.1690534761321714,
+      "return60mPct": -0.19220926002061614,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-06-25-r1-6dccd0b87ea5.json",
+      "ogImagePath": "/og/macro/pce-2026-06-25/1.png",
+      "valuesSummary": {
+        "previousText": "+0.4%",
+        "consensusText": null,
+        "firstActualText": "+0.4%"
+      }
+    },
+    {
+      "slug": "gdp-2026-06-25",
+      "companion": {
+        "slug": "pce-2026-06-25",
+        "referencePeriod": "2026-05",
+        "effectiveAt": "2026-06-25T12:30:00Z",
+        "actual": 4,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "third",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q1",
+      "originalScheduledAt": "2026-06-25T12:30:00Z",
+      "effectiveAt": "2026-06-25T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.1690534761321714,
+      "return60mPct": -0.19220926002061614,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-06-25-r1-494bb267c354.json",
+      "ogImagePath": "/og/macro/gdp-2026-06-25/1.png",
+      "valuesSummary": {
+        "previousText": "+1.6%",
+        "consensusText": null,
+        "firstActualText": "+2.1%"
       }
     },
     {
@@ -1563,7 +2560,7 @@
       "return60mPct": 0.42845599570181736,
       "return90mPct": 0.758428084069457,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-06-17-r2-783d47fed4cd.json",
+      "assetPath": "/macro/assets/event-fomc-2026-06-17-r2-1aafc78c1651.json",
       "ogImagePath": "/og/macro/fomc-2026-06-17/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1606,7 +2603,7 @@
       "return60mPct": 0.05881611474572663,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-06-16-r2-3112dd716d51.json",
+      "assetPath": "/macro/assets/event-boj-2026-06-16-r2-594cbbbeacb9.json",
       "ogImagePath": "/og/macro/boj-2026-06-16/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -1638,7 +2635,7 @@
       "return60mPct": -0.018850361052648538,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-06-11-r2-06d379b6aa84.json",
+      "assetPath": "/macro/assets/event-ppi-2026-06-11-r2-c5f047216c28.json",
       "ogImagePath": "/og/macro/ppi-2026-06-11/2.png",
       "valuesSummary": {
         "previousText": "+1.4%",
@@ -1670,7 +2667,7 @@
       "return60mPct": 0.07040778270594164,
       "return90mPct": 0.02963643766070282,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-06-11-r2-6b92b3126c8a.json",
+      "assetPath": "/macro/assets/event-ecb-2026-06-11-r2-842614ee2dc9.json",
       "ogImagePath": "/og/macro/ecb-2026-06-11/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -1700,7 +2697,7 @@
       "return60mPct": -0.08442599350593345,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-06-10-r2-ddab4b45ebde.json",
+      "assetPath": "/macro/assets/event-cpi-2026-06-10-r2-0db9613cb486.json",
       "ogImagePath": "/og/macro/cpi-2026-06-10/2.png",
       "valuesSummary": {
         "previousText": "+0.6%",
@@ -1730,12 +2727,88 @@
       "return60mPct": 0.36681001858498413,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-06-05-r2-734711dfb04f.json",
+      "assetPath": "/macro/assets/event-nfp-2026-06-05-r2-eccfee3cfc23.json",
       "ogImagePath": "/og/macro/nfp-2026-06-05/2.png",
       "valuesSummary": {
         "previousText": "+115k",
         "consensusText": "+85k",
         "firstActualText": "+172k"
+      }
+    },
+    {
+      "slug": "pce-2026-05-28",
+      "companion": {
+        "slug": "gdp-2026-05-28",
+        "referencePeriod": "2026-Q1",
+        "effectiveAt": "2026-05-28T12:30:00Z",
+        "actual": 16,
+        "catalyst": "gdp",
+        "estimate": "second"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-04",
+      "originalScheduledAt": "2026-05-28T12:30:00Z",
+      "effectiveAt": "2026-05-28T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.06454290085229268,
+      "return60mPct": -0.05869733042513151,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-05-28-r1-6059ead28525.json",
+      "ogImagePath": "/og/macro/pce-2026-05-28/1.png",
+      "valuesSummary": {
+        "previousText": "+0.7%",
+        "consensusText": null,
+        "firstActualText": "+0.4%"
+      }
+    },
+    {
+      "slug": "gdp-2026-05-28",
+      "companion": {
+        "slug": "pce-2026-05-28",
+        "referencePeriod": "2026-04",
+        "effectiveAt": "2026-05-28T12:30:00Z",
+        "actual": 4,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "second",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q1",
+      "originalScheduledAt": "2026-05-28T12:30:00Z",
+      "effectiveAt": "2026-05-28T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": -0.06454290085229268,
+      "return60mPct": -0.05869733042513151,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-05-28-r1-da79c8180ca1.json",
+      "ogImagePath": "/og/macro/gdp-2026-05-28/1.png",
+      "valuesSummary": {
+        "previousText": "+2.0%",
+        "consensusText": null,
+        "firstActualText": "+1.6%"
       }
     },
     {
@@ -1760,7 +2833,7 @@
       "return60mPct": 0.0043274922892295575,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-05-13-r2-2c1eca96d89a.json",
+      "assetPath": "/macro/assets/event-ppi-2026-05-13-r2-00828121e1b4.json",
       "ogImagePath": "/og/macro/ppi-2026-05-13/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
@@ -1790,7 +2863,7 @@
       "return60mPct": 0.018952085548284384,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-05-12-r2-85fc9f2b2327.json",
+      "assetPath": "/macro/assets/event-cpi-2026-05-12-r2-eb2fd3e1c0df.json",
       "ogImagePath": "/og/macro/cpi-2026-05-12/2.png",
       "valuesSummary": {
         "previousText": "+0.9%",
@@ -1820,12 +2893,92 @@
       "return60mPct": -0.07271601421252502,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-05-08-r2-fdea8dd84817.json",
+      "assetPath": "/macro/assets/event-nfp-2026-05-08-r2-a35afd6389f2.json",
       "ogImagePath": "/og/macro/nfp-2026-05-08/2.png",
       "valuesSummary": {
         "previousText": "+178k",
         "consensusText": "+62k",
         "firstActualText": "+115k"
+      }
+    },
+    {
+      "slug": "pce-2026-04-30",
+      "companion": {
+        "slug": "gdp-2026-04-30",
+        "referencePeriod": "2026-Q1",
+        "effectiveAt": "2026-04-30T12:30:00Z",
+        "actual": 20,
+        "catalyst": "gdp",
+        "estimate": "advance"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-03",
+      "originalScheduledAt": "2026-04-30T12:30:00Z",
+      "effectiveAt": "2026-04-30T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [
+        "ECB Rate Decision (2026-04)"
+      ],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.1195517806952298,
+      "return60mPct": 0.048682015623607244,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-04-30-r1-62df0c376780.json",
+      "ogImagePath": "/og/macro/pce-2026-04-30/1.png",
+      "valuesSummary": {
+        "previousText": "+0.4%",
+        "consensusText": null,
+        "firstActualText": "+0.7%"
+      }
+    },
+    {
+      "slug": "gdp-2026-04-30",
+      "companion": {
+        "slug": "pce-2026-04-30",
+        "referencePeriod": "2026-03",
+        "effectiveAt": "2026-04-30T12:30:00Z",
+        "actual": 7,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "advance",
+      "catalyst": "gdp",
+      "referencePeriod": "2026-Q1",
+      "originalScheduledAt": "2026-04-30T12:30:00Z",
+      "effectiveAt": "2026-04-30T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [
+        "ECB Rate Decision (2026-04)"
+      ],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.1195517806952298,
+      "return60mPct": 0.048682015623607244,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-04-30-r1-d7d4831d2241.json",
+      "ogImagePath": "/og/macro/gdp-2026-04-30/1.png",
+      "valuesSummary": {
+        "previousText": "+0.5%",
+        "consensusText": null,
+        "firstActualText": "+2.0%"
       }
     },
     {
@@ -1840,7 +2993,9 @@
       "schedulingStatus": "released",
       "scheduleNotice": null,
       "overlappingReleases": [
-        "US GDP and Personal Income and Outlays (+15m)"
+        "US GDP and Personal Income and Outlays (+15m)",
+        "US PCE (2026-03)",
+        "US GDP (2026-Q1)"
       ],
       "contentRevision": 2,
       "activeWindowRevision": 1,
@@ -1852,7 +3007,7 @@
       "return60mPct": 0.07855244340980488,
       "return90mPct": 0.10833169538788565,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ecb-2026-04-30-r2-fba9872bf534.json",
+      "assetPath": "/macro/assets/event-ecb-2026-04-30-r2-90012f6008b8.json",
       "ogImagePath": "/og/macro/ecb-2026-04-30/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -1882,7 +3037,7 @@
       "return60mPct": 0.12196318850030682,
       "return90mPct": 0.10780316009274421,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-fomc-2026-04-29-r2-81f4600192f3.json",
+      "assetPath": "/macro/assets/event-fomc-2026-04-29-r2-eaf9790fc56a.json",
       "ogImagePath": "/og/macro/fomc-2026-04-29/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -1925,7 +3080,7 @@
       "return60mPct": -0.06697603191002512,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-boj-2026-04-28-r2-98567189e27b.json",
+      "assetPath": "/macro/assets/event-boj-2026-04-28-r2-88f6fb4cddb4.json",
       "ogImagePath": "/og/macro/boj-2026-04-28/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -1955,7 +3110,7 @@
       "return60mPct": 0.03994315501839109,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-ppi-2026-04-14-r2-fddff4dbc02b.json",
+      "assetPath": "/macro/assets/event-ppi-2026-04-14-r2-c8670692386c.json",
       "ogImagePath": "/og/macro/ppi-2026-04-14/2.png",
       "valuesSummary": {
         "previousText": "+0.7%",
@@ -1985,12 +3140,88 @@
       "return60mPct": -0.14989288628917422,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-cpi-2026-04-10-r2-8e89b2107d85.json",
+      "assetPath": "/macro/assets/event-cpi-2026-04-10-r2-c5d34f9136f7.json",
       "ogImagePath": "/og/macro/cpi-2026-04-10/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
         "consensusText": "+0.9%",
         "firstActualText": "+0.9%"
+      }
+    },
+    {
+      "slug": "pce-2026-04-09",
+      "companion": {
+        "slug": "gdp-2026-04-09",
+        "referencePeriod": "2025-Q4",
+        "effectiveAt": "2026-04-09T12:30:00Z",
+        "actual": 5,
+        "catalyst": "gdp",
+        "estimate": "third"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-02",
+      "originalScheduledAt": "2026-04-09T12:30:00Z",
+      "effectiveAt": "2026-04-09T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.021042399396622287,
+      "return60mPct": -0.038289795455578875,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-pce-2026-04-09-r1-10f6425ec3c7.json",
+      "ogImagePath": "/og/macro/pce-2026-04-09/1.png",
+      "valuesSummary": {
+        "previousText": "+0.3%",
+        "consensusText": null,
+        "firstActualText": "+0.4%"
+      }
+    },
+    {
+      "slug": "gdp-2026-04-09",
+      "companion": {
+        "slug": "pce-2026-04-09",
+        "referencePeriod": "2026-02",
+        "effectiveAt": "2026-04-09T12:30:00Z",
+        "actual": 4,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "third",
+      "catalyst": "gdp",
+      "referencePeriod": "2025-Q4",
+      "originalScheduledAt": "2026-04-09T12:30:00Z",
+      "effectiveAt": "2026-04-09T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": 0.021042399396622287,
+      "return60mPct": -0.038289795455578875,
+      "return90mPct": null,
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "assetPath": "/macro/assets/event-gdp-2026-04-09-r1-38bb47e9b231.json",
+      "ogImagePath": "/og/macro/gdp-2026-04-09/1.png",
+      "valuesSummary": {
+        "previousText": "+0.7%",
+        "consensusText": null,
+        "firstActualText": "+0.5%"
       }
     },
     {
@@ -2015,7 +3246,7 @@
       "return60mPct": 0.09041437170644281,
       "return90mPct": null,
       "evidenceLabel": "Reconstructed PLXY · minute closes",
-      "assetPath": "/macro/assets/event-nfp-2026-04-03-r2-d03b09bf23f4.json",
+      "assetPath": "/macro/assets/event-nfp-2026-04-03-r2-0ee064366f2f.json",
       "ogImagePath": "/og/macro/nfp-2026-04-03/2.png",
       "valuesSummary": {
         "previousText": "−92k",
@@ -2045,7 +3276,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2026-03-19-r2-983e8ac08cb0.json",
+      "assetPath": "/macro/assets/event-ecb-2026-03-19-r2-cfedb7ef6228.json",
       "ogImagePath": "/og/macro/ecb-2026-03-19/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -2086,7 +3317,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2026-03-19-r2-4b02bacb3a7a.json",
+      "assetPath": "/macro/assets/event-boj-2026-03-19-r2-a2c3624f5faa.json",
       "ogImagePath": "/og/macro/boj-2026-03-19/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -2116,7 +3347,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2026-03-18-r2-33ad4e9fcc65.json",
+      "assetPath": "/macro/assets/event-fomc-2026-03-18-r2-a9d1a38fc3e3.json",
       "ogImagePath": "/og/macro/fomc-2026-03-18/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -2146,10 +3377,86 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-03-12-r2-55236b17e701.json",
+      "assetPath": "/macro/assets/event-ppi-2026-03-12-r2-d8ec17efdd71.json",
       "ogImagePath": "/og/macro/ppi-2026-03-12/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
+        "consensusText": null,
+        "firstActualText": "+0.7%"
+      }
+    },
+    {
+      "slug": "pce-2026-03-13",
+      "companion": {
+        "slug": "gdp-2026-03-13",
+        "referencePeriod": "2025-Q4",
+        "effectiveAt": "2026-03-13T12:30:00Z",
+        "actual": 7,
+        "catalyst": "gdp",
+        "estimate": "second"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2026-01",
+      "originalScheduledAt": "2026-03-13T12:30:00Z",
+      "effectiveAt": "2026-03-13T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-pce-2026-03-13-r1-e07c7c42b67a.json",
+      "ogImagePath": "/og/macro/pce-2026-03-13/1.png",
+      "valuesSummary": {
+        "previousText": "+0.4%",
+        "consensusText": null,
+        "firstActualText": "+0.3%"
+      }
+    },
+    {
+      "slug": "gdp-2026-03-13",
+      "companion": {
+        "slug": "pce-2026-03-13",
+        "referencePeriod": "2026-01",
+        "effectiveAt": "2026-03-13T12:30:00Z",
+        "actual": 3,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "second",
+      "catalyst": "gdp",
+      "referencePeriod": "2025-Q4",
+      "originalScheduledAt": "2026-03-13T12:30:00Z",
+      "effectiveAt": "2026-03-13T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-gdp-2026-03-13-r1-32e138b8bf97.json",
+      "ogImagePath": "/og/macro/gdp-2026-03-13/1.png",
+      "valuesSummary": {
+        "previousText": "+1.4%",
         "consensusText": null,
         "firstActualText": "+0.7%"
       }
@@ -2176,7 +3483,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-03-11-r2-57aa5f303ccc.json",
+      "assetPath": "/macro/assets/event-cpi-2026-03-11-r2-712891a95312.json",
       "ogImagePath": "/og/macro/cpi-2026-03-11/2.png",
       "valuesSummary": {
         "previousText": "+0.2%",
@@ -2206,7 +3513,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-03-06-r2-f420f166a23b.json",
+      "assetPath": "/macro/assets/event-nfp-2026-03-06-r2-6ce929754a37.json",
       "ogImagePath": "/og/macro/nfp-2026-03-06/2.png",
       "valuesSummary": {
         "previousText": "+130k",
@@ -2236,12 +3543,88 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-02-12-r2-d59a51b4487d.json",
+      "assetPath": "/macro/assets/event-ppi-2026-02-12-r2-d59b2dc2ffb6.json",
       "ogImagePath": "/og/macro/ppi-2026-02-12/2.png",
       "valuesSummary": {
         "previousText": "+0.5%",
         "consensusText": null,
         "firstActualText": "+0.5%"
+      }
+    },
+    {
+      "slug": "pce-2026-02-20",
+      "companion": {
+        "slug": "gdp-2026-02-20",
+        "referencePeriod": "2025-Q4",
+        "effectiveAt": "2026-02-20T13:30:00Z",
+        "actual": 14,
+        "catalyst": "gdp",
+        "estimate": "advance"
+      },
+      "catalyst": "pce",
+      "referencePeriod": "2025-12",
+      "originalScheduledAt": "2026-02-20T13:30:00Z",
+      "effectiveAt": "2026-02-20T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-pce-2026-02-20-r1-d73f8892b31c.json",
+      "ogImagePath": "/og/macro/pce-2026-02-20/1.png",
+      "valuesSummary": {
+        "previousText": "+0.2%",
+        "consensusText": null,
+        "firstActualText": "+0.4%"
+      }
+    },
+    {
+      "slug": "gdp-2026-02-20",
+      "companion": {
+        "slug": "pce-2026-02-20",
+        "referencePeriod": "2025-12",
+        "effectiveAt": "2026-02-20T13:30:00Z",
+        "actual": 4,
+        "catalyst": "pce"
+      },
+      "gdpEstimate": "advance",
+      "catalyst": "gdp",
+      "referencePeriod": "2025-Q4",
+      "originalScheduledAt": "2026-02-20T13:30:00Z",
+      "effectiveAt": "2026-02-20T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "windowPostMinutes": 60,
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "overlappingReleases": [],
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "liveEnabled": false,
+      "hasConsensus": false,
+      "hasFirstActual": true,
+      "surpriseLabel": null,
+      "return15mPct": null,
+      "return60mPct": null,
+      "return90mPct": null,
+      "evidenceLabel": "Price data unavailable",
+      "assetPath": "/macro/assets/event-gdp-2026-02-20-r1-01661ae32153.json",
+      "ogImagePath": "/og/macro/gdp-2026-02-20/1.png",
+      "valuesSummary": {
+        "previousText": "+4.4%",
+        "consensusText": null,
+        "firstActualText": "+1.4%"
       }
     },
     {
@@ -2266,7 +3649,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-02-13-r2-9758ac0ab9ec.json",
+      "assetPath": "/macro/assets/event-cpi-2026-02-13-r2-44761d707f18.json",
       "ogImagePath": "/og/macro/cpi-2026-02-13/2.png",
       "valuesSummary": {
         "previousText": "+0.3%",
@@ -2296,7 +3679,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-02-06-r2-543e5d0572a9.json",
+      "assetPath": "/macro/assets/event-nfp-2026-02-06-r2-ef258d69e791.json",
       "ogImagePath": "/og/macro/nfp-2026-02-06/2.png",
       "valuesSummary": {
         "previousText": "+50k",
@@ -2326,7 +3709,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ecb-2026-02-05-r2-14d88d89f48d.json",
+      "assetPath": "/macro/assets/event-ecb-2026-02-05-r2-4a9df9538cde.json",
       "ogImagePath": "/og/macro/ecb-2026-02-05/2.png",
       "valuesSummary": {
         "previousText": "2.00%",
@@ -2356,7 +3739,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-01-30-r1-e5db0d861e63.json",
+      "assetPath": "/macro/assets/event-ppi-2026-01-30-r1-268356f97d48.json",
       "ogImagePath": "/og/macro/ppi-2026-01-30/1.png",
       "valuesSummary": {
         "previousText": "+0.2%",
@@ -2386,7 +3769,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-fomc-2026-01-28-r2-5d428a52dac1.json",
+      "assetPath": "/macro/assets/event-fomc-2026-01-28-r2-8e13a04a0240.json",
       "ogImagePath": "/og/macro/fomc-2026-01-28/2.png",
       "valuesSummary": {
         "previousText": "3.75%",
@@ -2427,7 +3810,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-boj-2026-01-23-r2-b1d776e0538b.json",
+      "assetPath": "/macro/assets/event-boj-2026-01-23-r2-ea8084028550.json",
       "ogImagePath": "/og/macro/boj-2026-01-23/2.png",
       "valuesSummary": {
         "previousText": "0.75%",
@@ -2457,7 +3840,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-ppi-2026-01-14-r2-347d421f6c50.json",
+      "assetPath": "/macro/assets/event-ppi-2026-01-14-r2-94b71acd844c.json",
       "ogImagePath": "/og/macro/ppi-2026-01-14/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -2487,7 +3870,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-cpi-2026-01-13-r2-5d16c2ce3d4f.json",
+      "assetPath": "/macro/assets/event-cpi-2026-01-13-r2-fc5e181bedb6.json",
       "ogImagePath": "/og/macro/cpi-2026-01-13/2.png",
       "valuesSummary": {
         "previousText": null,
@@ -2517,7 +3900,7 @@
       "return60mPct": null,
       "return90mPct": null,
       "evidenceLabel": "Price data unavailable",
-      "assetPath": "/macro/assets/event-nfp-2026-01-09-r2-c58deda9a4f6.json",
+      "assetPath": "/macro/assets/event-nfp-2026-01-09-r2-45b3db22eb74.json",
       "ogImagePath": "/og/macro/nfp-2026-01-09/2.png",
       "valuesSummary": {
         "previousText": "+64k",
@@ -2527,12 +3910,14 @@
     }
   ],
   "seriesAssets": {
-    "nfp": "/macro/assets/series-nfp-e4cb39b9226b.json",
-    "cpi": "/macro/assets/series-cpi-f14cd77aabff.json",
-    "ppi": "/macro/assets/series-ppi-ef97d4d7d2f9.json",
-    "fomc": "/macro/assets/series-fomc-7df71071f853.json",
-    "ecb": "/macro/assets/series-ecb-3dc881a2382e.json",
-    "boj": "/macro/assets/series-boj-5ac3a413aee2.json"
+    "nfp": "/macro/assets/series-nfp-6baf665c1789.json",
+    "cpi": "/macro/assets/series-cpi-c4e1fffd3933.json",
+    "ppi": "/macro/assets/series-ppi-d85901f841eb.json",
+    "pce": "/macro/assets/series-pce-7c9ce7cc6f63.json",
+    "gdp": "/macro/assets/series-gdp-2b0c4cc54b9c.json",
+    "fomc": "/macro/assets/series-fomc-e514efa92b3a.json",
+    "ecb": "/macro/assets/series-ecb-7f7f918786f3.json",
+    "boj": "/macro/assets/series-boj-9ed9a5956cc7.json"
   },
   "hubSummaries": {
     "nfp": {
@@ -2995,6 +4380,316 @@
           {
             "offsetMinutes": 60,
             "returnPct": -0.0584
+          }
+        ]
+      },
+      "sparseFallback": null
+    },
+    "pce": {
+      "catalyst": "pce",
+      "comparableReleaseCount": 10,
+      "activeHorizonMonths": 12,
+      "medianAbs15mPct": 0.052745681843494936,
+      "medianFirst5mRangePct": 0.04662196248597094,
+      "rangeBasis": "sampled_closes",
+      "rangeBasisLabel": "Sampled minute closes",
+      "latestReplay": {
+        "slug": "pce-2026-12-23",
+        "effectiveAt": "2026-12-23T13:30:00Z",
+        "referencePeriod": "2026-11",
+        "return15mPct": 0.006653261762276363,
+        "return60mPct": 0.06738810341190328,
+        "return90mPct": null,
+        "rangeWidthPct": 0.01064149931621114,
+        "surpriseLabel": null,
+        "windowPostMinutes": 60,
+        "sparklinePoints": [
+          {
+            "offsetMinutes": -15,
+            "returnPct": -0.0156
+          },
+          {
+            "offsetMinutes": -12,
+            "returnPct": -0.0149
+          },
+          {
+            "offsetMinutes": -10,
+            "returnPct": -0.006
+          },
+          {
+            "offsetMinutes": -9,
+            "returnPct": -0.0053
+          },
+          {
+            "offsetMinutes": -6,
+            "returnPct": -0.0034
+          },
+          {
+            "offsetMinutes": -5,
+            "returnPct": -0.0009
+          },
+          {
+            "offsetMinutes": -3,
+            "returnPct": -0.0006
+          },
+          {
+            "offsetMinutes": 0,
+            "returnPct": 0
+          },
+          {
+            "offsetMinutes": 1,
+            "returnPct": 0.0106
+          },
+          {
+            "offsetMinutes": 2,
+            "returnPct": 0.0014
+          },
+          {
+            "offsetMinutes": 3,
+            "returnPct": 0.0077
+          },
+          {
+            "offsetMinutes": 5,
+            "returnPct": 0.0103
+          },
+          {
+            "offsetMinutes": 6,
+            "returnPct": 0.0093
+          },
+          {
+            "offsetMinutes": 9,
+            "returnPct": 0.0157
+          },
+          {
+            "offsetMinutes": 10,
+            "returnPct": 0.0159
+          },
+          {
+            "offsetMinutes": 12,
+            "returnPct": 0.0051
+          },
+          {
+            "offsetMinutes": 15,
+            "returnPct": 0.0067
+          },
+          {
+            "offsetMinutes": 18,
+            "returnPct": 0.0205
+          },
+          {
+            "offsetMinutes": 20,
+            "returnPct": 0.0478
+          },
+          {
+            "offsetMinutes": 21,
+            "returnPct": 0.0445
+          },
+          {
+            "offsetMinutes": 24,
+            "returnPct": 0.0548
+          },
+          {
+            "offsetMinutes": 27,
+            "returnPct": 0.0587
+          },
+          {
+            "offsetMinutes": 30,
+            "returnPct": 0.0648
+          },
+          {
+            "offsetMinutes": 33,
+            "returnPct": 0.0801
+          },
+          {
+            "offsetMinutes": 36,
+            "returnPct": 0.0683
+          },
+          {
+            "offsetMinutes": 39,
+            "returnPct": 0.0674
+          },
+          {
+            "offsetMinutes": 42,
+            "returnPct": 0.0719
+          },
+          {
+            "offsetMinutes": 45,
+            "returnPct": 0.0679
+          },
+          {
+            "offsetMinutes": 48,
+            "returnPct": 0.0718
+          },
+          {
+            "offsetMinutes": 51,
+            "returnPct": 0.0686
+          },
+          {
+            "offsetMinutes": 54,
+            "returnPct": 0.0652
+          },
+          {
+            "offsetMinutes": 57,
+            "returnPct": 0.0529
+          },
+          {
+            "offsetMinutes": 60,
+            "returnPct": 0.0674
+          }
+        ]
+      },
+      "sparseFallback": null
+    },
+    "gdp": {
+      "catalyst": "gdp",
+      "comparableReleaseCount": 10,
+      "activeHorizonMonths": 12,
+      "medianAbs15mPct": 0.052745681843494936,
+      "medianFirst5mRangePct": 0.04662196248597094,
+      "rangeBasis": "sampled_closes",
+      "rangeBasisLabel": "Sampled minute closes",
+      "latestReplay": {
+        "slug": "gdp-2026-12-23",
+        "effectiveAt": "2026-12-23T13:30:00Z",
+        "referencePeriod": "2026-Q3",
+        "return15mPct": 0.006653261762276363,
+        "return60mPct": 0.06738810341190328,
+        "return90mPct": null,
+        "rangeWidthPct": 0.01064149931621114,
+        "surpriseLabel": null,
+        "windowPostMinutes": 60,
+        "sparklinePoints": [
+          {
+            "offsetMinutes": -15,
+            "returnPct": -0.0156
+          },
+          {
+            "offsetMinutes": -12,
+            "returnPct": -0.0149
+          },
+          {
+            "offsetMinutes": -10,
+            "returnPct": -0.006
+          },
+          {
+            "offsetMinutes": -9,
+            "returnPct": -0.0053
+          },
+          {
+            "offsetMinutes": -6,
+            "returnPct": -0.0034
+          },
+          {
+            "offsetMinutes": -5,
+            "returnPct": -0.0009
+          },
+          {
+            "offsetMinutes": -3,
+            "returnPct": -0.0006
+          },
+          {
+            "offsetMinutes": 0,
+            "returnPct": 0
+          },
+          {
+            "offsetMinutes": 1,
+            "returnPct": 0.0106
+          },
+          {
+            "offsetMinutes": 2,
+            "returnPct": 0.0014
+          },
+          {
+            "offsetMinutes": 3,
+            "returnPct": 0.0077
+          },
+          {
+            "offsetMinutes": 5,
+            "returnPct": 0.0103
+          },
+          {
+            "offsetMinutes": 6,
+            "returnPct": 0.0093
+          },
+          {
+            "offsetMinutes": 9,
+            "returnPct": 0.0157
+          },
+          {
+            "offsetMinutes": 10,
+            "returnPct": 0.0159
+          },
+          {
+            "offsetMinutes": 12,
+            "returnPct": 0.0051
+          },
+          {
+            "offsetMinutes": 15,
+            "returnPct": 0.0067
+          },
+          {
+            "offsetMinutes": 18,
+            "returnPct": 0.0205
+          },
+          {
+            "offsetMinutes": 20,
+            "returnPct": 0.0478
+          },
+          {
+            "offsetMinutes": 21,
+            "returnPct": 0.0445
+          },
+          {
+            "offsetMinutes": 24,
+            "returnPct": 0.0548
+          },
+          {
+            "offsetMinutes": 27,
+            "returnPct": 0.0587
+          },
+          {
+            "offsetMinutes": 30,
+            "returnPct": 0.0648
+          },
+          {
+            "offsetMinutes": 33,
+            "returnPct": 0.0801
+          },
+          {
+            "offsetMinutes": 36,
+            "returnPct": 0.0683
+          },
+          {
+            "offsetMinutes": 39,
+            "returnPct": 0.0674
+          },
+          {
+            "offsetMinutes": 42,
+            "returnPct": 0.0719
+          },
+          {
+            "offsetMinutes": 45,
+            "returnPct": 0.0679
+          },
+          {
+            "offsetMinutes": 48,
+            "returnPct": 0.0718
+          },
+          {
+            "offsetMinutes": 51,
+            "returnPct": 0.0686
+          },
+          {
+            "offsetMinutes": 54,
+            "returnPct": 0.0652
+          },
+          {
+            "offsetMinutes": 57,
+            "returnPct": 0.0529
+          },
+          {
+            "offsetMinutes": 60,
+            "returnPct": 0.0674
           }
         ]
       },
@@ -3711,6 +5406,18 @@
       "price": 9,
       "surprise": 9,
       "excursion": 9
+    },
+    "pce": {
+      "total": 12,
+      "price": 10,
+      "surprise": 0,
+      "excursion": 10
+    },
+    "gdp": {
+      "total": 12,
+      "price": 10,
+      "surprise": 0,
+      "excursion": 10
     },
     "fomc": {
       "total": 8,

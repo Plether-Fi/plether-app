@@ -46,6 +46,8 @@ export const ALL_MACRO_CATALYST_KEYS: readonly MacroCatalystKey[] = [
   'nfp',
   'cpi',
   'ppi',
+  'pce',
+  'gdp',
   'fomc',
   'ecb',
   'boj',
@@ -179,6 +181,7 @@ export function formatOrdinal(n: number): string {
 }
 
 export function formatReferencePeriod(period: string, style: 'long' | 'short' = 'long'): string {
+  if (/^\d{4}-Q[1-4]$/.test(period)) return period.slice(5) + ' ' + period.slice(0, 4)
   const match = /^(\d{4})-(\d{2})$/.exec(period)
   if (!match) return period
   const year = Number(match[1])
@@ -1924,7 +1927,7 @@ function buildDiscoveryHeadline(
   const subject = discoverySubject(catalyst.key, catalyst.shortTitle)
   const actual = surprise.formattedActual
   const cons = surprise.formattedConsensus
-  const isInflation = catalyst.key === 'cpi' || catalyst.key === 'ppi'
+  const isInflation = catalyst.key === 'cpi' || catalyst.key === 'ppi' || catalyst.key === 'pce'
   const isCentralBank = catalyst.category === 'central_bank'
 
   let lead = ''

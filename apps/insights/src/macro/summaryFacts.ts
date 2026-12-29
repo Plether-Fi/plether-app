@@ -2,6 +2,8 @@
 // Price candles, polls, later transcripts, minutes and later revisions never
 // enter a model prompt. A revision *announced in this release* belongs to it.
 import { createHash } from 'node:crypto'
+import { estimateNames, monthlyMeasures, quarterlyMeasures } from './bea.ts'
+import { formatReferencePeriod } from './math.ts'
 import { netRevision } from './report.ts'
 import { forecastRate, policyRate } from './desk/policyFormat.ts'
 import type { MacroEventSnapshot } from './types.ts'
@@ -14,6 +16,11 @@ const jobs = (n: number) => n === 0 ? 'were unchanged' : (n > 0 ? 'rose by ' : '
 const rate = (n: number) => n === 0 ? 'were unchanged' : (n > 0 ? 'rose ' : 'fell ') + forecastRate(Math.abs(n))
 const effect = (n: number) => n === 0 ? 'had no net effect' :
   (n > 0 ? 'added ' : 'subtracted ') + (Math.abs(n) / 1000).toFixed(3) + ' percentage points'
+
+function contribution(hundredths: number) {
+  if (!hundredths) return 'had no net effect'
+  return (hundredths > 0 ? 'added ' : 'subtracted ') + (Math.abs(hundredths) / 100).toFixed(2) + ' percentage points'
+}
 
 function policy(current: number, previous: number, level: string) {
   const change = current - previous
@@ -29,7 +36,9 @@ export function summaryFacts({ event, fomcPrior, ecbPrior, bojPrior }: Release) 
   const values: Record<string, string> = {}
   const sources = [r.sourceUrl]
   const bank = r.kind === 'boj' || r.kind === 'ecb' || r.kind === 'fomc'
-  values.date = bank ? date.format(new Date(r.publishedAt)) : month.format(new Date(r.referencePeriod + '-01'))
+  values.date = bank ? date.format(new Date(r.publishedAt)) : r.kind === 'gdp'
+    ? formatReferencePeriod(r.referencePeriod) + ' ' + estimateNames[r.estimate].toLowerCase() + ' estimate'
+    : month.format(new Date(r.referencePeriod + '-01'))
   let notes: unknown
   if (r.kind === 'nfp') {
     values.headline = jobs(r.headline * 1000)
@@ -69,6 +78,32 @@ export function summaryFacts({ event, fomcPrior, ecbPrior, bojPrior }: Release) 
       values.priorRevised = forecastRate(previous.after.headline)
     }
     notes = r.drivers
+  } else if (r.kind === 'pce') {
+    for (const id of Object.keys(monthlyMeasures) as (keyof typeof monthlyMeasures)[]) values[id] = forecastRate(r[id])
+    values.annual = forecastRate(r.annual)
+    values.coreAnnual = forecastRate(r.coreAnnual)
+    for (const [id, c] of Object.entries(r.components)) {
+      values[id] = contribution(c.effect)
+      values[id + 'Prices'] = rate(c.price)
+      values[id + 'Spending'] = forecastRate(c.real)
+    }
+    const previous = r.revisions[0]
+    sources.push(r.previousRelease.sourceUrl)
+    values.priorMonth = formatReferencePeriod(previous.period)
+    values.priorFirst = forecastRate(previous.before.headline)
+    values.priorRevised = forecastRate(previous.after.headline)
+    values.priorSpending = forecastRate(previous.before.realSpending)
+    values.revisedSpending = forecastRate(previous.after.realSpending)
+  } else if (r.kind === 'gdp') {
+    for (const id of Object.keys(quarterlyMeasures) as (keyof typeof quarterlyMeasures)[]) values[id] = forecastRate(r[id])
+    values.priorQuarter = forecastRate(r.priorQuarter)
+    for (const [id, effect] of Object.entries(r.contributions)) values[id] = contribution(effect)
+    if (r.previousEstimate) {
+      sources.push(r.previousEstimate.sourceUrl)
+      values.priorFirst = forecastRate(r.previousEstimate.headline)
+      values.priorDemand = forecastRate(r.previousEstimate.demand)
+      values.priorTrade = contribution(r.previousEstimate.contributions.trade)
+    }
   } else {
     notes = r.topics
     if (r.kind === 'fomc') {

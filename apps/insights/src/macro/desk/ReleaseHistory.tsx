@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { estimateNames } from '../bea'
+import { reportNumber } from './reportRows'
 import { formatStatementPresserOutcomeLabel, SAMPLE_MEDIAN_MIN } from '../math'
-import { evidenceType, move, overlaps, type ReleasePath, type TimeWindow } from './analysis'
+import { estimateAtRelease, evidenceType, groupByEstimate, move, overlaps, type ReleasePath, type TimeWindow } from './analysis'
 import { Move, Segments } from './Controls'
 import { dateLabel, minute, pathColor, percent, symbol } from './format'
 
@@ -30,6 +32,8 @@ export function ReleaseHistory({ paths, palette, window, longer, highlight, isol
   const [view, setView] = useState<'Returns' | '5m risk'>('Returns')
   const [order, setOrder] = useState<'date' | 'best' | 'worst'>('date')
   const { start, end } = window
+  const estimates = groupByEstimate(paths)
+  const otherTitle = paths[0]?.row.catalyst === 'gdp' ? 'PCE · m/m' : 'GDP · ann.'
   const risk = view === '5m risk'
   const sorted = risk || order === 'date' ? paths : [...paths].sort((a, b) =>
     (order === 'best' ? 1 : -1) * (move(b, start, end) - move(a, start, end)),
@@ -53,9 +57,9 @@ export function ReleaseHistory({ paths, palette, window, longer, highlight, isol
         <thead>
           <tr>
             <th scope="col">Release{years.size === 1 && <span className="md-table-extra"> · {paths[0].date.slice(0, 4)}</span>}</th>
-            <th className="md-table-extra md-forecast" scope="col">Forecast</th>
+            <th className="md-table-extra md-forecast" scope="col">{estimates ? 'GDP estimate' : 'Forecast'}</th>
             <th scope="col">Actual</th>
-            <th className="md-table-context" scope="col">{longer ? 'Decision' : 'Surprise'}</th>
+            <th className="md-table-context" scope="col">{longer ? 'Decision' : estimates ? otherTitle : 'Surprise'}</th>
             {risk ? (
               <>
                 <th scope="col" className="md-table-extra">Range</th>
@@ -84,6 +88,7 @@ export function ReleaseHistory({ paths, palette, window, longer, highlight, isol
             const otherEvents = overlaps(row)
             const label = dateLabel(path.date, true) + ' ' + symbol(row.catalyst)
             const reversal = row.statementPresserReversal
+            const stage = estimates && estimateAtRelease(row)
             const peer = isolated === row.slug
             return (
               <tr key={row.slug} className={peer ? 'md-comparing' : undefined}
@@ -91,16 +96,17 @@ export function ReleaseHistory({ paths, palette, window, longer, highlight, isol
                 onFocus={() => { highlight?.(row.slug); }} onBlur={() => { highlight?.(); }}
                 title={[row.evidenceLabel, ...otherEvents].join(' · ')}>
                 <th scope="row">
-                  <Link to={'/macro/' + row.slug} aria-label={'Replay ' + label}>
+                  <Link className="action-target justify-start" to={'/macro/' + row.slug} aria-label={'Replay ' + label}>
                     {highlight && paths.length > 1 && <i className="md-dot" style={{ backgroundColor: pathColor(palette.indexOf(path)) }} />}
                     {dateLabel(path.date, years.size > 1)}{otherEvents.length > 0 && '*'}
                   </Link>
                 </th>
-                <td className="md-table-extra md-forecast md-mono md-muted">{row.consensusText ?? '—'}</td>
+                <td className="md-table-extra md-forecast md-mono md-muted">{stage ? estimateNames[stage] : row.consensusText ?? '—'}</td>
                 <td className="md-mono">{row.firstActualText ?? '—'}</td>
                 <td className="md-table-context md-muted">
                   {longer ? <span className="capitalize">{row.policyAction ?? '—'}</span>
-                    : row.eligibleForSurprise ? row.surprise.formattedDelta ?? row.surprise.label : '—'}
+                    : estimates && row.companion?.actual != null ? reportNumber(row.companion.actual, 'rate')
+                      : row.eligibleForSurprise ? row.surprise.formattedDelta ?? row.surprise.label : '—'}
                 </td>
                 {risk ? (
                   <>

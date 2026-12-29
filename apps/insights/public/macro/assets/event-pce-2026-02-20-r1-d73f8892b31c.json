@@ -1,0 +1,423 @@
+{
+  "schemaVersion": 1,
+  "aiSummary": {
+    "text": "PCE prices rose 0.4% in December 2025, matching core inflation at 0.4%. Services added 0.24 percentage points to the monthly increase, twice the contribution from goods. Real spending grew just 0.1%.",
+    "sources": [
+      {
+        "slug": "pce-2026-02-20",
+        "revision": 1,
+        "publishedAt": "2026-02-20T13:30:00Z",
+        "projections": false,
+        "priorRelease": false,
+        "priorProjections": false
+      }
+    ],
+    "model": "OpenAI Codex (GPT-6)",
+    "generatedAt": "2026-12-29T14:47:38Z"
+  },
+  "companion": {
+    "slug": "gdp-2026-02-20",
+    "referencePeriod": "2025-Q4",
+    "effectiveAt": "2026-02-20T13:30:00Z",
+    "actual": 14,
+    "catalyst": "gdp",
+    "estimate": "advance"
+  },
+  "publicationId": "macro-2026-12-29-r7",
+  "asOf": "2026-12-29T14:47:38Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "pce",
+    "title": "US PCE Price Index",
+    "shortTitle": "US PCE",
+    "currency": "USD",
+    "category": "data_release",
+    "importance": "tier1",
+    "valueDisplayMode": "signed_change",
+    "windowPostMinutes": 60,
+    "secondaryHorizon": "60m",
+    "defaultCohortMonths": 12,
+    "expectationMethod": "economist_survey",
+    "supportsStatementPresserReversal": false,
+    "reporter": "U.S. Bureau of Economic Analysis (BEA)",
+    "unitShort": "%",
+    "decimalScale": 1,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+    "archiveUrl": "https://www.bea.gov/news/schedule/full",
+    "seriesDefinition": "First published seasonally adjusted monthly change in the price index for personal consumption expenditures. Core PCE excludes food and energy.",
+    "reportingUnit": "tenths of a percentage point (% m/m)",
+    "surpriseLabels": {
+      "positive": "Hotter",
+      "zero": "In line",
+      "negative": "Cooler"
+    },
+    "consensusPolicy": "Pre-release Reuters poll median for the monthly headline PCE price index. A core or annual forecast cannot substitute for this figure.",
+    "eventBrief": {
+      "whatItMeasures": "The PCE price index tracks prices paid for goods and services by or on behalf of US households.",
+      "whyItMovesUsd": "The Fed uses annual PCE inflation for its price stability goal. A surprise can shift rate expectations.",
+      "whipsawLead": "Check core prices and real spending.",
+      "whipsawDrivers": "Energy prices can move the headline even when underlying demand slows.",
+      "companionReleases": [
+        "Core PCE inflation",
+        "Real spending and disposable income",
+        "Personal saving rate"
+      ]
+    }
+  },
+  "event": {
+    "slug": "pce-2026-02-20",
+    "catalyst": "pce",
+    "referencePeriod": "2025-12",
+    "originalScheduledAt": "2026-02-20T13:30:00Z",
+    "effectiveAt": "2026-02-20T13:30:00Z",
+    "timingPrecision": "confirmed_minute",
+    "schedulingStatus": "released",
+    "scheduleNotice": null,
+    "scheduleHistory": [],
+    "scheduleSource": {
+      "label": "BEA 2026 Release Schedule",
+      "url": "https://www.bea.gov/news/schedule/full"
+    },
+    "checkedAt": "2026-12-29T14:35:32Z",
+    "contentRevision": 1,
+    "supersededRevision": null,
+    "published": true,
+    "network": "all",
+    "liveEnabled": false,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 2,
+        "sourceLabel": "BEA Personal Income and Outlays · 2025-11",
+        "sourceUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-october-and-november-2025",
+        "publishedAt": "2026-01-22T15:00:00Z",
+        "capturedAt": "2026-12-29T14:35:32Z"
+      },
+      "consensus": null,
+      "firstActual": {
+        "scaledInt": 4,
+        "sourceLabel": "BEA Personal Income and Outlays · 2025-12",
+        "sourceUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-december-2025",
+        "publishedAt": "2026-02-20T13:30:00Z",
+        "capturedAt": "2026-12-29T14:30:45Z",
+        "verifiedAt": "2026-12-29T14:30:45Z"
+      },
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": [],
+      "report": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-29T14:30:45Z",
+        "verifiedAt": "2026-12-29T14:30:45Z",
+        "referencePeriod": "2025-12",
+        "publishedAt": "2026-02-20T13:30:00Z",
+        "sourceUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-december-2025",
+        "kind": "pce",
+        "headline": 4,
+        "core": 4,
+        "spending": 4,
+        "realSpending": 1,
+        "income": 3,
+        "disposable": 3,
+        "realDisposable": 0,
+        "saving": 36,
+        "annual": 29,
+        "coreAnnual": 30,
+        "components": {
+          "goods": {
+            "price": 4,
+            "effect": 12,
+            "real": -5
+          },
+          "durables": {
+            "price": 5,
+            "effect": 6,
+            "real": -9
+          },
+          "vehicles": {
+            "price": -2,
+            "effect": -1,
+            "real": -6
+          },
+          "furnishings": {
+            "price": 8,
+            "effect": 2,
+            "real": -8
+          },
+          "recreationGoods": {
+            "price": 18,
+            "effect": 6,
+            "real": -18
+          },
+          "otherDurables": {
+            "price": -8,
+            "effect": -1,
+            "real": 5
+          },
+          "nondurables": {
+            "price": 3,
+            "effect": 6,
+            "real": -3
+          },
+          "food": {
+            "price": 4,
+            "effect": 3,
+            "real": -3
+          },
+          "clothing": {
+            "price": 5,
+            "effect": 1,
+            "real": -9
+          },
+          "gasoline": {
+            "price": -3,
+            "effect": -1,
+            "real": 14
+          },
+          "otherGoods": {
+            "price": 3,
+            "effect": 2,
+            "real": -4
+          },
+          "services": {
+            "price": 3,
+            "effect": 24,
+            "real": 3
+          },
+          "housingUtilities": {
+            "price": 4,
+            "effect": 7,
+            "real": 4
+          },
+          "health": {
+            "price": 0,
+            "effect": 0,
+            "real": 5
+          },
+          "transport": {
+            "price": -2,
+            "effect": -1,
+            "real": 3
+          },
+          "recreation": {
+            "price": 23,
+            "effect": 9,
+            "real": 2
+          },
+          "dining": {
+            "price": 9,
+            "effect": 6,
+            "real": -7
+          },
+          "finance": {
+            "price": 6,
+            "effect": 5,
+            "real": 2
+          },
+          "otherServices": {
+            "price": -3,
+            "effect": -3,
+            "real": 9
+          },
+          "nonprofits": {
+            "price": 0,
+            "effect": 0,
+            "real": -1
+          },
+          "energy": {
+            "price": 2,
+            "effect": 1,
+            "real": 24
+          },
+          "housing": {
+            "price": 3,
+            "effect": 5,
+            "real": 1
+          },
+          "coreServices": {
+            "price": 3,
+            "effect": 18,
+            "real": 3
+          }
+        },
+        "previousRelease": {
+          "referencePeriod": "2025-11",
+          "publishedAt": "2026-01-22T15:00:00Z",
+          "sourceUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-october-and-november-2025"
+        },
+        "revisions": [
+          {
+            "period": "2025-11",
+            "before": {
+              "headline": 2,
+              "core": 2,
+              "spending": 5,
+              "realSpending": 3,
+              "income": 3,
+              "disposable": 3,
+              "realDisposable": 1,
+              "saving": 35
+            },
+            "after": {
+              "headline": 2,
+              "core": 2,
+              "spending": 4,
+              "realSpending": 2,
+              "income": 4,
+              "disposable": 3,
+              "realDisposable": 1,
+              "saving": 37
+            }
+          },
+          {
+            "period": "2025-10",
+            "before": {
+              "headline": 2,
+              "core": 2,
+              "spending": 5,
+              "realSpending": 3,
+              "income": 1,
+              "disposable": 1,
+              "realDisposable": -1,
+              "saving": 37
+            },
+            "after": {
+              "headline": 2,
+              "core": 2,
+              "spending": 5,
+              "realSpending": 3,
+              "income": 1,
+              "disposable": 1,
+              "realDisposable": -1,
+              "saving": 37
+            }
+          },
+          {
+            "period": "2025-09",
+            "before": {
+              "headline": 3,
+              "core": 2,
+              "spending": 4,
+              "realSpending": 1,
+              "income": 4,
+              "disposable": 3,
+              "realDisposable": 1,
+              "saving": 40
+            },
+            "after": {
+              "headline": 3,
+              "core": 2,
+              "spending": 4,
+              "realSpending": 1,
+              "income": 4,
+              "disposable": 3,
+              "realDisposable": 1,
+              "saving": 40
+            }
+          }
+        ]
+      }
+    },
+    "activeWindowRevision": null,
+    "frozenComparisonSet": null
+  },
+  "policyAction": null,
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": "+0.4%",
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 0,
+    "eligiblePriceCount": 0,
+    "eligibleSurpriseCount": 0,
+    "eligibleExcursionCount": 0,
+    "completeOverlayCount": 0,
+    "excludedCount": 0,
+    "overlapCount": 0,
+    "dateRange": null,
+    "rangeBasis": "unavailable",
+    "rangeBasisLabel": "Unavailable",
+    "medianAbs15mPct": null,
+    "medianFirst5mRangePct": null,
+    "referenceDisplayClose": null,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Hotter",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "In line",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "negative",
+        "label": "Cooler",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": null,
+    "statementPresserStats": null,
+    "exclusions": []
+  },
+  "peers": [],
+  "nextEventSlug": "ppi-2026-02-12",
+  "previousEventSlug": null
+}

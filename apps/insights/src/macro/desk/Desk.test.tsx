@@ -177,7 +177,8 @@ describe('Macro workspace with published PLXY data', () => {
     const mock = renderDesk('/macro/risk-scanner')
     const list = await screen.findByRole('group', { name: /Events ranked/ })
     const ranked = () => within(list).getAllByRole('button')
-    expect(ranked()).toHaveLength(6)
+    expect(ranked()).toHaveLength(7)
+    expect(within(list).getByRole('button', { name: /PCE \+ GDP/ })).toHaveTextContent(/\/ 10/)
     expect(ranked()[0]).toHaveTextContent(/US Payrolls.*4 \/ 9/)
     expect(mock).toHaveBeenCalledWith(manifest.seriesAssets.boj, expect.anything())
     expect(within(list).getByRole('button', { name: /BoJ/ })).toHaveTextContent(/\/ 6/)
@@ -267,7 +268,7 @@ describe('Macro workspace with published PLXY data', () => {
     renderDesk('/macro/risk-scanner', manifest.seriesAssets.cpi)
     expect(await screen.findByRole('alert')).toHaveTextContent(/Unavailable series · CPI/)
     const list = await screen.findByRole('group', { name: /Events ranked/ })
-    expect(within(list).getAllByRole('button')).toHaveLength(5)
+    expect(within(list).getAllByRole('button')).toHaveLength(6)
     expect(within(list).queryByRole('button', { name: /US CPI/ })).toBeNull()
   })
 })
@@ -277,6 +278,8 @@ describe('Event detail with published release snapshots', () => {
     ['nfp-2026-01-09', 'Payrolls rose by 50,000', 1],
     ['cpi-2026-11-10', 'Consumer prices rose 0.4%', 1],
     ['ppi-2026-12-15', 'from 0.3% to 0.1%', 2],
+    ['pce-2026-12-23', 'Energy subtracted 0.19 percentage points', 3],
+    ['gdp-2026-12-23', 'Private domestic demand was revised down', 4],
     ['fomc-2026-12-09', 'median rate projection for the end of 2027', 3],
     ['ecb-2026-12-17', 'from 2.5% to 3.1%', 3],
     ['boj-2026-10-30', 'FY2027 CPI forecast excluding fresh food', 3],
@@ -857,5 +860,64 @@ describe('Event detail with published release snapshots', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
     fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
     expect(within(await screen.findByRole('dialog')).getByRole('tab', { name: 'Surprise + PLXY', selected: true })).toBeVisible()
+  })
+})
+
+describe('Joint PCE and GDP releases', () => {
+  it.each(['pce', 'gdp'])('shows %s and the other print with one PLXY replay and a later Next link', async key => {
+    renderDesk('/macro/' + key + '-2026-12-23')
+    expect(await screen.findByRole('heading', { name: /PCE \+ GDP · PLXY replay/ })).toBeVisible()
+    expect(screen.getByRole('link', { name: /Next NFP/ })).toHaveAttribute('href', '/macro/nfp-2027-01-08')
+    const peer = key === 'pce' ? 'gdp' : 'pce'
+    const link = screen.getByRole('link', { name: key === 'pce' ? /GDP · Third · Q3 2026/ : /PCE prices · Nov 2026/ })
+    expect(link).toHaveAttribute('href', '/macro/' + peer + '-2026-12-23')
+    const stage = within(screen.getByRole('group', { name: 'GDP estimate' }))
+    expect(screen.getByText('Historical rank')).toBeInTheDocument()
+    const advance = stage.getByRole('button', { name: /Advance/ })
+    fireEvent.click(advance)
+    expect(advance).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('Historical rank')).toBeNull()
+    expect(screen.getByRole('link', { name: /Replay 29 Oct/ })).toBeVisible()
+    expect(screen.queryByRole('link', { name: /Replay 25 Nov/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.getByRole('link', { name: /Replay 25 Nov/ })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Show breakdown' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revisions' }))
+    const table = within(screen.getByRole('table', { name: /^Revisions/ }))
+    expect(table.getByRole('columnheader', { name: 'Previous' })).toBeVisible()
+    if (key === 'pce') {
+      fireEvent.change(screen.getByLabelText('Revision measure'), { target: { value: 'realSpending' } })
+      expect(table.getByRole('row', { name: /Oct 2026/ })).toHaveTextContent(/0.0%.*−0.1%.*−0.1 pp/)
+    } else {
+      expect(table.getByRole('row', { name: /Private domestic demand/ })).toHaveTextContent(/5.8%.*5.5%.*−0.3 pp/)
+      expect(screen.getByRole('link', { name: /Compare estimates/ })).toHaveAttribute('href',
+        '/macro/gdp?a=gdp-2026-11-25&b=gdp-2026-12-23&breakdown=revisions#compare')
+    }
+  })
+
+  it('reserves the paired time before release and keeps an upcoming estimate out of AI text', async () => {
+    renderDesk('/macro/gdp-2027-01-28')
+    expect(await screen.findByText(/Scheduled together/)).toBeVisible()
+    expect(screen.getByRole('link', { name: /PCE prices · Dec 2026/ })).toHaveAttribute('href', '/macro/pce-2027-01-28')
+    expect(screen.queryByRole('region', { name: 'AI summary' })).toBeNull()
+  })
+
+  it('retains the first report and makes the incomplete PLXY history explicit', async () => {
+    renderDesk('/macro/pce-2026-02-20')
+    expect(await screen.findByRole('region', { name: 'AI summary' })).toBeVisible()
+    expect(screen.getByText('No PLXY price window was recorded for this release.')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: /PLXY replay/ })).toBeNull()
+  })
+
+  it('drops inconsistent GDP attribution without losing a verified release or price chart', async () => {
+    renderDesk('/macro/gdp-2026-12-23', undefined, snapshot => {
+      snapshot.companion!.slug = 'pce-2026-11-25'
+      const report = snapshot.event.values.report
+      if (report?.kind === 'gdp') report.contributions.imports *= -1
+    })
+    expect(await screen.findByText(/Breakdown unavailable/)).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'AI summary' })).toBeNull()
+    expect(screen.queryByText(/Released together/)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'PLXY replay' })).toBeVisible()
   })
 })

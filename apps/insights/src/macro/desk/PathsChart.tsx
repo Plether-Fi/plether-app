@@ -38,7 +38,7 @@ interface PathsChartProps extends TimeWindow {
   risk?: RiskSettings
   highlight?: string
   palette?: ReleasePath[]
-  onStart: (value: number) => void
+  onStart?: (value: number) => void
 }
 
 export function PathsChart({ paths, start, end, rebase, presser, risk, highlight, palette, onStart }: PathsChartProps) {
@@ -89,7 +89,7 @@ export function PathsChart({ paths, start, end, rebase, presser, risk, highlight
     <div ref={ref} className="md-chart" style={{ height: compact ? 208 : 240 }}>
       <svg viewBox={'0 0 ' + String(width) + ' ' + String(height)} width="100%" height={height} role="img"
         aria-label={cue} tabIndex={0}
-        aria-description="Use the arrow keys to inspect minute closes. Enter sets the start. Escape clears the cursor."
+        aria-description={'Use the arrow keys to inspect minute closes. ' + (onStart ? 'Enter sets the start. ' : '') + 'Escape clears the cursor.'}
         onBlur={() => { setHover(null); }}
         onKeyDown={event => {
           if (event.key === 'Escape') setHover(null)
@@ -98,7 +98,11 @@ export function PathsChart({ paths, start, end, rebase, presser, risk, highlight
             const step = event.key === 'ArrowRight' ? 1 : -1
             setHover(Math.max(first, Math.min(end, (cursor ?? start) + step)))
           }
-          if (event.key === 'Enter' && cursor != null && cursor < end) {
+          if (event.key === 'Home' || event.key === 'End') {
+            event.preventDefault()
+            setHover(event.key === 'Home' ? first : end)
+          }
+          if (onStart && event.key === 'Enter' && cursor != null && cursor < end) {
             onStart(Math.max(cursor, 0))
             setHover(null)
           }
@@ -111,7 +115,9 @@ export function PathsChart({ paths, start, end, rebase, presser, risk, highlight
           if (touch.current && Math.abs(event.clientX - touch.current.x) > 5) touch.current.moved = true
           setHover(tickAt(event.currentTarget, event.clientX))
         }}
-        onPointerLeave={() => { setHover(null); }}
+        onPointerLeave={event => {
+          if (onStart || event.pointerType !== 'touch') setHover(null)
+        }}
         onPointerCancel={() => {
           touch.current = null
           setHover(null)
@@ -119,10 +125,10 @@ export function PathsChart({ paths, start, end, rebase, presser, risk, highlight
         onPointerUp={event => {
           if (!touch.current) return
           if (event.timeStamp - touch.current.time > 400) touch.current.moved = true
-          setHover(null)
+          if (onStart) setHover(null)
         }}
         onClick={event => {
-          if (touch.current?.moved) return
+          if (!onStart || touch.current?.moved) return
           const t = tickAt(event.currentTarget, event.clientX)
           if (t != null && t < end) {
             setHover(null)

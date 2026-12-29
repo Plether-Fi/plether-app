@@ -53,6 +53,28 @@ describe('Macro share stories', () => {
     }
   })
 
+  it.each(['pce', 'gdp'])('labels both BEA prints and shared prices on %s cards without inferring a surprise', key => {
+    const choices = options(event(key + '-2026-12-23'))
+    const joint = choices.find(c => c.id === 'joint')!
+    expect(joint.data.story).toMatchObject({
+      leftLabel: 'PCE · Nov 2026 m/m', leftValue: '+0.1%', rightLabel: 'GDP · Q3 2026 ann.', rightValue: '+4.3%',
+    })
+    for (const [id, length] of [['15m', 16], ['60m', 61]] as const) {
+      const card = choices.find(c => c.id === id)!
+      const text = macroCardText(card.data)
+      expect(text).toContain('PCE + GDP · Shared PLXY window')
+      expect(text).toContain('Nov 2026 m/m +0.1%')
+      expect(text).toContain('Q3 2026 ann. +4.3%')
+      expect(text).not.toMatch(/forecast|surprise/i)
+      const story = card.data.story
+      expect(story?.type === 'move' && story.path).toHaveLength(length)
+    }
+    const early = options(event(key + '-2026-02-20'))
+    expect(early.map(c => c.id)).toEqual(['joint'])
+    expect(macroCardText(early[0].data)).toContain('PLXY reaction unavailable')
+    expect(options(event(key + '-2027-01-28')).some(c => c.id === 'joint')).toBe(false)
+  })
+
   it('distinguishes past releases without a reaction from future schedules, including the Tokyo session', () => {
     for (const slug of ['nfp-2026-01-09', 'boj-2026-01-23']) {
       const [card] = options(event(slug))

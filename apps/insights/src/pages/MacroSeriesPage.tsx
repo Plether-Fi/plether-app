@@ -9,6 +9,8 @@ import { overlaps } from '../macro/desk/analysis'
 import { EventBrief } from '../macro/EventBrief'
 import { Choice, Move, Segments } from '../macro/desk/Controls'
 import { dateLabel, eventTime, symbol } from '../macro/desk/format'
+import { estimateNames, estimates } from '../macro/bea'
+import { formatReferencePeriod } from '../macro/math'
 import { changeParams, seriesLink, type ParamChanges } from '../macro/desk/selection'
 import { SeriesChart } from '../macro/desk/SeriesChart'
 import { SeriesCompare } from '../macro/desk/SeriesCompare'
@@ -20,7 +22,7 @@ import '../macro/desk/playbook.css'
 import '../macro/desk/series.css'
 
 const subjects = {
-  nfp: 'US payrolls', cpi: 'US CPI', ppi: 'US PPI',
+  nfp: 'US payrolls', cpi: 'US CPI', ppi: 'US PPI', pce: 'US PCE', gdp: 'US GDP',
   fomc: 'Fed decisions', ecb: 'ECB decisions', boj: 'BoJ decisions',
 }
 
@@ -72,6 +74,14 @@ function SeriesFilters({ study, change }: { study: Study; change: (update: Param
           ))}
         </SlidingGroup>
       )}
+      {study.catalyst.key === 'gdp' && (
+        <Choice label="GDP estimate" value={study.estimate ?? ''} onChange={value => {
+          change({ estimate: value || null, a: null, b: null })
+        }}>
+          <option value="">All estimates</option>
+          {estimates.map(key => <option value={key} key={key}>{estimateNames[key]} estimates</option>)}
+        </Choice>
+      )}
       {study.meetingOptions.length > 0 && (
         <Choice label="Meeting type" value={study.meeting ?? ''} onChange={value => { change({ meeting: value || null }) }}>
           <option value="">All meetings</option>
@@ -115,7 +125,9 @@ function Archive({ study }: { study: Study }) {
             return (
               <tr key={row.slug}>
                 <th scope="row">
-                  <Link to={releaseLink(item, end)}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}</Link>
+                  <Link to={releaseLink(item, end)}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}
+                    {row.gdpEstimate && <span className="md-label bea-stage">{formatReferencePeriod(row.referencePeriod)} · {estimateNames[row.gdpEstimate]}</span>}
+                  </Link>
                 </th>
                 <td className="md-mono">{row.firstActualText ?? '—'}</td>
                 <td className="md-mono">{item.forecast == null ? '—' : row.consensusText}</td>
@@ -144,6 +156,8 @@ function SeriesSources({ study }: { study: Study }) {
           {' '}{catalyst.key === 'boj'
             ? 'Timed returns use the official decision minute. The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The press conference has a separate 60-minute window.'
             : 'PLXY changes are measured from the last close before release. Missing minutes break the comparison.'}</p>
+        {(catalyst.key === 'gdp' || catalyst.key === 'pce') && <p>BEA publishes PCE prices monthly and updates quarterly GDP
+          in successive estimates. Simultaneous releases share the same PLXY move. Other overlaps are marked separately.</p>}
         {catalyst.key === 'ppi' && <p>PPI tracks prices received by domestic producers. CPI tracks prices paid by urban consumers.
           The latest CPI at release uses only figures already public. The same-month comparison looks back at both reports, even when CPI came later.</p>}
         {catalyst.key === 'ecb' && <p>The policy gap subtracts the announced deposit rate from the latest Fed upper bound
@@ -207,7 +221,7 @@ function History({ snapshot, manifest, now, stale }: {
         <div className="series-main">
           <div className="series-plots">
             {items.length ? <SeriesChart study={study} index={index} select={select} /> :
-              <p className="md-no-chart" role="status">{study.policy || study.exclude || study.meeting ? 'No matching releases.' : 'No published results or price history yet.'}</p>}
+              <p className="md-no-chart" role="status">{study.policy || study.exclude || study.meeting || study.estimate ? 'No matching releases.' : 'No published results or price history yet.'}</p>}
           </div>
           {items.length > 0 && <SeriesDetail study={study} index={index} select={select} />}
           <SeriesFilters study={study} change={filter} />
