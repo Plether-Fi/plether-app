@@ -2,16 +2,10 @@ import {
   fedSource, statementTopics, type Distribution, type EconomicMeasure, type FomcPrior,
   type FomcReport, type ProjectionBand, type SepHorizon, type SepRelease, type Statement, type Topic,
 } from './fomc.ts'
+import { date, instant, record, text, whole } from './reportChecks.ts'
 
 const topics = Object.keys(statementTopics) as Topic[]
 const measures: EconomicMeasure[] = ['gdp', 'unemployment', 'pce', 'core']
-const record = (value: unknown) => !!value && typeof value === 'object' && !Array.isArray(value)
-const text = (value: unknown) => typeof value === 'string' && value.trim().length > 0
-const whole = (value: number, min = 0, max = 10000) => Number.isSafeInteger(value) && value >= min && value <= max
-const date = (value: string) => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) &&
-  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
-const instant = (value: string) => typeof value === 'string' && date(value.slice(0, 10)) &&
-  /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value) && Number.isFinite(Date.parse(value))
 const validTopics = (data: Statement) => record(data) && topics.every(id => text(data[id]))
 const tuple = (value: unknown, length: number) => Array.isArray(value) && value.length === length
 

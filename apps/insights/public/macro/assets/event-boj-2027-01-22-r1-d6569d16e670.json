@@ -1,0 +1,3676 @@
+{
+  "schemaVersion": 1,
+  "publicationId": "macro-2026-12-29-r4",
+  "asOf": "2026-12-29T10:37:30Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "boj",
+    "title": "Bank of Japan Policy Decision",
+    "shortTitle": "BoJ Rate Decision",
+    "currency": "JPY",
+    "category": "central_bank",
+    "importance": "tier1",
+    "valueDisplayMode": "rate_pct_from_bps",
+    "windowPostMinutes": 60,
+    "secondaryHorizon": "60m",
+    "defaultCohortMonths": 24,
+    "expectationMethod": "ois_modal",
+    "supportsStatementPresserReversal": false,
+    "reporter": "Bank of Japan (BoJ)",
+    "seriesDefinition": "BoJ uncollateralized overnight call rate target in integer basis points (e.g. 150 = 1.50%). Announced within the unscheduled Tokyo midday window (02:30–04:30 UTC), followed by the Governor press conference at 06:30 UTC.",
+    "reportingUnit": "basis points (displayed as %)",
+    "unitShort": "%",
+    "decimalScale": 2,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+    "archiveUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+    "surpriseLabels": {
+      "positive": "Higher than expected",
+      "zero": "As expected",
+      "negative": "Lower than expected"
+    },
+    "consensusPolicy": "Pre-release JPY OIS / Reuters modal policy rate locked by 02:00 UTC before the Tokyo midday window. Decision charts display raw PLXY across 02:30–04:30 UTC without aligning to the largest price move; the 06:30 UTC Governor press conference is tracked in a separate relative window.",
+    "eventBrief": {
+      "whatItMeasures": "The Bank of Japan sets a target for the overnight call rate.",
+      "whyItMovesUsd": "A stronger yen weighs on PLXY.",
+      "whipsawLead": "The decision has no fixed release minute.",
+      "whipsawDrivers": "Compare the Tokyo session with the separate press conference.",
+      "companionReleases": [
+        "Policy Board vote split",
+        "Quarterly Outlook Report (Jan/Apr/Jul/Oct)",
+        "Governor press conference at 06:30 UTC (15:30 JST)"
+      ]
+    }
+  },
+  "event": {
+    "slug": "boj-2027-01-22",
+    "catalyst": "boj",
+    "referencePeriod": "2027-01",
+    "originalScheduledAt": "2027-01-22T03:00:00Z",
+    "effectiveAt": null,
+    "timingPrecision": "day_only",
+    "sessionWindow": {
+      "startAt": "2027-01-22T02:30:00Z",
+      "endAt": "2027-01-22T04:30:00Z",
+      "label": "Tokyo midday release window (11:30–13:30 JST)"
+    },
+    "pressConferenceWindow": {
+      "scheduledAt": "2027-01-22T06:30:00Z",
+      "startAt": "2027-01-22T06:14:00Z",
+      "endAt": "2027-01-22T07:30:00Z",
+      "label": "Governor press conference (15:30 JST)"
+    },
+    "policyAction": null,
+    "schedulingStatus": "scheduled",
+    "scheduleNotice": "Includes quarterly Outlook Report. Tokyo midday decision window (02:30–04:30 UTC); Governor press conference at 06:30 UTC.",
+    "scheduleHistory": [],
+    "scheduleSource": {
+      "label": "Bank of Japan MPM Schedule",
+      "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+    },
+    "checkedAt": "2026-12-24T12:30:00Z",
+    "contentRevision": 1,
+    "supersededRevision": null,
+    "published": true,
+    "network": "all",
+    "liveEnabled": true,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 150,
+        "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
+        "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+        "publishedAt": "2026-12-18T03:00:00Z",
+        "capturedAt": "2026-12-24T12:30:00Z"
+      },
+      "consensus": null,
+      "firstActual": null,
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": []
+    },
+    "activeWindowRevision": null,
+    "activePressConferenceWindowRevision": null,
+    "frozenComparisonSet": null
+  },
+  "policyAction": null,
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": null,
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 8,
+    "eligiblePriceCount": 0,
+    "eligibleSurpriseCount": 0,
+    "eligibleExcursionCount": 0,
+    "completeOverlayCount": 0,
+    "excludedCount": 8,
+    "overlapCount": 0,
+    "dateRange": null,
+    "rangeBasis": "unavailable",
+    "rangeBasisLabel": "Unavailable",
+    "medianAbs15mPct": null,
+    "medianFirst5mRangePct": null,
+    "referenceDisplayClose": null,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Higher than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "As expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "negative",
+        "label": "Lower than expected",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": null,
+    "statementPresserStats": null,
+    "exclusions": [
+      {
+        "slug": "boj-2026-12-18",
+        "reasons": [
+          "unscheduled_minute_window"
+        ]
+      },
+      {
+        "slug": "boj-2026-10-30",
+        "reasons": [
+          "unscheduled_minute_window"
+        ]
+      },
+      {
+        "slug": "boj-2026-09-18",
+        "reasons": [
+          "unscheduled_minute_window"
+        ]
+      },
+      {
+        "slug": "boj-2026-07-31",
+        "reasons": [
+          "unscheduled_minute_window"
+        ]
+      },
+      {
+        "slug": "boj-2026-06-16",
+        "reasons": [
+          "unscheduled_minute_window"
+        ]
+      },
+      {
+        "slug": "boj-2026-04-28",
+        "reasons": [
+          "unscheduled_minute_window"
+        ]
+      },
+      {
+        "slug": "boj-2026-03-19",
+        "reasons": [
+          "unscheduled_minute_window",
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      },
+      {
+        "slug": "boj-2026-01-23",
+        "reasons": [
+          "unscheduled_minute_window",
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      }
+    ]
+  },
+  "peers": [
+    {
+      "slug": "boj-2026-12-18",
+      "catalyst": "boj",
+      "referencePeriod": "2026-12",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-12-18T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.25%",
+      "consensusText": "1.50%",
+      "firstActualText": "1.50%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.50%",
+        "formattedConsensus": "1.50%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": 0,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 61,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 62,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 63,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 64,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 65,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 66,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 67,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 68,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 69,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 70,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 71,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 72,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 73,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 74,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 75,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 76,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 77,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 78,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 79,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 80,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 81,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 82,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 83,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 84,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 85,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 86,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 87,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 88,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 89,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 90,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 91,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 92,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 93,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 94,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 95,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 96,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 97,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 98,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 99,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 100,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 101,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 102,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 103,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 104,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 105,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 106,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 107,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 108,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 109,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 110,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 111,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 112,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 113,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 114,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 115,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 116,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 117,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 118,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 119,
+          "returnPct": null
+        }
+      ],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window"
+      ],
+      "context": {
+        "actual": 150,
+        "forecast": 150,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "7–2 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "session": {
+          "firstClose": "2026-12-18T02:31:00Z",
+          "lastClose": "2026-12-18T04:30:00Z",
+          "returnPct": 0.03514475216228955,
+          "rangePct": 0.05956090990869203,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-12-18T06:30:00Z",
+          "return60mPct": 0.1388592072471381,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-10-30",
+      "catalyst": "boj",
+      "referencePeriod": "2026-10",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-10-30T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.25%",
+      "consensusText": "1.25%",
+      "firstActualText": "1.25%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.25%",
+        "formattedConsensus": "1.25%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": 0,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 61,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 62,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 63,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 64,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 65,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 66,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 67,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 68,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 69,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 70,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 71,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 72,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 73,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 74,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 75,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 76,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 77,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 78,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 79,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 80,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 81,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 82,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 83,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 84,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 85,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 86,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 87,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 88,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 89,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 90,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 91,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 92,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 93,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 94,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 95,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 96,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 97,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 98,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 99,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 100,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 101,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 102,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 103,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 104,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 105,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 106,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 107,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 108,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 109,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 110,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 111,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 112,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 113,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 114,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 115,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 116,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 117,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 118,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 119,
+          "returnPct": null
+        }
+      ],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window"
+      ],
+      "context": {
+        "actual": 125,
+        "forecast": 125,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "8–1 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "session": {
+          "firstClose": "2026-10-30T02:31:00Z",
+          "lastClose": "2026-10-30T04:30:00Z",
+          "returnPct": 0.014681310508894593,
+          "rangePct": 0.12390457273922656,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-10-30T06:30:00Z",
+          "return60mPct": -0.023440205236445733,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-09-18",
+      "catalyst": "boj",
+      "referencePeriod": "2026-09",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-09-18T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.00%",
+      "consensusText": "1.25%",
+      "firstActualText": "1.25%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.25%",
+        "formattedConsensus": "1.25%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": 0,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 61,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 62,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 63,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 64,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 65,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 66,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 67,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 68,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 69,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 70,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 71,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 72,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 73,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 74,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 75,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 76,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 77,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 78,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 79,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 80,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 81,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 82,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 83,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 84,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 85,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 86,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 87,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 88,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 89,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 90,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 91,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 92,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 93,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 94,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 95,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 96,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 97,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 98,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 99,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 100,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 101,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 102,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 103,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 104,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 105,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 106,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 107,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 108,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 109,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 110,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 111,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 112,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 113,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 114,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 115,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 116,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 117,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 118,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 119,
+          "returnPct": null
+        }
+      ],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window"
+      ],
+      "context": {
+        "actual": 125,
+        "forecast": 125,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "Majority hike (+25 bps)",
+            "sourceLabel": "Bank of Japan MPM Statement (Sep 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "session": {
+          "firstClose": "2026-09-18T02:31:00Z",
+          "lastClose": "2026-09-18T04:30:00Z",
+          "returnPct": -0.002051673562186441,
+          "rangePct": 0.10086561000472834,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-09-18T06:30:00Z",
+          "return60mPct": 0.0424560777226465,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-07-31",
+      "catalyst": "boj",
+      "referencePeriod": "2026-07",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-07-31T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "1.00%",
+      "consensusText": "1.00%",
+      "firstActualText": "1.00%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.00%",
+        "formattedConsensus": "1.00%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": 0,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 61,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 62,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 63,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 64,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 65,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 66,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 67,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 68,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 69,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 70,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 71,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 72,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 73,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 74,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 75,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 76,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 77,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 78,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 79,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 80,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 81,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 82,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 83,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 84,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 85,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 86,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 87,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 88,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 89,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 90,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 91,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 92,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 93,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 94,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 95,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 96,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 97,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 98,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 99,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 100,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 101,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 102,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 103,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 104,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 105,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 106,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 107,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 108,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 109,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 110,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 111,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 112,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 113,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 114,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 115,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 116,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 117,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 118,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 119,
+          "returnPct": null
+        }
+      ],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window"
+      ],
+      "context": {
+        "actual": 100,
+        "forecast": 100,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "8–1 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "session": {
+          "firstClose": "2026-07-31T02:31:00Z",
+          "lastClose": "2026-07-31T04:30:00Z",
+          "returnPct": 0.03646372573387479,
+          "rangePct": 0.08073886337126474,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-07-31T06:30:00Z",
+          "return60mPct": 0.05844416932215725,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-06-16",
+      "catalyst": "boj",
+      "referencePeriod": "2026-06",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-06-16T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "0.75%",
+      "consensusText": "1.00%",
+      "firstActualText": "1.00%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "1.00%",
+        "formattedConsensus": "1.00%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": 0,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 61,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 62,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 63,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 64,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 65,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 66,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 67,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 68,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 69,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 70,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 71,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 72,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 73,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 74,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 75,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 76,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 77,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 78,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 79,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 80,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 81,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 82,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 83,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 84,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 85,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 86,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 87,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 88,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 89,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 90,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 91,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 92,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 93,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 94,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 95,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 96,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 97,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 98,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 99,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 100,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 101,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 102,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 103,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 104,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 105,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 106,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 107,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 108,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 109,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 110,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 111,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 112,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 113,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 114,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 115,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 116,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 117,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 118,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 119,
+          "returnPct": null
+        }
+      ],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window"
+      ],
+      "context": {
+        "actual": 100,
+        "forecast": 100,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "Majority hike (+25 bps)",
+            "sourceLabel": "Bank of Japan MPM Statement (Jun 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "session": {
+          "firstClose": "2026-06-16T02:31:00Z",
+          "lastClose": "2026-06-16T04:30:00Z",
+          "returnPct": 0.08568386747362682,
+          "rangePct": 0.11589924473390556,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-06-16T06:30:00Z",
+          "return60mPct": -0.09002382369138079,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-04-28",
+      "catalyst": "boj",
+      "referencePeriod": "2026-04",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-04-28T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "0.75%",
+      "consensusText": "0.75%",
+      "firstActualText": "0.75%",
+      "surprise": {
+        "direction": "zero",
+        "label": "As expected",
+        "deltaScaledInt": 0,
+        "formattedActual": "0.75%",
+        "formattedConsensus": "0.75%",
+        "formattedDelta": "0 bps",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": 0,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 61,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 62,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 63,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 64,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 65,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 66,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 67,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 68,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 69,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 70,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 71,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 72,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 73,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 74,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 75,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 76,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 77,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 78,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 79,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 80,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 81,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 82,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 83,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 84,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 85,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 86,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 87,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 88,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 89,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 90,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 91,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 92,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 93,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 94,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 95,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 96,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 97,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 98,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 99,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 100,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 101,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 102,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 103,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 104,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 105,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 106,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 107,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 108,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 109,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 110,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 111,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 112,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 113,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 114,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 115,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 116,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 117,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 118,
+          "returnPct": null
+        },
+        {
+          "offsetMinutes": 119,
+          "returnPct": null
+        }
+      ],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window"
+      ],
+      "context": {
+        "actual": 75,
+        "forecast": 75,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "Split hold (hawkish dissents)",
+            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "session": {
+          "firstClose": "2026-04-28T02:31:00Z",
+          "lastClose": "2026-04-28T04:30:00Z",
+          "returnPct": -0.060837804158595965,
+          "rangePct": 0.10698192201952626,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-04-28T06:30:00Z",
+          "return60mPct": 0.06785210410403553,
+          "evidenceLabel": "Reconstructed PLXY · minute closes"
+        }
+      }
+    },
+    {
+      "slug": "boj-2026-03-19",
+      "catalyst": "boj",
+      "referencePeriod": "2026-03",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-03-19T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": null,
+      "consensusText": null,
+      "firstActualText": null,
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": null,
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window",
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    },
+    {
+      "slug": "boj-2026-01-23",
+      "catalyst": "boj",
+      "referencePeriod": "2026-01",
+      "effectiveAt": null,
+      "originalScheduledAt": "2026-01-23T03:00:00Z",
+      "timingPrecision": "day_only",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": null,
+      "consensusText": null,
+      "firstActualText": null,
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": null,
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "unscheduled_minute_window",
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    }
+  ],
+  "nextEventSlug": "fomc-2027-01-27",
+  "previousEventSlug": "boj-2026-12-18"
+}

@@ -1,0 +1,56 @@
+.ecb-timing { display: flex; flex-wrap: wrap; gap: 0 var(--space-16); }
+.ecb-timing p { flex: 1 0 100%; }
+.ecb-timing .md-link { display: inline-flex; min-height: var(--md-target); align-items: center; }
+.ecb-outlook.report-mix dl > div { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.ecb-outlook dd { justify-content: end; }
+.ecb-outlook dd:not(:has(span)) { display: block; }
+.ecb-outlook dd span { color: var(--md-sub); }
+.ecb-outlook p, .ecb-rounds span { font-size: var(--text-xs); color: var(--md-muted); }
+.ecb-outlook p { margin-top: var(--space-4); }
+.ecb-notes { margin-top: var(--space-20); }
+.ecb-detail .report-caption > span:last-child:has(.md-link) { margin-left: auto; }
+.ecb-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-width: 0; }
+.ecb-options .md-choice select { text-overflow: ellipsis; }
+.ecb-trend { min-width: 0; }
+.ecb-plot { min-width: 0; }
+.ecb-plot svg { width: 100%; touch-action: pan-y; cursor: crosshair; font: 500 var(--text-xs)/1 var(--font-sans); }
+.ecb-plot svg:focus-visible { outline: var(--space-2) solid var(--md-accent); outline-offset: var(--space-2); }
+.ecb-plot .fed-readout { font-variant-numeric: tabular-nums; }
+.ecb-forecast, .ecb-scenarios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-16) var(--space-28);
+}
+.ecb-rounds { display: grid; gap: var(--space-8); margin-top: var(--space-12); }
+.ecb-rounds li { display: flex; flex-direction: column; align-items: start; font-size: var(--text-xs); }
+.ecb-rounds .md-link { scroll-margin-block-start: var(--report-offset); }
+.ecb-scenarios > :only-child { grid-column: 1 / -1; }
+.md-playbook .ecb-forecast .fed-table { margin-block: 0; }
+.md-playbook .ecb-baselines th:first-child { width: 44%; }
+.md-playbook .ecb-rates th:first-child { width: 28%; }
+.md-playbook .ecb-baselines [data-selected=true] { background: var(--md-fill); }
+.md-playbook .ecb-credit :is(th, td), .md-playbook .ecb-rates th { overflow-wrap: normal; }
+.md-playbook .ecb-credit [scope=row] { text-align: right; }
+.md-playbook .ecb-credit th:last-child { width: 27%; }
+.md-playbook .ecb-rates thead th, .md-playbook .ecb-credit thead th { text-wrap: balance; }
+@container macro (width >= 56rem) {
+  .ecb-trend { position: sticky; top: var(--report-offset); }
+}
+@container macro (width < 56rem) {
+  .ecb-forecast, .ecb-scenarios { grid-template-columns: minmax(0, 1fr); }
+  .ecb-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ecb-outlook { max-width: var(--container-lg); }
+}
+@container macro (width < 40rem) {
+  .ecb-options { width: 100%; }
+  .ecb-options .md-choice { flex: 1 1 0; min-width: 0; }
+  .ecb-options .md-choice:last-child { flex: 0 0 auto; }
+  .ecb-options .md-choice select { width: 100%; }
+  .ecb-rounds { grid-template-columns: minmax(0, 1fr); }
+  .md-playbook .ecb-credit .md-link, .md-playbook .ecb-rates .md-link { font-size: var(--text-xs); }
+  .md-playbook .ecb-baselines th:first-child { width: 39%; }
+  .md-playbook .ecb-credit { table-layout: auto; }
+  .md-playbook .ecb-rates th:first-child { width: 37%; }
+  .md-playbook .ecb-credit th:last-child { width: auto; }
+}

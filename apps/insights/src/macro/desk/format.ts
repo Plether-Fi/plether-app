@@ -38,6 +38,12 @@ export function minute(t: number, origin = 'Pre') {
   return t === 0 ? origin : (t < 0 ? '−' : '+') + String(Math.abs(t)) + 'm'
 }
 
+export function basisPoints(value: number) {
+  const size = Math.abs(value)
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  return sign + (size > 0 && size < 0.005 ? '<0.01' : size.toFixed(2))
+}
+
 export function percent(n: number, digits = 3, signed = false) {
   const sign = !signed || n === 0 ? '' : n < 0 ? '−' : '+'
   const value = Math.abs(n)

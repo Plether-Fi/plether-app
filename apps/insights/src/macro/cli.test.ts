@@ -15,6 +15,8 @@ import { preparePpiReport } from '../../scripts/prepare-ppi-report.mjs'
 // @ts-expect-error -- CLI scripts are pure ESM .mjs modules
 import { prepareFomcReport, readSep } from '../../scripts/prepare-fomc-report.mjs'
 // @ts-expect-error -- CLI scripts are pure ESM .mjs modules
+import { prepareEcbReport, readProjections } from '../../scripts/prepare-ecb-report.mjs'
+// @ts-expect-error -- CLI scripts are pure ESM .mjs modules
 import { buildMacroExportManifest } from '../../scripts/export-macro-manifest.mjs'
 // @ts-expect-error -- CLI scripts are pure ESM .mjs modules
 import {
@@ -135,6 +137,39 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(built.manifest.catalysts.length).toBe(6)
     expect(built.manifest.events.length).toBe(71)
     expect(sitemap).toContain('https://insights.plether.com/macro/ppi-2026-01-30')
+  })
+
+  it.each(['07-23', '12-17'])('imports the %s ECB decision with the correct effective date and historic baseline', day => {
+    const event = seed.events.find(e => e.slug === 'ecb-2026-' + day)!
+    const report = event.values.report
+    if (report?.kind !== 'ecb') throw new Error('Missing ECB report')
+    const hike = day === '12-17'
+    const projections = hike ? readFileSync(resolve(import.meta.dirname, '__fixtures__/ecb-2026-12-17.tsv'), 'utf8') : undefined
+    const terms = hike ? 'be increased to 2.75%, 2.90% and 3.15% respectively, with effect from 23 December 2026.'
+      : 'remain unchanged at 2.25%, 2.40% and 2.65% respectively.'
+    const decision = [
+      'Monetary policy decisions', hike ? '17 December 2026' : '23 July 2026',
+      'The interest rates on the deposit facility, the main refinancing operations and the marginal lending facility will',
+      terms, 'A press conference starting at 14:45 follows.',
+    ].join('\n')
+    const input = { event, decision, review: report, projections, now: seed.asOf }
+    expect(prepareEcbReport(input)).toEqual(report)
+    const bad = (edits: Partial<typeof input>) => () => prepareEcbReport({ ...input, ...edits })
+    expect(bad({ decision: decision.replace('14:45', '15:45') })).toThrow(/publication date/)
+    expect(bad({ decision: decision.replace('2026', '2027') })).toThrow(/publication date/)
+    expect(bad({ decision: decision.replace('deposit facility', 'another rate') })).toThrow(/policy rates/)
+    expect(bad({ decision: decision.replace(hike ? '3.15%' : '2.65%', '2.55%') })).toThrow(/direction/)
+    expect(bad({ event: { ...event, projectionsScheduled: !hike } })).toThrow(/meeting calendar/)
+    if (projections) {
+      const read = (tsv: string) => () => readProjections(tsv, report.publishedAt, report.projections)
+      expect(read(projections.replace('1.10', '1.1'))).toThrow(/precision/)
+      expect(read(projections.replace('2028', '2027'))).toThrow(/calendar years/)
+      expect(read(projections.replace('5.5', 'NA'))).toThrow(/incomplete scenarios/)
+      expect(read(projections.replace('oil\t', 'gas\t'))).toThrow(/Duplicate/)
+      expect(bad({ decision: decision.replace('2.75%', '2.70%') })).toThrow(/first actual/)
+      expect(bad({ decision: 'Members agreed to raise the three key ECB interest rates by 25 basis points. ' +
+        decision.replace('3.15%', '3.16%') })).toThrow(/announced change/)
+    }
   })
 
   it.each(['04-29', '12-09'])('imports the %s Fed template and rejects inconsistent votes, terms and dates', day => {

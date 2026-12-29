@@ -1,5 +1,6 @@
 import { indexCurrencies } from '../../hedge/reference'
 import { buildCohortComparisonFromRows, formatScaledValue, subtractUtcMonthsMs } from '../math'
+import { isBlsReport } from '../report'
 import type { MacroCatalyst, MacroCohortHorizonKey, MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
 import { overlaps, releasePaths, type ReleasePath } from './analysis'
 import { dateLabel, minute, percent } from './format'
@@ -65,7 +66,8 @@ function observations(snapshot: MacroSeriesSnapshot) {
 }
 
 const policies = ['hike', 'hold', 'cut'] as const
-const meetings = ['split', 'unanimous', 'sep'] as const
+const fedFilters = { split: 'Split votes', unanimous: 'Unanimous votes', sep: 'With projections' }
+const ecbFilters = { projections: 'With projections', interim: 'Without projections' }
 const timed: Horizon[] = [1, 15, 60]
 const sessions: Horizon[] = ['Tokyo', 'Conference']
 export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchParams, related?: MacroSeriesSnapshot) {
@@ -83,19 +85,22 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const decisions = catalyst.category === 'central_bank'
     ? policies.filter(p => archive.some(item => item.row.policyAction === p)) : []
   const policy = decisions.find(p => params.get('policy') === p)
-  const fed = archive.filter(({ row }) => row.context?.report?.kind === 'fomc')
-  const meeting = fed.length ? meetings.find(m => params.get('meeting') === m) : undefined
+  const filters = catalyst.key === 'fomc' ? fedFilters : catalyst.key === 'ecb' ? ecbFilters : undefined
+  const meetingOptions = filters && archive.some(({ row }) => row.context?.report?.kind === catalyst.key)
+    ? Object.entries(filters) : []
+  const meeting = meetingOptions.find(([key]) => params.get('meeting') === key)?.[0]
   const candidates = archive.filter(({ row }) => {
     if ((policy && row.policyAction !== policy) || (exclude && overlaps(row).length)) return false
     if (!meeting) return true
     const r = row.context?.report
+    if (r?.kind === 'ecb') return !!r.projections === (meeting === 'projections')
     if (r?.kind !== 'fomc') return false
     if (meeting === 'sep') return !!r.projections
     return (r.vote.dissenters.length === 0) === (meeting === 'unanimous')
   })
   const reports = candidates.flatMap(item => {
     const report = item.row.context?.report
-    return report && report.kind !== 'fomc' ? [{ item, report }] : []
+    return isBlsReport(report) ? [{ item, report }] : []
   })
   const opposed = reports.filter(({ report: r }) =>
     r.kind === 'nfp' ? r.private * r.headline < 0 :
@@ -124,7 +129,7 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const stats = catalyst.supportsStatementPresserReversal
     ? buildCohortComparisonFromRows(catalyst, items.map(item => item.row)).statementPresserStats : null
   return { catalyst, archive: filtered, items, horizons, end, period, months, decisions, policy, count, exclude, stats,
-    meeting, fedCount: fed.length,
+    meeting, meetingOptions,
     ppiEditions: catalyst.key === 'ppi' ? archive.map(item => item.row) : undefined,
     opposedOnly, opposedCount: opposed.length, reportCount: reports.length, cpiIndexes: snapshot.cpiIndexes }
 }

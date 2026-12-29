@@ -1,9 +1,10 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { formatUtc } from '../../utils/format'
 import { formatReferencePeriod } from '../math'
-import { priorMonth } from '../report'
+import { isBlsReport, priorMonth } from '../report'
 import type { MacroEventSnapshot } from '../types'
 import type { MacroEventViewModel } from '../viewModel'
+import { InsideEcb } from './InsideEcb'
 import { InsideDecision } from './InsideDecision'
 import { ReportBreakdown } from './ReportBreakdown'
 import { EffectBar } from './ReportTable'
@@ -18,9 +19,10 @@ export function InsideRelease({ snapshot, vm }: { snapshot: MacroEventSnapshot; 
   const producer = event.catalyst === 'ppi'
   if (event.schedulingStatus === 'cancelled' || event.schedulingStatus === 'delayed') return null
   if (event.catalyst === 'fomc') return <InsideDecision snapshot={snapshot} vm={vm} />
-  if ((!payroll && !producer && event.catalyst !== 'cpi') || report?.kind === 'fomc') return null
+  if (event.catalyst === 'ecb') return <InsideEcb snapshot={snapshot} vm={vm} />
+  if (!payroll && !producer && event.catalyst !== 'cpi') return null
 
-  if (!report || !firstActual || !vm.firstActualText || vm.phase === 'upcoming' || vm.phase === 'live_waiting') {
+  if (!isBlsReport(report) || !firstActual || !vm.firstActualText || vm.phase === 'upcoming' || vm.phase === 'live_waiting') {
     if (event.values.secondaryContext.length) return null
     if (vm.phase === 'upcoming' || vm.phase === 'live_waiting') {
       return (
