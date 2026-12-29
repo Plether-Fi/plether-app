@@ -246,6 +246,7 @@ export interface MacroEventsCatalog {
   expectedBasket: MacroExpectedBasket
   cpiIndexes?: import('./report').CpiIndexes
   fomcBaseline?: import('./fomc').FomcPrior
+  ecbBaseline?: import('./ecb').EcbPrior
   events: MacroEventRecord[]
 }
 
@@ -704,6 +705,7 @@ export interface MacroSeriesSnapshot {
 
 export interface MacroEventSnapshot {
   fomcPrior?: import('./fomc').FomcPrior
+  ecbPrior?: import('./ecb').EcbPrior
   schemaVersion: 1
   jobsDay?: import('./report').JobsDay
   cpiAtRelease?: import('./report').CpiAtRelease

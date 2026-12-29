@@ -1,0 +1,369 @@
+{
+  "schemaVersion": 1,
+  "jobsDay": {
+    "slug": "nfp-2026-01-09",
+    "referencePeriod": "2025-12",
+    "publishedAt": "2026-01-09T13:30:00Z",
+    "hourlyChange": 12,
+    "monthly": 3
+  },
+  "publicationId": "macro-2026-12-29-r4",
+  "asOf": "2026-12-29T10:37:30Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "cpi",
+    "title": "US Consumer Price Index (CPI)",
+    "shortTitle": "US CPI",
+    "currency": "USD",
+    "category": "data_release",
+    "importance": "tier1",
+    "valueDisplayMode": "signed_change",
+    "windowPostMinutes": 60,
+    "secondaryHorizon": "60m",
+    "defaultCohortMonths": 12,
+    "expectationMethod": "economist_survey",
+    "supportsStatementPresserReversal": false,
+    "reporter": "U.S. Bureau of Labor Statistics (BLS)",
+    "seriesDefinition": "First reported seasonally adjusted monthly percentage change in all-items CPI-U, stored in tenths of a percentage point.",
+    "reportingUnit": "tenths of a percentage point (% m/m)",
+    "unitShort": "%",
+    "decimalScale": 1,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.bls.gov/schedule/2027/01_sched.htm",
+    "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
+    "surpriseLabels": {
+      "positive": "Hotter",
+      "zero": "In line",
+      "negative": "Cooler"
+    },
+    "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly all-items CPI-U change), locked prior to release T. Core and YoY prints are displayed as sourced context only and never drive the headline row.",
+    "eventBrief": {
+      "whatItMeasures": "CPI tracks monthly price changes for US urban consumers.",
+      "whyItMovesUsd": "A surprise can shift Fed rate expectations.",
+      "whipsawLead": "Check core CPI and shelter costs.",
+      "whipsawDrivers": "They can tell a different story from the headline inflation rate.",
+      "companionReleases": [
+        "Core CPI (m/m, ex-food & energy)",
+        "Headline CPI (y/y)",
+        "Shelter & services components",
+        "BLS Real Earnings"
+      ]
+    }
+  },
+  "event": {
+    "slug": "cpi-2026-01-13",
+    "catalyst": "cpi",
+    "referencePeriod": "2025-12",
+    "originalScheduledAt": "2026-01-13T13:30:00Z",
+    "effectiveAt": "2026-01-13T13:30:00Z",
+    "schedulingStatus": "released",
+    "scheduleNotice": null,
+    "scheduleHistory": [],
+    "scheduleSource": {
+      "label": "BLS 2026 Release Schedule",
+      "url": "https://www.bls.gov/schedule/2026/01_sched.htm"
+    },
+    "checkedAt": "2026-12-29T06:18:28Z",
+    "contentRevision": 2,
+    "supersededRevision": 1,
+    "published": true,
+    "network": "all",
+    "liveEnabled": false,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": null,
+      "consensus": null,
+      "firstActual": {
+        "scaledInt": 3,
+        "sourceLabel": "BLS Consumer Price Index (Dec 2025)",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_01132026.htm",
+        "publishedAt": "2026-01-13T13:30:00Z",
+        "capturedAt": "2026-12-29T06:18:28Z",
+        "verifiedAt": "2026-12-29T06:18:28Z"
+      },
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": [],
+      "report": {
+        "schemaVersion": 1,
+        "kind": "cpi",
+        "referencePeriod": "2025-12",
+        "publishedAt": "2026-01-13T13:30:00Z",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_01132026.htm",
+        "capturedAt": "2026-12-29T06:18:28Z",
+        "verifiedAt": "2026-12-29T06:18:28Z",
+        "headline": 3,
+        "note": "BLS did not publish a November monthly CPI rate because October 2025 data were missing. The December monthly comparison is available.",
+        "annual": 27,
+        "coreAnnual": 26,
+        "components": {
+          "food": {
+            "weight": 13657,
+            "monthly": 7,
+            "effect": 97
+          },
+          "energy": {
+            "weight": 6315,
+            "monthly": 3,
+            "effect": 19
+          },
+          "core": {
+            "weight": 80028,
+            "monthly": 2,
+            "effect": 191
+          },
+          "goods": {
+            "weight": 19223,
+            "monthly": 0,
+            "effect": 0
+          },
+          "services": {
+            "weight": 60805,
+            "monthly": 3,
+            "effect": 178
+          },
+          "shelter": {
+            "weight": 35514,
+            "monthly": 4,
+            "effect": 144
+          },
+          "rent": {
+            "weight": 7491,
+            "monthly": 3,
+            "effect": 20
+          },
+          "oer": {
+            "weight": 26362,
+            "monthly": 3,
+            "effect": 81
+          },
+          "gasoline": {
+            "weight": 2883,
+            "monthly": -5,
+            "effect": -13
+          },
+          "usedVehicles": {
+            "weight": 2406,
+            "monthly": -11,
+            "effect": -27
+          },
+          "airfares": {
+            "weight": 868,
+            "monthly": 52,
+            "effect": 44
+          },
+          "insurance": {
+            "weight": 2816,
+            "monthly": "unavailable",
+            "effect": -12
+          },
+          "medicalServices": {
+            "weight": 6779,
+            "monthly": 4,
+            "effect": 27
+          },
+          "housing": {
+            "weight": 44448,
+            "monthly": 4,
+            "effect": 158
+          },
+          "transportation": {
+            "weight": 16437,
+            "monthly": 0,
+            "effect": -7
+          },
+          "foodBeverages": {
+            "weight": 14488,
+            "monthly": 7,
+            "effect": 96
+          },
+          "medical": {
+            "weight": 8283,
+            "monthly": 4,
+            "effect": 32
+          },
+          "education": {
+            "weight": 5666,
+            "monthly": -10,
+            "effect": -56
+          },
+          "recreation": {
+            "weight": 5246,
+            "monthly": 12,
+            "effect": 62
+          },
+          "other": {
+            "weight": 2971,
+            "monthly": 3,
+            "effect": 8
+          },
+          "apparel": {
+            "weight": 2461,
+            "monthly": 6,
+            "effect": 15
+          },
+          "atHome": {
+            "weight": 7973,
+            "monthly": 7,
+            "effect": 58
+          },
+          "away": {
+            "weight": 5684,
+            "monthly": 7,
+            "effect": 39
+          },
+          "fuelOil": {
+            "weight": 79,
+            "monthly": -15,
+            "effect": -1
+          },
+          "electricity": {
+            "weight": 2432,
+            "monthly": -1,
+            "effect": -2
+          },
+          "gas": {
+            "weight": 777,
+            "monthly": 44,
+            "effect": 33
+          },
+          "newVehicles": {
+            "weight": 4302,
+            "monthly": 0,
+            "effect": 1
+          },
+          "medicalGoods": {
+            "weight": 1504,
+            "monthly": 3,
+            "effect": 5
+          },
+          "lodging": {
+            "weight": 1233,
+            "monthly": 29,
+            "effect": 38
+          }
+        },
+        "realEarnings": {
+          "sourceUrl": "https://www.bls.gov/news.release/archives/realer_01132026.htm",
+          "publishedAt": "2026-01-13T13:30:00Z",
+          "hourly": 0,
+          "weekly": -3,
+          "annual": 11,
+          "productionHourly": -2
+        }
+      }
+    },
+    "activeWindowRevision": null,
+    "frozenComparisonSet": null,
+    "priorPrints": [
+      {
+        "contentRevision": 1,
+        "effectiveAt": "2026-01-13T13:30:00Z",
+        "overlappingReleases": [],
+        "values": {
+          "firstActual": null,
+          "previousAsKnown": null,
+          "consensus": null
+        }
+      }
+    ]
+  },
+  "policyAction": null,
+  "surprise": {
+    "direction": "unclassified",
+    "label": "Unclassified",
+    "deltaScaledInt": null,
+    "formattedActual": "+0.3%",
+    "formattedConsensus": null,
+    "formattedDelta": null,
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": null,
+  "archivedMetrics": null,
+  "rank15m": null,
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 0,
+    "eligiblePriceCount": 0,
+    "eligibleSurpriseCount": 0,
+    "eligibleExcursionCount": 0,
+    "completeOverlayCount": 0,
+    "excludedCount": 0,
+    "overlapCount": 0,
+    "dateRange": null,
+    "rangeBasis": "unavailable",
+    "rangeBasisLabel": "Unavailable",
+    "medianAbs15mPct": null,
+    "medianFirst5mRangePct": null,
+    "referenceDisplayClose": null,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Hotter",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "zero",
+        "label": "In line",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      },
+      {
+        "direction": "negative",
+        "label": "Cooler",
+        "matchingCount": 0,
+        "eligibleReturnCount": 0,
+        "usdUpCount": 0,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "No matching history",
+        "smallSample": false,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [],
+        "excursionBasis": "unavailable",
+        "excursionBasisLabel": "Unavailable",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": []
+      }
+    ],
+    "pointwiseBand": null,
+    "statementPresserStats": null,
+    "exclusions": []
+  },
+  "peers": [],
+  "nextEventSlug": "ppi-2026-01-14",
+  "previousEventSlug": null
+}

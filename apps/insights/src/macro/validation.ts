@@ -1,4 +1,5 @@
 import { isMinuteAlignedIso, parseBigIntStrict } from './math.ts'
+import { matchesEcbEvent, validEcbPrior } from './ecbValidation.ts'
 import { validFomcPrior } from './fomcValidation.ts'
 import { revisionSeries, type RevisionId } from './ppi.ts'
 import type { PpiReport } from './report.ts'
@@ -523,6 +524,14 @@ export function validateMacroCatalog(
     issues.push({ severity: 'error', code: 'invalid_fomc_baseline', path: 'events.fomcBaseline',
       message: 'The statement and SEP baseline must predate the first FOMC meeting.' })
   }
+  const ecbMeetings = eventsCatalog.events.filter(e => e.catalyst === 'ecb' && e.published && e.effectiveAt &&
+    e.schedulingStatus !== 'cancelled' && (e.network === 'all' || e.network === targetNetwork))
+    .sort((a, b) => Date.parse(a.effectiveAt ?? '') - Date.parse(b.effectiveAt ?? ''))
+  const ecbBaseline = eventsCatalog.ecbBaseline
+  if (ecbBaseline !== undefined && !validEcbPrior(ecbBaseline, ecbMeetings[0]?.effectiveAt ?? eventsCatalog.asOf, eventsCatalog.asOf)) {
+    issues.push({ severity: 'error', code: 'invalid_ecb_baseline', path: 'events.ecbBaseline',
+      message: 'The ECB statement and projection baseline must predate the first meeting.' })
+  }
   const ppiEditions: { report: PpiReport; path: string }[] = []
   const seenSlugs = new Set<string>()
   const eventBySlug = new Map<string, MacroEventRecord>()
@@ -655,9 +664,9 @@ export function validateMacroCatalog(
     }
 
     // Validate release values
-    if (e.projectionsScheduled !== undefined && (e.catalyst !== 'fomc' || typeof e.projectionsScheduled !== 'boolean')) {
+    if (e.projectionsScheduled !== undefined && (!['fomc', 'ecb'].includes(e.catalyst) || typeof e.projectionsScheduled !== 'boolean')) {
       issues.push({ severity: 'error', code: 'invalid_projection_schedule', path: p + '.projectionsScheduled',
-        message: 'Only FOMC meetings can specify whether an SEP is scheduled.' })
+        message: 'Only FOMC and ECB meetings can specify whether projections are scheduled.' })
     }
     const { previousAsKnown, consensus, firstActual, revisions, corrections, secondaryContext, report } = e.values
     if (report !== undefined) {
@@ -666,6 +675,7 @@ export function validateMacroCatalog(
         actual: firstActual?.scaledInt ?? null, asOf: eventsCatalog.asOf,
       })
       if (problem || e.schedulingStatus !== 'released' ||
+          (report.kind === 'ecb' && !matchesEcbEvent(report, e)) ||
           (report.kind === 'fomc' && (report.previousUpper !== previousAsKnown?.scaledInt ||
             (e.projectionsScheduled !== undefined && e.projectionsScheduled !== !!report.projections))) ||
           (report.kind === 'nfp' && previousAsKnown && report.revisions[1].before !== previousAsKnown.scaledInt * 1000) ||
@@ -675,6 +685,16 @@ export function validateMacroCatalog(
           severity: 'error', code: 'invalid_release_report', path: `${p}.values.report`,
           message: problem ?? 'The release must be published and revisions must start from the known previous value.',
         })
+      } else if (report.kind === 'ecb' && ecbMeetings.includes(e)) {
+        const index = ecbMeetings.indexOf(e)
+        const prior = ecbMeetings[index - 1]?.values.report
+        const statement = index === 0 ? ecbBaseline?.statement : prior?.kind === 'ecb' ? prior : undefined
+        if ((statement && (report.previous.sourceUrl !== statement.sourceUrl || report.previous.publishedAt !== statement.publishedAt)) ||
+            (prior?.kind === 'ecb' && (['headline', 'refinancing', 'lending', 'effectiveOn'] as const)
+              .some(key => report.previous[key] !== prior[key]))) {
+          issues.push({ severity: 'error', code: 'invalid_ecb_history', path: p + '.values.report.previous',
+            message: 'Previous ECB rates and source must match the preceding decision.' })
+        }
       } else if (report.kind === 'ppi' && e.published && (e.network === 'all' || e.network === targetNetwork)) {
         ppiEditions.push({ report, path: p + '.values.report' })
       }

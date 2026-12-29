@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { Panel } from '../components/ui'
+import { ecbRatesUrl } from '../macro/ecb'
 import { INDICATIVE_LEVERAGE_DISCLOSURE } from '../macro/math.ts'
 
 export function MacroMethodologyPage() {
@@ -242,6 +243,38 @@ export function MacroMethodologyPage() {
           See the <a className="text-brand-peach underline" target="_blank" rel="noopener noreferrer"
             href="https://www.federalreserve.gov/monetarypolicy/guide-to-the-summary-of-economic-projections.htm">
             Fed’s guide to the projections</a>.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Inside an ECB decision</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          The <Link className="text-brand-peach underline" to="/macro/ecb?breakdown=rates&history=all#decision">ECB comparison</Link> uses
+          the deposit facility rate for the headline, forecast and surprise. Main refinancing and marginal lending rates are
+          the cost of weekly and overnight funding. A hold keeps the previous <a className="text-brand-peach underline"
+            href={ecbRatesUrl} target="_blank" rel="noopener noreferrer">effective date</a>. The policy gap subtracts the
+          announced deposit rate from the most recent Fed upper bound published by the announcement.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/ecb?meeting=projections&breakdown=projections&history=all#decision">
+            Compare staff projections</Link> by calendar year. ECB staff prepare the March and September rounds.
+          Eurosystem staff prepare June and December. An event uses the preceding projection round even when the last
+          meeting had no new forecast. The chart compares calendar-year averages. Fed PCE projections use a different
+          price index and measure the fourth quarter against the same quarter a year earlier.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          HICP is the Harmonised Index of Consumer Prices. Core HICP excludes energy and food. The 2% objective applies
+          to headline inflation over the medium term. Changes use the displayed figures, so rounding can produce small
+          differences from staff revision tables. The oil, gas, exchange rate and EURIBOR assumptions reflect information
+          at each round’s cutoff. Alternative scenarios illustrate how different assumptions could change inflation and
+          growth. They give no probabilities or commitments on rates.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Statement changes compare reviewed summaries across seven topics. Open a date for the original wording.
+          The briefing reports credit figures for the months cited, wage signals and any support disclosed by the
+          President. The meeting account appears with its later publication date. Other US releases can also move PLXY.
+          On <Link className="text-brand-peach underline" to="/macro/ecb-2026-09-10">10 September 2026</Link>, US PPI
+          arrived 15 minutes after the decision. The +15m close precedes the first minute of US trading on that release.
         </p>
       </Panel>
 
