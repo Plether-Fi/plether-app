@@ -10,7 +10,7 @@ import { comparisonBrief, seriesStudy } from './desk/series'
 import { matchesSummary, pairKey } from './summary'
 import { summaryFacts, type SummaryFacts } from './summaryFacts'
 import { compileSummaries, renderDraft, summaryBasis, type SummaryArchive } from './summaryPublication'
-import type { MacroEventSnapshot, MacroManifest, MacroSeriesSnapshot } from './types'
+import type { MacroEventSnapshot, MacroEventsCatalog, MacroManifest, MacroSeriesSnapshot } from './types'
 import type { MacroValidationIssue } from './validation'
 
 const read = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T
@@ -22,6 +22,7 @@ const payroll = 'nfp-2026-08-07'
 const cpi = 'cpi-2026-12-10'
 const ppi = 'ppi-2026-12-15'
 const ecb = 'ecb-2026-12-17'
+const backfilled = (slug: string) => slug.includes('-2026-')
 
 describe('Published AI release summaries', () => {
   it('covers the entire historical archive including reports without prices, in either column order', () => {
@@ -29,8 +30,9 @@ describe('Published AI release summaries', () => {
     let comparisons = 0
     for (const catalyst of manifest.catalysts) {
       const file = read<MacroSeriesSnapshot>('public' + manifest.seriesAssets[catalyst.key])
-      const rows = file.releases.filter(r => r.context?.report && r.slug.includes('-2026-'))
-      const study = seriesStudy(file, new URLSearchParams())
+      const rows = file.releases.filter(r => r.context?.report && backfilled(r.slug))
+      // Audit every backfilled pair even after a release ages out of the default horizon.
+      const study = seriesStudy({ ...file, releases: rows, cohortsByHorizon: undefined }, new URLSearchParams())
       for (const [i, row] of rows.entries()) {
         const snapshot = event(row.slug)
         const inputs = [summaryFacts(snapshot)!]
@@ -169,8 +171,16 @@ describe('Summary publication workflow', () => {
       const id = inputs.map(f => f.slug).join('|')
       return { ...archive.entries[id], model: 'review-test' }
     })
-    const run = (...args: string[]) => runSummaries(args, { dataDir, generate, now: '2026-12-29T23:59:59Z' })
     try {
+      // New reports can arrive before their summaries. Keep the strict
+      // completeness check confined to the historical set under test.
+      const baseline = read<MacroEventsCatalog>(catalog)
+      baseline.events = baseline.events.filter(row => backfilled(row.slug))
+      const entries = Object.fromEntries(Object.entries(archive.entries).filter(([id]) => id.split('|').every(backfilled)))
+      writeFileSync(catalog, JSON.stringify(baseline))
+      writeFileSync(staged, JSON.stringify({ schemaVersion: 1, entries }))
+      const now = new Date(Date.parse(baseline.asOf) + 60_000).toISOString()
+      const run = (...args: string[]) => runSummaries(args, { dataDir, generate, now })
       expect(await run('--check')).toContain('61 releases and 294 comparisons')
       const first = 'ecb-2026-09-10'
       const pair = pairKey(ecb, first)

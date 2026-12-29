@@ -16,6 +16,15 @@ function snapshot(key: MacroCatalystKey) {
   return snapshot
 }
 
+function backfill(key: MacroCatalystKey) {
+  const data = snapshot(key)
+  data.asOf = manifest.asOf
+  // Exercise all 2026 releases regardless of today's rolling horizon.
+  data.releases = data.releases.filter(row => row.slug.includes('-2026-'))
+  delete data.cohortsByHorizon
+  return data
+}
+
 function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey, override?: MacroSeriesSnapshot) {
   const get = vi.fn(async (path: string) => {
     if (path === '/macro/current.json') return new Response(JSON.stringify(manifest), { headers: { Date: new Date(manifest.asOf).toUTCString() } })
@@ -45,8 +54,7 @@ describe('Macro category history', () => {
   ] as const)('keeps the %s comparison chronological and its signed difference in column order', async (key, a, b, delta, swapped, detail) => {
     const first = key + '-2026-' + a
     const second = key + '-2026-' + b
-    const data = snapshot(key)
-    data.asOf = manifest.asOf
+    const data = backfill(key)
     const records = data.aiComparisons!
     const copy = records[first + '|' + second].text
     expect(copy.toLowerCase()).toContain(detail.toLowerCase())
@@ -75,8 +83,7 @@ describe('Macro category history', () => {
   })
 
   it('keeps dated policy takeaways when the comparison is stale', async () => {
-    const data = snapshot('ecb')
-    data.asOf = manifest.asOf
+    const data = backfill('ecb')
     data.aiComparisons!['ecb-2026-09-10|ecb-2026-12-17'].sources[0].revision += 1
     show('ecb', '?a=ecb-2026-09-10&b=ecb-2026-12-17', undefined, data)
     expect(await screen.findByText('What changed')).toBeVisible()
@@ -84,8 +91,7 @@ describe('Macro category history', () => {
   })
 
   it.each(['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'] as const)('keeps %s history accessible while a selected breakdown is missing', async key => {
-    const data = snapshot(key)
-    data.asOf = manifest.asOf
+    const data = backfill(key)
     const released = data.releases.filter(row => row.schedulingStatus === 'released')
     const [latest, previous] = released
     delete latest.context!.report
