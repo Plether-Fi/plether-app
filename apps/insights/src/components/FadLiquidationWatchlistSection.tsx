@@ -352,7 +352,7 @@ export function FadLiquidationWatchlistSection({
                 }}
                 placeholder="Filter wallet or @handle…"
                 aria-label="Filter FAD watchlist by wallet or Discord handle"
-                className="w-56 border border-brand-border/30 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                className="w-56 border border-brand-border/30 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none max-lg:min-h-touch"
               />
             </div>
           </div>
