@@ -4,8 +4,6 @@
   display: flex;
   align-items: center;
 }
-.series-archive a:has(.bea-stage) { flex-direction: column; align-items: flex-start; justify-content: center; }
-.series-inspect .bea-companion { padding: 0 var(--pad) var(--space-8); }
 .series-nav {
   gap: var(--space-16);
   margin: calc(-1 * var(--space-8)) 0 var(--space-12);
@@ -85,6 +83,7 @@
   background: var(--color-surface-panel);
   border-left: 1px solid var(--md-rule);
 }
+.series-inspect .bea-companion { padding: 0 var(--pad) var(--space-8); }
 .series-step {
   justify-content: center;
   border: 1px solid var(--md-outline);
@@ -181,6 +180,7 @@
 .series-archive[open] { padding-bottom: var(--space-16); }
 .series-archive .md-note { margin-top: var(--space-8); }
 .series-archive tbody a { color: var(--md-accent); }
+.series-archive a:has(.bea-stage) { flex-direction: column; align-items: flex-start; justify-content: center; }
 
 @media (width < 64rem) {
   .series-main, .series-compare { grid-template-columns: minmax(0, 1fr); }
@@ -203,9 +203,7 @@
   .series-basket li div::before { height: var(--space-24); }
 }
 @container macro (width < 40rem) {
-  .series-archive a:has(.bea-stage) { flex-direction: column; align-items: flex-start; justify-content: center; }
-.series-inspect .bea-companion { padding: 0 var(--pad) var(--space-8); }
-.series-nav { gap: var(--space-6) var(--space-12); margin: calc(-1 * var(--space-16)) 0 var(--space-12); }
+  .series-nav { gap: var(--space-6) var(--space-12); margin: calc(-1 * var(--space-16)) 0 var(--space-12); }
   .series-nav .md-segments { order: 1; width: 100%; }
   .series-nav .md-segments a { flex: 1; padding-inline: 0; font-size: var(--text-xs); }
   .series-heading, .series-plots, .series-inspect, .series-pair, .series-breadth { padding-block: var(--space-16); }
@@ -243,4 +241,7 @@
   .series-window:has(button:nth-of-type(4)) .md-label { display: none; }
   .series-window:has(button:nth-of-type(4)) .md-segments { width: 100%; }
   .series-archive th { white-space: normal; }
+}
+@container macro (width < 24rem) {
+  .series-nav .md-segments:has(a:nth-of-type(7)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

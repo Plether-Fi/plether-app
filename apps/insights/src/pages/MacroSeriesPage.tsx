@@ -232,7 +232,7 @@ function History({ snapshot, manifest, now, stale }: {
       </article>
       <footer className="md-publication">
         <span>PLXY · Pyth FX · Updated {formatUtc(snapshot.asOf)}</span>
-        <Link to="/macro/risk-scanner" className="md-link">Risk scanner →</Link>
+        <Link to="/macro/risk-scanner" className="md-link action-target">Risk scanner →</Link>
       </footer>
     </div>
   )
