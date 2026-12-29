@@ -139,6 +139,12 @@ export const NAV_PILLARS: readonly NavPillar[] = [
         description: 'Published weekly Divisions standings & tier awards',
       },
       {
+        to: '/referrals',
+        label: 'Referrals',
+        shortLabel: 'Referrals',
+        description: 'Silver+ affiliate links, top referrers & verified connections',
+      },
+      {
         to: '/register',
         label: 'Link Discord',
         shortLabel: 'Link Discord',
@@ -208,6 +214,7 @@ export function resolveActivePillar(pathname: string): NavPillar {
   if (
     matchesPrefix(p, '/divisions') ||
     matchesPrefix(p, '/results') ||
+    matchesPrefix(p, '/referrals') ||
     matchesPrefix(p, '/register') ||
     matchesPrefix(p, '/methodology') ||
     matchesPrefix(p, '/archive') ||
@@ -331,6 +338,7 @@ export function resolveRouteTitle(pathname: string): string {
     return `Divisions ${shortRouteId(addr)} — ${suffix}`
   }
   if (p === '/results') return `Weekly Results — ${suffix}`
+  if (p === '/referrals') return `Referrals — ${suffix}`
   if (p === '/register') return `Link Discord & Wallet — ${suffix}`
   if (p === '/methodology') return `Divisions Methodology — ${suffix}`
   if (p === '/archive/september-2026') return `Sept 2026 Archive — ${suffix}`

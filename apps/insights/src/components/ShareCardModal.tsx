@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { trackInteraction } from '../analytics/client'
+import type { ReferralCodeSummary } from '../api/referrals'
 import { readCardStyle, type ShareCardStyle } from '../share/style'
 import type { ShareCardOption } from '../share/types'
 import type { ShareCardDialog } from './ShareCardDialog'
@@ -15,6 +16,9 @@ type ShareCardModalProps = (
   triggerVariant?: 'primary' | 'secondary'
   shareUrl?: string
   disabledReason?: string | null
+  referralCodes?: ReferralCodeSummary[]
+  defaultIncludeReferral?: boolean
+  defaultOpen?: boolean
 }
 
 interface ShareCardTriggerProps {
@@ -69,10 +73,37 @@ interface Snapshot {
 }
 
 export function ShareCardModal({
-  cards = [], loadMacroCards, initialCardId, triggerLabel, triggerVariant, shareUrl, disabledReason,
+  cards = [],
+  loadMacroCards,
+  initialCardId,
+  triggerLabel,
+  triggerVariant,
+  shareUrl,
+  disabledReason,
+  referralCodes,
+  defaultIncludeReferral = false,
+  defaultOpen = false,
 }: ShareCardModalProps) {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+
+  useEffect(() => {
+    if (!defaultOpen) return
+    let cancelled = false
+    const initialStyle = readCardStyle(new URLSearchParams(window.location.search))
+    void Promise.all([
+      import('./ShareCardDialog'),
+      loadMacroCards ? loadMacroCards().catch(() => []) : Promise.resolve(structuredClone(cards)),
+    ]).then(([{ ShareCardDialog }, frozenCards]) => {
+      if (cancelled) return
+      setSnapshot({ Dialog: ShareCardDialog, cards: frozenCards, initialCardId, initialStyle, open: true })
+    }).catch(() => {
+      if (!cancelled) setStatus('error')
+    })
+    return () => { cancelled = true }
+    // Only auto-open once on mount when defaultOpen is requested (e.g. Storybook previews).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultOpen])
 
   if (!cards.length && !loadMacroCards && !disabledReason && !snapshot?.open) return null
 
@@ -99,8 +130,12 @@ export function ShareCardModal({
 
   return (
     <>
-      <ShareCardTrigger triggerLabel={status === 'error' ? 'Retry share' : triggerLabel}
-        triggerVariant={triggerVariant} loading={status === 'loading'} onClick={() => { void open() }} />
+      <ShareCardTrigger
+        triggerLabel={status === 'error' ? 'Retry share' : triggerLabel}
+        triggerVariant={triggerVariant}
+        loading={status === 'loading'}
+        onClick={() => { void open() }}
+      />
       {snapshot && (
         <snapshot.Dialog
           cards={snapshot.cards}
@@ -109,6 +144,8 @@ export function ShareCardModal({
           shareUrl={shareUrl}
           disabledReason={disabledReason ?? (loadMacroCards && !snapshot.cards.length
             ? 'Could not load this release. Close and try again or copy the event link.' : null)}
+          referralCodes={referralCodes}
+          defaultIncludeReferral={defaultIncludeReferral}
           isOpen={snapshot.open}
           onClose={() => { setSnapshot({ ...snapshot, open: false }) }}
         />

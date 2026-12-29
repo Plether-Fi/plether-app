@@ -219,6 +219,10 @@ normalizeRouteSegments segments =
         ["api", "insights", "v1", "competitions", ":slug", "registrations", action]
       ["api", "insights", "v1", "competitions", _, "registrations", provider, action] ->
         ["api", "insights", "v1", "competitions", ":slug", "registrations", provider, action]
+      ["api", "referrals", "codes", _] ->
+        ["api", "referrals", "codes", ":code"]
+      ["api", "insights", "v1", "referrals", "codes", _] ->
+        ["api", "insights", "v1", "referrals", "codes", ":code"]
       normalized -> normalized
 
     isAddress segment =
@@ -268,6 +272,15 @@ knownNormalizedRoutes =
   , ["api", "insights", "v1", "competitions", ":slug", "registrations", "wallet", "verify"]
   , ["api", "insights", "v1", "competitions", ":slug", "registrations", "complete"]
   , ["api", "insights", "v1", "status"]
+  , ["api", "legal", "terms-acceptance"]
+  , ["api", "referrals", "codes", ":code"]
+  , ["api", "insights", "v1", "referrals", "codes", ":code"]
+  , ["api", "insights", "v1", "referrals", "eligibility"]
+  , ["api", "insights", "v1", "referrals", "codes"]
+  , ["api", "insights", "v1", "referrals", "overview"]
+  , ["api", "insights", "v1", "referrals", "leaderboard"]
+  , ["api", "insights", "v1", "referrals", "recent"]
+  , ["api", "insights", "v1", "wallets", ":address", "referrals"]
   , ["api", "perps", "accounts", ":address", "orders"]
   , ["api", "perps", "accounts", ":address", "activity"]
   , ["api", "perps", "indexer", "status"]

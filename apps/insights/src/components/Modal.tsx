@@ -94,7 +94,7 @@ export function Modal({
     }
   }, [inertBackground, isOpen, modalId])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return undefined
 
     const handleKeyDown = (event: KeyboardEvent) => {

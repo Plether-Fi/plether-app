@@ -474,6 +474,16 @@ function routeMeta(url, options) {
     };
   }
 
+  if (pathname === '/referrals' || pathname.startsWith('/referrals/')) {
+    return {
+      title: 'Plether Referrals — Silver+ Affiliates & Verified Connections',
+      description: 'Generate Silver-division affiliate links across plether.com and inspect verified referral connections on Plether Insights.',
+      imageUrl: defaultImage,
+      imageAlt: 'Plether Referrals — Silver+ Affiliates & Verified Connections',
+      canonicalUrl,
+    };
+  }
+
   if (
     pathname === '/divisions' ||
     pathname.startsWith('/divisions/') ||

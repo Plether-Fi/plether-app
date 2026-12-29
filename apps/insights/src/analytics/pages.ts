@@ -29,6 +29,7 @@ const routes = {
   '/divisions': 'Divisions',
   '/divisions/wallets/:address': 'Divisions wallet',
   '/results': 'Weekly results',
+  '/referrals': 'Referrals',
   '/register': 'Registration',
   '/archive/september-2026': 'Competition archive',
   '/archive/september-2026/methodology': 'Archive methodology',

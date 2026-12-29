@@ -3264,3 +3264,131 @@ CREATE TABLE IF NOT EXISTS legal_terms_acceptances (
     accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (wallet_address, terms_version)
 );
+
+-- Affiliate referral codes: self-service Silver+ permanent codes and admin-assigned partner codes.
+CREATE TABLE IF NOT EXISTS referral_codes (
+    chain_id BIGINT NOT NULL,
+    code TEXT NOT NULL CHECK (code ~ '^[a-z0-9][a-z0-9_-]{2,31}$'),
+    source TEXT NOT NULL CHECK (source IN ('self_service', 'partner')),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    referrer_owner_wallet TEXT CHECK (
+        referrer_owner_wallet IS NULL OR referrer_owner_wallet ~ '^0x[0-9a-f]{40}$'
+    ),
+    referrer_trading_account TEXT NOT NULL CHECK (referrer_trading_account ~ '^0x[0-9a-f]{40}$'),
+    partner_label TEXT CHECK (
+        partner_label IS NULL OR length(trim(partner_label)) BETWEEN 1 AND 64
+    ),
+    eligible_tier TEXT CHECK (
+        eligible_tier IS NULL OR eligible_tier IN ('Silver', 'Gold', 'Platinum', 'Diamond')
+    ),
+    eligible_week_start BIGINT,
+    signed_message TEXT CHECK (
+        signed_message IS NULL OR length(signed_message) BETWEEN 1 AND 4096
+    ),
+    signature TEXT CHECK (
+        signature IS NULL OR signature ~ '^0x[0-9a-f]{130}$'
+    ),
+    signed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (chain_id, code),
+    CHECK (
+        (source = 'self_service'
+            AND active = TRUE
+            AND referrer_owner_wallet IS NOT NULL
+            AND eligible_tier IS NOT NULL
+            AND eligible_week_start IS NOT NULL
+            AND signed_message IS NOT NULL
+            AND signature IS NOT NULL
+            AND signed_at IS NOT NULL)
+        OR source = 'partner'
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_referral_codes_self_service_owner
+    ON referral_codes (chain_id, referrer_owner_wallet)
+    WHERE source = 'self_service';
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_referral_codes_self_service_trading_account
+    ON referral_codes (chain_id, referrer_trading_account)
+    WHERE source = 'self_service';
+
+CREATE INDEX IF NOT EXISTS idx_referral_codes_referrer_trading_account
+    ON referral_codes (chain_id, referrer_trading_account);
+
+CREATE INDEX IF NOT EXISTS idx_referral_codes_referrer_owner_wallet
+    ON referral_codes (chain_id, referrer_owner_wallet)
+    WHERE referrer_owner_wallet IS NOT NULL;
+
+-- Three-state referral attribution ledger (pending -> assigned | rejected).
+-- Only status = 'assigned' rows are publicly displayed in Insights or eligible for future rewards.
+CREATE TABLE IF NOT EXISTS referral_attributions (
+    chain_id BIGINT NOT NULL,
+    referee_owner_wallet TEXT NOT NULL CHECK (referee_owner_wallet ~ '^0x[0-9a-f]{40}$'),
+    referee_trading_account TEXT CHECK (
+        referee_trading_account IS NULL OR referee_trading_account ~ '^0x[0-9a-f]{40}$'
+    ),
+    code TEXT NOT NULL CHECK (code ~ '^[a-z0-9][a-z0-9_-]{2,31}$'),
+    referrer_owner_wallet TEXT CHECK (
+        referrer_owner_wallet IS NULL OR referrer_owner_wallet ~ '^0x[0-9a-f]{40}$'
+    ),
+    referrer_trading_account TEXT NOT NULL CHECK (referrer_trading_account ~ '^0x[0-9a-f]{40}$'),
+    terms_version TEXT NOT NULL CHECK (length(terms_version) BETWEEN 1 AND 64),
+    status TEXT NOT NULL CHECK (status IN ('pending', 'assigned', 'rejected')),
+    rejection_reason TEXT CHECK (
+        rejection_reason IS NULL OR rejection_reason IN (
+            'existing_user',
+            'self_referral',
+            'inactive_code',
+            'owner_wallet_is_contract',
+            'trading_account_already_attributed',
+            'verification_expired'
+        )
+    ),
+    verification_attempts INTEGER NOT NULL DEFAULT 0 CHECK (verification_attempts >= 0),
+    last_verification_error TEXT,
+    next_retry_at TIMESTAMPTZ,
+    terms_signed_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    verified_at TIMESTAMPTZ,
+    PRIMARY KEY (chain_id, referee_owner_wallet),
+    FOREIGN KEY (chain_id, code) REFERENCES referral_codes (chain_id, code),
+    FOREIGN KEY (referee_owner_wallet, terms_version)
+        REFERENCES legal_terms_acceptances (wallet_address, terms_version),
+    CHECK (
+        (status = 'pending' AND verified_at IS NULL AND rejection_reason IS NULL)
+        OR (status = 'assigned'
+            AND referee_trading_account IS NOT NULL
+            AND verified_at IS NOT NULL
+            AND rejection_reason IS NULL
+            AND (referrer_owner_wallet IS NULL OR referee_owner_wallet <> referrer_owner_wallet)
+            AND referee_trading_account <> referrer_trading_account)
+        OR (status = 'rejected'
+            AND verified_at IS NOT NULL
+            AND rejection_reason IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_referral_attributions_assigned_trading_account
+    ON referral_attributions (chain_id, referee_trading_account)
+    WHERE status = 'assigned';
+
+CREATE INDEX IF NOT EXISTS idx_referral_attributions_assigned_referrer
+    ON referral_attributions (chain_id, referrer_trading_account, verified_at DESC)
+    WHERE status = 'assigned';
+
+CREATE INDEX IF NOT EXISTS idx_referral_attributions_assigned_recent
+    ON referral_attributions (chain_id, verified_at DESC)
+    WHERE status = 'assigned';
+
+CREATE INDEX IF NOT EXISTS idx_referral_attributions_pending_retry
+    ON referral_attributions (chain_id, next_retry_at)
+    WHERE status = 'pending';
+
+-- Cross-replica per-minute rate limit buckets for referral eligibility and code-generation endpoints.
+CREATE TABLE IF NOT EXISTS referral_rate_limits (
+    scope_digest BYTEA NOT NULL CHECK (octet_length(scope_digest) = 32),
+    window_epoch_minute BIGINT NOT NULL CHECK (window_epoch_minute >= 0),
+    request_count INTEGER NOT NULL CHECK (request_count > 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (scope_digest, window_epoch_minute)
+);

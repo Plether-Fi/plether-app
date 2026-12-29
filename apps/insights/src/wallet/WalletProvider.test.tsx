@@ -73,7 +73,13 @@ vi.mock('@privy-io/wagmi', () => ({
 }))
 vi.mock('wagmi', () => ({
   WagmiProvider: ({ children }: { children: ReactNode }) => <div data-testid="readonly-wagmi-provider">{children}</div>,
-  useConnection: () => ({ address: mocks.activeAddress, isConnecting: mocks.isConnecting, isReconnecting: mocks.isReconnecting }),
+  useConnection: () => ({
+    address: mocks.activeAddress,
+    isConnected: Boolean(mocks.activeAddress),
+    isConnecting: mocks.isConnecting,
+    isReconnecting: mocks.isReconnecting,
+  }),
+  useSignMessage: () => ({ mutateAsync: vi.fn() }),
 }))
 
 const owner: TestWallet = { address: '0x1111111111111111111111111111111111111111', walletClientType: 'privy', meta: { name: 'Privy' } }

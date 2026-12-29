@@ -13,6 +13,9 @@ export interface RegistrationWalletActions {
   selectWallet: (address: string) => void
   wallets: RegistrationWalletChoice[]
   error: string | null
+  connectedAddress?: string
+  isConnected?: boolean
+  signMessage?: (message: string) => Promise<string>
 }
 
 export const RegistrationWalletContext = createContext<RegistrationWalletActions>({
@@ -23,4 +26,7 @@ export const RegistrationWalletContext = createContext<RegistrationWalletActions
   selectWallet: () => { /* No wallets are available without a configured provider. */ },
   wallets: [],
   error: null,
+  connectedAddress: undefined,
+  isConnected: false,
+  signMessage: undefined,
 })

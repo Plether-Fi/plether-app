@@ -1,11 +1,15 @@
-import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
+import { useContext, useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { trackInteraction } from '../analytics/client'
+import { useReferralEligibility } from '../api/referrals'
 import { usePanelSlide } from '../hooks/usePanelSlide'
+import { useShareReferral, type ShareReferralOptions } from '../hooks/useShareReferral'
 import { CARD_STYLES, type ShareCardStyle } from '../share/style'
 import { amount } from '../share/format'
 import { formatUtc } from '../utils/format'
 import './share-card.css'
 import {
+  appendReferralToShareUrl,
   buildShareCardSvg,
   buildShareTweetUrl,
   cardText,
@@ -15,11 +19,13 @@ import {
   svgToDataUrl,
   type ShareCardData,
 } from '../utils/shareCard'
+import { useRegistrationWallet } from '../wallet/useRegistrationWallet'
 import { Modal } from './Modal'
+import { ShareCardReferral } from './ShareCardReferral'
 import type { ShareCardOption } from './ShareCardModal'
 import { SlidingGroup } from './SlidingGroup'
 
-interface ShareCardDialogProps {
+interface ShareCardDialogProps extends ShareReferralOptions {
   cards: ShareCardOption[]
   initialCardId?: string
   initialStyle: ShareCardStyle
@@ -48,10 +54,25 @@ function navigateCards(event: KeyboardEvent<HTMLButtonElement>, index: number, c
   tab?.click()
 }
 
-export function ShareCardDialog({
-  cards: displayCards, initialCardId, initialStyle, shareUrl, disabledReason, isOpen, onClose,
+export function ShareCardDialog(props: ShareCardDialogProps) {
+  // Standalone previews can supply codes without a wallet or a query provider.
+  const client = useContext(QueryClientContext)
+  return client ? <ConnectedShareCardDialog {...props} /> : <CardDialog {...props} />
+}
+
+function ConnectedShareCardDialog(props: ShareCardDialogProps) {
+  const wallet = useRegistrationWallet()
+  const canRefer = props.isOpen && !props.disabledReason && props.cards.some(({ data }) =>
+    data.kind !== 'return_only' && !isMacroShareCard(data))
+  const { data } = useReferralEligibility(canRefer && wallet.isConnected ? wallet.connectedAddress : null)
+  return <CardDialog {...props} eligibility={data} />
+}
+
+function CardDialog({
+  cards: displayCards, initialCardId, initialStyle, shareUrl, disabledReason, isOpen, onClose, ...referralOptions
 }: ShareCardDialogProps) {
   const panelId = useId()
+  const referral = useShareReferral(referralOptions)
   const [selectedStyle, setSelectedStyle] = useState<ShareCardStyle>()
   const style = selectedStyle ?? initialStyle
   const [selectedId, setSelectedId] = useState<string>()
@@ -60,6 +81,7 @@ export function ShareCardDialog({
   const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null)
 
   function close() {
+    referral.reset()
     setSelectedStyle(undefined)
     setSelectedId(undefined)
     setCloseId(undefined)
@@ -70,9 +92,12 @@ export function ShareCardDialog({
   const activeCard =
     displayCards.find((card) => card.id === (selectedId ?? initialCardId)) ?? displayCards.at(0)
 
+  const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
+  const canRefer = activeCard && !isMacro && !disabledReason && activeCard.data.kind !== 'return_only'
+  const referralCode = canRefer ? referral.code : null
   const svg = useMemo(
-    () => (isOpen && activeCard && !disabledReason ? buildShareCardSvg(activeCard.data, style) : ''),
-    [isOpen, activeCard, disabledReason, style],
+    () => isOpen && activeCard && !disabledReason ? buildShareCardSvg(activeCard.data, { style, referralCode }) : '',
+    [isOpen, activeCard, disabledReason, style, referralCode],
   )
   const previewSrc = useMemo(() => (svg ? svgToDataUrl(svg) : ''), [svg])
 
@@ -87,8 +112,8 @@ export function ShareCardDialog({
       ? window.location.origin
       : 'https://insights.plether.com'
 
-  const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
-  const resolvedShareUrl = disabledReason || !activeCard ? shareUrl : shareCardUrl(activeCard.data, pageOrigin, style)
+  const cardUrl = disabledReason || !activeCard ? shareUrl : shareCardUrl(activeCard.data, pageOrigin, style)
+  const resolvedShareUrl = cardUrl && appendReferralToShareUrl(cardUrl, referralCode)
   const tweetUrl = activeCard && resolvedShareUrl ? buildShareTweetUrl(activeCard.data, resolvedShareUrl) : null
   const caption = activeCard ? cardText(activeCard.data) : ''
   const notice = activeCard && linkNotice(activeCard, Boolean(resolvedShareUrl))
@@ -106,7 +131,7 @@ export function ShareCardDialog({
     try {
       if ('clipboard' in navigator && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(resolvedShareUrl)
-        setFeedback({ message: 'Link copied' })
+        setFeedback({ message: referralCode ? 'Copied share link with referral code ' + referralCode : 'Link copied' })
       } else {
         setFeedback({ message: resolvedShareUrl })
       }
@@ -217,7 +242,7 @@ export function ShareCardDialog({
           <div ref={preview} id={panelId} role={hasPicker ? 'tabpanel' : undefined}
             aria-labelledby={hasPicker ? panelId + '-' + activeCard.id : undefined}
             className="share-card-preview w-full overflow-hidden border border-brand-border/20 bg-app-bg-deep">
-            <img src={previewSrc} alt={caption} width={1200} height={630} className="block aspect-[1200/630] w-full" />
+            <img src={previewSrc} alt={referralCode ? caption + ' · Referral code ' + referralCode : caption} width={1200} height={630} className="block aspect-[1200/630] w-full" />
           </div>
         )}
 
@@ -239,6 +264,10 @@ export function ShareCardDialog({
               </SlidingGroup>
               {tweetUrl && <p className="break-words text-sm leading-5 text-content-primary">{caption}</p>}
               {notice && <p role="status" className="text-sm leading-5 text-content-secondary">{notice}</p>}
+              {canRefer && (
+                <ShareCardReferral referral={referral} url={resolvedShareUrl} busy={busy !== null}
+                  onChange={() => { setFeedback(null) }} onClose={close} />
+              )}
             </>
           )}
           <div className="share-card-buttons grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">

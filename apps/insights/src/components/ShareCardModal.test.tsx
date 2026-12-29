@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ORANGE, PLUM } from '../share/frame'
@@ -5,6 +6,7 @@ import { returnOnlyCard } from '../share/receipts'
 import type { ShareCardStyle } from '../share/style'
 import type { PositionShareCardData, TradeShareCardData } from '../share/types'
 import { cardText, shareCardFilename, shareCardUrl } from '../utils/shareCard'
+import { RegistrationWalletContext } from '../wallet/context'
 import { ShareCardModal, type ShareCardOption } from './ShareCardModal'
 
 vi.mock('../utils/shareCard', async importOriginal => ({
@@ -228,5 +230,114 @@ describe('ShareCardModal', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Share image' }))
     expect(await screen.findByText(/Image sharing unavailable/)).toBeVisible()
     expect(button('Download PNG')).toBeEnabled()
+  })
+
+  it('uses the connected wallet’s active code and drops it on disconnect without changing style', async () => {
+    const client = new QueryClient()
+    const code = {
+      code: 'K7M3P9Q2', source: 'self_service', active: true, partnerLabel: null, eligibleTier: 'Silver',
+      eligibleWeekStart: 1796590800, createdAt: '2026-12-01T10:00:00Z',
+    } as const
+    client.setQueryData(['insights', 'referrals', 'eligibility', account], {
+      eligible: true, codes: [{ ...code, active: false, code: 'retired' }, code],
+    })
+    const tree = (isConnected: boolean) => (
+      <QueryClientProvider client={client}>
+        <RegistrationWalletContext.Provider value={{
+          configured: true, ready: true, isSelecting: false, wallets: [], error: null,
+          connect: vi.fn(), selectWallet: vi.fn(), isConnected, connectedAddress: isConnected ? account : undefined,
+        }}>
+          <ShareCardModal cards={cards} referralCodes={[{ ...code, code: 'k7m3p9q2' }]} defaultOpen />
+        </RegistrationWalletContext.Provider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tree(true))
+    expect(await screen.findByRole('textbox', { name: 'Referral code' })).toHaveValue(code.code)
+    expect(within(screen.getByRole('group', { name: 'Saved referral codes' })).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(button('Plum'))
+    expect(screen.getByRole('img').getAttribute('src')).toContain(code.code)
+    rerender(tree(false))
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+    expect(screen.getByRole('img').getAttribute('src')).not.toContain(code.code)
+    expectSelection(cards[0], 'plum')
+    client.clear()
+  })
+
+  it('supports toggling, selecting, and entering a referral link for the card preview and X share URL', async () => {
+    render(
+      <ShareCardModal
+        cards={cards}
+        referralCodes={[
+          {
+            code: 'K7M3P9Q2',
+            source: 'self_service',
+            active: true,
+            partnerLabel: null,
+            eligibleTier: 'Silver',
+            eligibleWeekStart: 1796590800,
+            createdAt: '2026-12-01T10:00:00Z',
+          },
+          {
+            code: 'alpha-desk',
+            source: 'partner',
+            active: true,
+            partnerLabel: 'Alpha Desk',
+            eligibleTier: null,
+            eligibleWeekStart: null,
+            createdAt: '2026-12-01T10:00:00Z',
+          },
+        ]}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
+
+    // Unchecked by default when viewer wallet isn't connected, with unlock guidance link
+    const toggle = await screen.findByRole('checkbox', { name: /Include referral link/i })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText(/Silver division/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /How to unlock/i })).toHaveAttribute('href', '/referrals')
+    expect(screen.getByRole('link', { name: /Post link on X/ }).getAttribute('href')).not.toContain('ref%3D')
+
+    // Quick-pick button enables referral with first code
+    fireEvent.click(screen.getByRole('button', { name: /Use K7M3P9Q2/i }))
+    expect(toggle).toBeChecked()
+    expect(screen.getByRole('textbox', { name: 'Referral code' })).toHaveValue('K7M3P9Q2')
+    expect(screen.getByRole('link', { name: /Post link on X/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('ref%3DK7M3P9Q2'),
+    )
+    const imgWithRef = screen.getByRole('img')
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).toContain('app.sepolia.plether.com/?ref=K7M3P9Q2')
+
+    // Switching to partner code chip updates both SVG preview and X intent URL
+    fireEvent.click(screen.getByRole('button', { name: 'alpha-desk' }))
+    expect(screen.getByRole('link', { name: /Post link on X/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('ref%3Dalpha-desk'),
+    )
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).toContain('app.sepolia.plether.com/?ref=alpha-desk')
+
+    fireEvent.click(button('Plum'))
+    fireEvent.click(tab('Open position'))
+    const intent = new URL(screen.getByRole('link', { name: /Post link on X/ }).getAttribute('href')!)
+    expect(intent.searchParams.get('url')).toBe(shareCardUrl(position, window.location.origin, 'plum') + '&ref=alpha-desk')
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).toContain('app.sepolia.plether.com/?ref=alpha-desk')
+    fireEvent.click(tab('Return only'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).not.toMatch(/referral|alpha-desk/i)
+    fireEvent.click(tab('Open position'))
+    expect(screen.getByRole('checkbox')).toBeChecked()
+
+    // Entering an invalid code shows validation feedback and strips ref from URL
+    fireEvent.change(screen.getByRole('textbox', { name: 'Referral code' }), { target: { value: 'a' } })
+    expect(screen.getByText(/Use 3–32 letters, numbers, hyphens, or underscores/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Post link on X/ }).getAttribute('href')).not.toContain('ref%3D')
+
+    // Turning off removes referral link cleanly
+    fireEvent.click(toggle)
+    expect(toggle).not.toBeChecked()
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).not.toContain('data-referral-badge')
   })
 })

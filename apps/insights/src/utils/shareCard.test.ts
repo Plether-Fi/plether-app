@@ -17,6 +17,7 @@ import { accountCard, fillCard, lifecycleCard, returnOnlyCard } from '../share/r
 import { input } from '../test/divisions'
 import { examplePosition } from '../test/positionAttribution'
 import {
+  appendReferralToShareUrl,
   buildShareCardSvg, buildShareTweetUrl, cardText, escapeXml, shareCardFilename, shareCardUrl, svgToDataUrl,
   type ShareCardData,
 } from './shareCard'
@@ -471,5 +472,42 @@ describe('Oracle, protocol and campaign cards', () => {
     expect(resolveRouteOgMeta(new URL(origin + '/wallets/' + account + '?trade=bogus')).imageUrl)
       .toBe(origin + '/og/unavailable.png')
     expect(parseOgImageRoute('/og/position/' + account + '/pos%2F123.png')).toBeNull()
+  })
+
+  it.each(['orange', 'plum'] as const)('renders referral badges in %s and preserves share selections', (style) => {
+    const division = {
+      kind: 'division', traderLabel: '@alpha_trader', account, networkName: 'Arbitrum One', tier: 'Gold',
+      rank: 2, weeklyReturnLabel: '+18.40%', activeDays: 5, qualifying: true, weekStart: 1796590800,
+      weekLabel: 'Ended 11 Dec 2026', provisional: false,
+    } as const
+    const mainnetSvg = buildShareCardSvg(division, { style, referralCode: 'K7M3P9Q2' })
+    expect(mainnetSvg).toContain('data-referral-badge="true"')
+    expect(mainnetSvg).toContain('>REF</text>')
+    expect(mainnetSvg).toContain('>plether.com/r/K7M3P9Q2</text>')
+    expect(mainnetSvg).toContain('Arbitrum One')
+    expect(mainnetSvg).toContain(`<rect width="1200" height="630" fill="${style === 'orange' ? ORANGE : PLUM}"`)
+
+    const position = {
+      kind: 'position', traderLabel: '@alpha_trader', account, networkName: 'Arbitrum Sepolia',
+      market: 'PLXY-PERP', side: 'long', observedAt, marginAssets: '200000000',
+      unrealizedPnlAssets: '50000000', liquidatable: false,
+    } as const
+    const sepoliaSvg = buildShareCardSvg(position, { style, referralCode: 'alpha-desk' })
+    expect(sepoliaSvg).toContain('data-referral-badge="true"')
+    expect(sepoliaSvg).toContain('>app.sepolia.plether.com/?ref=alpha-desk</text>')
+    expect(buildShareCardSvg(division, { style, referralCode: 'bad code!' })).toBe(buildShareCardSvg(division, style))
+    const privateData = returnOnlyCard(position)!
+    expect(buildShareCardSvg(privateData, { style, referralCode: 'alpha-desk' })).toBe(buildShareCardSvg(privateData, style))
+    const selected = shareCardUrl(division, origin, style)!
+    expect(appendReferralToShareUrl(selected, 'alpha-desk')).toBe(selected + '&ref=alpha-desk')
+    expect(
+      appendReferralToShareUrl(`https://insights.plether.com/wallets/${account}?card=position`, 'K7M3P9Q2'),
+    ).toBe(`https://insights.plether.com/wallets/${account}?card=position&ref=K7M3P9Q2`)
+    expect(
+      appendReferralToShareUrl(`https://insights.plether.com/divisions/wallets/${account}`, 'alpha-desk'),
+    ).toBe(`https://insights.plether.com/divisions/wallets/${account}?ref=alpha-desk`)
+    expect(
+      appendReferralToShareUrl(`https://insights.plether.com/wallets/${account}`, null),
+    ).toBe(`https://insights.plether.com/wallets/${account}`)
   })
 })

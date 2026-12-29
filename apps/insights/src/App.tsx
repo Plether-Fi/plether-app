@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { usePrefetchQuery, useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import { DEFAULT_COMPETITION_SLUG } from './api/client'
@@ -6,6 +6,7 @@ import { macroManifestOptions, useMacroManifest } from './api/macro'
 import { Layout } from './components/Layout'
 import { Analytics } from './analytics/Analytics'
 import { LoadingState, Panel } from './components/ui'
+import { RegistrationWalletContext } from './wallet/context'
 
 const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })))
 const CompetitionArchivePage = lazy(() => import('./pages/CompetitionArchivePage').then(m => ({ default: m.CompetitionArchivePage })))
@@ -26,6 +27,7 @@ const OracleUpdateDetailPage = lazy(() => import('./pages/OracleUpdateDetailPage
 const OverviewPage = lazy(() => import('./pages/OverviewPage').then(m => ({ default: m.OverviewPage })))
 const PositionLifecyclePage = lazy(() => import('./pages/PositionLifecyclePage').then(m => ({ default: m.PositionLifecyclePage })))
 const ProtocolPage = lazy(() => import('./pages/ProtocolPage').then(m => ({ default: m.ProtocolPage })))
+const ReferralsPage = lazy(() => import('./pages/ReferralsPage').then(m => ({ default: m.ReferralsPage })))
 const SponsoredPage = lazy(() => import('./pages/SponsoredPage').then(m => ({ default: m.SponsoredPage })))
 const TradingAccountDetailPage = lazy(() => import('./pages/TradingAccountDetailPage').then(m => ({ default: m.TradingAccountDetailPage })))
 const TradingAccountsPage = lazy(() => import('./pages/TradingAccountsPage').then(m => ({ default: m.TradingAccountsPage })))
@@ -53,12 +55,46 @@ const FxSandboxPage = lazy(() => import('./pages/FxSandboxPage'))
 
 function RegistrationWallet({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-  const registering = useMatch('/register') !== null
-  const [enabled, setEnabled] = useState(registering)
-  // Wagmi caches connectors for this tab. Once registration starts, keep
+  const matchingRegister = useMatch('/register')
+  const matchingReferrals = useMatch('/referrals')
+  const needsWallet = matchingRegister !== null || matchingReferrals !== null
+  const [enabled, setEnabled] = useState(needsWallet)
+  const [pendingConnect, setPendingConnect] = useState(false)
+  // Wagmi caches connectors for this tab. Once wallet features load, keep
   // their provider and signing guard together across route changes.
-  if (registering && !enabled) setEnabled(true)
-  return enabled ? <WalletProvider queryClient={queryClient}>{children}</WalletProvider> : children
+  if (needsWallet && !enabled) setEnabled(true)
+
+  const handleDeferredConnect = useCallback(() => {
+    setPendingConnect(true)
+    setEnabled(true)
+  }, [])
+
+  const deferredContext = useMemo(
+    () => ({
+      configured: Boolean((import.meta.env.VITE_PRIVY_APP_ID as string | undefined)?.trim()),
+      ready: true,
+      isSelecting: false,
+      connect: handleDeferredConnect,
+      selectWallet: () => { /* Wallet provider mounts on demand before selection. */ },
+      wallets: [],
+      error: null,
+    }),
+    [handleDeferredConnect],
+  )
+
+  if (enabled) {
+    return (
+      <WalletProvider queryClient={queryClient} autoConnect={pendingConnect}>
+        {children}
+      </WalletProvider>
+    )
+  }
+
+  return (
+    <RegistrationWalletContext.Provider value={deferredContext}>
+      {children}
+    </RegistrationWalletContext.Provider>
+  )
 }
 
 function PageFallback() {
@@ -191,6 +227,7 @@ function AppRoutes() {
       <Route path="/divisions" element={<LeaderboardPage />} />
       <Route path="/divisions/wallets/:address" element={<DivisionsWalletPage />} />
       <Route path="/results" element={<WeeklyResultsPage />} />
+      <Route path="/referrals" element={<ReferralsPage />} />
       <Route path="/register" element={<DivisionsRegistrationPage />} />
       <Route path="/competitions/:slug/register" element={<Navigate to="/archive/september-2026" replace />} />
       <Route path="/archive/september-2026" element={<CompetitionArchivePage />} />

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURRENT_TERMS_VERSION } from '../../legal/termsAcceptance'
 import { useLegalTermsGateStore } from '../../stores/legalTermsGateStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { clearReferralCookie, writeReferralCookie } from '../../utils/referralCookie'
 import { WalletTermsAcceptanceModal } from '../WalletTermsAcceptanceModal'
 
 const WALLET_A = '0x7E5F4552091A69125D5DFCB7B8C2659029395BDF' as const
@@ -45,9 +46,11 @@ describe('WalletTermsAcceptanceModal', () => {
     vi.stubGlobal('fetch', fetchMock)
     useLegalTermsGateStore.setState({ status: 'idle', activeWallet: null, verifiedByWallet: {} })
     useSettingsStore.setState({ riskAccepted: false, legalAcceptedVersion: null, legalAcceptedAt: null })
+    clearReferralCookie()
   })
 
   afterEach(() => {
+    clearReferralCookie()
     vi.unstubAllGlobals()
   })
 
@@ -264,5 +267,144 @@ describe('WalletTermsAcceptanceModal', () => {
     await screen.findByRole('alert')
     expect(screen.getByRole('alert')).toHaveTextContent('Your wallet session does not support signing on the active network')
     expect(screen.getByRole('alert')).not.toHaveTextContent('viem@2.58.14')
+  })
+
+  it('displays referral disclosure, holds Accept while preview loads, signs chain-bound referral message, and clears cookie', async () => {
+    writeReferralCookie('k7m4p9x2')
+    mockAccount.address = WALLET_A
+    mockAccount.isConnected = true
+
+    let resolvePreview!: (value: Response) => void
+    const previewPromise = new Promise<Response>((resolve) => {
+      resolvePreview = resolve
+    })
+
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          walletAddress: WALLET_A.toLowerCase(),
+          termsVersion: CURRENT_TERMS_VERSION,
+          currentTermsVersion: CURRENT_TERMS_VERSION,
+          accepted: false,
+        }),
+      )
+      .mockImplementationOnce(() => previewPromise)
+      .mockResolvedValueOnce(
+        Response.json({
+          walletAddress: WALLET_A.toLowerCase(),
+          termsVersion: CURRENT_TERMS_VERSION,
+          currentTermsVersion: CURRENT_TERMS_VERSION,
+          accepted: true,
+          signedAt: '2026-12-02T12:20:00Z',
+          acceptedAt: '2026-12-02T12:20:01Z',
+          referral: { status: 'assigned', code: 'k7m4p9x2' },
+        }),
+      )
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <WalletTermsAcceptanceModal />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Terms of Service, Privacy Policy, and Risk Disclosure')
+    const checkboxes = screen.getAllByRole('checkbox')
+    fireEvent.click(checkboxes[0])
+    fireEvent.click(checkboxes[1])
+
+    // While preview is still loading, Accept is held so users never silently drop a valid referral.
+    const checkingBtn = await screen.findByRole('button', { name: 'Checking referral…' })
+    expect(checkingBtn).toBeDisabled()
+
+    resolvePreview(
+      Response.json({
+        data: {
+          code: 'k7m4p9x2',
+          source: 'self_service',
+          partnerLabel: null,
+          referrerTradingAccount: '0x1111111111111111111111111111111111111111',
+          referrerDiscordUsername: 'alice',
+          referrerTier: 'Silver',
+        },
+      }),
+    )
+
+    await screen.findByText('@alice')
+    expect(screen.getByText(/publicly display your Trading Account/i)).toBeInTheDocument()
+
+    const acceptBtn = screen.getByRole('button', { name: 'Accept' })
+    expect(acceptBtn).toBeEnabled()
+    fireEvent.click(acceptBtn)
+
+    await waitFor(() => {
+      expect(mockSignMessageAsync).toHaveBeenCalledTimes(1)
+    })
+    const signedMsg = mockSignMessageAsync.mock.calls[0][0].message
+    expect(signedMsg).toContain('Chain ID:')
+    expect(signedMsg).toContain('Referral Code: k7m4p9x2')
+    expect(signedMsg).toContain('Referral Disclosure:')
+
+    await waitFor(() => {
+      expect(useLegalTermsGateStore.getState().status).toBe('accepted')
+    })
+    expect(document.cookie).not.toContain('plether_ref=k7m4p9x2')
+  })
+
+  it('allows removing referral attribution before signing and omits referral from signed message', async () => {
+    writeReferralCookie('k7m4p9x2')
+    mockAccount.address = WALLET_A
+    mockAccount.isConnected = true
+
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          walletAddress: WALLET_A.toLowerCase(),
+          termsVersion: CURRENT_TERMS_VERSION,
+          currentTermsVersion: CURRENT_TERMS_VERSION,
+          accepted: false,
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            code: 'k7m4p9x2',
+            source: 'partner',
+            partnerLabel: 'VIP Desk',
+            referrerTradingAccount: '0x1111111111111111111111111111111111111111',
+            referrerDiscordUsername: null,
+            referrerTier: null,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          walletAddress: WALLET_A.toLowerCase(),
+          termsVersion: CURRENT_TERMS_VERSION,
+          currentTermsVersion: CURRENT_TERMS_VERSION,
+          accepted: true,
+        }),
+      )
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <WalletTermsAcceptanceModal />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('VIP Desk')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove referral' }))
+    expect(screen.queryByText('VIP Desk')).not.toBeInTheDocument()
+
+    const checkboxes = screen.getAllByRole('checkbox')
+    fireEvent.click(checkboxes[0])
+    fireEvent.click(checkboxes[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+
+    await waitFor(() => {
+      expect(mockSignMessageAsync).toHaveBeenCalledTimes(1)
+    })
+    const signedMsg = mockSignMessageAsync.mock.calls[0][0].message
+    expect(signedMsg).not.toContain('Referral Code:')
+    expect(signedMsg).not.toContain('Chain ID:')
   })
 })

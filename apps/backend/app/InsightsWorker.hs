@@ -4,13 +4,16 @@ import qualified Plether.Perps.Manifest as Manifest
 
 import Control.Concurrent (threadDelay)
 import Control.Exception (SomeException, try)
-import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.Time (getCurrentTime)
-import Plether.Insights.SnapshotObservability
 import Control.Monad (forever, when)
+import Data.IORef (newIORef, readIORef, writeIORef)
+import qualified Data.Text as T
+import Data.Time (getCurrentTime)
+import Plether.AA.KernelGateway (loadKernelGatewayConfig)
+import Plether.Insights.SnapshotObservability
 import Plether.Config (Config (..), loadConfig)
 import Plether.Database (newDbPool, withDb)
 import Plether.Database.Insights (ensureInsightsSchema, getSnapshotPublicationHealth)
+import Plether.Handlers.Referrals (resolveOwnerForReferrals)
 import Plether.Insights.Competition (CompetitionRules (..))
 import Plether.Database.Schema (ensurePerpsHistorySchema, ensureTestnetFaucetSchema)
 import Plether.Ethereum.Client (RpcClientOptions (..), newClientWithOptions)
@@ -24,6 +27,9 @@ import Plether.Insights.DivisionsLive
   , getDivisionsSnapshotPublicationHealth
   , runDivisionsLiveCycle
   )
+import qualified Plether.Legal.TermsAcceptance as LegalTerms
+import Plether.Referrals (PendingVerificationSummary (..), processPendingReferralVerifications)
+import qualified Plether.Referrals as Referrals
 import System.Environment (lookupEnv)
 import Text.Read (readMaybe)
 
@@ -42,6 +48,8 @@ main = do
             Nothing -> putStrLn "DATABASE_URL is required for plether-insights-worker"
             Just databaseUrl -> do
               pool <- newDbPool databaseUrl
+              withDb pool LegalTerms.ensureSchema
+              withDb pool Referrals.ensureSchema
               withDb pool ensurePerpsHistorySchema
               withDb pool ensureTestnetFaucetSchema
               withDb pool $ ensureDivisionsLiveSchemaForChain (cfgPerpsChainId cfg)
@@ -55,6 +63,7 @@ main = do
                   (cfgPerpsMarginClearinghouse cfg)
                   (cfgPerpsAccountLens cfg)
                   (cfgInsightsCompetitionReleaseManifest cfg)
+              kernelAa <- loadKernelGatewayConfig >>= either (ioError . userError . T.unpack) pure
               client <-
                 newClientWithOptions $
                   RpcClientOptions (cfgPerpsRpcUrl cfg) (cfgPerpsRpcAuthToken cfg) "insights-worker"
@@ -74,6 +83,25 @@ main = do
                 divisionsResult <- try @SomeException $
                   runDivisionsLiveCycle client pool cfg multicallSize
                 either logSnapshotCycleException pure divisionsResult
+                referralResult <- try @SomeException $
+                  withDb pool $ \conn ->
+                    processPendingReferralVerifications
+                      conn
+                      (cfgPerpsChainId cfg)
+                      (resolveOwnerForReferrals kernelAa cfg client)
+                case referralResult of
+                  Left err -> logSnapshotCycleException err
+                  Right summary ->
+                    when (pvsScanned summary > 0) $
+                      putStrLn $
+                        "Processed pending referral verifications: scanned="
+                          <> show (pvsScanned summary)
+                          <> " assigned="
+                          <> show (pvsAssigned summary)
+                          <> " rejected="
+                          <> show (pvsRejected summary)
+                          <> " deferred="
+                          <> show (pvsDeferred summary)
                 when runCompetitionSnapshots $ do
                   result <-
                     try @SomeException $

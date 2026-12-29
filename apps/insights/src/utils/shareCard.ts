@@ -22,8 +22,48 @@ const faces = [
   `@font-face{font-family:'${name}';font-style:normal;font-weight:${weight};src:url('${src}') format('woff2');}`,
 ).join('')
 
-export function buildShareCardSvg(data: ShareCardData, style: ShareCardStyle = DEFAULT_CARD_STYLE) {
-  return cardSvg(data, faces ? `<style>${faces}</style>` : '', style)
+export interface ShareCardRenderOptions {
+  style?: ShareCardStyle
+  referralCode?: string | null
+}
+
+const REFERRAL_CODE_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}$/
+
+export function normalizeShareCardReferralCode(code: string | null | undefined): string | null {
+  if (!code) return null
+  const trimmed = code.trim()
+  return REFERRAL_CODE_PATTERN.test(trimmed) ? trimmed : null
+}
+
+export function formatShareCardReferralDisplayUrl(code: string, networkName: string): string {
+  const isSepolia = networkName.toLowerCase().includes('sepolia')
+  return isSepolia
+    ? `app.sepolia.plether.com/?ref=${code}`
+    : `plether.com/r/${code}`
+}
+
+export function appendReferralToShareUrl(
+  baseUrl: string,
+  referralCode: string | null | undefined,
+): string {
+  const validCode = normalizeShareCardReferralCode(referralCode)
+  if (!validCode) return baseUrl
+  try {
+    const parsed = new URL(baseUrl)
+    parsed.searchParams.set('ref', validCode)
+    return parsed.toString()
+  } catch {
+    const sep = baseUrl.includes('?') ? '&' : '?'
+    return `${baseUrl}${sep}ref=${encodeURIComponent(validCode)}`
+  }
+}
+
+export function buildShareCardSvg(data: ShareCardData, options: ShareCardStyle | ShareCardRenderOptions = DEFAULT_CARD_STYLE) {
+  const { style = DEFAULT_CARD_STYLE, referralCode } = typeof options === 'string' ? { style: options } : options
+  const code = normalizeShareCardReferralCode(referralCode)
+  // Anonymous returns and Macro events never carry a wallet-linked identifier.
+  const referralUrl = code && 'networkName' in data ? formatShareCardReferralDisplayUrl(code, data.networkName) : null
+  return cardSvg(data, faces ? `<style>${faces}</style>` : '', style, referralUrl)
 }
 
 export function svgToDataUrl(svg: string): string {

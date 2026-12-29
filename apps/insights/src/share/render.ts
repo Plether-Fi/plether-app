@@ -75,9 +75,11 @@ export function cardText(data: Card) {
   return artwork(data, createCardLayout()).text
 }
 
-export function cardSvg(data: Card, embeddedStyle = '', style: ShareCardStyle = DEFAULT_CARD_STYLE) {
+export function cardSvg(
+  data: Card, embeddedStyle = '', style: ShareCardStyle = DEFAULT_CARD_STYLE, referralUrl?: string | null,
+) {
   if (data.kind === 'macro_matrix') return buildMacroMatrixCardSvg(data, embeddedStyle, style)
   if (data.kind === 'macro_recap') return buildMacroRecapCardSvg(data, embeddedStyle, style)
   const { section, stamp, body, text } = artwork(data, createCardLayout(style))
-  return frame(section, stamp, text, body, embeddedStyle, style)
+  return frame(section, stamp, text, body, embeddedStyle, style, data.kind === 'return_only' ? null : referralUrl)
 }

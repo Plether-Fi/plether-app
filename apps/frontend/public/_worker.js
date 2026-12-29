@@ -786,6 +786,172 @@ export function validatePublicPerpsEdgeRequest(request, url = new URL(request.ur
   return undefined;
 }
 
+const REFERRAL_COOKIE_NAMES = new Set(['plether_ref', 'plether_ref_sepolia']);
+const REFERRAL_COOKIE_MAX_AGE = 2592000; // 30 days
+const REFERRAL_LOOKUP_TIMEOUT_MS = 1500;
+const REFERRAL_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{2,31}$/;
+const SHORT_REFERRAL_PATH_PATTERN = /^\/r\/([^/]+)\/?$/;
+const RESERVED_REFERRAL_CODES = new Set([
+  'api', 'app', 'archive', 'assets', 'admin', 'discord', 'divisions', 'docs',
+  'execution', 'exit', 'health', 'infra', 'insights', 'keepers', 'leaderboard',
+  'liquidity', 'manifesto', 'media-kit', 'methodology', 'null', 'og', 'oracle',
+  'perps', 'plether', 'privacy', 'protocol', 'referrals', 'register', 'results',
+  'risk', 'sponsored', 'terms', 'trading-accounts', 'treasury', 'undefined',
+  'vaults', 'wallets',
+]);
+
+export function hasNonReferralCookie(request) {
+  const cookieHeader = request.headers.get('Cookie');
+  if (!cookieHeader) return false;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    const name = (eqIdx >= 0 ? part.slice(0, eqIdx) : part).trim();
+    if (!name) continue;
+    if (!REFERRAL_COOKIE_NAMES.has(name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeReferralCodeEdge(raw) {
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.trim().toLowerCase();
+  if (!REFERRAL_CODE_PATTERN.test(normalized)) return null;
+  if (RESERVED_REFERRAL_CODES.has(normalized)) return null;
+  return normalized;
+}
+
+function resolveReferralCookieSpecEdge(url) {
+  const host = url.hostname.toLowerCase();
+  const isSecure = url.protocol === 'https:';
+  if (host === 'sepolia.plether.com' || host.endsWith('.sepolia.plether.com')) {
+    return { name: 'plether_ref_sepolia', domain: 'sepolia.plether.com', secure: true };
+  }
+  if (host === 'plether.com' || host.endsWith('.plether.com')) {
+    return { name: 'plether_ref', domain: 'plether.com', secure: true };
+  }
+  const name = host.includes('sepolia') || host.includes('testnet')
+    ? 'plether_ref_sepolia'
+    : 'plether_ref';
+  return { name, domain: null, secure: isSecure };
+}
+
+function readReferralCookieEdge(cookieHeader, cookieName) {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    if (part.slice(0, eqIdx).trim() === cookieName) {
+      return normalizeReferralCodeEdge(part.slice(eqIdx + 1).trim());
+    }
+  }
+  return null;
+}
+
+function buildReferralSetCookieHeaderEdge(spec, code) {
+  return [
+    `${spec.name}=${code}`,
+    ...(spec.domain ? [`Domain=${spec.domain}`] : []),
+    'Path=/',
+    `Max-Age=${REFERRAL_COOKIE_MAX_AGE}`,
+    ...(spec.secure ? ['Secure'] : []),
+    'SameSite=Lax',
+  ].join('; ');
+}
+
+function extractReferralCandidateEdge(url) {
+  const shortMatch = SHORT_REFERRAL_PATH_PATTERN.exec(url.pathname);
+  if (shortMatch) {
+    try {
+      const decoded = decodeURIComponent(shortMatch[1]);
+      return { normalized: normalizeReferralCodeEdge(decoded), isShortLink: true };
+    } catch {
+      return { normalized: null, isShortLink: true };
+    }
+  }
+  if (url.searchParams.has('ref')) {
+    return { normalized: normalizeReferralCodeEdge(url.searchParams.get('ref') ?? ''), isShortLink: false };
+  }
+  return null;
+}
+
+async function verifyReferralCodeActiveFrontend(code, env) {
+  const origin = env.BACKEND_URL ?? env.PERPS_BACKEND_URL ?? env.SEPOLIA_BACKEND_URL;
+  if (!origin) return 'unavailable';
+  const lookupUrl = new URL(`/api/referrals/codes/${encodeURIComponent(code)}`, origin);
+  const headers = new Headers({
+    Accept: 'application/json',
+    Host: lookupUrl.hostname,
+  });
+  if (env.ALB_ORIGIN_SECRET) {
+    headers.set('X-Plether-Origin-Secret', env.ALB_ORIGIN_SECRET);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFERRAL_LOOKUP_TIMEOUT_MS);
+  try {
+    const response = await fetch(lookupUrl.toString(), {
+      method: 'GET',
+      headers,
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+    if (response.status === 200) return 'active';
+    if (response.status === 404 || response.status === 400) return 'invalid';
+    return 'unavailable';
+  } catch {
+    return 'unavailable';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function maybeHandleFrontendReferralCapture(request, url, env) {
+  if (request.method !== 'GET') return null;
+  if (isNonHtmlStaticAssetPath(url.pathname)) return null;
+  const candidate = extractReferralCandidateEdge(url);
+  if (!candidate) return null;
+
+  const cleanUrl = new URL(url.toString());
+  if (candidate.isShortLink) cleanUrl.pathname = '/';
+  cleanUrl.searchParams.delete('ref');
+
+  const cookieSpec = resolveReferralCookieSpecEdge(url);
+  const existingCode = readReferralCookieEdge(request.headers.get('Cookie'), cookieSpec.name);
+  const makeRedirect = (location, setCookie = null) => {
+    const headers = new Headers({
+      Location: location,
+      'Cache-Control': 'private, no-store, max-age=0',
+      Pragma: 'no-cache',
+    });
+    if (setCookie) headers.append('Set-Cookie', setCookie);
+    return new Response(null, { status: 302, headers });
+  };
+
+  if (!candidate.normalized) {
+    return makeRedirect(cleanUrl.toString());
+  }
+
+  const verification = await verifyReferralCodeActiveFrontend(candidate.normalized, env);
+  if (verification === 'active') {
+    return makeRedirect(
+      cleanUrl.toString(),
+      buildReferralSetCookieHeaderEdge(cookieSpec, candidate.normalized),
+    );
+  }
+  if (verification === 'invalid') {
+    return makeRedirect(cleanUrl.toString());
+  }
+  if (existingCode) {
+    return makeRedirect(cleanUrl.toString());
+  }
+  if (candidate.isShortLink) {
+    cleanUrl.searchParams.set('ref', candidate.normalized);
+    return makeRedirect(cleanUrl.toString());
+  }
+  return null;
+}
+
 /**
  * Only anonymous, idempotent Perps market-data reads are eligible for shared
  * caching. Keeping this as an exact allowlist makes new endpoints private by
@@ -795,7 +961,7 @@ export function getPublicPerpsCachePolicy(request, url = new URL(request.url)) {
   if (request.method !== 'GET') return undefined;
   if (
     hasHeader(request, 'Authorization') ||
-    hasHeader(request, 'Cookie') ||
+    hasNonReferralCookie(request) ||
     hasHeader(request, 'Range')
   ) return undefined;
 
@@ -2867,6 +3033,7 @@ const requestHandler = {
         const shouldExposeEdgeTiming =
           isBasketHistory || (cachePolicy !== undefined && isCandleRead);
         if (cachePolicy) {
+          headers.delete('Cookie');
           backendUrl.search = new URL(getPublicPerpsCacheKey(url)).search;
         }
         let requestBody = request.body;
@@ -2971,6 +3138,11 @@ const requestHandler = {
         if (!shouldExposeEdgeTiming) return response;
         return withEdgeFetchTiming(response, performance.now() - fetchStartedAt);
       }
+    }
+
+    const referralRedirect = await maybeHandleFrontendReferralCapture(request, url, env);
+    if (referralRedirect) {
+      return referralRedirect;
     }
 
     const response = await env.ASSETS.fetch(request);
