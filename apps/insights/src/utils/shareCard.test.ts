@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ProtocolTradeRecord } from '../api/execution'
 import type { ProtocolParameterRecord } from '../api/protocol'
+import { getOfficialBadgePaths } from '../divisions/badgeArtwork'
+import { TIERS } from '../divisions/rules'
 import { publishWeek } from '../divisions/engine'
 import type { LiveDivisions } from '../divisions/query'
 import {
@@ -222,13 +224,36 @@ describe('Live ranks and published Divisions badges', () => {
   const wallet = { network, history: [{ ...publication.standings[0], weekStart: week, weekStartsAt: publication.week.startsAt,
     weekClosesAt: publication.week.closesAt }] }
 
+  it.each(TIERS)('crops the official %s badge at the right edge in both share styles', (tier) => {
+    const data = publishedDivision(address, publication, { network }, week)!
+    const card = { ...data, tier, movement: 'unchanged' }
+    check(card)
+    for (const style of ['orange', 'plum'] as const) {
+      const svg = buildShareCardSvg(card, style)
+      expect(svg).toContain('>' + tier + ' · Rank #1</text>')
+      expect(svg).toContain('>Published · ')
+      expect(svg).toContain('translate(1200 315) scale(4.69)')
+      expect(svg).toContain(getOfficialBadgePaths(tier))
+    }
+  })
+
+  it('keeps the full width for unawarded and provisional results', () => {
+    const data = publishedDivision(address, publication, { network }, week)!
+    for (const card of [{ ...data, tier: null }, { ...data, provisional: true }]) {
+      const doc = check(card)
+      expect(doc.querySelector('path[stroke-opacity]')).toHaveAttribute('d', 'M60 138H1140')
+      expect(doc.querySelector('g[transform^="translate(1200"]')).toBeNull()
+    }
+  })
+
   it('pins the awarded rank, release asset and week independently of the current standings', () => {
     const award = { ...publication, scoringRelease: { version: 'v1', assetSymbol: 'USDC' as const, router: address } }
     const card = publishedDivision(address, award, { network }, week)!
     const current = liveDivision(address, live, { network })!
     check(card, selectDivisionOgCardData(address, live, { data: { publication: award } }, wallet, { card: 'published', week }))
     check(current, selectDivisionOgCardData(address, live, award, wallet, { card: 'live', week: current.weekStart }))
-    expect(cardText(card)).toContain('Published · Rank #1')
+    expect(cardText(card)).toContain('Published · Rank #1 · Promoted to ')
+    expect(buildShareCardSvg(card)).toContain('>Published · Promoted · ')
     expect(cardText(card)).toContain('+10.00% weekly return · +10,000.00 mock USDC')
     expect(cardText(card)).toContain('Qualified')
     expect(cardText(card)).toContain('Arbitrum One')

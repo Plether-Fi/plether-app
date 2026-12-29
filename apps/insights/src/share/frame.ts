@@ -80,8 +80,8 @@ export const WARNING = '#ffda65'
 export const PLUM = '#200b18'
 
 // Use the header's whitespace for referrals so the chart and metric area never shrink.
-function referralBadge(url: string, highlights: boolean) {
-  const size = Math.min(34, Math.floor(980 / (url.length * .61)))
+function referralBadge(url: string, highlights: boolean, right: number) {
+  const size = Math.min(34, Math.floor((right - 160) / (url.length * .61)))
   return `<g data-referral-badge="true" font-family="${MONO_FONT}" font-weight="700">
     <rect x="60" y="90" width="72" height="36" fill="${highlights ? PLUM : PEACH}"/>
     <text x="96" y="117" text-anchor="middle" fill="${highlights ? ORANGE : PLUM}" font-size="26">REF</text>
@@ -92,19 +92,19 @@ function referralBadge(url: string, highlights: boolean) {
 // Every output uses the same canvas, typefaces, header and crop-safe margins.
 export function frame(
   section: string, stamp: string, alt: string, body: string, embeddedStyle = '', style: ShareCardStyle = DEFAULT_CARD_STYLE,
-  referralUrl?: string | null,
+  referralUrl?: string | null, headerRight = 1140,
 ) {
   const highlights = style === 'orange'
   const subtle = highlights ? ORANGE_SUBTLE : SUBTLE
-  const stampWidth = 1140 - (334 + textWidth(section) * 38)
+  const stampWidth = headerRight - (334 + textWidth(section) * 38)
   const size = Math.min(37, Math.floor(stampWidth / Math.max(1, stamp.length * .61)))
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img">
     <title>${escapeXml(referralUrl ? alt + ' · Referral ' + referralUrl : alt)}</title>
     <defs>${embeddedStyle}</defs>
     <rect width="1200" height="630" fill="${highlights ? ORANGE : PLUM}"/>
     <g transform="translate(-18 ${referralUrl ? '-40' : '-16'}) scale(1.4)">${renderBrandLockup(section, highlights)}</g>
-    <text x="1140" y="${referralUrl ? '62' : '86'}" text-anchor="end" fill="${subtle}" font-family="${MONO_FONT}" font-size="${String(size)}" font-weight="700">${escapeXml(stamp)}</text>${referralUrl ? referralBadge(referralUrl, highlights) : ''}
-    <path d="M60 138H1140" stroke="${subtle}" stroke-opacity=".28" stroke-width="2"/>
+    <text x="${String(headerRight)}" y="${referralUrl ? '62' : '86'}" text-anchor="end" fill="${subtle}" font-family="${MONO_FONT}" font-size="${String(size)}" font-weight="700">${escapeXml(stamp)}</text>${referralUrl ? referralBadge(referralUrl, highlights, headerRight) : ''}
+    <path d="M60 138H${String(headerRight)}" stroke="${subtle}" stroke-opacity=".28" stroke-width="2"/>
     <g font-family="${SANS_FONT}">${body}</g>
   </svg>`
 }
