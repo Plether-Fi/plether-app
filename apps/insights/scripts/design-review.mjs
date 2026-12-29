@@ -69,11 +69,17 @@ function inspect({ dashboard, requireKeeperRows }) {
         issues.push('10. Report number overflows — ' + number.innerText)
     }
   }
-  for (const plot of main.querySelectorAll('.fed-plot svg, .ecb-plot svg, .md-active-plot svg')) {
+  for (const plot of main.querySelectorAll('.fed-plot svg, .ecb-plot svg, .boj-plot svg, .md-active-plot svg')) {
     const box = bounds(plot)
     const labels = [...plot.querySelectorAll('text')].map(bounds)
     const empty = (plot.closest('.ecb-plot') && !plot.querySelector('rect[data-value]')) ||
+      (plot.closest('.boj-plot') && !plot.querySelector('circle[data-median]')) ||
       (plot.closest('.fed-plot') && !plot.querySelector('circle'))
+    for (const mark of plot.querySelectorAll('circle[data-median], rect[data-actual]')) {
+      const rect = bounds(mark)
+      if (rect.left < box.left || rect.top < box.top || rect.right > box.right || rect.bottom > box.bottom || rect.width < 2)
+        issues.push('8. BoJ median or actual outside the forecast chart')
+    }
     if (empty || labels.some((label, i) =>
       label.left < box.left - 1 || label.right > box.right + 1 ||
       label.top < box.top - 1 || label.bottom > box.bottom + 1 ||

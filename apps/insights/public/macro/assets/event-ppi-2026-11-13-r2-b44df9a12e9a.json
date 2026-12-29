@@ -1,0 +1,6598 @@
+{
+  "schemaVersion": 1,
+  "cpiAtRelease": {
+    "slug": "cpi-2026-11-10",
+    "referencePeriod": "2026-10",
+    "publishedAt": "2026-11-10T13:30:00Z",
+    "monthly": 4
+  },
+  "publicationId": "macro-2026-12-29-r5",
+  "asOf": "2026-12-29T11:29:30Z",
+  "network": "mainnet",
+  "catalyst": {
+    "key": "ppi",
+    "title": "US Producer Price Index (PPI)",
+    "shortTitle": "US PPI",
+    "currency": "USD",
+    "category": "data_release",
+    "importance": "tier2",
+    "valueDisplayMode": "signed_change",
+    "windowPostMinutes": 60,
+    "secondaryHorizon": "60m",
+    "defaultCohortMonths": 12,
+    "expectationMethod": "economist_survey",
+    "supportsStatementPresserReversal": false,
+    "reporter": "U.S. Bureau of Labor Statistics (BLS)",
+    "seriesDefinition": "First reported seasonally adjusted monthly percentage change in Final Demand PPI, stored in tenths of a percentage point.",
+    "reportingUnit": "tenths of a percentage point (% m/m)",
+    "unitShort": "%",
+    "decimalScale": 1,
+    "comparisonRuleVersion": "macro-compare-v1",
+    "officialScheduleUrl": "https://www.bls.gov/schedule/2027/01_sched.htm",
+    "archiveUrl": "https://www.bls.gov/bls/news-release/ppi.htm",
+    "surpriseLabels": {
+      "positive": "Hotter",
+      "zero": "In line",
+      "negative": "Cooler"
+    },
+    "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly Final Demand PPI change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
+    "eventBrief": {
+      "whatItMeasures": "PPI tracks prices US producers receive for goods, services and construction.",
+      "whyItMovesUsd": "Some service prices inform PCE inflation estimates.",
+      "whipsawLead": "Check trade margins and revisions.",
+      "whipsawDrivers": "Margins can rise even when the underlying product price falls.",
+      "companionReleases": [
+        "Final demand 12-month (NSA)",
+        "Goods, services and construction",
+        "Final demand excluding foods and energy",
+        "Final demand excluding foods, energy and trade services",
+        "Prior-month PPI revisions"
+      ]
+    }
+  },
+  "event": {
+    "slug": "ppi-2026-11-13",
+    "catalyst": "ppi",
+    "referencePeriod": "2026-10",
+    "originalScheduledAt": "2026-11-13T13:30:00Z",
+    "effectiveAt": "2026-11-13T13:30:00Z",
+    "timingPrecision": "confirmed_minute",
+    "schedulingStatus": "released",
+    "scheduleNotice": null,
+    "scheduleHistory": [],
+    "scheduleSource": {
+      "label": "BLS 2026 Release Schedule",
+      "url": "https://www.bls.gov/schedule/2026/11_sched.htm"
+    },
+    "checkedAt": "2026-12-29T08:21:26Z",
+    "contentRevision": 2,
+    "supersededRevision": 1,
+    "published": true,
+    "network": "all",
+    "liveEnabled": false,
+    "overlappingReleases": [],
+    "values": {
+      "previousAsKnown": {
+        "scaledInt": 13,
+        "sourceLabel": "BLS Producer Price Index (Sep 2026 first print)",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_10152026.htm",
+        "publishedAt": "2026-10-15T12:30:00Z",
+        "capturedAt": "2026-12-24T12:30:00Z"
+      },
+      "consensus": {
+        "scaledInt": 4,
+        "sourceLabel": "Reuters Economists Poll (Oct 2026 PPI preview)",
+        "sourceUrl": "https://www.reuters.com/markets/us/",
+        "publishedAt": null,
+        "capturedAt": "2026-12-24T12:30:00Z",
+        "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+        "vintageAt": "2026-11-12T18:00:00Z",
+        "lockedAt": "2026-11-13T13:30:00Z",
+        "expectationMethod": "economist_survey"
+      },
+      "firstActual": {
+        "scaledInt": 3,
+        "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm",
+        "publishedAt": "2026-11-13T13:30:00Z",
+        "capturedAt": "2026-12-24T12:30:00Z",
+        "verifiedAt": "2026-12-24T12:30:00Z"
+      },
+      "revisions": [],
+      "corrections": [],
+      "secondaryContext": [
+        {
+          "label": "Final demand 12-month (NSA)",
+          "value": "+6.5%",
+          "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm"
+        },
+        {
+          "label": "Prior-month revision",
+          "value": "Sep revised to +1.4%",
+          "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm"
+        }
+      ],
+      "report": {
+        "schemaVersion": 1,
+        "kind": "ppi",
+        "referencePeriod": "2026-10",
+        "publishedAt": "2026-11-13T13:30:00Z",
+        "capturedAt": "2026-12-29T08:21:26Z",
+        "verifiedAt": "2026-12-29T08:21:26Z",
+        "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm",
+        "headline": 3,
+        "annual": 65,
+        "drivers": "BLS attributed over 80% of the services increase to truck freight, up 3.9%. Goods excluding foods and energy rose 0.5%.",
+        "weightsAsOf": "2025-12",
+        "finalDemand": {
+          "goods": {
+            "monthly": 5,
+            "annual": 102,
+            "weight": 29028
+          },
+          "services": {
+            "monthly": 2,
+            "annual": 50,
+            "weight": 68338
+          },
+          "construction": {
+            "monthly": 18,
+            "annual": 55,
+            "weight": 2634
+          },
+          "foods": {
+            "monthly": 13,
+            "annual": 17,
+            "weight": 5452
+          },
+          "energy": {
+            "monthly": -1,
+            "annual": 370,
+            "weight": 5061
+          },
+          "otherGoods": {
+            "monthly": 5,
+            "annual": 52,
+            "weight": 18515
+          },
+          "consumerGoods": {
+            "monthly": 2,
+            "annual": 36,
+            "weight": 5676
+          },
+          "equipment": {
+            "monthly": 4,
+            "annual": 40,
+            "weight": 5336
+          },
+          "governmentGoods": {
+            "monthly": 12,
+            "annual": 68,
+            "weight": 1969
+          },
+          "exports": {
+            "monthly": 8,
+            "annual": 75,
+            "weight": 5534
+          },
+          "trade": {
+            "monthly": -2,
+            "annual": 57,
+            "weight": 19755
+          },
+          "transport": {
+            "monthly": 20,
+            "annual": 185,
+            "weight": 4857
+          },
+          "otherServices": {
+            "monthly": 2,
+            "annual": 32,
+            "weight": 43725
+          },
+          "consumerTrade": {
+            "monthly": 7,
+            "annual": 58,
+            "weight": 13647
+          },
+          "equipmentTrade": {
+            "monthly": -40,
+            "annual": 15,
+            "weight": 3253
+          },
+          "governmentTrade": {
+            "monthly": -12,
+            "annual": 95,
+            "weight": 806
+          },
+          "exportTrade": {
+            "monthly": -3,
+            "annual": 105,
+            "weight": 2049
+          },
+          "passengers": {
+            "monthly": -12,
+            "annual": 149,
+            "weight": 1194
+          },
+          "freight": {
+            "monthly": 31,
+            "annual": 197,
+            "weight": 3663
+          },
+          "consumerServices": {
+            "monthly": 3,
+            "annual": 35,
+            "weight": 34095
+          },
+          "investmentServices": {
+            "monthly": -2,
+            "annual": -1,
+            "weight": 4299
+          },
+          "governmentServices": {
+            "monthly": 2,
+            "annual": 40,
+            "weight": 2615
+          },
+          "exportServices": {
+            "monthly": 0,
+            "annual": 38,
+            "weight": 2716
+          },
+          "privateConstruction": {
+            "monthly": 19,
+            "annual": 56,
+            "weight": 1824
+          },
+          "governmentConstruction": {
+            "monthly": 15,
+            "annual": 54,
+            "weight": 810
+          },
+          "exFoodEnergy": {
+            "monthly": 3,
+            "annual": 50,
+            "weight": 89487
+          },
+          "exFoodEnergyTrade": {
+            "monthly": 5,
+            "annual": 49,
+            "weight": 69732
+          },
+          "exTrade": {
+            "monthly": 5,
+            "annual": 67,
+            "weight": 80245
+          },
+          "servicesExTrade": {
+            "monthly": 4,
+            "annual": 47,
+            "weight": 48582
+          }
+        },
+        "inputs": {
+          "processed": {
+            "monthly": 4,
+            "annual": 146
+          },
+          "unprocessed": {
+            "monthly": -31,
+            "annual": 169
+          },
+          "inputServices": {
+            "monthly": 6,
+            "annual": 68
+          },
+          "inputConstruction": {
+            "monthly": 1,
+            "annual": 48
+          },
+          "processedFoods": {
+            "monthly": 10,
+            "annual": 9
+          },
+          "processedEnergy": {
+            "monthly": -16,
+            "annual": 431
+          },
+          "processedOther": {
+            "monthly": 9,
+            "annual": 94
+          },
+          "rawFoods": {
+            "monthly": -2,
+            "annual": 19
+          },
+          "rawEnergy": {
+            "monthly": -77,
+            "annual": 359
+          },
+          "rawOther": {
+            "monthly": -9,
+            "annual": 181
+          },
+          "inputTrade": {
+            "monthly": 16,
+            "annual": 151
+          },
+          "inputTransport": {
+            "monthly": 12,
+            "annual": 119
+          },
+          "inputOther": {
+            "monthly": 2,
+            "annual": 35
+          }
+        },
+        "products": {
+          "vegetables": {
+            "monthly": 267,
+            "annual": 360,
+            "adjustment": "SA"
+          },
+          "fruit": {
+            "monthly": -18,
+            "annual": -17,
+            "adjustment": "SA"
+          },
+          "grains": {
+            "monthly": -92,
+            "annual": 214,
+            "adjustment": "SA"
+          },
+          "eggs": {
+            "monthly": -88,
+            "annual": -635,
+            "adjustment": "NSA"
+          },
+          "beef": {
+            "monthly": 13,
+            "annual": 60,
+            "adjustment": "SA"
+          },
+          "pork": {
+            "monthly": -58,
+            "annual": -235,
+            "adjustment": "SA"
+          },
+          "chicken": {
+            "monthly": 108,
+            "annual": 21,
+            "adjustment": "SA"
+          },
+          "dairy": {
+            "monthly": 7,
+            "annual": 16,
+            "adjustment": "NSA"
+          },
+          "coffee": {
+            "monthly": 25,
+            "annual": 24,
+            "adjustment": "NSA"
+          },
+          "gasoline": {
+            "monthly": 5,
+            "annual": 759,
+            "adjustment": "SA"
+          },
+          "diesel": {
+            "monthly": -79,
+            "annual": 1152,
+            "adjustment": "SA"
+          },
+          "heatingOil": {
+            "monthly": 45,
+            "annual": 1185,
+            "adjustment": "SA"
+          },
+          "electricity": {
+            "monthly": -8,
+            "annual": 31,
+            "adjustment": "SA"
+          },
+          "naturalGas": {
+            "monthly": 4,
+            "annual": 51,
+            "adjustment": "SA"
+          },
+          "gasLiquids": {
+            "monthly": 214,
+            "annual": 799,
+            "adjustment": "NSA"
+          },
+          "industrialChemicals": {
+            "monthly": 31,
+            "annual": 171,
+            "adjustment": "SA"
+          },
+          "pharmaceuticals": {
+            "monthly": 0,
+            "annual": 10,
+            "adjustment": "NSA"
+          },
+          "steelScrap": {
+            "monthly": 42,
+            "annual": 148,
+            "adjustment": "SA"
+          },
+          "agriculturalMachinery": {
+            "monthly": 5,
+            "annual": 25,
+            "adjustment": "NSA"
+          },
+          "constructionMachinery": {
+            "monthly": 1,
+            "annual": 14,
+            "adjustment": "NSA"
+          },
+          "computers": {
+            "monthly": 0,
+            "annual": 214,
+            "adjustment": "NSA"
+          },
+          "electronics": {
+            "monthly": 42,
+            "annual": 317,
+            "adjustment": "SA"
+          },
+          "appliances": {
+            "monthly": 1,
+            "annual": -4,
+            "adjustment": "NSA"
+          },
+          "cars": {
+            "monthly": -6,
+            "annual": 7,
+            "adjustment": "SA"
+          },
+          "lightTrucks": {
+            "monthly": 1,
+            "annual": 19,
+            "adjustment": "SA"
+          },
+          "vehicleParts": {
+            "monthly": 6,
+            "annual": 31,
+            "adjustment": "SA"
+          },
+          "aircraft": {
+            "monthly": 1,
+            "annual": 26,
+            "adjustment": "SA"
+          },
+          "fuelMargins": {
+            "monthly": 222,
+            "annual": -26,
+            "adjustment": "SA"
+          },
+          "foodRetail": {
+            "monthly": 5,
+            "annual": 85,
+            "adjustment": "SA"
+          },
+          "carRetail": {
+            "monthly": 11,
+            "annual": -40,
+            "adjustment": "SA"
+          },
+          "buildingRetail": {
+            "monthly": 0,
+            "annual": 84,
+            "adjustment": "SA"
+          },
+          "equipmentWholesale": {
+            "monthly": -52,
+            "annual": -18,
+            "adjustment": "NSA"
+          },
+          "machineryWholesale": {
+            "monthly": -42,
+            "annual": 15,
+            "adjustment": "NSA"
+          },
+          "partsWholesale": {
+            "monthly": 2,
+            "annual": 124,
+            "adjustment": "NSA"
+          },
+          "foodWholesale": {
+            "monthly": 42,
+            "annual": 86,
+            "adjustment": "NSA"
+          },
+          "airPassengers": {
+            "monthly": -12,
+            "annual": 150,
+            "adjustment": "SA"
+          },
+          "truckFreight": {
+            "monthly": 39,
+            "annual": 246,
+            "adjustment": "NSA"
+          },
+          "railFreight": {
+            "monthly": 0,
+            "annual": 13,
+            "adjustment": "NSA"
+          },
+          "airFreight": {
+            "monthly": 0,
+            "annual": 63,
+            "adjustment": "NSA"
+          },
+          "courier": {
+            "monthly": 17,
+            "annual": 111,
+            "adjustment": "SA"
+          },
+          "portfolio": {
+            "monthly": 7,
+            "annual": 185,
+            "adjustment": "NSA"
+          },
+          "securities": {
+            "monthly": -3,
+            "annual": 62,
+            "adjustment": "NSA"
+          },
+          "healthInsurance": {
+            "monthly": 3,
+            "annual": 69,
+            "adjustment": "SA"
+          },
+          "propertyInsurance": {
+            "monthly": 0,
+            "annual": 15,
+            "adjustment": "NSA"
+          },
+          "accommodation": {
+            "monthly": 25,
+            "annual": 49,
+            "adjustment": "SA"
+          },
+          "carRental": {
+            "monthly": 21,
+            "annual": 71,
+            "adjustment": "SA"
+          },
+          "physician": {
+            "monthly": 1,
+            "annual": 12,
+            "adjustment": "SA"
+          },
+          "outpatient": {
+            "monthly": 8,
+            "annual": 23,
+            "adjustment": "SA"
+          },
+          "inpatient": {
+            "monthly": -1,
+            "annual": 28,
+            "adjustment": "SA"
+          },
+          "homeCare": {
+            "monthly": -2,
+            "annual": 11,
+            "adjustment": "SA"
+          },
+          "nursing": {
+            "monthly": -2,
+            "annual": 34,
+            "adjustment": "SA"
+          },
+          "dental": {
+            "monthly": 1,
+            "annual": 32,
+            "adjustment": "SA"
+          }
+        },
+        "previousRelease": {
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_10152026.htm",
+          "publishedAt": "2026-10-15T12:30:00Z",
+          "referencePeriod": "2026-09"
+        },
+        "revisions": [
+          {
+            "period": "2026-09",
+            "before": {
+              "headline": 13,
+              "exFoodEnergyTrade": 5,
+              "goods": 26,
+              "foods": 12,
+              "energy": 108,
+              "otherGoods": 3,
+              "services": 8,
+              "trade": 14,
+              "transport": 34,
+              "otherServices": 3
+            },
+            "after": {
+              "headline": 14,
+              "exFoodEnergyTrade": 5,
+              "goods": 25,
+              "foods": 11,
+              "energy": 100,
+              "otherGoods": 3,
+              "services": 10,
+              "trade": 21,
+              "transport": 34,
+              "otherServices": 2
+            }
+          },
+          {
+            "period": "2026-08",
+            "before": {
+              "headline": 5,
+              "exFoodEnergyTrade": 3,
+              "goods": 11,
+              "foods": -3,
+              "energy": 45,
+              "otherGoods": 4,
+              "services": 2,
+              "trade": 2,
+              "transport": 22,
+              "otherServices": 0
+            },
+            "after": {
+              "headline": 4,
+              "exFoodEnergyTrade": 3,
+              "goods": 11,
+              "foods": -2,
+              "energy": 42,
+              "otherGoods": 4,
+              "services": 1,
+              "trade": -2,
+              "transport": 24,
+              "otherServices": 0
+            }
+          },
+          {
+            "period": "2026-07",
+            "before": {
+              "headline": 2,
+              "exFoodEnergyTrade": 5,
+              "goods": -4,
+              "foods": -10,
+              "energy": -17,
+              "otherGoods": 2,
+              "services": 3,
+              "trade": -2,
+              "transport": -11,
+              "otherServices": 7
+            },
+            "after": {
+              "headline": 1,
+              "exFoodEnergyTrade": 4,
+              "goods": -4,
+              "foods": -10,
+              "energy": -15,
+              "otherGoods": 2,
+              "services": 2,
+              "trade": -2,
+              "transport": -11,
+              "otherServices": 6
+            }
+          },
+          {
+            "period": "2026-06",
+            "before": {
+              "headline": -1,
+              "exFoodEnergyTrade": 2,
+              "goods": -14,
+              "foods": -6,
+              "energy": -68,
+              "otherGoods": 2,
+              "services": 5,
+              "trade": 13,
+              "transport": -3,
+              "otherServices": 2
+            },
+            "after": {
+              "headline": -1,
+              "exFoodEnergyTrade": 2,
+              "goods": -15,
+              "foods": -5,
+              "energy": -72,
+              "otherGoods": 2,
+              "services": 5,
+              "trade": 13,
+              "transport": -3,
+              "otherServices": 3
+            }
+          },
+          {
+            "period": "2026-05",
+            "before": {
+              "headline": 5,
+              "exFoodEnergyTrade": 8,
+              "goods": 22,
+              "foods": 6,
+              "energy": 82,
+              "otherGoods": 7,
+              "services": -2,
+              "trade": -27,
+              "transport": 21,
+              "otherServices": 7
+            },
+            "after": {
+              "headline": 5,
+              "exFoodEnergyTrade": 8,
+              "goods": 22,
+              "foods": 6,
+              "energy": 82,
+              "otherGoods": 7,
+              "services": -2,
+              "trade": -27,
+              "transport": 21,
+              "otherServices": 7
+            }
+          },
+          {
+            "period": "2026-04",
+            "before": {
+              "headline": 11,
+              "exFoodEnergyTrade": 5,
+              "goods": 19,
+              "foods": 3,
+              "energy": 71,
+              "otherGoods": 7,
+              "services": 8,
+              "trade": 15,
+              "transport": 37,
+              "otherServices": 1
+            },
+            "after": {
+              "headline": 11,
+              "exFoodEnergyTrade": 5,
+              "goods": 19,
+              "foods": 3,
+              "energy": 71,
+              "otherGoods": 7,
+              "services": 8,
+              "trade": 15,
+              "transport": 37,
+              "otherServices": 1
+            }
+          },
+          {
+            "period": "2026-03",
+            "before": {
+              "headline": 8,
+              "exFoodEnergyTrade": 2,
+              "goods": 20,
+              "foods": -6,
+              "energy": 105,
+              "otherGoods": 4,
+              "services": 3,
+              "trade": 5,
+              "transport": 22,
+              "otherServices": 0
+            },
+            "after": {
+              "headline": 8,
+              "exFoodEnergyTrade": 2,
+              "goods": 20,
+              "foods": -6,
+              "energy": 105,
+              "otherGoods": 4,
+              "services": 3,
+              "trade": 5,
+              "transport": 22,
+              "otherServices": 0
+            }
+          },
+          {
+            "period": "2026-02",
+            "before": {
+              "headline": 5,
+              "exFoodEnergyTrade": 5,
+              "goods": 10,
+              "foods": 23,
+              "energy": 20,
+              "otherGoods": 4,
+              "services": 3,
+              "trade": -3,
+              "transport": 8,
+              "otherServices": 5
+            },
+            "after": {
+              "headline": 5,
+              "exFoodEnergyTrade": 5,
+              "goods": 10,
+              "foods": 23,
+              "energy": 20,
+              "otherGoods": 4,
+              "services": 3,
+              "trade": -3,
+              "transport": 8,
+              "otherServices": 5
+            }
+          },
+          {
+            "period": "2026-01",
+            "before": {
+              "headline": 6,
+              "exFoodEnergyTrade": 5,
+              "goods": -1,
+              "foods": -13,
+              "energy": -17,
+              "otherGoods": 7,
+              "services": 9,
+              "trade": 20,
+              "transport": 10,
+              "otherServices": 3
+            },
+            "after": {
+              "headline": 6,
+              "exFoodEnergyTrade": 5,
+              "goods": -1,
+              "foods": -13,
+              "energy": -17,
+              "otherGoods": 7,
+              "services": 9,
+              "trade": 20,
+              "transport": 10,
+              "otherServices": 3
+            }
+          },
+          {
+            "period": "2025-12",
+            "before": {
+              "headline": 4,
+              "exFoodEnergyTrade": 1,
+              "goods": -1,
+              "foods": -2,
+              "energy": -15,
+              "otherGoods": 4,
+              "services": 6,
+              "trade": 18,
+              "transport": 2,
+              "otherServices": 0
+            },
+            "after": {
+              "headline": 4,
+              "exFoodEnergyTrade": 1,
+              "goods": -1,
+              "foods": -2,
+              "energy": -15,
+              "otherGoods": 4,
+              "services": 6,
+              "trade": 18,
+              "transport": 2,
+              "otherServices": 0
+            }
+          },
+          {
+            "period": "2025-11",
+            "before": {
+              "headline": 4,
+              "exFoodEnergyTrade": 3,
+              "goods": 8,
+              "foods": 1,
+              "energy": 34,
+              "otherGoods": 2,
+              "services": 3,
+              "trade": 2,
+              "transport": 8,
+              "otherServices": 2
+            },
+            "after": {
+              "headline": 4,
+              "exFoodEnergyTrade": 3,
+              "goods": 8,
+              "foods": 1,
+              "energy": 34,
+              "otherGoods": 2,
+              "services": 3,
+              "trade": 2,
+              "transport": 8,
+              "otherServices": 2
+            }
+          },
+          {
+            "period": "2025-10",
+            "before": {
+              "headline": 1,
+              "exFoodEnergyTrade": 6,
+              "goods": -2,
+              "foods": -4,
+              "energy": -22,
+              "otherGoods": 5,
+              "services": 2,
+              "trade": -9,
+              "transport": 0,
+              "otherServices": 7
+            },
+            "after": {
+              "headline": 1,
+              "exFoodEnergyTrade": 6,
+              "goods": -2,
+              "foods": -4,
+              "energy": -22,
+              "otherGoods": 5,
+              "services": 2,
+              "trade": -9,
+              "transport": 0,
+              "otherServices": 7
+            }
+          }
+        ]
+      }
+    },
+    "activeWindowRevision": 1,
+    "frozenComparisonSet": null
+  },
+  "reactionContext": {
+    "currencies": {
+      "start": 104752101,
+      "changes": {
+        "1": {
+          "EUR": -16177,
+          "JPY": -4008,
+          "GBP": -3274,
+          "CAD": -2581,
+          "SEK": -1008,
+          "CHF": -814
+        },
+        "15": {
+          "EUR": -23530,
+          "JPY": -1258,
+          "GBP": -8938,
+          "CAD": -4733,
+          "SEK": -2312,
+          "CHF": -1180
+        },
+        "60": {
+          "EUR": 37746,
+          "JPY": 2408,
+          "GBP": 2389,
+          "CAD": -4672,
+          "SEK": 3567,
+          "CHF": 162
+        }
+      }
+    }
+  },
+  "policyAction": null,
+  "surprise": {
+    "direction": "negative",
+    "label": "Cooler",
+    "deltaScaledInt": -1,
+    "formattedActual": "+0.3%",
+    "formattedConsensus": "+0.4%",
+    "formattedDelta": "−0.1%",
+    "classifierVersion": "macro-classify-v1"
+  },
+  "archivedWindow": {
+    "slug": "ppi-2026-11-13",
+    "revision": 1,
+    "effectiveAt": "2026-11-13T13:30:00Z",
+    "windowStart": 1794575640,
+    "windowEnd": 1794580200,
+    "intervalSeconds": 60,
+    "chainId": 42161,
+    "seriesId": "dxy-v1",
+    "configurationHash": "sha256:7a8c27411ae4bbc7f82a392ac7788d8d356ff4d05c43a50b4332d1446769ad4c",
+    "displayPriceCap": "200000000",
+    "sourceType": "published_candles",
+    "datasetGeneration": 671088643,
+    "coverageStart": 1794096000,
+    "coverageEnd": 1798115520,
+    "finalizedThrough": 1798115400,
+    "collectedAt": "2026-12-24T12:32:40Z",
+    "inputCursors": [
+      1794600000
+    ],
+    "inputDigest": "sha256:5618560fbcc5d6fd982977ab5bf3ddc471137d2c59d387f0fbe76d9873570836",
+    "calculationVersion": "macro-calc-v1",
+    "candles": [
+      {
+        "timestamp": 1794575640,
+        "rawOpenPrice": "95219384",
+        "rawHighPrice": "95219384",
+        "rawLowPrice": "95219384",
+        "rawClosePrice": "95219384",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -15
+      },
+      {
+        "timestamp": 1794575700,
+        "rawOpenPrice": "95221381",
+        "rawHighPrice": "95221381",
+        "rawLowPrice": "95221381",
+        "rawClosePrice": "95221381",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -14
+      },
+      {
+        "timestamp": 1794575760,
+        "rawOpenPrice": "95216961",
+        "rawHighPrice": "95216961",
+        "rawLowPrice": "95216961",
+        "rawClosePrice": "95216961",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -13
+      },
+      {
+        "timestamp": 1794575820,
+        "rawOpenPrice": "95214683",
+        "rawHighPrice": "95214683",
+        "rawLowPrice": "95214683",
+        "rawClosePrice": "95214683",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -12
+      },
+      {
+        "timestamp": 1794575880,
+        "rawOpenPrice": "95220226",
+        "rawHighPrice": "95220226",
+        "rawLowPrice": "95220226",
+        "rawClosePrice": "95220226",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -11
+      },
+      {
+        "timestamp": 1794575940,
+        "rawOpenPrice": "95204075",
+        "rawHighPrice": "95204075",
+        "rawLowPrice": "95204075",
+        "rawClosePrice": "95204075",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -10
+      },
+      {
+        "timestamp": 1794576000,
+        "rawOpenPrice": "95220591",
+        "rawHighPrice": "95220591",
+        "rawLowPrice": "95220591",
+        "rawClosePrice": "95220591",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -9
+      },
+      {
+        "timestamp": 1794576060,
+        "rawOpenPrice": "95217410",
+        "rawHighPrice": "95217410",
+        "rawLowPrice": "95217410",
+        "rawClosePrice": "95217410",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -8
+      },
+      {
+        "timestamp": 1794576120,
+        "rawOpenPrice": "95219156",
+        "rawHighPrice": "95219156",
+        "rawLowPrice": "95219156",
+        "rawClosePrice": "95219156",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -7
+      },
+      {
+        "timestamp": 1794576180,
+        "rawOpenPrice": "95223974",
+        "rawHighPrice": "95223974",
+        "rawLowPrice": "95223974",
+        "rawClosePrice": "95223974",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -6
+      },
+      {
+        "timestamp": 1794576240,
+        "rawOpenPrice": "95225006",
+        "rawHighPrice": "95225006",
+        "rawLowPrice": "95225006",
+        "rawClosePrice": "95225006",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -5
+      },
+      {
+        "timestamp": 1794576300,
+        "rawOpenPrice": "95211690",
+        "rawHighPrice": "95211690",
+        "rawLowPrice": "95211690",
+        "rawClosePrice": "95211690",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -4
+      },
+      {
+        "timestamp": 1794576360,
+        "rawOpenPrice": "95235745",
+        "rawHighPrice": "95235745",
+        "rawLowPrice": "95235745",
+        "rawClosePrice": "95235745",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -3
+      },
+      {
+        "timestamp": 1794576420,
+        "rawOpenPrice": "95248409",
+        "rawHighPrice": "95248409",
+        "rawLowPrice": "95248409",
+        "rawClosePrice": "95248409",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -2
+      },
+      {
+        "timestamp": 1794576480,
+        "rawOpenPrice": "95256799",
+        "rawHighPrice": "95256799",
+        "rawLowPrice": "95256799",
+        "rawClosePrice": "95256799",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": -1
+      },
+      {
+        "timestamp": 1794576540,
+        "rawOpenPrice": "95247899",
+        "rawHighPrice": "95247899",
+        "rawLowPrice": "95247899",
+        "rawClosePrice": "95247899",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 0
+      },
+      {
+        "timestamp": 1794576600,
+        "rawOpenPrice": "95275761",
+        "rawHighPrice": "95275761",
+        "rawLowPrice": "95275761",
+        "rawClosePrice": "95275761",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 1
+      },
+      {
+        "timestamp": 1794576660,
+        "rawOpenPrice": "95296536",
+        "rawHighPrice": "95296536",
+        "rawLowPrice": "95296536",
+        "rawClosePrice": "95296536",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 2
+      },
+      {
+        "timestamp": 1794576720,
+        "rawOpenPrice": "95276428",
+        "rawHighPrice": "95276428",
+        "rawLowPrice": "95276428",
+        "rawClosePrice": "95276428",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 3
+      },
+      {
+        "timestamp": 1794576780,
+        "rawOpenPrice": "95328407",
+        "rawHighPrice": "95328407",
+        "rawLowPrice": "95328407",
+        "rawClosePrice": "95328407",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 4
+      },
+      {
+        "timestamp": 1794576840,
+        "rawOpenPrice": "95351318",
+        "rawHighPrice": "95351318",
+        "rawLowPrice": "95351318",
+        "rawClosePrice": "95351318",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 5
+      },
+      {
+        "timestamp": 1794576900,
+        "rawOpenPrice": "95331372",
+        "rawHighPrice": "95331372",
+        "rawLowPrice": "95331372",
+        "rawClosePrice": "95331372",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 6
+      },
+      {
+        "timestamp": 1794576960,
+        "rawOpenPrice": "95327862",
+        "rawHighPrice": "95327862",
+        "rawLowPrice": "95327862",
+        "rawClosePrice": "95327862",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 7
+      },
+      {
+        "timestamp": 1794577020,
+        "rawOpenPrice": "95335170",
+        "rawHighPrice": "95335170",
+        "rawLowPrice": "95335170",
+        "rawClosePrice": "95335170",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 8
+      },
+      {
+        "timestamp": 1794577080,
+        "rawOpenPrice": "95338306",
+        "rawHighPrice": "95338306",
+        "rawLowPrice": "95338306",
+        "rawClosePrice": "95338306",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 9
+      },
+      {
+        "timestamp": 1794577140,
+        "rawOpenPrice": "95308848",
+        "rawHighPrice": "95308848",
+        "rawLowPrice": "95308848",
+        "rawClosePrice": "95308848",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 10
+      },
+      {
+        "timestamp": 1794577200,
+        "rawOpenPrice": "95313008",
+        "rawHighPrice": "95313008",
+        "rawLowPrice": "95313008",
+        "rawClosePrice": "95313008",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 11
+      },
+      {
+        "timestamp": 1794577260,
+        "rawOpenPrice": "95297096",
+        "rawHighPrice": "95297096",
+        "rawLowPrice": "95297096",
+        "rawClosePrice": "95297096",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 12
+      },
+      {
+        "timestamp": 1794577320,
+        "rawOpenPrice": "95296193",
+        "rawHighPrice": "95296193",
+        "rawLowPrice": "95296193",
+        "rawClosePrice": "95296193",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 13
+      },
+      {
+        "timestamp": 1794577380,
+        "rawOpenPrice": "95288443",
+        "rawHighPrice": "95288443",
+        "rawLowPrice": "95288443",
+        "rawClosePrice": "95288443",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 14
+      },
+      {
+        "timestamp": 1794577440,
+        "rawOpenPrice": "95289850",
+        "rawHighPrice": "95289850",
+        "rawLowPrice": "95289850",
+        "rawClosePrice": "95289850",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 15
+      },
+      {
+        "timestamp": 1794577500,
+        "rawOpenPrice": "95286804",
+        "rawHighPrice": "95286804",
+        "rawLowPrice": "95286804",
+        "rawClosePrice": "95286804",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 16
+      },
+      {
+        "timestamp": 1794577560,
+        "rawOpenPrice": "95269616",
+        "rawHighPrice": "95269616",
+        "rawLowPrice": "95269616",
+        "rawClosePrice": "95269616",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 17
+      },
+      {
+        "timestamp": 1794577620,
+        "rawOpenPrice": "95277214",
+        "rawHighPrice": "95277214",
+        "rawLowPrice": "95277214",
+        "rawClosePrice": "95277214",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 18
+      },
+      {
+        "timestamp": 1794577680,
+        "rawOpenPrice": "95266428",
+        "rawHighPrice": "95266428",
+        "rawLowPrice": "95266428",
+        "rawClosePrice": "95266428",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 19
+      },
+      {
+        "timestamp": 1794577740,
+        "rawOpenPrice": "95266118",
+        "rawHighPrice": "95266118",
+        "rawLowPrice": "95266118",
+        "rawClosePrice": "95266118",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 20
+      },
+      {
+        "timestamp": 1794577800,
+        "rawOpenPrice": "95229650",
+        "rawHighPrice": "95229650",
+        "rawLowPrice": "95229650",
+        "rawClosePrice": "95229650",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 21
+      },
+      {
+        "timestamp": 1794577860,
+        "rawOpenPrice": "95240888",
+        "rawHighPrice": "95240888",
+        "rawLowPrice": "95240888",
+        "rawClosePrice": "95240888",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 22
+      },
+      {
+        "timestamp": 1794577920,
+        "rawOpenPrice": "95256460",
+        "rawHighPrice": "95256460",
+        "rawLowPrice": "95256460",
+        "rawClosePrice": "95256460",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 23
+      },
+      {
+        "timestamp": 1794577980,
+        "rawOpenPrice": "95242092",
+        "rawHighPrice": "95242092",
+        "rawLowPrice": "95242092",
+        "rawClosePrice": "95242092",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 24
+      },
+      {
+        "timestamp": 1794578040,
+        "rawOpenPrice": "95255978",
+        "rawHighPrice": "95255978",
+        "rawLowPrice": "95255978",
+        "rawClosePrice": "95255978",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 25
+      },
+      {
+        "timestamp": 1794578100,
+        "rawOpenPrice": "95252064",
+        "rawHighPrice": "95252064",
+        "rawLowPrice": "95252064",
+        "rawClosePrice": "95252064",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 26
+      },
+      {
+        "timestamp": 1794578160,
+        "rawOpenPrice": "95251435",
+        "rawHighPrice": "95251435",
+        "rawLowPrice": "95251435",
+        "rawClosePrice": "95251435",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 27
+      },
+      {
+        "timestamp": 1794578220,
+        "rawOpenPrice": "95239370",
+        "rawHighPrice": "95239370",
+        "rawLowPrice": "95239370",
+        "rawClosePrice": "95239370",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 28
+      },
+      {
+        "timestamp": 1794578280,
+        "rawOpenPrice": "95231234",
+        "rawHighPrice": "95231234",
+        "rawLowPrice": "95231234",
+        "rawClosePrice": "95231234",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 29
+      },
+      {
+        "timestamp": 1794578340,
+        "rawOpenPrice": "95225567",
+        "rawHighPrice": "95225567",
+        "rawLowPrice": "95225567",
+        "rawClosePrice": "95225567",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 30
+      },
+      {
+        "timestamp": 1794578400,
+        "rawOpenPrice": "95223781",
+        "rawHighPrice": "95223781",
+        "rawLowPrice": "95223781",
+        "rawClosePrice": "95223781",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 31
+      },
+      {
+        "timestamp": 1794578460,
+        "rawOpenPrice": "95243510",
+        "rawHighPrice": "95243510",
+        "rawLowPrice": "95243510",
+        "rawClosePrice": "95243510",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 32
+      },
+      {
+        "timestamp": 1794578520,
+        "rawOpenPrice": "95232569",
+        "rawHighPrice": "95232569",
+        "rawLowPrice": "95232569",
+        "rawClosePrice": "95232569",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 33
+      },
+      {
+        "timestamp": 1794578580,
+        "rawOpenPrice": "95239196",
+        "rawHighPrice": "95239196",
+        "rawLowPrice": "95239196",
+        "rawClosePrice": "95239196",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 34
+      },
+      {
+        "timestamp": 1794578640,
+        "rawOpenPrice": "95237191",
+        "rawHighPrice": "95237191",
+        "rawLowPrice": "95237191",
+        "rawClosePrice": "95237191",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 35
+      },
+      {
+        "timestamp": 1794578700,
+        "rawOpenPrice": "95239653",
+        "rawHighPrice": "95239653",
+        "rawLowPrice": "95239653",
+        "rawClosePrice": "95239653",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 36
+      },
+      {
+        "timestamp": 1794578760,
+        "rawOpenPrice": "95229654",
+        "rawHighPrice": "95229654",
+        "rawLowPrice": "95229654",
+        "rawClosePrice": "95229654",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 37
+      },
+      {
+        "timestamp": 1794578820,
+        "rawOpenPrice": "95232579",
+        "rawHighPrice": "95232579",
+        "rawLowPrice": "95232579",
+        "rawClosePrice": "95232579",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 38
+      },
+      {
+        "timestamp": 1794578880,
+        "rawOpenPrice": "95249249",
+        "rawHighPrice": "95249249",
+        "rawLowPrice": "95249249",
+        "rawClosePrice": "95249249",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 39
+      },
+      {
+        "timestamp": 1794578940,
+        "rawOpenPrice": "95248749",
+        "rawHighPrice": "95248749",
+        "rawLowPrice": "95248749",
+        "rawClosePrice": "95248749",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 40
+      },
+      {
+        "timestamp": 1794579000,
+        "rawOpenPrice": "95237867",
+        "rawHighPrice": "95237867",
+        "rawLowPrice": "95237867",
+        "rawClosePrice": "95237867",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 41
+      },
+      {
+        "timestamp": 1794579060,
+        "rawOpenPrice": "95235891",
+        "rawHighPrice": "95235891",
+        "rawLowPrice": "95235891",
+        "rawClosePrice": "95235891",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 42
+      },
+      {
+        "timestamp": 1794579120,
+        "rawOpenPrice": "95236720",
+        "rawHighPrice": "95236720",
+        "rawLowPrice": "95236720",
+        "rawClosePrice": "95236720",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 43
+      },
+      {
+        "timestamp": 1794579180,
+        "rawOpenPrice": "95231923",
+        "rawHighPrice": "95231923",
+        "rawLowPrice": "95231923",
+        "rawClosePrice": "95231923",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 44
+      },
+      {
+        "timestamp": 1794579240,
+        "rawOpenPrice": "95225913",
+        "rawHighPrice": "95225913",
+        "rawLowPrice": "95225913",
+        "rawClosePrice": "95225913",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 45
+      },
+      {
+        "timestamp": 1794579300,
+        "rawOpenPrice": "95234927",
+        "rawHighPrice": "95234927",
+        "rawLowPrice": "95234927",
+        "rawClosePrice": "95234927",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 46
+      },
+      {
+        "timestamp": 1794579360,
+        "rawOpenPrice": "95236753",
+        "rawHighPrice": "95236753",
+        "rawLowPrice": "95236753",
+        "rawClosePrice": "95236753",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 47
+      },
+      {
+        "timestamp": 1794579420,
+        "rawOpenPrice": "95239487",
+        "rawHighPrice": "95239487",
+        "rawLowPrice": "95239487",
+        "rawClosePrice": "95239487",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 48
+      },
+      {
+        "timestamp": 1794579480,
+        "rawOpenPrice": "95226172",
+        "rawHighPrice": "95226172",
+        "rawLowPrice": "95226172",
+        "rawClosePrice": "95226172",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 49
+      },
+      {
+        "timestamp": 1794579540,
+        "rawOpenPrice": "95229022",
+        "rawHighPrice": "95229022",
+        "rawLowPrice": "95229022",
+        "rawClosePrice": "95229022",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 50
+      },
+      {
+        "timestamp": 1794579600,
+        "rawOpenPrice": "95208217",
+        "rawHighPrice": "95208217",
+        "rawLowPrice": "95208217",
+        "rawClosePrice": "95208217",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 51
+      },
+      {
+        "timestamp": 1794579660,
+        "rawOpenPrice": "95198020",
+        "rawHighPrice": "95198020",
+        "rawLowPrice": "95198020",
+        "rawClosePrice": "95198020",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 52
+      },
+      {
+        "timestamp": 1794579720,
+        "rawOpenPrice": "95172586",
+        "rawHighPrice": "95172586",
+        "rawLowPrice": "95172586",
+        "rawClosePrice": "95172586",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 53
+      },
+      {
+        "timestamp": 1794579780,
+        "rawOpenPrice": "95181826",
+        "rawHighPrice": "95181826",
+        "rawLowPrice": "95181826",
+        "rawClosePrice": "95181826",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 54
+      },
+      {
+        "timestamp": 1794579840,
+        "rawOpenPrice": "95213169",
+        "rawHighPrice": "95213169",
+        "rawLowPrice": "95213169",
+        "rawClosePrice": "95213169",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 55
+      },
+      {
+        "timestamp": 1794579900,
+        "rawOpenPrice": "95207804",
+        "rawHighPrice": "95207804",
+        "rawLowPrice": "95207804",
+        "rawClosePrice": "95207804",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 56
+      },
+      {
+        "timestamp": 1794579960,
+        "rawOpenPrice": "95207289",
+        "rawHighPrice": "95207289",
+        "rawLowPrice": "95207289",
+        "rawClosePrice": "95207289",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 57
+      },
+      {
+        "timestamp": 1794580020,
+        "rawOpenPrice": "95204921",
+        "rawHighPrice": "95204921",
+        "rawLowPrice": "95204921",
+        "rawClosePrice": "95204921",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 58
+      },
+      {
+        "timestamp": 1794580080,
+        "rawOpenPrice": "95199482",
+        "rawHighPrice": "95199482",
+        "rawLowPrice": "95199482",
+        "rawClosePrice": "95199482",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 59
+      },
+      {
+        "timestamp": 1794580140,
+        "rawOpenPrice": "95206299",
+        "rawHighPrice": "95206299",
+        "rawLowPrice": "95206299",
+        "rawClosePrice": "95206299",
+        "sampleCount": 1,
+        "quality": "legacy_sampled",
+        "revision": 1,
+        "priceComplete": true,
+        "volumeComplete": false,
+        "tradeCount": null,
+        "offsetMinutes": 60
+      }
+    ],
+    "missingOffsets": []
+  },
+  "archivedMetrics": {
+    "calculationVersion": "macro-calc-v1",
+    "mode": "relative",
+    "windowPostMinutes": 60,
+    "referenceDisplayClose": 1.04752101,
+    "referenceValid": true,
+    "sourceType": "published_candles",
+    "aggregateQuality": "legacy_sampled",
+    "evidenceLabel": "Sampled history",
+    "evidenceDisclosure": "Legacy sampled minute closes; component legs may carry forward up to 5 minutes. Reference prices are distinct from contract fills.",
+    "fullOverlayComplete": true,
+    "missingOffsets": [],
+    "points": [
+      {
+        "offsetMinutes": -15,
+        "timestamp": 1794575640,
+        "endTimestamp": 1794575700,
+        "utcEndIso": "2026-11-13T13:15:00Z",
+        "displayOpen": 1.04780616,
+        "displayHigh": 1.04780616,
+        "displayLow": 1.04780616,
+        "displayClose": 1.04780616,
+        "returnPct": 0.027221411053130095,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -14,
+        "timestamp": 1794575700,
+        "endTimestamp": 1794575760,
+        "utcEndIso": "2026-11-13T13:16:00Z",
+        "displayOpen": 1.04778619,
+        "displayHigh": 1.04778619,
+        "displayLow": 1.04778619,
+        "displayClose": 1.04778619,
+        "returnPct": 0.025315005376359945,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -13,
+        "timestamp": 1794575760,
+        "endTimestamp": 1794575820,
+        "utcEndIso": "2026-11-13T13:17:00Z",
+        "displayOpen": 1.04783039,
+        "displayHigh": 1.04783039,
+        "displayLow": 1.04783039,
+        "displayClose": 1.04783039,
+        "returnPct": 0.02953449115068346,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -12,
+        "timestamp": 1794575820,
+        "endTimestamp": 1794575880,
+        "utcEndIso": "2026-11-13T13:18:00Z",
+        "displayOpen": 1.04785317,
+        "displayHigh": 1.04785317,
+        "displayLow": 1.04785317,
+        "displayClose": 1.04785317,
+        "returnPct": 0.03170914920360404,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -11,
+        "timestamp": 1794575880,
+        "endTimestamp": 1794575940,
+        "utcEndIso": "2026-11-13T13:19:00Z",
+        "displayOpen": 1.04779774,
+        "displayHigh": 1.04779774,
+        "displayLow": 1.04779774,
+        "displayClose": 1.04779774,
+        "returnPct": 0.02641760855946937,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -10,
+        "timestamp": 1794575940,
+        "endTimestamp": 1794576000,
+        "utcEndIso": "2026-11-13T13:20:00Z",
+        "displayOpen": 1.04795925,
+        "displayHigh": 1.04795925,
+        "displayLow": 1.04795925,
+        "displayClose": 1.04795925,
+        "returnPct": 0.04183591506198048,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -9,
+        "timestamp": 1794576000,
+        "endTimestamp": 1794576060,
+        "utcEndIso": "2026-11-13T13:21:00Z",
+        "displayOpen": 1.04779409,
+        "displayHigh": 1.04779409,
+        "displayLow": 1.04779409,
+        "displayClose": 1.04779409,
+        "returnPct": 0.02606916686091098,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -8,
+        "timestamp": 1794576060,
+        "endTimestamp": 1794576120,
+        "utcEndIso": "2026-11-13T13:22:00Z",
+        "displayOpen": 1.0478259,
+        "displayHigh": 1.0478259,
+        "displayLow": 1.0478259,
+        "displayClose": 1.0478259,
+        "returnPct": 0.029105860129717113,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -7,
+        "timestamp": 1794576120,
+        "endTimestamp": 1794576180,
+        "utcEndIso": "2026-11-13T13:23:00Z",
+        "displayOpen": 1.04780844,
+        "displayHigh": 1.04780844,
+        "displayLow": 1.04780844,
+        "displayClose": 1.04780844,
+        "returnPct": 0.027439067785380265,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -6,
+        "timestamp": 1794576180,
+        "endTimestamp": 1794576240,
+        "utcEndIso": "2026-11-13T13:24:00Z",
+        "displayOpen": 1.04776026,
+        "displayHigh": 1.04776026,
+        "displayLow": 1.04776026,
+        "displayClose": 1.04776026,
+        "returnPct": 0.022839637364409523,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -5,
+        "timestamp": 1794576240,
+        "endTimestamp": 1794576300,
+        "utcEndIso": "2026-11-13T13:25:00Z",
+        "displayOpen": 1.04774994,
+        "displayHigh": 1.04774994,
+        "displayLow": 1.04774994,
+        "displayClose": 1.04774994,
+        "returnPct": 0.02185445426054032,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -4,
+        "timestamp": 1794576300,
+        "endTimestamp": 1794576360,
+        "utcEndIso": "2026-11-13T13:26:00Z",
+        "displayOpen": 1.0478831,
+        "displayHigh": 1.0478831,
+        "displayLow": 1.0478831,
+        "displayClose": 1.0478831,
+        "returnPct": 0.03456637113178283,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -3,
+        "timestamp": 1794576360,
+        "endTimestamp": 1794576420,
+        "utcEndIso": "2026-11-13T13:27:00Z",
+        "displayOpen": 1.04764255,
+        "displayHigh": 1.04764255,
+        "displayLow": 1.04764255,
+        "displayClose": 1.04764255,
+        "returnPct": 0.011602631244599095,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -2,
+        "timestamp": 1794576420,
+        "endTimestamp": 1794576480,
+        "utcEndIso": "2026-11-13T13:28:00Z",
+        "displayOpen": 1.04751591,
+        "displayHigh": 1.04751591,
+        "displayLow": 1.04751591,
+        "displayClose": 1.04751591,
+        "returnPct": -0.00048686374319117476,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": -1,
+        "timestamp": 1794576480,
+        "endTimestamp": 1794576540,
+        "utcEndIso": "2026-11-13T13:29:00Z",
+        "displayOpen": 1.04743201,
+        "displayHigh": 1.04743201,
+        "displayLow": 1.04743201,
+        "displayClose": 1.04743201,
+        "returnPct": -0.008496249636081286,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 0,
+        "timestamp": 1794576540,
+        "endTimestamp": 1794576600,
+        "utcEndIso": "2026-11-13T13:30:00Z",
+        "displayOpen": 1.04752101,
+        "displayHigh": 1.04752101,
+        "displayLow": 1.04752101,
+        "displayClose": 1.04752101,
+        "returnPct": 0,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 1,
+        "timestamp": 1794576600,
+        "endTimestamp": 1794576660,
+        "utcEndIso": "2026-11-13T13:31:00Z",
+        "displayOpen": 1.04724239,
+        "displayHigh": 1.04724239,
+        "displayLow": 1.04724239,
+        "displayClose": 1.04724239,
+        "returnPct": -0.026598034534887276,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 2,
+        "timestamp": 1794576660,
+        "endTimestamp": 1794576720,
+        "utcEndIso": "2026-11-13T13:32:00Z",
+        "displayOpen": 1.04703464,
+        "displayHigh": 1.04703464,
+        "displayLow": 1.04703464,
+        "displayClose": 1.04703464,
+        "returnPct": -0.046430572308998365,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 3,
+        "timestamp": 1794576720,
+        "endTimestamp": 1794576780,
+        "utcEndIso": "2026-11-13T13:33:00Z",
+        "displayOpen": 1.04723572,
+        "displayHigh": 1.04723572,
+        "displayLow": 1.04723572,
+        "displayClose": 1.04723572,
+        "returnPct": -0.02723477594019809,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 4,
+        "timestamp": 1794576780,
+        "endTimestamp": 1794576840,
+        "utcEndIso": "2026-11-13T13:34:00Z",
+        "displayOpen": 1.04671593,
+        "displayHigh": 1.04671593,
+        "displayLow": 1.04671593,
+        "displayClose": 1.04671593,
+        "returnPct": -0.0768557377192845,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 5,
+        "timestamp": 1794576840,
+        "endTimestamp": 1794576900,
+        "utcEndIso": "2026-11-13T13:35:00Z",
+        "displayOpen": 1.04648682,
+        "displayHigh": 1.04648682,
+        "displayLow": 1.04648682,
+        "displayClose": 1.04648682,
+        "returnPct": -0.0987273754060551,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 6,
+        "timestamp": 1794576900,
+        "endTimestamp": 1794576960,
+        "utcEndIso": "2026-11-13T13:36:00Z",
+        "displayOpen": 1.04668628,
+        "displayHigh": 1.04668628,
+        "displayLow": 1.04668628,
+        "displayClose": 1.04668628,
+        "returnPct": -0.07968622987332731,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 7,
+        "timestamp": 1794576960,
+        "endTimestamp": 1794577020,
+        "utcEndIso": "2026-11-13T13:37:00Z",
+        "displayOpen": 1.04672138,
+        "displayHigh": 1.04672138,
+        "displayLow": 1.04672138,
+        "displayClose": 1.04672138,
+        "returnPct": -0.07633546175842335,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 8,
+        "timestamp": 1794577020,
+        "endTimestamp": 1794577080,
+        "utcEndIso": "2026-11-13T13:38:00Z",
+        "displayOpen": 1.0466483,
+        "displayHigh": 1.0466483,
+        "displayLow": 1.0466483,
+        "displayClose": 1.0466483,
+        "returnPct": -0.08331193280791571,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 9,
+        "timestamp": 1794577080,
+        "endTimestamp": 1794577140,
+        "utcEndIso": "2026-11-13T13:39:00Z",
+        "displayOpen": 1.04661694,
+        "displayHigh": 1.04661694,
+        "displayLow": 1.04661694,
+        "displayClose": 1.04661694,
+        "returnPct": -0.08630566751114614,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 10,
+        "timestamp": 1794577140,
+        "endTimestamp": 1794577200,
+        "utcEndIso": "2026-11-13T13:40:00Z",
+        "displayOpen": 1.04691152,
+        "displayHigh": 1.04691152,
+        "displayLow": 1.04691152,
+        "displayClose": 1.04691152,
+        "returnPct": -0.058184035850507666,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 11,
+        "timestamp": 1794577200,
+        "endTimestamp": 1794577260,
+        "utcEndIso": "2026-11-13T13:41:00Z",
+        "displayOpen": 1.04686992,
+        "displayHigh": 1.04686992,
+        "displayLow": 1.04686992,
+        "displayClose": 1.04686992,
+        "returnPct": -0.06215531657928274,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 12,
+        "timestamp": 1794577260,
+        "endTimestamp": 1794577320,
+        "utcEndIso": "2026-11-13T13:42:00Z",
+        "displayOpen": 1.04702904,
+        "displayHigh": 1.04702904,
+        "displayLow": 1.04702904,
+        "displayClose": 1.04702904,
+        "returnPct": -0.04696516779171809,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 13,
+        "timestamp": 1794577320,
+        "endTimestamp": 1794577380,
+        "utcEndIso": "2026-11-13T13:43:00Z",
+        "displayOpen": 1.04703807,
+        "displayHigh": 1.04703807,
+        "displayLow": 1.04703807,
+        "displayClose": 1.04703807,
+        "returnPct": -0.04610313257583254,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 14,
+        "timestamp": 1794577380,
+        "endTimestamp": 1794577440,
+        "utcEndIso": "2026-11-13T13:44:00Z",
+        "displayOpen": 1.04711557,
+        "displayHigh": 1.04711557,
+        "displayLow": 1.04711557,
+        "displayClose": 1.04711557,
+        "returnPct": -0.03870471294890782,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 15,
+        "timestamp": 1794577440,
+        "endTimestamp": 1794577500,
+        "utcEndIso": "2026-11-13T13:45:00Z",
+        "displayOpen": 1.0471015,
+        "displayHigh": 1.0471015,
+        "displayLow": 1.0471015,
+        "displayClose": 1.0471015,
+        "returnPct": -0.04004788409924112,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 16,
+        "timestamp": 1794577500,
+        "endTimestamp": 1794577560,
+        "utcEndIso": "2026-11-13T13:46:00Z",
+        "displayOpen": 1.04713196,
+        "displayHigh": 1.04713196,
+        "displayLow": 1.04713196,
+        "displayClose": 1.04713196,
+        "returnPct": -0.03714006652716206,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 17,
+        "timestamp": 1794577560,
+        "endTimestamp": 1794577620,
+        "utcEndIso": "2026-11-13T13:47:00Z",
+        "displayOpen": 1.04730384,
+        "displayHigh": 1.04730384,
+        "displayLow": 1.04730384,
+        "displayClose": 1.04730384,
+        "returnPct": -0.020731803746828908,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 18,
+        "timestamp": 1794577620,
+        "endTimestamp": 1794577680,
+        "utcEndIso": "2026-11-13T13:48:00Z",
+        "displayOpen": 1.04722786,
+        "displayHigh": 1.04722786,
+        "displayLow": 1.04722786,
+        "displayClose": 1.04722786,
+        "returnPct": -0.02798511888558684,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 19,
+        "timestamp": 1794577680,
+        "endTimestamp": 1794577740,
+        "utcEndIso": "2026-11-13T13:49:00Z",
+        "displayOpen": 1.04733572,
+        "displayHigh": 1.04733572,
+        "displayLow": 1.04733572,
+        "displayClose": 1.04733572,
+        "returnPct": -0.01768842803448878,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 20,
+        "timestamp": 1794577740,
+        "endTimestamp": 1794577800,
+        "utcEndIso": "2026-11-13T13:50:00Z",
+        "displayOpen": 1.04733882,
+        "displayHigh": 1.04733882,
+        "displayLow": 1.04733882,
+        "displayClose": 1.04733882,
+        "returnPct": -0.01739249124941179,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 21,
+        "timestamp": 1794577800,
+        "endTimestamp": 1794577860,
+        "utcEndIso": "2026-11-13T13:51:00Z",
+        "displayOpen": 1.0477035,
+        "displayHigh": 1.0477035,
+        "displayLow": 1.0477035,
+        "displayClose": 1.0477035,
+        "returnPct": 0.017421130293128917,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 22,
+        "timestamp": 1794577860,
+        "endTimestamp": 1794577920,
+        "utcEndIso": "2026-11-13T13:52:00Z",
+        "displayOpen": 1.04759112,
+        "displayHigh": 1.04759112,
+        "displayLow": 1.04759112,
+        "displayClose": 1.04759112,
+        "returnPct": 0.006692944516692796,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 23,
+        "timestamp": 1794577920,
+        "endTimestamp": 1794577980,
+        "utcEndIso": "2026-11-13T13:53:00Z",
+        "displayOpen": 1.0474354,
+        "displayHigh": 1.0474354,
+        "displayLow": 1.0474354,
+        "displayClose": 1.0474354,
+        "returnPct": -0.008172628442077738,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 24,
+        "timestamp": 1794577980,
+        "endTimestamp": 1794578040,
+        "utcEndIso": "2026-11-13T13:54:00Z",
+        "displayOpen": 1.04757908,
+        "displayHigh": 1.04757908,
+        "displayLow": 1.04757908,
+        "displayClose": 1.04757908,
+        "returnPct": 0.005543564228845396,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 25,
+        "timestamp": 1794578040,
+        "endTimestamp": 1794578100,
+        "utcEndIso": "2026-11-13T13:55:00Z",
+        "displayOpen": 1.04744022,
+        "displayHigh": 1.04744022,
+        "displayLow": 1.04744022,
+        "displayClose": 1.04744022,
+        "returnPct": -0.00771249447302255,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 26,
+        "timestamp": 1794578100,
+        "endTimestamp": 1794578160,
+        "utcEndIso": "2026-11-13T13:56:00Z",
+        "displayOpen": 1.04747936,
+        "displayHigh": 1.04747936,
+        "displayLow": 1.04747936,
+        "displayClose": 1.04747936,
+        "returnPct": -0.003976053902727927,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 27,
+        "timestamp": 1794578160,
+        "endTimestamp": 1794578220,
+        "utcEndIso": "2026-11-13T13:57:00Z",
+        "displayOpen": 1.04748565,
+        "displayHigh": 1.04748565,
+        "displayLow": 1.04748565,
+        "displayClose": 1.04748565,
+        "returnPct": -0.0033755886194588116,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 28,
+        "timestamp": 1794578220,
+        "endTimestamp": 1794578280,
+        "utcEndIso": "2026-11-13T13:58:00Z",
+        "displayOpen": 1.0476063,
+        "displayHigh": 1.0476063,
+        "displayLow": 1.0476063,
+        "displayClose": 1.0476063,
+        "returnPct": 0.00814208012877947,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 29,
+        "timestamp": 1794578280,
+        "endTimestamp": 1794578340,
+        "utcEndIso": "2026-11-13T13:59:00Z",
+        "displayOpen": 1.04768766,
+        "displayHigh": 1.04768766,
+        "displayLow": 1.04768766,
+        "displayClose": 1.04768766,
+        "returnPct": 0.015908988784864565,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 30,
+        "timestamp": 1794578340,
+        "endTimestamp": 1794578400,
+        "utcEndIso": "2026-11-13T14:00:00Z",
+        "displayOpen": 1.04774433,
+        "displayHigh": 1.04774433,
+        "displayLow": 1.04774433,
+        "displayClose": 1.04774433,
+        "returnPct": 0.02131890414303003,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 31,
+        "timestamp": 1794578400,
+        "endTimestamp": 1794578460,
+        "utcEndIso": "2026-11-13T14:01:00Z",
+        "displayOpen": 1.04776219,
+        "displayHigh": 1.04776219,
+        "displayLow": 1.04776219,
+        "displayClose": 1.04776219,
+        "returnPct": 0.02302388187898971,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 32,
+        "timestamp": 1794578460,
+        "endTimestamp": 1794578520,
+        "utcEndIso": "2026-11-13T14:02:00Z",
+        "displayOpen": 1.0475649,
+        "displayHigh": 1.0475649,
+        "displayLow": 1.0475649,
+        "displayClose": 1.0475649,
+        "returnPct": 0.004189892095815816,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 33,
+        "timestamp": 1794578520,
+        "endTimestamp": 1794578580,
+        "utcEndIso": "2026-11-13T14:03:00Z",
+        "displayOpen": 1.04767431,
+        "displayHigh": 1.04767431,
+        "displayLow": 1.04767431,
+        "displayClose": 1.04767431,
+        "returnPct": 0.01463455133945237,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 34,
+        "timestamp": 1794578580,
+        "endTimestamp": 1794578640,
+        "utcEndIso": "2026-11-13T14:04:00Z",
+        "displayOpen": 1.04760804,
+        "displayHigh": 1.04760804,
+        "displayLow": 1.04760804,
+        "displayClose": 1.04760804,
+        "returnPct": 0.008308186582338811,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 35,
+        "timestamp": 1794578640,
+        "endTimestamp": 1794578700,
+        "utcEndIso": "2026-11-13T14:05:00Z",
+        "displayOpen": 1.04762809,
+        "displayHigh": 1.04762809,
+        "displayLow": 1.04762809,
+        "displayClose": 1.04762809,
+        "returnPct": 0.010222229337433528,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 36,
+        "timestamp": 1794578700,
+        "endTimestamp": 1794578760,
+        "utcEndIso": "2026-11-13T14:06:00Z",
+        "displayOpen": 1.04760347,
+        "displayHigh": 1.04760347,
+        "displayLow": 1.04760347,
+        "displayClose": 1.04760347,
+        "returnPct": 0.007871918483047895,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 37,
+        "timestamp": 1794578760,
+        "endTimestamp": 1794578820,
+        "utcEndIso": "2026-11-13T14:07:00Z",
+        "displayOpen": 1.04770346,
+        "displayHigh": 1.04770346,
+        "displayLow": 1.04770346,
+        "displayClose": 1.04770346,
+        "returnPct": 0.017417311753966633,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 38,
+        "timestamp": 1794578820,
+        "endTimestamp": 1794578880,
+        "utcEndIso": "2026-11-13T14:08:00Z",
+        "displayOpen": 1.04767421,
+        "displayHigh": 1.04767421,
+        "displayLow": 1.04767421,
+        "displayClose": 1.04767421,
+        "returnPct": 0.014625004991546661,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 39,
+        "timestamp": 1794578880,
+        "endTimestamp": 1794578940,
+        "utcEndIso": "2026-11-13T14:09:00Z",
+        "displayOpen": 1.04750751,
+        "displayHigh": 1.04750751,
+        "displayLow": 1.04750751,
+        "displayClose": 1.04750751,
+        "returnPct": -0.0012887569672707566,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 40,
+        "timestamp": 1794578940,
+        "endTimestamp": 1794579000,
+        "utcEndIso": "2026-11-13T14:10:00Z",
+        "displayOpen": 1.04751251,
+        "displayHigh": 1.04751251,
+        "displayLow": 1.04751251,
+        "displayClose": 1.04751251,
+        "returnPct": -0.0008114395719852912,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 41,
+        "timestamp": 1794579000,
+        "endTimestamp": 1794579060,
+        "utcEndIso": "2026-11-13T14:11:00Z",
+        "displayOpen": 1.04762133,
+        "displayHigh": 1.04762133,
+        "displayLow": 1.04762133,
+        "displayClose": 1.04762133,
+        "returnPct": 0.009576896219007579,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 42,
+        "timestamp": 1794579060,
+        "endTimestamp": 1794579120,
+        "utcEndIso": "2026-11-13T14:12:00Z",
+        "displayOpen": 1.04764109,
+        "displayHigh": 1.04764109,
+        "displayLow": 1.04764109,
+        "displayClose": 1.04764109,
+        "returnPct": 0.011463254565175739,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 43,
+        "timestamp": 1794579120,
+        "endTimestamp": 1794579180,
+        "utcEndIso": "2026-11-13T14:13:00Z",
+        "displayOpen": 1.0476328,
+        "displayHigh": 1.0476328,
+        "displayLow": 1.0476328,
+        "displayClose": 1.0476328,
+        "returnPct": 0.010671862323792436,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 44,
+        "timestamp": 1794579180,
+        "endTimestamp": 1794579240,
+        "utcEndIso": "2026-11-13T14:14:00Z",
+        "displayOpen": 1.04768077,
+        "displayHigh": 1.04768077,
+        "displayLow": 1.04768077,
+        "displayClose": 1.04768077,
+        "returnPct": 0.015251245414161192,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 45,
+        "timestamp": 1794579240,
+        "endTimestamp": 1794579300,
+        "utcEndIso": "2026-11-13T14:15:00Z",
+        "displayOpen": 1.04774087,
+        "displayHigh": 1.04774087,
+        "displayLow": 1.04774087,
+        "displayClose": 1.04774087,
+        "returnPct": 0.020988600505492488,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 46,
+        "timestamp": 1794579300,
+        "endTimestamp": 1794579360,
+        "utcEndIso": "2026-11-13T14:16:00Z",
+        "displayOpen": 1.04765073,
+        "displayHigh": 1.04765073,
+        "displayLow": 1.04765073,
+        "displayClose": 1.04765073,
+        "returnPct": 0.012383522503286115,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 47,
+        "timestamp": 1794579360,
+        "endTimestamp": 1794579420,
+        "utcEndIso": "2026-11-13T14:17:00Z",
+        "displayOpen": 1.04763247,
+        "displayHigh": 1.04763247,
+        "displayLow": 1.04763247,
+        "displayClose": 1.04763247,
+        "returnPct": 0.010640359375703595,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 48,
+        "timestamp": 1794579420,
+        "endTimestamp": 1794579480,
+        "utcEndIso": "2026-11-13T14:18:00Z",
+        "displayOpen": 1.04760513,
+        "displayHigh": 1.04760513,
+        "displayLow": 1.04760513,
+        "displayClose": 1.04760513,
+        "returnPct": 0.00803038785828267,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 49,
+        "timestamp": 1794579480,
+        "endTimestamp": 1794579540,
+        "utcEndIso": "2026-11-13T14:19:00Z",
+        "displayOpen": 1.04773828,
+        "displayHigh": 1.04773828,
+        "displayLow": 1.04773828,
+        "displayClose": 1.04773828,
+        "returnPct": 0.020741350094734615,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 50,
+        "timestamp": 1794579540,
+        "endTimestamp": 1794579600,
+        "utcEndIso": "2026-11-13T14:20:00Z",
+        "displayOpen": 1.04770978,
+        "displayHigh": 1.04770978,
+        "displayLow": 1.04770978,
+        "displayClose": 1.04770978,
+        "returnPct": 0.018020640941607463,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 51,
+        "timestamp": 1794579600,
+        "endTimestamp": 1794579660,
+        "utcEndIso": "2026-11-13T14:21:00Z",
+        "displayOpen": 1.04791783,
+        "displayHigh": 1.04791783,
+        "displayLow": 1.04791783,
+        "displayClose": 1.04791783,
+        "returnPct": 0.03788181775943568,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 52,
+        "timestamp": 1794579660,
+        "endTimestamp": 1794579720,
+        "utcEndIso": "2026-11-13T14:22:00Z",
+        "displayOpen": 1.0480198,
+        "displayHigh": 1.0480198,
+        "displayLow": 1.0480198,
+        "displayClose": 1.0480198,
+        "returnPct": 0.04761622871888746,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 53,
+        "timestamp": 1794579720,
+        "endTimestamp": 1794579780,
+        "utcEndIso": "2026-11-13T14:23:00Z",
+        "displayOpen": 1.04827414,
+        "displayHigh": 1.04827414,
+        "displayLow": 1.04827414,
+        "displayClose": 1.04827414,
+        "returnPct": 0.07189640998226852,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 54,
+        "timestamp": 1794579780,
+        "endTimestamp": 1794579840,
+        "utcEndIso": "2026-11-13T14:24:00Z",
+        "displayOpen": 1.04818174,
+        "displayHigh": 1.04818174,
+        "displayLow": 1.04818174,
+        "displayClose": 1.04818174,
+        "returnPct": 0.06307558451739312,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 55,
+        "timestamp": 1794579840,
+        "endTimestamp": 1794579900,
+        "utcEndIso": "2026-11-13T14:25:00Z",
+        "displayOpen": 1.04786831,
+        "displayHigh": 1.04786831,
+        "displayLow": 1.04786831,
+        "displayClose": 1.04786831,
+        "returnPct": 0.03315446627652843,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 56,
+        "timestamp": 1794579900,
+        "endTimestamp": 1794579960,
+        "utcEndIso": "2026-11-13T14:26:00Z",
+        "displayOpen": 1.04792196,
+        "displayHigh": 1.04792196,
+        "displayLow": 1.04792196,
+        "displayClose": 1.04792196,
+        "returnPct": 0.03827608192794148,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 57,
+        "timestamp": 1794579960,
+        "endTimestamp": 1794580020,
+        "utcEndIso": "2026-11-13T14:27:00Z",
+        "displayOpen": 1.04792711,
+        "displayHigh": 1.04792711,
+        "displayLow": 1.04792711,
+        "displayClose": 1.04792711,
+        "returnPct": 0.0387677188450855,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 58,
+        "timestamp": 1794580020,
+        "endTimestamp": 1794580080,
+        "utcEndIso": "2026-11-13T14:28:00Z",
+        "displayOpen": 1.04795079,
+        "displayHigh": 1.04795079,
+        "displayLow": 1.04795079,
+        "displayClose": 1.04795079,
+        "returnPct": 0.04102829402915747,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 59,
+        "timestamp": 1794580080,
+        "endTimestamp": 1794580140,
+        "utcEndIso": "2026-11-13T14:29:00Z",
+        "displayOpen": 1.04800518,
+        "displayHigh": 1.04800518,
+        "displayLow": 1.04800518,
+        "displayClose": 1.04800518,
+        "returnPct": 0.04622055265507276,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      },
+      {
+        "offsetMinutes": 60,
+        "timestamp": 1794580140,
+        "endTimestamp": 1794580200,
+        "utcEndIso": "2026-11-13T14:30:00Z",
+        "displayOpen": 1.04793701,
+        "displayHigh": 1.04793701,
+        "displayLow": 1.04793701,
+        "displayClose": 1.04793701,
+        "returnPct": 0.03971280728775072,
+        "quality": "legacy_sampled",
+        "sampleCount": 1,
+        "priceComplete": true,
+        "provisional": false
+      }
+    ],
+    "return15m": {
+      "horizon": "15m",
+      "returnPct": -0.04004788409924112,
+      "endDisplayClose": 1.0471015,
+      "complete": true,
+      "hasInteriorGap": false,
+      "missingOffsets": [],
+      "eligibleForAggregate": true
+    },
+    "return60m": {
+      "horizon": "60m",
+      "returnPct": 0.03971280728775072,
+      "endDisplayClose": 1.04793701,
+      "complete": true,
+      "hasInteriorGap": false,
+      "missingOffsets": [],
+      "eligibleForAggregate": true
+    },
+    "return90m": null,
+    "earlyExcursion": {
+      "basis": "sampled_closes",
+      "basisLabel": "Sampled minute closes",
+      "complete": true,
+      "downsideLongUsdPct": 0.0987273754060551,
+      "upsideShortUsdPct": 0,
+      "rangeWidthPct": 0.0987273754060551,
+      "missingOffsets": []
+    },
+    "earlyExcursionCloses": {
+      "basis": "sampled_closes",
+      "basisLabel": "Sampled minute closes",
+      "complete": true,
+      "downsideLongUsdPct": 0.0987273754060551,
+      "upsideShortUsdPct": 0,
+      "rangeWidthPct": 0.0987273754060551,
+      "missingOffsets": []
+    },
+    "leverage15m": {
+      "horizon": "15m",
+      "favorableDirection": "short_usd",
+      "returnPct": -0.04004788409924112,
+      "referenceDisplayClose": 1.04752101,
+      "notionalScaleFactor": 1.099783849300445,
+      "adverseExcursionPct": 0,
+      "adverseExcursionLabel": "First 5m upside vs short USD",
+      "excursionBasis": "sampled_closes",
+      "tiers": [
+        {
+          "leverage": 50,
+          "indicativeGrossMovePct": 2.202200806550074
+        },
+        {
+          "leverage": 150,
+          "indicativeGrossMovePct": 6.606602419650223
+        },
+        {
+          "leverage": 333,
+          "indicativeGrossMovePct": 14.666657371623495
+        }
+      ],
+      "disclosure": "Indicative gross sensitivity (raw-notional leverage: |R| × L × D₀ / (2 − D₀)) before fees, carry, VPI, spread and earlier maintenance liquidation — not a filled trade."
+    },
+    "leverage60m": {
+      "horizon": "60m",
+      "favorableDirection": "long_usd",
+      "returnPct": 0.03971280728775072,
+      "referenceDisplayClose": 1.04752101,
+      "notionalScaleFactor": 1.099783849300445,
+      "adverseExcursionPct": 0.0987273754060551,
+      "adverseExcursionLabel": "First 5m downside vs long USD",
+      "excursionBasis": "sampled_closes",
+      "tiers": [
+        {
+          "leverage": 50,
+          "indicativeGrossMovePct": 2.1837752032724627
+        },
+        {
+          "leverage": 150,
+          "indicativeGrossMovePct": 6.551325609817389
+        },
+        {
+          "leverage": 333,
+          "indicativeGrossMovePct": 14.5439428537946
+        }
+      ],
+      "disclosure": "Indicative gross sensitivity (raw-notional leverage: |R| × L × D₀ / (2 − D₀)) before fees, carry, VPI, spread and earlier maintenance liquidation — not a filled trade."
+    },
+    "leverage90m": null,
+    "statementPresserReversal": null,
+    "tradeCountInHour": null,
+    "takeaway": "PLXY fell 0.04% by +15m and was up 0.04% by +60m, with a 0.10% first-5m range (sampled minute closes)."
+  },
+  "rank15m": {
+    "rank": 3,
+    "total": 8,
+    "ties": 0,
+    "label": "3rd of 8 releases by absolute 15m move"
+  },
+  "cohort": {
+    "classifierVersion": "macro-classify-v1",
+    "calculationVersion": "macro-calc-v1",
+    "totalPriors": 11,
+    "eligiblePriceCount": 7,
+    "eligibleSurpriseCount": 7,
+    "eligibleExcursionCount": 7,
+    "completeOverlayCount": 7,
+    "excludedCount": 4,
+    "overlapCount": 2,
+    "dateRange": {
+      "start": "2026-04-14T12:30:00Z",
+      "end": "2026-10-15T12:30:00Z"
+    },
+    "rangeBasis": "reconstructed_closes",
+    "rangeBasisLabel": "Reconstructed minute closes",
+    "medianAbs15mPct": 0.026937893933112876,
+    "medianFirst5mRangePct": 0.07183333186410004,
+    "referenceDisplayClose": 1.01650962,
+    "scenarios": [
+      {
+        "direction": "positive",
+        "label": "Hotter",
+        "matchingCount": 3,
+        "eligibleReturnCount": 3,
+        "usdUpCount": 0,
+        "usdDownCount": 3,
+        "usdFlatCount": 0,
+        "summaryText": "USD fell in 3 of 3 releases",
+        "smallSample": true,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [
+          {
+            "slug": "ppi-2026-10-15",
+            "effectiveAt": "2026-10-15T12:30:00Z",
+            "return15mPct": -0.03818443351268528,
+            "downsideLongUsdPct": 0,
+            "upsideShortUsdPct": 0.1118795419919081
+          },
+          {
+            "slug": "ppi-2026-06-11",
+            "effectiveAt": "2026-06-11T12:30:00Z",
+            "return15mPct": -0.01929216638981999,
+            "downsideLongUsdPct": 0.029161115832592024,
+            "upsideShortUsdPct": 0.04590259274247551
+          },
+          {
+            "slug": "ppi-2026-05-13",
+            "effectiveAt": "2026-05-13T12:30:00Z",
+            "return15mPct": -0.0024764146932834737,
+            "downsideLongUsdPct": 0.018259444303114714,
+            "upsideShortUsdPct": 0.04178687991107168
+          }
+        ],
+        "excursionBasis": "reconstructed_closes",
+        "excursionBasisLabel": "Reconstructed minute closes",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": [
+          "ppi-2026-10-15",
+          "ppi-2026-06-11",
+          "ppi-2026-05-13"
+        ]
+      },
+      {
+        "direction": "zero",
+        "label": "In line",
+        "matchingCount": 1,
+        "eligibleReturnCount": 1,
+        "usdUpCount": 1,
+        "usdDownCount": 0,
+        "usdFlatCount": 0,
+        "summaryText": "USD rose in 1 of 1 release",
+        "smallSample": true,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [
+          {
+            "slug": "ppi-2026-09-10",
+            "effectiveAt": "2026-09-10T12:30:00Z",
+            "return15mPct": 0.15112749325404562,
+            "downsideLongUsdPct": 0,
+            "upsideShortUsdPct": 0.18931457671192148
+          }
+        ],
+        "excursionBasis": "reconstructed_closes",
+        "excursionBasisLabel": "Reconstructed minute closes",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": [
+          "ppi-2026-09-10"
+        ]
+      },
+      {
+        "direction": "negative",
+        "label": "Cooler",
+        "matchingCount": 3,
+        "eligibleReturnCount": 3,
+        "usdUpCount": 1,
+        "usdDownCount": 2,
+        "usdFlatCount": 0,
+        "summaryText": "USD rose in 1 of 3 releases",
+        "smallSample": true,
+        "median15mPct": null,
+        "min15mPct": null,
+        "max15mPct": null,
+        "individual15mReturns": [
+          {
+            "slug": "ppi-2026-08-13",
+            "effectiveAt": "2026-08-13T12:30:00Z",
+            "return15mPct": -0.01839628433619743,
+            "downsideLongUsdPct": 0.004727943450254804,
+            "upsideShortUsdPct": 0.0366577937550655
+          },
+          {
+            "slug": "ppi-2026-07-15",
+            "effectiveAt": "2026-07-15T12:30:00Z",
+            "return15mPct": -0.09645021386111051,
+            "downsideLongUsdPct": 0.07183333186410004,
+            "upsideShortUsdPct": 0
+          },
+          {
+            "slug": "ppi-2026-04-14",
+            "effectiveAt": "2026-04-14T12:30:00Z",
+            "return15mPct": 0.026937893933112876,
+            "downsideLongUsdPct": 0.023668532508576007,
+            "upsideShortUsdPct": 0.002584610166346533
+          }
+        ],
+        "excursionBasis": "reconstructed_closes",
+        "excursionBasisLabel": "Reconstructed minute closes",
+        "medianDownsideLongPct": null,
+        "medianUpsideShortPct": null,
+        "peerSlugs": [
+          "ppi-2026-08-13",
+          "ppi-2026-07-15",
+          "ppi-2026-04-14"
+        ]
+      }
+    ],
+    "pointwiseBand": [
+      {
+        "offsetMinutes": -15,
+        "medianPct": 0.005758123127140091,
+        "p25Pct": -0.03242431868721949,
+        "p75Pct": 0.027349976300264076
+      },
+      {
+        "offsetMinutes": -14,
+        "medianPct": 0.0023688905177306637,
+        "p25Pct": -0.025068822556970797,
+        "p75Pct": 0.030308477747593415
+      },
+      {
+        "offsetMinutes": -13,
+        "medianPct": 0.004160314783838445,
+        "p25Pct": -0.018837459140501063,
+        "p75Pct": 0.02975201106860321
+      },
+      {
+        "offsetMinutes": -12,
+        "medianPct": 0.009090912489347618,
+        "p25Pct": -0.02037072588613841,
+        "p75Pct": 0.029330140826306927
+      },
+      {
+        "offsetMinutes": -11,
+        "medianPct": 0.004443637237786299,
+        "p25Pct": -0.02404747935652458,
+        "p75Pct": 0.02896429659416984
+      },
+      {
+        "offsetMinutes": -10,
+        "medianPct": 0.00402357234946778,
+        "p25Pct": -0.020870367788894242,
+        "p75Pct": 0.028606786108418145
+      },
+      {
+        "offsetMinutes": -9,
+        "medianPct": -0.003769762651139494,
+        "p25Pct": -0.01660862866343703,
+        "p75Pct": 0.031081058664668038
+      },
+      {
+        "offsetMinutes": -8,
+        "medianPct": 0.0020294938281056308,
+        "p25Pct": -0.017093110409599304,
+        "p75Pct": 0.032880857216291
+      },
+      {
+        "offsetMinutes": -7,
+        "medianPct": 0.017548002895542238,
+        "p25Pct": -0.0007410823376401752,
+        "p75Pct": 0.027504559247379948
+      },
+      {
+        "offsetMinutes": -6,
+        "medianPct": 0.008795918187440821,
+        "p25Pct": 0.003752886554122365,
+        "p75Pct": 0.024049836973916498
+      },
+      {
+        "offsetMinutes": -5,
+        "medianPct": 0.0034116745496220683,
+        "p25Pct": -0.003984006001600277,
+        "p75Pct": 0.017639291331368954
+      },
+      {
+        "offsetMinutes": -4,
+        "medianPct": 0.005671078149200494,
+        "p25Pct": -0.0009367117489153576,
+        "p75Pct": 0.01891171701703795
+      },
+      {
+        "offsetMinutes": -3,
+        "medianPct": 0.004794839029659158,
+        "p25Pct": -0.0027303825847334105,
+        "p75Pct": 0.009426278413447425
+      },
+      {
+        "offsetMinutes": -2,
+        "medianPct": 0.006603970949138681,
+        "p25Pct": -0.0001406398148986708,
+        "p75Pct": 0.010666450466999983
+      },
+      {
+        "offsetMinutes": -1,
+        "medianPct": 0.0032635307215235394,
+        "p25Pct": 0.0020919338322635795,
+        "p75Pct": 0.007942245438925816
+      },
+      {
+        "offsetMinutes": 0,
+        "medianPct": 0,
+        "p25Pct": 0,
+        "p75Pct": 0
+      },
+      {
+        "offsetMinutes": 1,
+        "medianPct": -0.004727943450254804,
+        "p25Pct": -0.026414824170584016,
+        "p75Pct": 0.03764962808192633
+      },
+      {
+        "offsetMinutes": 2,
+        "medianPct": 0.03283097310972817,
+        "p25Pct": -0.0022374868628480694,
+        "p75Pct": 0.044135340015348475
+      },
+      {
+        "offsetMinutes": 3,
+        "medianPct": 0.0366577937550655,
+        "p25Pct": 0.011480213295775232,
+        "p75Pct": 0.06436130053088894
+      },
+      {
+        "offsetMinutes": 4,
+        "medianPct": 0.010260601370403164,
+        "p25Pct": -0.0054712728709010025,
+        "p75Pct": 0.05567499703307682
+      },
+      {
+        "offsetMinutes": 5,
+        "medianPct": 0.0018697819861273406,
+        "p25Pct": -0.008603411343008393,
+        "p75Pct": 0.07049725685575332
+      },
+      {
+        "offsetMinutes": 6,
+        "medianPct": -0.0005115544307391798,
+        "p25Pct": -0.013403955355098222,
+        "p75Pct": 0.045904185103216005
+      },
+      {
+        "offsetMinutes": 7,
+        "medianPct": 0.008885306958531293,
+        "p25Pct": -0.016369761528578167,
+        "p75Pct": 0.02322630849592837
+      },
+      {
+        "offsetMinutes": 8,
+        "medianPct": 0.00002992043527930093,
+        "p25Pct": -0.004261322270411408,
+        "p75Pct": 0.0193272385523465
+      },
+      {
+        "offsetMinutes": 9,
+        "medianPct": -0.003975166528147402,
+        "p25Pct": -0.008725316774919374,
+        "p75Pct": 0.006668217674232438
+      },
+      {
+        "offsetMinutes": 10,
+        "medianPct": -0.00043783570292043694,
+        "p25Pct": -0.028579475850608698,
+        "p75Pct": 0.007217862661023224
+      },
+      {
+        "offsetMinutes": 11,
+        "medianPct": -0.007973113651487436,
+        "p25Pct": -0.02846533439897193,
+        "p75Pct": -0.002384264300147671
+      },
+      {
+        "offsetMinutes": 12,
+        "medianPct": -0.00834480939939703,
+        "p25Pct": -0.03882539267486952,
+        "p75Pct": 0.00393614920641191
+      },
+      {
+        "offsetMinutes": 13,
+        "medianPct": -0.007690358235697708,
+        "p25Pct": -0.04064618386135325,
+        "p75Pct": 0.0037202211048842993
+      },
+      {
+        "offsetMinutes": 14,
+        "medianPct": 0.0063142091917751395,
+        "p25Pct": -0.046523366047738546,
+        "p75Pct": 0.023381148623257852
+      },
+      {
+        "offsetMinutes": 15,
+        "medianPct": -0.01839628433619743,
+        "p25Pct": -0.028738299951252634,
+        "p75Pct": 0.012230739619914702
+      },
+      {
+        "offsetMinutes": 16,
+        "medianPct": -0.02459684366948242,
+        "p25Pct": -0.029538476236921296,
+        "p75Pct": 0.013388581144851074
+      },
+      {
+        "offsetMinutes": 17,
+        "medianPct": -0.0009600084758338686,
+        "p25Pct": -0.05413745383159129,
+        "p75Pct": 0.01275804678657878
+      },
+      {
+        "offsetMinutes": 18,
+        "medianPct": 0.0024345260838924522,
+        "p25Pct": -0.05087776261330264,
+        "p75Pct": 0.020538940414190472
+      },
+      {
+        "offsetMinutes": 19,
+        "medianPct": -0.009090248401188524,
+        "p25Pct": -0.06208197400410023,
+        "p75Pct": 0.011892572090055719
+      },
+      {
+        "offsetMinutes": 20,
+        "medianPct": -0.019716424953984065,
+        "p25Pct": -0.06620183790562652,
+        "p75Pct": 0.01949160386684269
+      },
+      {
+        "offsetMinutes": 21,
+        "medianPct": -0.02151201719910689,
+        "p25Pct": -0.06379900239153627,
+        "p75Pct": 0.020305327594766068
+      },
+      {
+        "offsetMinutes": 22,
+        "medianPct": -0.01752080964587743,
+        "p25Pct": -0.056637984138463576,
+        "p75Pct": -0.0014939784593565719
+      },
+      {
+        "offsetMinutes": 23,
+        "medianPct": -0.023389122163237606,
+        "p25Pct": -0.061756066740580325,
+        "p75Pct": 0.006039892778530466
+      },
+      {
+        "offsetMinutes": 24,
+        "medianPct": -0.02376984841620385,
+        "p25Pct": -0.05975590372923509,
+        "p75Pct": 0.00965462772885997
+      },
+      {
+        "offsetMinutes": 25,
+        "medianPct": -0.017894766043102896,
+        "p25Pct": -0.06214057777800683,
+        "p75Pct": 0.008693995460423178
+      },
+      {
+        "offsetMinutes": 26,
+        "medianPct": -0.032972327056169426,
+        "p25Pct": -0.07442453886799127,
+        "p75Pct": 0.009723249137628957
+      },
+      {
+        "offsetMinutes": 27,
+        "medianPct": -0.030387738170295556,
+        "p25Pct": -0.07939305754528415,
+        "p75Pct": 0.0028638825699374634
+      },
+      {
+        "offsetMinutes": 28,
+        "medianPct": -0.053691076443624315,
+        "p25Pct": -0.08647806472913447,
+        "p75Pct": 0.0036374677088524578
+      },
+      {
+        "offsetMinutes": 29,
+        "medianPct": -0.06003715656901607,
+        "p25Pct": -0.09613937303029936,
+        "p75Pct": -0.003620195349352859
+      },
+      {
+        "offsetMinutes": 30,
+        "medianPct": -0.07683826876004032,
+        "p25Pct": -0.10034894949396814,
+        "p75Pct": -0.00874195828430259
+      },
+      {
+        "offsetMinutes": 31,
+        "medianPct": -0.060614511064020576,
+        "p25Pct": -0.08425463084039486,
+        "p75Pct": -0.021033736207810644
+      },
+      {
+        "offsetMinutes": 32,
+        "medianPct": -0.048234642727062536,
+        "p25Pct": -0.09424929853055375,
+        "p75Pct": -0.01917573410132399
+      },
+      {
+        "offsetMinutes": 33,
+        "medianPct": -0.04927702648801336,
+        "p25Pct": -0.09435225800489164,
+        "p75Pct": -0.005578539929739328
+      },
+      {
+        "offsetMinutes": 34,
+        "medianPct": -0.045719929176067084,
+        "p25Pct": -0.0944081724197238,
+        "p75Pct": -0.008790250955993756
+      },
+      {
+        "offsetMinutes": 35,
+        "medianPct": -0.03611636797225272,
+        "p25Pct": -0.09190806093650819,
+        "p75Pct": 0.004410117031556219
+      },
+      {
+        "offsetMinutes": 36,
+        "medianPct": -0.02499191707784576,
+        "p25Pct": -0.0778918180815719,
+        "p75Pct": 0.0034083914633210558
+      },
+      {
+        "offsetMinutes": 37,
+        "medianPct": -0.02881970668805176,
+        "p25Pct": -0.07451470960726042,
+        "p75Pct": 0.006050901759373594
+      },
+      {
+        "offsetMinutes": 38,
+        "medianPct": -0.01878003011481895,
+        "p25Pct": -0.06667740382950543,
+        "p75Pct": 0.011962546296090119
+      },
+      {
+        "offsetMinutes": 39,
+        "medianPct": -0.035071489454307866,
+        "p25Pct": -0.07565256484831147,
+        "p75Pct": 0.014218102371152574
+      },
+      {
+        "offsetMinutes": 40,
+        "medianPct": -0.03988520405020036,
+        "p25Pct": -0.06936228160114266,
+        "p75Pct": 0.008663897721702365
+      },
+      {
+        "offsetMinutes": 41,
+        "medianPct": -0.031672533727002176,
+        "p25Pct": -0.07170819977622676,
+        "p75Pct": 0.004351064962632169
+      },
+      {
+        "offsetMinutes": 42,
+        "medianPct": -0.014637501715309222,
+        "p25Pct": -0.06658244428177285,
+        "p75Pct": 0.0017272683909420198
+      },
+      {
+        "offsetMinutes": 43,
+        "medianPct": -0.027662747754008354,
+        "p25Pct": -0.05633101482721885,
+        "p75Pct": 0.01104188876320588
+      },
+      {
+        "offsetMinutes": 44,
+        "medianPct": -0.0254623934800234,
+        "p25Pct": -0.0600081382310793,
+        "p75Pct": 0.005938890847286562
+      },
+      {
+        "offsetMinutes": 45,
+        "medianPct": -0.040632919096919566,
+        "p25Pct": -0.0685859683285391,
+        "p75Pct": 0.009059919699033258
+      },
+      {
+        "offsetMinutes": 46,
+        "medianPct": -0.0036352973092213066,
+        "p25Pct": -0.06819665236401215,
+        "p75Pct": 0.012829667337350229
+      },
+      {
+        "offsetMinutes": 47,
+        "medianPct": -0.0007479127944509362,
+        "p25Pct": -0.07039620542135264,
+        "p75Pct": 0.013104433595445697
+      },
+      {
+        "offsetMinutes": 48,
+        "medianPct": -0.011402161141140078,
+        "p25Pct": -0.07349455442939706,
+        "p75Pct": 0.017328697583219838
+      },
+      {
+        "offsetMinutes": 49,
+        "medianPct": -0.008349353555210987,
+        "p25Pct": -0.08327822505754437,
+        "p75Pct": 0.014643474767905867
+      },
+      {
+        "offsetMinutes": 50,
+        "medianPct": -0.006042453635597577,
+        "p25Pct": -0.06700273706980978,
+        "p75Pct": 0.02106704719275519
+      },
+      {
+        "offsetMinutes": 51,
+        "medianPct": -0.0021835845392950927,
+        "p25Pct": -0.06869155741464798,
+        "p75Pct": 0.028207935876296674
+      },
+      {
+        "offsetMinutes": 52,
+        "medianPct": 0.0032014865748851997,
+        "p25Pct": -0.07654360603658045,
+        "p75Pct": 0.025987792394696865
+      },
+      {
+        "offsetMinutes": 53,
+        "medianPct": 0.008270150993868328,
+        "p25Pct": -0.08503684036442051,
+        "p75Pct": 0.02798377255734809
+      },
+      {
+        "offsetMinutes": 54,
+        "medianPct": 0.007534268968228936,
+        "p25Pct": -0.07551535405655183,
+        "p75Pct": 0.011546757435917588
+      },
+      {
+        "offsetMinutes": 55,
+        "medianPct": 0.003180133222517922,
+        "p25Pct": -0.06557002235740196,
+        "p75Pct": 0.006656418054364888
+      },
+      {
+        "offsetMinutes": 56,
+        "medianPct": 0.006985866423236091,
+        "p25Pct": -0.061799869136297245,
+        "p75Pct": 0.00901104163236768
+      },
+      {
+        "offsetMinutes": 57,
+        "medianPct": -0.0038717043251415405,
+        "p25Pct": -0.06132204873217606,
+        "p75Pct": 0.014198522023383602
+      },
+      {
+        "offsetMinutes": 58,
+        "medianPct": -0.013744073144584734,
+        "p25Pct": -0.06358646520625602,
+        "p75Pct": 0.02028297324271318
+      },
+      {
+        "offsetMinutes": 59,
+        "medianPct": -0.027113102647392813,
+        "p25Pct": -0.05988012020696512,
+        "p75Pct": 0.026084269750071637
+      },
+      {
+        "offsetMinutes": 60,
+        "medianPct": -0.018850361052648538,
+        "p25Pct": -0.054587452520378686,
+        "p75Pct": 0.022135323653810324
+      }
+    ],
+    "statementPresserStats": null,
+    "exclusions": [
+      {
+        "slug": "ppi-2026-03-12",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      },
+      {
+        "slug": "ppi-2026-02-12",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      },
+      {
+        "slug": "ppi-2026-01-30",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      },
+      {
+        "slug": "ppi-2026-01-14",
+        "reasons": [
+          "missing_price_window",
+          "missing_consensus_proof"
+        ]
+      }
+    ]
+  },
+  "peers": [
+    {
+      "slug": "ppi-2026-10-15",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-09",
+      "effectiveAt": "2026-10-15T12:30:00Z",
+      "originalScheduledAt": "2026-10-15T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+0.4%",
+      "consensusText": "+0.5%",
+      "firstActualText": "+1.3%",
+      "surprise": {
+        "direction": "positive",
+        "label": "Hotter",
+        "deltaScaledInt": 8,
+        "formattedActual": "+1.3%",
+        "formattedConsensus": "+0.5%",
+        "formattedDelta": "+0.8%",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": -0.03818443351268528,
+      "return15mHasGap": false,
+      "return60mPct": -0.05660580097266208,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.1118795419919081,
+      "first5mDownsideLongPct": 0,
+      "first5mUpsideShortPct": 0.1118795419919081,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.005758123127140091
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": -0.0021253199690900405
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": -0.0034708740175479523
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": -0.0024462866582995566
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": -0.010109968778133983
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": -0.006390417866243523
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": -0.007418860681218159
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": -0.010475273208195265
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": -0.0005416915295367812
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.0016829064245039503
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": -0.011311907100789439
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": -0.0002467491664793879
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.009075742779569986
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.009686832512179095
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.002671830818284622
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.04039457350775261
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.07203051546941851
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.08282000831930236
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.07410089519440961
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.1118795419919081
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.0558925416633076
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": 0.023532737889040062
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": 0.012276734896281108
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": -0.010212138354879354
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": -0.05187901225229131
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.042296277044720706
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": -0.061494518833534954
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": -0.06951579447197818
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": -0.07969516145318449
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": -0.03818443351268528
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": -0.02459684366948242
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": -0.0009600084758338686
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.02697180439684653
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": 0.015176037602413915
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.021162596481333753
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.02421226196078994
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": -0.016482073229677863
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": -0.023389122163237606
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": -0.02376984841620385
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": -0.01714617547852278
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": -0.014389524634260867
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": -0.030387738170295556
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": -0.053691076443624315
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": -0.06003715656901607
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": -0.07683826876004032
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": -0.060614511064020576
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": -0.048234642727062536
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": -0.015625198194520927
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": -0.026204568707324682
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": 0.003396656494817824
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.006663191358875034
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": 0.007838141491446807
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.023406471714005686
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.0245804579826459
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.016195805642004513
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": -0.0013571204156366335
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": -0.0055904108030486325
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": -0.030263399723124303
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": -0.0254623934800234
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": -0.04644185581436073
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": -0.045607149649629676
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": -0.046239444388733106
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": -0.0493373030647673
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": -0.0684786768816195
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": -0.04886019041864505
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": -0.040976747322414915
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": -0.05754556830593319
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": -0.07099050628726515
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": -0.057614966509005515
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": -0.059476187760848086
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": -0.06161114636925373
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": -0.07059146661959927
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": -0.0744710189441287
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": -0.06613359593613376
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": -0.05660580097266208
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": []
+    },
+    {
+      "slug": "ppi-2026-09-10",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-08",
+      "effectiveAt": "2026-09-10T12:30:00Z",
+      "originalScheduledAt": "2026-09-10T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [
+        "ECB Rate Decision (2026-09)"
+      ],
+      "autoDetectedOverlaps": [
+        "ecb-2026-09-10"
+      ],
+      "previousText": "0.0%",
+      "consensusText": "+0.4%",
+      "firstActualText": "+0.4%",
+      "surprise": {
+        "direction": "zero",
+        "label": "In line",
+        "deltaScaledInt": 0,
+        "formattedActual": "+0.4%",
+        "formattedConsensus": "+0.4%",
+        "formattedDelta": "0.0%",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": 0.15112749325404562,
+      "return15mHasGap": false,
+      "return60mPct": 0.12330802915161232,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.18931457671192148,
+      "first5mDownsideLongPct": 0,
+      "first5mUpsideShortPct": 0.18931457671192148,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.026290987601999737
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.04050810332890462
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.051808301913656554
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.06082720711212133
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.043901738287956946
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.03598127039259778
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.04464859620109928
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": 0.037450157165918936
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.024558912867265394
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.019522587764147357
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.009511513609260783
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": -0.003992511716532145
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": -0.004458304750127561
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": -0.0029059923588490187
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.0032635307215235394
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.034904682656100056
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.05504104460950534
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.10977122947590756
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.16464045703890542
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.18931457671192148
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.18353040053354258
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": 0.17910685645756394
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": 0.19244005789896793
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": 0.20366179667635517
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.203178126724626
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": 0.19893434499210316
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.19592208428657035
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": 0.1752792096527095
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.19069308573245547
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": 0.15112749325404562
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": 0.13165357043370673
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": 0.11399216847970398
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.10692284051993388
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": 0.10496432482217234
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.09360255018607092
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.08544769603073622
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": 0.09671412710345778
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": 0.11493169984384313
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.12485239624594253
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": 0.11142683072751429
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": 0.13245107961489463
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": 0.15083451042907622
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": 0.13220278908525956
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": 0.11122720514168769
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": 0.11522071002033837
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": 0.12625672748155856
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": 0.12738098699974623
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": 0.1040228071337961
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": 0.11837598607094102
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": 0.1041459592364951
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.114657587099126
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": 0.12203578847776214
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.1209045768247447
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.13494193020819378
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.1407112089547946
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": 0.1361188273186641
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": 0.12608391727293256
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.13566296590625407
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": 0.14192088041517673
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.14550619566310732
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.12921933008116437
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.14741902590341602
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.14915110063815035
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.1455200999327669
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.14818574705892915
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": 0.13879142657965612
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.12536685422334642
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.1148740964409678
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.11352339595975294
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.14553201787818937
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.1525407629487285
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": 0.14668408593569618
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": 0.1226008977232116
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.12629744712841873
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.12330802915161232
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": []
+    },
+    {
+      "slug": "ppi-2026-08-13",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-07",
+      "effectiveAt": "2026-08-13T12:30:00Z",
+      "originalScheduledAt": "2026-08-13T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "−0.3%",
+      "consensusText": "+0.2%",
+      "firstActualText": "0.0%",
+      "surprise": {
+        "direction": "negative",
+        "label": "Cooler",
+        "deltaScaledInt": -2,
+        "formattedActual": "0.0%",
+        "formattedConsensus": "+0.2%",
+        "formattedDelta": "−0.2%",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": -0.01839628433619743,
+      "return15mHasGap": false,
+      "return60mPct": -0.05256910406809529,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.0413857372053203,
+      "first5mDownsideLongPct": 0.004727943450254804,
+      "first5mUpsideShortPct": 0.0366577937550655,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": -0.008073706178993171
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.0023688905177306637
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.004160314783838445
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.009090912489347618
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.004443637237786299
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.00402357234946778
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": -0.003769762651139494
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": 0.0020294938281056308
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": -0.0009404731457435691
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.00582286668374078
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.0034116745496220683
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.006571506917957156
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.004794839029659158
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.006603970949138681
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.0015120368462425372
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": -0.004727943450254804
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.03283097310972817
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.0366577937550655
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.010260601370403164
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.0010526216170979278
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": -0.0005115544307391798
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": 0.008885306958531293
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": -0.007717585594517049
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": -0.007238495194959394
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": -0.011788378352976138
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.014634391753223152
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": -0.020416924337617187
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": -0.011776573250728312
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": -0.013351570642292594
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": -0.01839628433619743
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": -0.028314537741413605
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": -0.03983533377677233
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": -0.05244023170188985
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": -0.07012820990321764
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": -0.06745927303668803
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": -0.07196882209535803
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": -0.05348301573378125
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": -0.0569301055901468
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": -0.04735223263307631
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": -0.0551081848098988
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": -0.05933244389757964
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": -0.06931562536515887
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": -0.09474676688254068
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": -0.11241408615493477
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": -0.11796346796993422
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": -0.09604729564684297
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": -0.11866193651959732
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": -0.11362804416941967
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": -0.11308992825862288
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": -0.1160490738887449
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": -0.10259027356770122
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": -0.0954796669804266
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": -0.10708309873152012
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": -0.1110201003311705
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": -0.09257954686154372
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": -0.09347968590794055
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": -0.09003357981009565
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": -0.08239862993131339
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": -0.08714821606902254
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": -0.09073008084271746
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": -0.09078615507839463
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": -0.09455296645397217
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": -0.09765180579402682
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": -0.09807777323346925
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": -0.08514528372097452
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": -0.09640636750688104
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": -0.09554164376722771
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": -0.09908317444157587
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": -0.09341574160409814
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": -0.07166385695395583
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": -0.061988591903340766
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": -0.052052630844752854
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": -0.05270191146838335
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": -0.053626644477796484
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": -0.05256910406809529
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": []
+    },
+    {
+      "slug": "ppi-2026-07-15",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-06",
+      "effectiveAt": "2026-07-15T12:30:00Z",
+      "originalScheduledAt": "2026-07-15T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+1.1%",
+      "consensusText": "0.0%",
+      "firstActualText": "−0.3%",
+      "surprise": {
+        "direction": "negative",
+        "label": "Cooler",
+        "deltaScaledInt": -3,
+        "formattedActual": "−0.3%",
+        "formattedConsensus": "0.0%",
+        "formattedDelta": "−0.3%",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": -0.09645021386111051,
+      "return15mHasGap": false,
+      "return60mPct": -0.08876669197157194,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.07183333186410004,
+      "first5mDownsideLongPct": 0.07183333186410004,
+      "first5mUpsideShortPct": 0,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.02840896499852841
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.020108852166282207
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.018620462023379705
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.02385125722454883
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.027101753236895457
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.03950370565799142
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.03211727735064217
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": 0.028311557266663064
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.017548002895542238
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.008795918187440821
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.002847228002424089
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.005671078149200494
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.009776814047324865
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.01164606842182087
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.008712147538036624
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": -0.02991878484244129
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": -0.04053038315185218
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": -0.07183333186410004
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": -0.0637874532120224
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": -0.058994992804247325
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": -0.041198600192448455
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": -0.04760218448527636
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": -0.05293038741831083
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": -0.05427364004073396
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": -0.04537057334824126
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.05232061501683376
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": -0.057233861012121856
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": -0.08471550440329216
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": -0.09033593053192268
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": -0.09645021386111051
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": -0.09666256271657696
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": -0.0939906686315105
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": -0.10482046026029976
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": -0.11684447068175817
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": -0.1124689153663668
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": -0.09443874419809109
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": -0.09762689926204389
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": -0.10375481967369286
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": -0.10685628185628551
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": -0.10653483634112987
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": -0.09777398493716057
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": -0.10517794663624558
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": -0.12065700930696785
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": -0.13647602496190017
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": -0.1280599969287342
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": -0.1290857003452763
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": -0.13706631581700418
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": -0.14058857940125513
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": -0.1493455344959498
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": -0.15357497821354318
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": -0.1638008419047673
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": -0.15666280331367466
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": -0.15711282703489257
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": -0.165788933712139
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": -0.1559819232679359
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": -0.13040752326668908
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": -0.12269380498027226
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": -0.12166128302249958
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": -0.1208401358428747
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": -0.1114032747797599
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": -0.12181226500689087
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": -0.1210349513066054
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": -0.13085949514254427
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": -0.14891986270769825
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": -0.15351653357442396
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": -0.1433461922903631
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": -0.129429549638761
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": -0.1269047412288112
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": -0.11313323609768847
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": -0.11478916753939936
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": -0.10149008990782354
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": -0.09025021172788118
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": -0.08556782205711395
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": -0.0929815245293855
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": -0.08876669197157194
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": []
+    },
+    {
+      "slug": "ppi-2026-06-11",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-05",
+      "effectiveAt": "2026-06-11T12:30:00Z",
+      "originalScheduledAt": "2026-06-11T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [
+        "ECB Rate Decision (2026-06)"
+      ],
+      "autoDetectedOverlaps": [
+        "ecb-2026-06-11"
+      ],
+      "previousText": "+1.4%",
+      "consensusText": "+0.6%",
+      "firstActualText": "+1.1%",
+      "surprise": {
+        "direction": "positive",
+        "label": "Hotter",
+        "deltaScaledInt": 5,
+        "formattedActual": "+1.1%",
+        "formattedConsensus": "+0.6%",
+        "formattedDelta": "+0.5%",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": -0.01929216638981999,
+      "return15mHasGap": false,
+      "return60mPct": -0.018850361052648538,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.07506370857506753,
+      "first5mDownsideLongPct": 0.029161115832592024,
+      "first5mUpsideShortPct": 0.04590259274247551,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": -0.05677493119544581
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": -0.08543140715402422
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": -0.07636163447671343
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": -0.05194059901715199
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": -0.04585448505020573
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": -0.03535031771154496
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": -0.036866200912862114
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": -0.061983325225878134
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.030450205627494502
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.030574892911540665
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.02576706905347713
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.045774960089514864
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.02527617423439774
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.0308360489552909
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.009105117104284507
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": -0.029161115832592024
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": -0.0013489789628301611
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.04590259274247551
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": 0.03724909887174404
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.02911497171959856
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.03591582854312442
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": 0.022919879102816672
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": 0.026377742208411888
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": 0.014230059015473329
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.013086274087018353
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.007973113651487436
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.00600953437516988
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": -0.007690358235697708
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.013091183035209146
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": -0.01929216638981999
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": -0.03076241473242899
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": -0.06843957388641025
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": -0.04931529352471542
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": -0.05403573810498283
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": -0.06494440277456501
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": -0.05562918268771452
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": -0.0597929525431459
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": -0.06658202789101385
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": -0.07215957482539387
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": -0.06917297074611486
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": -0.0895166338384029
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": -0.08947048972540944
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": -0.07820936257572826
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": -0.07986465990566395
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": -0.08273443101800207
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": -0.07246196603394676
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": -0.06983666054151019
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": -0.07507647184036359
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": -0.07572641658082471
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": -0.0677670479842715
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": -0.05319336259544259
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": -0.05354975223409423
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": -0.02627170892749074
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": -0.035071489454307866
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": -0.03988520405020036
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": -0.031672533727002176
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": -0.014637501715309222
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.004940365459214971
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": -0.0009042282567442346
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.013592877540308282
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.023754400295251634
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.004810769226978012
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.021489411600019333
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.018765927143766882
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.03850873497750175
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": 0.05803456730120353
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.044459361974382106
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.044032283481783036
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.01341026466761075
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.00495705588306367
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.008747745675994713
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": 0.0071346653004998395
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": -0.013744073144584734
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": -0.027113102647392813
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": -0.018850361052648538
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": []
+    },
+    {
+      "slug": "ppi-2026-05-13",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-04",
+      "effectiveAt": "2026-05-13T12:30:00Z",
+      "originalScheduledAt": "2026-05-13T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+0.5%",
+      "consensusText": "+0.5%",
+      "firstActualText": "+1.4%",
+      "surprise": {
+        "direction": "positive",
+        "label": "Hotter",
+        "deltaScaledInt": 9,
+        "formattedActual": "+1.4%",
+        "formattedConsensus": "+0.5%",
+        "formattedDelta": "+0.9%",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": -0.0024764146932834737,
+      "return15mHasGap": false,
+      "return60mPct": 0.0043274922892295575,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.060046324214186396,
+      "first5mDownsideLongPct": 0.018259444303114714,
+      "first5mUpsideShortPct": 0.04178687991107168,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": -0.06251874951609929
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": -0.048012325144851556
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": -0.03420404426345418
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": -0.03829516511397726
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": -0.03798498993491518
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": -0.037371621011689504
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": -0.025798396645655905
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": -0.023710947611003345
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": -0.021064983784470498
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": -0.01988611863446604
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": -0.010815240005624643
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": -0.0016266743313513273
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": -0.0013803294142184163
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": -0.008436565400920219
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": -0.003976425848619094
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.04178687991107168
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.03322963542119161
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.020375816425203933
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": -0.008135366352441923
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": -0.018259444303114714
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": -0.021019105783708903
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": -0.019017428663523673
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": 0.00002992043527930093
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": -0.0008936236670084544
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": -0.00043783570292043694
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.0018530722916313708
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": -0.00834480939939703
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": 0.0031795449223470454
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.0063142091917751395
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": -0.0024764146932834737
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": -0.002430536692521879
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": 0.010957860747122645
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.0024345260838924522
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": 0.008609106577697522
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.017820611252351633
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.016398393228742196
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": 0.01349411631096472
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": 0.022065323670641793
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.029928414062042077
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": 0.03453416639936913
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": 0.03383602290951878
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": 0.027964636159877293
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": 0.02984064745188946
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": 0.02604573891063146
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": 0.020357864164036354
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": 0.002086451686809918
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": 0.0012237458029234081
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": 0.004468118335042273
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": 0.00862406679533717
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": 0.005423577568294615
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.0001535915677670781
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": 0.004263662027300383
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": 0.0005186208781745495
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.0038557467596592467
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": 0.0011319898014002185
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": 0.010059250340900973
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": 0.009044947584932671
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": 0.01714341206719679
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": 0.012782009951317357
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.004526961857758231
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": 0.001904934379448826
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": 0.02139809796391338
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.013167983566420339
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": 0.010521022392044851
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": 0.0036253594080086294
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": -0.0016186955486101804
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.0032014865748851997
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.011935261632913141
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.009683250204224425
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.008355780225666106
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.009274337588740645
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": -0.0038717043251415405
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": -0.0027217622625737414
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.0120539460261877
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.0043274922892295575
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": []
+    },
+    {
+      "slug": "ppi-2026-04-14",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-03",
+      "effectiveAt": "2026-04-14T12:30:00Z",
+      "originalScheduledAt": "2026-04-14T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": 1,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+0.7%",
+      "consensusText": "+1.1%",
+      "firstActualText": "+0.5%",
+      "surprise": {
+        "direction": "negative",
+        "label": "Cooler",
+        "deltaScaledInt": -6,
+        "formattedActual": "+0.5%",
+        "formattedConsensus": "+1.1%",
+        "formattedDelta": "−0.6%",
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": 0.026937893933112876,
+      "return15mHasGap": false,
+      "return60mPct": 0.03994315501839109,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": 0.02625314267492254,
+      "first5mDownsideLongPct": 0.023668532508576007,
+      "first5mUpsideShortPct": 0.002584610166346533,
+      "rangeBasis": "reconstructed_closes",
+      "quality": "legacy_sampled",
+      "evidenceLabel": "Reconstructed PLXY · minute closes",
+      "overlayPoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.03650335770235735
+        },
+        {
+          "offsetMinutes": -14,
+          "returnPct": 0.04859929317829643
+        },
+        {
+          "offsetMinutes": -13,
+          "returnPct": 0.04088356011382671
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.03480902442806502
+        },
+        {
+          "offsetMinutes": -11,
+          "returnPct": 0.030826839951444217
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.02123230182423851
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.03004483997869391
+        },
+        {
+          "offsetMinutes": -8,
+          "returnPct": 0.040437419103731984
+        },
+        {
+          "offsetMinutes": -7,
+          "returnPct": 0.03847740635151807
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.028577086183685638
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.03369216805672676
+        },
+        {
+          "offsetMinutes": -4,
+          "returnPct": 0.031251927116118745
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": -0.004080435755248405
+        },
+        {
+          "offsetMinutes": -2,
+          "returnPct": 0.002624712729051677
+        },
+        {
+          "offsetMinutes": -1,
+          "returnPct": 0.007172343339815011
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": -0.023668532508576007
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": -0.0031259947628659774
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.002584610166346533
+        },
+        {
+          "offsetMinutes": 4,
+          "returnPct": -0.0028071793893600823
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.0018697819861273406
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": -0.005788804926487541
+        },
+        {
+          "offsetMinutes": 7,
+          "returnPct": -0.01372209439363266
+        },
+        {
+          "offsetMinutes": 8,
+          "returnPct": -0.0008050589463057665
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": -0.003975166528147402
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.0013494512350280968
+        },
+        {
+          "offsetMinutes": 11,
+          "returnPct": -0.002915456308663971
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.0018627640376539403
+        },
+        {
+          "offsetMinutes": 13,
+          "returnPct": 0.004260897287421553
+        },
+        {
+          "offsetMinutes": 14,
+          "returnPct": 0.03367111421130656
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": 0.026937893933112876
+        },
+        {
+          "offsetMinutes": 16,
+          "returnPct": 0.02920769898222403
+        },
+        {
+          "offsetMinutes": 17,
+          "returnPct": 0.014558232826034913
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.014106076431534413
+        },
+        {
+          "offsetMinutes": 19,
+          "returnPct": -0.009090248401188524
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": -0.019716424953984065
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": -0.02151201719910689
+        },
+        {
+          "offsetMinutes": 22,
+          "returnPct": -0.01752080964587743
+        },
+        {
+          "offsetMinutes": 23,
+          "returnPct": -0.009985538113580864
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": -0.01061915860432214
+        },
+        {
+          "offsetMinutes": 25,
+          "returnPct": -0.017894766043102896
+        },
+        {
+          "offsetMinutes": 26,
+          "returnPct": -0.032972327056169426
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": -0.022236871020002366
+        },
+        {
+          "offsetMinutes": 28,
+          "returnPct": -0.022565712034184546
+        },
+        {
+          "offsetMinutes": 29,
+          "returnPct": -0.033286129609337176
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": -0.037841780732641536
+        },
+        {
+          "offsetMinutes": 31,
+          "returnPct": -0.044153924102431207
+        },
+        {
+          "offsetMinutes": 32,
+          "returnPct": -0.03957521400557139
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": -0.04927702648801336
+        },
+        {
+          "offsetMinutes": 34,
+          "returnPct": -0.045719929176067084
+        },
+        {
+          "offsetMinutes": 35,
+          "returnPct": -0.03611636797225272
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": -0.02499191707784576
+        },
+        {
+          "offsetMinutes": 37,
+          "returnPct": -0.02881970668805176
+        },
+        {
+          "offsetMinutes": 38,
+          "returnPct": -0.01878003011481895
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": -0.04028502936545244
+        },
+        {
+          "offsetMinutes": 40,
+          "returnPct": -0.04614501634074161
+        },
+        {
+          "offsetMinutes": 41,
+          "returnPct": -0.04993671364451298
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": -0.04313130875345004
+        },
+        {
+          "offsetMinutes": 43,
+          "returnPct": -0.027662747754008354
+        },
+        {
+          "offsetMinutes": 44,
+          "returnPct": -0.03286806039313605
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": -0.040632919096919566
+        },
+        {
+          "offsetMinutes": 46,
+          "returnPct": -0.0036352973092213066
+        },
+        {
+          "offsetMinutes": 47,
+          "returnPct": -0.0007479127944509362
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": -0.011402161141140078
+        },
+        {
+          "offsetMinutes": 49,
+          "returnPct": -0.008349353555210987
+        },
+        {
+          "offsetMinutes": 50,
+          "returnPct": -0.006042453635597577
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": -0.0021835845392950927
+        },
+        {
+          "offsetMinutes": 52,
+          "returnPct": 0.00751622281501162
+        },
+        {
+          "offsetMinutes": 53,
+          "returnPct": 0.008270150993868328
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.007534268968228936
+        },
+        {
+          "offsetMinutes": 55,
+          "returnPct": 0.003180133222517922
+        },
+        {
+          "offsetMinutes": 56,
+          "returnPct": 0.006985866423236091
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": 0.021262378746267366
+        },
+        {
+          "offsetMinutes": 58,
+          "returnPct": 0.0432877087480001
+        },
+        {
+          "offsetMinutes": 59,
+          "returnPct": 0.04011459347395557
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": 0.03994315501839109
+        }
+      ],
+      "fullOverlayComplete": true,
+      "eligibleForPrice": true,
+      "eligibleForSurprise": true,
+      "eligibleForExcursion": true,
+      "exclusionReasons": []
+    },
+    {
+      "slug": "ppi-2026-03-12",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-02",
+      "effectiveAt": "2026-03-18T12:30:00Z",
+      "originalScheduledAt": "2026-03-12T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+0.5%",
+      "consensusText": null,
+      "firstActualText": "+0.7%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "+0.7%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    },
+    {
+      "slug": "ppi-2026-02-12",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-01",
+      "effectiveAt": "2026-02-27T13:30:00Z",
+      "originalScheduledAt": "2026-02-12T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+0.5%",
+      "consensusText": null,
+      "firstActualText": "+0.5%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "+0.5%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    },
+    {
+      "slug": "ppi-2026-01-30",
+      "catalyst": "ppi",
+      "referencePeriod": "2025-12",
+      "effectiveAt": "2026-01-30T13:30:00Z",
+      "originalScheduledAt": "2026-01-30T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 1,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": "+0.2%",
+      "consensusText": null,
+      "firstActualText": "+0.5%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "+0.5%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    },
+    {
+      "slug": "ppi-2026-01-14",
+      "catalyst": "ppi",
+      "referencePeriod": "2025-11",
+      "effectiveAt": "2026-01-14T13:30:00Z",
+      "originalScheduledAt": "2026-01-14T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "contentRevision": 2,
+      "activeWindowRevision": null,
+      "overlappingReleases": [],
+      "autoDetectedOverlaps": [],
+      "previousText": null,
+      "consensusText": null,
+      "firstActualText": "+0.2%",
+      "surprise": {
+        "direction": "unclassified",
+        "label": "Unclassified",
+        "deltaScaledInt": null,
+        "formattedActual": "+0.2%",
+        "formattedConsensus": null,
+        "formattedDelta": null,
+        "classifierVersion": "macro-classify-v1"
+      },
+      "return15mPct": null,
+      "return15mHasGap": false,
+      "return60mPct": null,
+      "return60mHasGap": false,
+      "return90mPct": null,
+      "return90mHasGap": false,
+      "statementPresserReversal": null,
+      "first5mRangePct": null,
+      "first5mDownsideLongPct": null,
+      "first5mUpsideShortPct": null,
+      "rangeBasis": "unavailable",
+      "quality": "unavailable",
+      "evidenceLabel": "Price data unavailable",
+      "overlayPoints": [],
+      "fullOverlayComplete": false,
+      "eligibleForPrice": false,
+      "eligibleForSurprise": false,
+      "eligibleForExcursion": false,
+      "exclusionReasons": [
+        "missing_price_window",
+        "missing_consensus_proof"
+      ]
+    }
+  ],
+  "nextEventSlug": "nfp-2026-12-04",
+  "previousEventSlug": "ppi-2026-10-15"
+}

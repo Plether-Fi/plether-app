@@ -4,6 +4,7 @@ import { formatReferencePeriod } from '../math'
 import { isBlsReport, priorMonth } from '../report'
 import type { MacroEventSnapshot } from '../types'
 import type { MacroEventViewModel } from '../viewModel'
+import { InsideBoj } from './InsideBoj'
 import { InsideEcb } from './InsideEcb'
 import { InsideDecision } from './InsideDecision'
 import { ReportBreakdown } from './ReportBreakdown'
@@ -20,6 +21,7 @@ export function InsideRelease({ snapshot, vm }: { snapshot: MacroEventSnapshot; 
   if (event.schedulingStatus === 'cancelled' || event.schedulingStatus === 'delayed') return null
   if (event.catalyst === 'fomc') return <InsideDecision snapshot={snapshot} vm={vm} />
   if (event.catalyst === 'ecb') return <InsideEcb snapshot={snapshot} vm={vm} />
+  if (event.catalyst === 'boj') return <InsideBoj snapshot={snapshot} vm={vm} />
   if (!payroll && !producer && event.catalyst !== 'cpi') return null
 
   if (!isBlsReport(report) || !firstActual || !vm.firstActualText || vm.phase === 'upcoming' || vm.phase === 'live_waiting') {

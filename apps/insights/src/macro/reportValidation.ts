@@ -1,3 +1,4 @@
+import { bojIssue } from './bojValidation.ts'
 import { ecbIssue } from './ecbValidation.ts'
 import { fomcIssue } from './fomcValidation.ts'
 import {
@@ -174,7 +175,7 @@ interface ReportBinding {
 // block can drop it without losing a verified headline or the archived prices.
 export function reportIssue(input: unknown, binding: ReportBinding): string | null {
   const header = input as { schemaVersion?: number; kind?: string } | null
-  if (header?.schemaVersion !== 1 || !['nfp', 'cpi', 'ppi', 'fomc', 'ecb'].includes(header.kind ?? '')) {
+  if (header?.schemaVersion !== 1 || !['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'].includes(header.kind ?? '')) {
     return 'Unsupported release report.'
   }
   const r = input as ReleaseReport
@@ -188,6 +189,7 @@ export function reportIssue(input: unknown, binding: ReportBinding): string | nu
       r.publishedAt !== binding.effectiveAt) return 'Invalid report publication, capture or verification time.'
   if (r.kind === 'fomc') return fomcIssue(r)
   if (r.kind === 'ecb') return ecbIssue(r)
+  if (r.kind === 'boj') return bojIssue(r)
   if (!datedSource(r.sourceUrl, r.kind === 'nfp' ? 'empsit' : r.kind, r.publishedAt)) {
     return 'Report needs a dated BLS archive.'
   }

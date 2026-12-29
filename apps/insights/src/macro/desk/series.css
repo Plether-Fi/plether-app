@@ -136,6 +136,11 @@
 .series-basket li strong { text-align: right; font-weight: 550; }
 .series-basket-note { justify-content: space-between; border-top: 1px solid var(--md-rule); padding-top: var(--space-10); }
 .series-basket p { margin-top: var(--space-4); }
+.md-playbook .boj-windows table { margin-block: var(--space-8); }
+.md-playbook .boj-windows :is(th, td) { padding: var(--space-4) var(--space-2); font-size: var(--text-xs); }
+.boj-windows .md-link { display: inline-flex; align-items: center; min-height: var(--md-target); }
+.boj-windows small { display: block; color: var(--md-muted); font: inherit; }
+.boj-windows .md-mono { font-size: var(--text-xs); }
 
 /* A matched pair stays side by side down to 320px. */
 .series-compare, .series-archive { border-top: 1px solid var(--md-rule); }
@@ -212,7 +217,7 @@
   .series-filters { gap: var(--space-4) var(--space-8); }
   .series-inspect { display: contents; }
   .series-plots { padding-bottom: 0; }
-  .series-inspect header, .series-readout, .series-readout-note { margin-inline: var(--pad); }
+  .series-inspect header, .series-readout, .series-readout-note, .series-inspect .series-unpriced { margin-inline: var(--pad); }
   .series-inspect header { padding-top: var(--space-4); }
   .series-readout-note { min-height: var(--space-20); }
   .series-filters { order: 1; padding-block: var(--space-4) var(--space-12); }

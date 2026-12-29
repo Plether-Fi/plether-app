@@ -1115,7 +1115,8 @@ describe('Plether Macro UI & Integration workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /Press conference \(06:30 UTC\)/i }))
     expect(screen.getByRole('heading', { name: 'PLXY · Press conference' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /from minus 15m to plus 60m/i })).toBeInTheDocument()
-    expect(container.querySelector('[data-marker-kind="statement"]')).not.toBeNull()
+    expect(container.querySelector('[data-marker-kind="press_conference"]')).toHaveTextContent('Conference')
+    expect(container.querySelector('[data-marker-kind="statement"]')).toBeNull()
     expect(screen.getByLabelText('PLXY checkpoints')).toHaveTextContent('+15m PLXY return')
     unmountBoj()
 

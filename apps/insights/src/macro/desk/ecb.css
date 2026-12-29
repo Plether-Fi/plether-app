@@ -12,10 +12,10 @@
 .ecb-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-width: 0; }
 .ecb-options .md-choice select { text-overflow: ellipsis; }
 .ecb-trend { min-width: 0; }
-.ecb-plot { min-width: 0; }
-.ecb-plot svg { width: 100%; touch-action: pan-y; cursor: crosshair; font: 500 var(--text-xs)/1 var(--font-sans); }
-.ecb-plot svg:focus-visible { outline: var(--space-2) solid var(--md-accent); outline-offset: var(--space-2); }
-.ecb-plot .fed-readout { font-variant-numeric: tabular-nums; }
+:is(.ecb-plot, .boj-plot) { min-width: 0; }
+:is(.ecb-plot, .boj-plot) svg { width: 100%; touch-action: pan-y; cursor: crosshair; font: 500 var(--text-xs)/1 var(--font-sans); }
+:is(.ecb-plot, .boj-plot) svg:focus-visible { outline: var(--space-2) solid var(--md-accent); outline-offset: var(--space-2); }
+:is(.ecb-plot, .boj-plot) .fed-readout { font-variant-numeric: tabular-nums; }
 .ecb-forecast, .ecb-scenarios {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
