@@ -56,7 +56,7 @@ function CalendarDialog({ calendar }: { calendar: Calendar }) {
               <Link to={'/macro/' + event.slug} className="md-calendar-item" onClick={() => dialog.current?.close()}>
                 <span>{dateLabel(iso)}</span>
                 <span>{catalyst?.shortTitle ?? symbol(event.catalyst)}
-                  {event.sessionWindow && <small>Tokyo window</small>}
+                  {!event.effectiveAt && event.sessionWindow && <small>Tokyo window</small>}
                   {!!event.overlappingReleases?.length && <small>Overlap</small>}
                 </span>
                 <span className="md-mono">{scheduleLabel(event)}</span>

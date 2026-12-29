@@ -178,7 +178,7 @@ export interface PpiReport extends ReleaseSource {
 }
 
 export type BlsReport = PayrollReport | CpiReport | PpiReport
-export type ReleaseReport = BlsReport | import('./fomc').FomcReport | import('./ecb').EcbReport
+export type ReleaseReport = BlsReport | import('./fomc').FomcReport | import('./ecb').EcbReport | import('./boj').BojReport
 
 export function isBlsReport(report?: ReleaseReport): report is BlsReport {
   return report?.kind === 'nfp' || report?.kind === 'cpi' || report?.kind === 'ppi'

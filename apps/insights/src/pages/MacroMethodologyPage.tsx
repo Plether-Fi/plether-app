@@ -100,11 +100,11 @@ export function MacroMethodologyPage() {
         <p className="text-xs leading-5 text-content-tertiary">
           The anchor <code className="font-mono">0m</code> is the prior minute close based on the
           earliest Pyth component publication time in the basket. It is a reference close, not an
-          executable pre-release contract fill. For unscheduled Bank of Japan (BoJ) announcements,
-          Plether Macro tracks the <code className="font-mono">02:30–04:30 UTC</code> Tokyo session
-          in absolute PLXY alongside a separate fixed <code className="font-mono">06:30 UTC</code>{' '}
-          press-conference replay, enabling minute-relative comparisons only if an official verified
-          announcement timestamp is published.
+          executable pre-release contract fill. The Bank of Japan has no fixed decision minute.
+          After the Bank publishes the time, the decision replay uses the candle ending at that
+          minute as its reference. The original <code className="font-mono">02:30–04:30 UTC</code>{' '}
+          Tokyo session compares the first and last minute closes. It includes the decision.
+          The <code className="font-mono">06:30 UTC</code> press conference has a separate reference close.
         </p>
       </Panel>
 
@@ -275,6 +275,33 @@ export function MacroMethodologyPage() {
           President. The meeting account appears with its later publication date. Other US releases can also move PLXY.
           On <Link className="text-brand-peach underline" to="/macro/ecb-2026-09-10">10 September 2026</Link>, US PPI
           arrived 15 minutes after the decision. The +15m close precedes the first minute of US trading on that release.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Inside a BoJ decision</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          The <Link className="text-brand-peach underline" to="/macro/boj?breakdown=rates&history=all#decision">BoJ comparison</Link>{' '}
+          follows the target for the uncollateralized overnight call rate. Each decision shows when rates took effect,
+          including the complementary deposit rate and basic loan rate. The Bank also sets plans for monthly government
+          bond purchases and annual fund sales. These plans can differ from realized flows.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/boj?breakdown=votes&history=all#decision">Policy Board votes</Link>{' '}
+          count members for and against the overnight target. Absences, objections to wording and votes on other measures
+          appear separately. Statement changes compare reviewed summaries of the decision and the same-day Bank’s View.
+          Each release links to the <a href="https://www.boj.or.jp/en/mopo/mpmdeci/index.htm" className="text-brand-peach underline"
+            target="_blank" rel="noopener noreferrer">Bank’s decisions</a>. Records date the press conference,
+          Summary of Opinions and minutes separately in Japan Standard Time.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/boj?meeting=projections&breakdown=projections&history=all#decision">
+            Compare Outlook rounds</Link> for fiscal years running from April through March. The Board publishes real GDP growth,
+          CPI excluding fresh food and CPI excluding fresh food and energy. Each median uses members’ individual forecasts.
+          The majority range drops the highest and lowest forecasts. Changes compare the same fiscal year across editions
+          of the <a className="text-brand-peach underline" href="https://www.boj.or.jp/en/mopo/outlook/index.htm"
+            target="_blank" rel="noopener noreferrer">Outlook Report</a>. April can include realized CPI for the year just
+          ended alongside estimated GDP. Actuals stay out of forecast changes.
         </p>
       </Panel>
 

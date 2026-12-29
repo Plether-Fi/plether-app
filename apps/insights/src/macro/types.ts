@@ -153,6 +153,8 @@ export interface MacroSessionWindow {
   startAt: string
   endAt: string
   label: string
+  // Retain the original Tokyo session when promoting a verified decision.
+  archiveRevision?: number
 }
 
 export interface MacroPressConferenceWindow {
@@ -247,6 +249,7 @@ export interface MacroEventsCatalog {
   cpiIndexes?: import('./report').CpiIndexes
   fomcBaseline?: import('./fomc').FomcPrior
   ecbBaseline?: import('./ecb').EcbPrior
+  bojBaseline?: import('./boj').BojPrior
   events: MacroEventRecord[]
 }
 
@@ -497,6 +500,7 @@ export interface MacroSeriesContext {
   details: MacroSecondaryContextItem[]
   currencies?: MacroCurrencyMoves
   session?: {
+    currencies?: MacroCurrencyMoves
     firstClose: string
     lastClose: string
     returnPct: number
@@ -706,6 +710,7 @@ export interface MacroSeriesSnapshot {
 export interface MacroEventSnapshot {
   fomcPrior?: import('./fomc').FomcPrior
   ecbPrior?: import('./ecb').EcbPrior
+  bojPrior?: import('./boj').BojPrior
   schemaVersion: 1
   jobsDay?: import('./report').JobsDay
   cpiAtRelease?: import('./report').CpiAtRelease
@@ -722,6 +727,7 @@ export interface MacroEventSnapshot {
   archivedMetrics: MacroWindowMetrics | null
   archivedPressConferenceWindow?: MacroWindowFile | null
   archivedPressConferenceMetrics?: MacroWindowMetrics | null
+  archivedSessionMetrics?: MacroWindowMetrics
   rank15m: MacroRankSummary | null
   cohort: MacroCohortComparison
   peers: MacroSeriesReleaseRow[]

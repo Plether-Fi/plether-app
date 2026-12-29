@@ -23,6 +23,8 @@ export interface ReactionChartProps {
   maxOffset?: 15 | 60 | 90
   markers?: readonly MacroEventMarker[]
   hideReleaseMarker?: boolean
+  sessionReleaseOffset?: number
+  primaryMarker?: 'decision' | 'press_conference'
   height?: number
   compact?: boolean
 }
@@ -78,6 +80,8 @@ export function ReactionChart({
   maxOffset = 60,
   markers = [],
   hideReleaseMarker = false,
+  sessionReleaseOffset,
+  primaryMarker,
   height = 290,
   compact = false,
 }: ReactionChartProps) {
@@ -107,6 +111,7 @@ export function ReactionChart({
     ? Math.max(activePoints.at(-1)?.offsetMinutes ?? 60, 1)
     : maxOffset
   const spanOffset = Math.max(effectiveMaxOffset - minOffset, 1)
+  const releaseOffset = isSessionRawMode ? sessionReleaseOffset : 0
 
   const filteredActive = useMemo(
     () =>
@@ -470,12 +475,12 @@ export function ReactionChart({
             ) : null}
 
             {/* Vertical release instant T marker (omitted for unscheduled day-only raw sessions) */}
-            {!isSessionRawMode ? (
-              <g data-marker-kind="statement">
+            {releaseOffset != null ? (
+              <g data-marker-kind={primaryMarker === 'press_conference' ? 'press_conference' : 'statement'}>
                 <line
-                  x1={toX(0)}
+                  x1={toX(releaseOffset)}
                   y1={padTop}
-                  x2={toX(0)}
+                  x2={toX(releaseOffset)}
                   y2={padTop + plotH}
                   stroke="var(--color-brand-yellow, #f7d977)"
                   strokeOpacity={0.75}
@@ -483,14 +488,15 @@ export function ReactionChart({
                   strokeDasharray="3 3"
                 />
                 <text
-                  x={toX(0) + 5}
+                  x={toX(releaseOffset) + 5}
                   y={compact ? 17 : padTop + 12}
                   fill="var(--color-brand-yellow, #f7d977)"
                   fontSize={10}
                   fontWeight={700}
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                 >
-                  {compact ? 'Release' : 'T (0m)'}
+                  {primaryMarker === 'press_conference' ? 'Conference' : primaryMarker === 'decision' ? 'Decision' :
+                    compact ? 'Release' : 'T (0m)'}
                 </text>
               </g>
             ) : null}

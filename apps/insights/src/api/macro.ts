@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import { keepPreviousData, queryOptions, QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
 import { isValidMacroManifest } from '../macro/windowAdapter.js'
 import { reportIssue, validCpiAtRelease, validCpiIndexes, validJobsDay } from '../macro/reportValidation'
+import { matchesBojEvent, validBojPrior, validBojSession } from '../macro/bojValidation'
 import { matchesEcbEvent, validEcbPrior } from '../macro/ecbValidation'
 import { validFomcPrior } from '../macro/fomcValidation'
 import type {
@@ -127,7 +128,12 @@ export async function getMacroEventSnapshot(
     throw new Error('Macro event snapshot failed validation.')
   }
   const { event } = parsed
-  if (!['fomc', 'ecb'].includes(event.catalyst) || typeof event.projectionsScheduled !== 'boolean') delete event.projectionsScheduled
+  if (parsed.archivedSessionMetrics !== undefined && !validBojSession(parsed.archivedSessionMetrics, event)) {
+    delete parsed.archivedSessionMetrics
+  }
+  if (!['fomc', 'ecb', 'boj'].includes(event.catalyst) || typeof event.projectionsScheduled !== 'boolean') delete event.projectionsScheduled
+  if (parsed.bojPrior !== undefined && (event.catalyst !== 'boj' ||
+      !validBojPrior(parsed.bojPrior, event.effectiveAt ?? event.sessionWindow?.startAt ?? '', parsed.asOf ?? ''))) delete parsed.bojPrior
   if (parsed.ecbPrior !== undefined && (event.catalyst !== 'ecb' ||
       !validEcbPrior(parsed.ecbPrior, event.effectiveAt ?? '', parsed.asOf ?? ''))) delete parsed.ecbPrior
   if (parsed.fomcPrior !== undefined && (event.catalyst !== 'fomc' ||
@@ -138,6 +144,14 @@ export async function getMacroEventSnapshot(
   })) delete event.values.report
   if (event.values.report?.kind === 'fomc' && (event.values.report.previousUpper !== event.values.previousAsKnown?.scaledInt ||
       (event.projectionsScheduled !== undefined && event.projectionsScheduled !== !!event.values.report.projections))) delete event.values.report
+  if (event.values.report?.kind === 'boj') {
+    const r = event.values.report
+    if (!matchesBojEvent(r, event)) delete event.values.report
+    const statement = parsed.bojPrior?.statement
+    if (statement && (r.previous.sourceUrl !== statement.sourceUrl || r.previous.publishedAt !== statement.publishedAt)) {
+      delete parsed.bojPrior
+    }
+  }
   if (event.values.report?.kind === 'ecb') {
     const r = event.values.report
     if (!matchesEcbEvent(r, event)) delete event.values.report

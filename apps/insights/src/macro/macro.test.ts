@@ -1315,6 +1315,10 @@ describe('Plether Macro pure math & calculation rules', () => {
     ) as MacroEventsCatalog
     const windows = new Map<string, MacroWindowFile>()
     for (const ev of events.events) {
+      if (ev.sessionWindow?.archiveRevision != null) {
+        const key = ev.slug + '/' + String(ev.sessionWindow.archiveRevision)
+        windows.set(key, JSON.parse(readFileSync(resolve(dataDir, 'windows', key + '.json'), 'utf8')) as MacroWindowFile)
+      }
       if (ev.activeWindowRevision !== null) {
         const winPath = resolve(dataDir, `windows/${ev.slug}/${ev.activeWindowRevision}.json`)
         windows.set(

@@ -151,29 +151,41 @@ export function EventPlaybook({ snapshot, vm, historyOnly }: ReleaseProps & { hi
   )
 }
 
-// Day-only announcements have an absolute session and, separately, a timed
-// press conference. They cannot enter the release-relative comparison set.
+// The original absolute session stays available when the Bank subsequently
+// confirms a release minute. Only the decision enters the timed comparison.
 export function SessionPlaybook({ snapshot, vm, manifest, part, setPart }: ReleaseProps & {
   manifest: MacroManifest
-  part: MacroWindowPart
-  setPart: (part: MacroWindowPart) => void
+  part: MacroWindowPart | 'tokyo'
+  setPart: (part: MacroWindowPart | 'tokyo') => void
 }) {
   const { event, catalyst } = snapshot
   const press = event.pressConferenceWindow
   const conference = part === 'press_conference' && !!snapshot.archivedPressConferenceMetrics
-  const metrics = conference ? snapshot.archivedPressConferenceMetrics ?? null : vm.metrics
+  const timed = !!event.effectiveAt
+  const metrics = conference ? snapshot.archivedPressConferenceMetrics ?? null :
+    part === 'tokyo' ? snapshot.archivedSessionMetrics ?? null : vm.metrics
+  const showSession = !timed || part !== 'decision'
   const sessions = new Set(snapshot.peers.filter(peer => peer.activeWindowRevision != null).map(peer => peer.slug))
-  const history = manifest.events.filter(item => sessions.has(item.slug))
+  const history = manifest.events.filter(item => {
+    if (!sessions.has(item.slug)) return false
+    if (conference) return item.pressConferenceWindow && item.activePressConferenceWindowRevision != null
+    if (part === 'tokyo') return item.sessionWindow && (!item.effectiveAt || item.sessionWindow.archiveRevision != null)
+    return true
+  })
     .sort((a, b) => Date.parse(eventTime(b)) - Date.parse(eventTime(a)))
   return (
     <>
       <div className="md-session-detail">
-        {snapshot.archivedPressConferenceMetrics ? (
+        {snapshot.archivedPressConferenceMetrics || snapshot.archivedSessionMetrics ? (
           <SlidingGroup className="md-segments" role="group" aria-label="Session window">
-            <button type="button" aria-pressed={!conference} onClick={() => { setPart('decision'); }}>Decision window</button>
-            <button type="button" aria-pressed={conference} onClick={() => { setPart('press_conference'); }}>
-              Press conference{press && ' (' + timeLabel(press.scheduledAt) + ' UTC)'}
-            </button>
+            <button type="button" aria-pressed={part === 'decision'} onClick={() => { setPart('decision'); }}>
+              {timed ? 'Decision' : 'Decision window'}</button>
+            {snapshot.archivedSessionMetrics && <button type="button" aria-pressed={part === 'tokyo'}
+              onClick={() => { setPart('tokyo') }}>Tokyo session</button>}
+            {snapshot.archivedPressConferenceMetrics && <button type="button" aria-pressed={conference}
+              onClick={() => { setPart('press_conference'); }}>
+              Press conference{!timed && press && ' (' + timeLabel(press.scheduledAt) + ' UTC)'}
+            </button>}
           </SlidingGroup>
         ) : (
           <>
@@ -182,27 +194,31 @@ export function SessionPlaybook({ snapshot, vm, manifest, part, setPart }: Relea
               {press && <> The press conference has a separate window at <b>{timeLabel(press.scheduledAt)} UTC</b>.</>}</p>
           </>
         )}
-        {(metrics != null || vm.phase === 'recap') && vm.schedulingStatus !== 'cancelled' && (
+        {showSession && (metrics != null || vm.phase === 'recap') && vm.schedulingStatus !== 'cancelled' && (
           <ReleaseReaction vm={vm} snapshot={snapshot} metrics={metrics} conference={conference} />
         )}
         {conference && metrics && (
-          <EarlyRisk catalyst={catalyst} paths={[]} current={metrics.earlyExcursion}
+          <EarlyRisk catalyst={catalyst} paths={[]} current={metrics.earlyExcursion} conference
             basis={metrics.evidenceLabel} window={{ start: 0, end: 15 }} />
         )}
       </div>
       {conference && <ReactionDetails metrics={metrics} conference />}
-      <section className="md-history" aria-label="Session replays">
+      {showSession && <section className="md-history" aria-label="Session replays">
         <h2>Session replays <span>· {history.length}</span></h2>
         {history.map(item => (
-          <Link className="md-session-row" key={item.slug} to={'/macro/' + item.slug}>
+          <Link className="md-session-row" key={item.slug} to={'/macro/' + item.slug + (part === 'decision' ? '' : '?window=' + part)}>
             <span>{dateLabel(eventTime(item), true)}</span>
-            <span className="md-table-extra">{scheduleLabel(item)} UTC</span>
+            <span className="md-table-extra">{conference && item.pressConferenceWindow
+              ? timeLabel(item.pressConferenceWindow.scheduledAt)
+              : part === 'tokyo' && item.sessionWindow
+                ? timeLabel(item.sessionWindow.startAt) + '–' + timeLabel(item.sessionWindow.endAt)
+                : scheduleLabel(item)} UTC</span>
             <span className="md-mono">{item.valuesSummary.firstActualText ?? '—'}</span>
             <span className="md-accent">Replay →</span>
           </Link>
         ))}
         {!history.length && <p className="md-note">No archived sessions yet.</p>}
-      </section>
+      </section>}
     </>
   )
 }

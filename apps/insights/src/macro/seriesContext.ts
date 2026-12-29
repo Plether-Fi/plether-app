@@ -34,17 +34,19 @@ export function seriesContext(
   peer: PeerEvaluationInput,
   currencies: CurrencyArchive | undefined,
   conference?: { window: MacroWindowFile; metrics: MacroWindowMetrics },
+  session?: { window: MacroWindowFile; metrics: MacroWindowMetrics },
 ): MacroSeriesContext {
-  const { event, metrics, window } = peer
+  const { event } = peer
+  const { metrics, window } = session ?? peer
   const context: MacroSeriesContext = {
     actual: event.values.firstActual?.scaledInt ?? null,
     forecast: peer.surprise.direction === 'unclassified' ? null : event.values.consensus?.scaledInt ?? null,
     details: event.values.secondaryContext,
     report: event.values.report,
-    currencies: verifiedMoves(currencies, window),
+    currencies: verifiedMoves(currencies, peer.window),
   }
-  // An untimed decision has no pre-print close. Compare the first and last
-  // completed closes of its *session*, never a synthetic announcement minute.
+  // Session changes always span its first and last completed closes, even
+  // when a separately timed announcement also has a pre-decision close.
   if (metrics?.mode === 'raw_plxy' && event.sessionWindow && window &&
       window.windowStart * 1000 === Date.parse(event.sessionWindow.startAt) &&
       window.windowEnd * 1000 === Date.parse(event.sessionWindow.endAt) &&
@@ -54,6 +56,7 @@ export function seriesContext(
     const first = closes[0]
     const last = closes.length - 1
     context.session = {
+      currencies: session && verifiedMoves(currencies, window),
       firstClose: metrics.points[0].utcEndIso,
       lastClose: metrics.points[last].utcEndIso,
       returnPct: 100 * (closes[last] - first) / first,

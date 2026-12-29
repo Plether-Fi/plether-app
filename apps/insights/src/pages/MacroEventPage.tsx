@@ -7,7 +7,8 @@ import { useProtocolContext } from '../hooks/useProtocolContext'
 import { EventHeader, EventNavigation, EventSources } from '../macro/EventHeader'
 import { EventPlaybook, SessionPlaybook } from '../macro/desk/EventPlaybook'
 import { InsideRelease } from '../macro/desk/InsideRelease'
-import type { MacroEventSnapshot, MacroManifest, MacroWindowPart } from '../macro/types'
+import { changeParams } from '../macro/desk/selection'
+import type { MacroEventSnapshot, MacroManifest } from '../macro/types'
 import { macroShareOptions } from '../macro/shareStories'
 import { buildMacroEventViewModel } from '../macro/viewModel'
 import { resolveMacroTradeCta, resolvePerpsChain } from '../utils/chain'
@@ -29,7 +30,10 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
 }) {
   const { chainId } = useProtocolContext()
   const { catalyst, event, archivedMetrics } = snapshot
-  const [part, setPart] = useState<MacroWindowPart>('decision')
+  const [params, setParams] = useSearchParams()
+  const setPart = (part: string) => {
+    setParams(changeParams(params, { window: part === 'decision' ? null : part }), { replace: true })
+  }
   const [clock, setClock] = useState(() => Date.now())
   const nowMs = clock + offset
   const session = !event.effectiveAt && event.timingPrecision === 'day_only'
@@ -62,16 +66,18 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
 
   const origin = typeof window !== 'undefined' && window.location.origin.startsWith('http')
     ? window.location.origin : 'https://insights.plether.com'
-  const [params] = useSearchParams()
   const requestedCard = params.get('card')
   const options = useMemo(() => macroShareOptions(vm, snapshot, resolvePerpsChain(chainId).name, origin, requestedCard),
     [chainId, origin, snapshot, vm, requestedCard])
   const trade = resolveMacroTradeCta({ confirmedChainId: chainId, manifestNetwork: snapshot.network, macroTag: catalyst.key })
   const next = manifest.events.find(item => item.slug === snapshot.nextEventSlug)
-  const press = part === 'press_conference' ? snapshot.archivedPressConferenceWindow : null
-  const metrics = press ? snapshot.archivedPressConferenceMetrics : vm.metrics
-  const latest = press ? press.candles.at(-1)?.timestamp : vm.newestBucketStartSec
-  const finalized = press ? press.finalizedThrough : vm.finalizedThroughSec
+  const press = params.get('window') === 'press_conference' && snapshot.archivedPressConferenceMetrics
+    ? snapshot.archivedPressConferenceWindow : null
+  const tokyo = params.get('window') === 'tokyo' ? snapshot.archivedSessionMetrics : undefined
+  const part = press ? 'press_conference' : tokyo ? 'tokyo' : 'decision'
+  const metrics = press ? snapshot.archivedPressConferenceMetrics : tokyo ?? vm.metrics
+  const latest = press ? press.candles.at(-1)?.timestamp : tokyo ? tokyo.points.at(-1)?.timestamp : vm.newestBucketStartSec
+  const finalized = press ? press.finalizedThrough : tokyo ? tokyo.points.at(-1)?.endTimestamp : vm.finalizedThroughSec
   const archivedWithoutPrices = vm.phase === 'recap' && !liveEnabled && !vm.metrics && !suspended
   const outage = prices.shouldFetch && prices.isError
   const unavailable = vm.isLiveWindow && (!prices.shouldFetch || outage)
@@ -106,9 +112,10 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
         {archivedWithoutPrices && snapshot.cohort.eligiblePriceCount > 0 && (
           <p className="md-takeaway">No PLXY window is available for this release. The comparison uses earlier releases only.</p>
         )}
-        {session ? (
+        {(session || !!snapshot.archivedSessionMetrics || !!snapshot.archivedPressConferenceMetrics) && (
           <SessionPlaybook snapshot={snapshot} vm={vm} manifest={manifest} part={part} setPart={setPart} />
-        ) : <EventPlaybook snapshot={snapshot} vm={vm} historyOnly={historyOnly} />}
+        )}
+        {!session && part === 'decision' && <EventPlaybook snapshot={snapshot} vm={vm} historyOnly={historyOnly} />}
         <EventSources snapshot={snapshot} />
       </article>
       <footer className="md-publication">
