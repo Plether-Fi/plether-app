@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { RefObject } from 'react'
 import { formatReferencePeriod } from '../math'
 import { isBlsReport } from '../report'
 import { BojBreakdown } from './BojBreakdown'
@@ -15,7 +15,7 @@ export function SeriesReports({ study, pair, history, change, anchor }: {
   pair: readonly [Observation, Observation] | null
   history: boolean
   change: (params: ParamChanges) => void
-  anchor: Ref<HTMLElement>
+  anchor: RefObject<HTMLElement | null>
 }) {
   const { items, catalyst } = study
   if (!items.some(({ row }) => row.context?.report?.kind === catalyst.key)) return null
