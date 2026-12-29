@@ -1,6 +1,6 @@
 import { getOfficialBadgePaths } from '../divisions/badgeArtwork.ts'
 import { amount, lifecycleReturn, NA, percent, price, ratioPercent } from './format.ts'
-import { fit, INK, signedColor, SUBTLE, WARNING } from './frame.ts'
+import { INK, signedColor, SUBTLE, WARNING } from './frame.ts'
 import { join, sideColor, timestamp, type Artwork, type CardLayout } from './layout.ts'
 import type {
   AccountShareCardData, DivisionShareCardData, OpenTradeShareCardData, PositionLifecycleShareCardData,
@@ -86,7 +86,7 @@ export function receiptArtwork(data: Receipt, { figure, heading, highlights, lin
   }
 }
 
-export function divisionArtwork(data: DivisionShareCardData, { accent, figure, heading, highlights, label, line }: CardLayout): Artwork {
+export function divisionArtwork(data: DivisionShareCardData, { figure, heading, highlights, line }: CardLayout): Artwork {
   const live = data.provisional
   const rank = data.rank == null ? 'Unranked' : 'Rank #' + data.rank.toLocaleString('en-US')
   const title = join(live ? 'Provisional' : 'Published', rank)
@@ -97,16 +97,21 @@ export function divisionArtwork(data: DivisionShareCardData, { accent, figure, h
   const pnl = data.weeklyPnlAssets != null ? amount(data.weeklyPnlAssets, data.assetSymbol, true) : ''
   const stamp = join(/sepolia/i.test(data.networkName) && 'Sepolia', data.weekLabel)
   const badge = live ? null : getOfficialBadgePaths(data.tier)
-  const tier = !live && data.tier ? (data.movement === 'promoted' ? 'Promoted to ' : '') + data.tier : ''
-  const award = badge ? `<g transform="translate(902 263) scale(1.25)">${badge}</g>` : ''
+  const promoted = data.movement === 'promoted'
+  const tier = !live && data.tier ? (promoted ? 'Promoted to ' : '') + data.tier : ''
+  // Center the official 166-unit artwork on the right edge. The 388px radius
+  // leaves more room for the header than for text beside the badge center.
+  const award = badge ? `<g transform="translate(1200 315) scale(4.69) translate(-82.79 -82.79)">${badge}</g>` : ''
+  const width = badge ? 706 : 1080
   const subtitle = join('Weekly return', pnl)
   const details = join(days, qualifying)
+  const footer = badge ? join('Published', promoted && 'Promoted', details) : details
   return {
-    section: 'Divisions', stamp,
-    body: heading(title, { tag: data.traderLabel, y: highlights ? 224 : 229 }) + figure(value, signedColor(tone), 350, 150, badge ? 795 : 1080) +
-      line(subtitle, highlights ? 494 : 480, 47, INK, badge ? 800 : 1080) + award +
-      (tier ? label(tier, 1140, 564, fit(tier, 47, 430), accent, 'end') : '') +
-      line(details, 564, 42, SUBTLE, tier ? 630 : 1080),
+    section: 'Divisions', stamp, headerRight: badge ? 836 : undefined,
+    body: heading(badge ? join(data.tier, rank) : title, { tag: data.traderLabel, right: 60 + width, y: highlights ? 224 : 229 }) +
+      figure(value, signedColor(tone), 350, 150, width) +
+      line(subtitle, highlights ? 494 : 480, 47, INK, badge ? 756 : 1080) +
+      line(footer, 564, badge ? 40 : 42, SUBTLE, badge ? 796 : 1080) + award,
     text: join(data.traderLabel, title, tier, value + ' weekly return', pnl, details, data.weekLabel, data.networkName),
   }
 }

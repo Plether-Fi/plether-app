@@ -1225,7 +1225,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(renderedSvgs).toHaveLength(1)
     expect(renderedSvgs[0]).toContain('>Divisions</text>')
     expect(renderedSvgs[0]).toContain('Rank #2,404')
-    expect(renderedSvgs[0]).toContain('>Iron</text>')
+    expect(renderedSvgs[0]).toContain('>Iron · Rank #2,404</text>')
     expect(renderedSvgs[0]).not.toContain('IRON DIVISION')
     expect(renderedSvgs[0]).toContain('0.00% weekly return')
     expect(renderedSvgs[0]).toContain('Ended 27 Nov 2026')

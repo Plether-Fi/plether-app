@@ -80,6 +80,6 @@ export function cardSvg(
 ) {
   if (data.kind === 'macro_matrix') return buildMacroMatrixCardSvg(data, embeddedStyle, style)
   if (data.kind === 'macro_recap') return buildMacroRecapCardSvg(data, embeddedStyle, style)
-  const { section, stamp, body, text } = artwork(data, createCardLayout(style))
-  return frame(section, stamp, text, body, embeddedStyle, style, data.kind === 'return_only' ? null : referralUrl)
+  const { section, stamp, body, text, headerRight } = artwork(data, createCardLayout(style))
+  return frame(section, stamp, text, body, embeddedStyle, style, data.kind === 'return_only' ? null : referralUrl, headerRight)
 }

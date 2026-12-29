@@ -7,6 +7,7 @@ import type { Network } from './types'
 export interface Artwork {
   section: string
   stamp: string
+  headerRight?: number
   body: string
   text: string
 }
@@ -24,6 +25,7 @@ export function timestamp(data: Network, when?: string | null) {
 
 interface HeadingOptions {
   tag?: string
+  right?: number
   tagColor?: string
   titleColor?: string
   y?: number
@@ -41,12 +43,13 @@ export function createCardLayout(style: ShareCardStyle = DEFAULT_CARD_STYLE) {
     return label(text, 60, y, fit(text, size, width), color, 'start', 500)
   }
 
-  function heading(title: string, { tag, tagColor = accent, titleColor = INK, y = 229 }: HeadingOptions = {}) {
+  function heading(title: string, { tag, right = 1140, tagColor = accent, titleColor = INK, y = 229 }: HeadingOptions = {}) {
     const name = tag && textWidth(tag) > 10 ? Array.from(tag).slice(0, 12).join('') + '…' : tag
-    const tagSize = name ? fit(name, 44, 395) : 0
-    const width = name ? 1040 - textWidth(name) * tagSize : 1080
+    const available = right - 60
+    const tagSize = name ? fit(name, 44, Math.min(395, available * .37)) : 0
+    const width = name ? available - 40 - textWidth(name) * tagSize : available
     return label(title, 60, y, fit(title, 65, width), titleColor) +
-      (name ? label(name, 1140, y - 2, tagSize, tagColor, 'end', 500) : '')
+      (name ? label(name, right, y - 2, tagSize, tagColor, 'end', 500) : '')
   }
 
   // Keep the vertical center stable as large balances or currency units change.
