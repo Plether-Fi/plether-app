@@ -45,6 +45,16 @@ export const insightsBanners = [
     body: 'Follow current-epoch returns, promotion cutoffs, and published Monday tier awards.',
     alt: 'Plether Insights banner: View live weekly standings and tiers — live Divisions leaderboard and tier awards at insights.plether.com/divisions',
   },
+  {
+    id: 'insights-referrals-hub',
+    source: 'get-started/referral-program.md',
+    pillar: 'REFERRAL PROGRAM',
+    href: `${INSIGHTS_BASE_URL}/referrals`,
+    routeLabel: 'insights.plether.com/referrals',
+    headline: 'Generate links & view top referrers',
+    body: 'Unlock a permanent Silver+ affiliate code and inspect verified referral connections live.',
+    alt: 'Plether Insights banner: Generate links and view top referrers — Silver+ affiliate code generator and verified referral leaderboard at insights.plether.com/referrals',
+  },
 
   // Trading on Plether Perps
   {

@@ -30,6 +30,7 @@ interface ShareCardDialogProps extends ShareReferralOptions {
   initialCardId?: string
   initialStyle: ShareCardStyle
   shareUrl?: string
+  shareOrigin?: string
   disabledReason?: string | null
   isOpen: boolean
   onClose: () => void
@@ -69,7 +70,7 @@ function ConnectedShareCardDialog(props: ShareCardDialogProps) {
 }
 
 function CardDialog({
-  cards: displayCards, initialCardId, initialStyle, shareUrl, disabledReason, isOpen, onClose, ...referralOptions
+  cards: displayCards, initialCardId, initialStyle, shareUrl, shareOrigin, disabledReason, isOpen, onClose, ...referralOptions
 }: ShareCardDialogProps) {
   const panelId = useId()
   const referral = useShareReferral(referralOptions)
@@ -108,9 +109,10 @@ function CardDialog({
   const hasPicker = tabs.length > 1 && !parameters
   const preview = usePanelSlide(isOpen && activeCard ? displayCards.indexOf(activeCard) : -1)
   const pageOrigin =
-    typeof window !== 'undefined' && window.location.origin.startsWith('http')
+    shareOrigin ??
+    (typeof window !== 'undefined' && window.location.origin.startsWith('http')
       ? window.location.origin
-      : 'https://insights.plether.com'
+      : 'https://insights.plether.com')
 
   const cardUrl = disabledReason || !activeCard ? shareUrl : shareCardUrl(activeCard.data, pageOrigin, style)
   const resolvedShareUrl = cardUrl && appendReferralToShareUrl(cardUrl, referralCode)
