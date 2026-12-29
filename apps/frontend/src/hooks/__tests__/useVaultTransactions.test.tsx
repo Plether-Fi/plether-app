@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
   simulateContract: vi.fn(),
   estimateContractGas: vi.fn(),
   writeContractAsync: vi.fn(),
+  trackVaultsEvent: vi.fn(),
 }))
+
+vi.mock('../../analytics/perps', () => ({ trackVaultsEvent: mocks.trackVaultsEvent }))
 
 vi.mock('wagmi', () => ({
   useConfig: () => ({ id: 'test-config' }),
@@ -50,6 +53,7 @@ vi.mock('../useTransactionSequence', () => ({
 
 interface SequenceConfig {
   type: string
+  onSuccess?: (hash: string) => void
   showModal?: boolean
   buildSteps: () => {
     label: string
@@ -66,6 +70,27 @@ describe('useVaultTransactions', () => {
     mocks.simulateContract.mockResolvedValue({ request: {} })
     mocks.estimateContractGas.mockResolvedValue(1_000_000n)
     mocks.writeContractAsync.mockResolvedValue('0xabc')
+  })
+
+  it('reports a queued deposit only after confirmation and preserves the caller callback', () => {
+    const onSuccess = vi.fn()
+    const { result } = renderHook(() => useVaultTransactions({
+      vaultAddress: PERPS_ARBITRUM_SEPOLIA.seniorVault,
+      allowance: 0n,
+      onSuccess,
+    }))
+    act(() => result.current.requestDeposit(2_000_000n))
+    expect(mocks.trackVaultsEvent).not.toHaveBeenCalled()
+    const config = mocks.execute.mock.calls[0][0] as SequenceConfig
+    config.onSuccess?.('0xabc')
+    expect(mocks.trackVaultsEvent).toHaveBeenCalledExactlyOnceWith('deposit queued')
+    expect(onSuccess).toHaveBeenCalledOnce()
+
+    act(() => result.current.requestRedeem(1_000_000n))
+    const redeem = mocks.execute.mock.calls[1][0] as SequenceConfig
+    redeem.onSuccess?.('0xdef')
+    expect(mocks.trackVaultsEvent).toHaveBeenCalledOnce()
+    expect(onSuccess).toHaveBeenCalledTimes(2)
   })
 
   it('approves exact USDG before queueing a deposit when allowance is insufficient', async () => {

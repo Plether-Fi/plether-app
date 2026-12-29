@@ -1,5 +1,6 @@
 import { useId, useState, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { trackInteraction } from '../analytics/client'
 import { isTxHash, isWalletAddress } from '../utils/format'
 
 export function WalletSearch({
@@ -19,12 +20,14 @@ export function WalletSearch({
     event.preventDefault()
     const trimmed = value.trim()
     if (isWalletAddress(trimmed)) {
+      trackInteraction('search', 'wallet_address')
       setError(null)
       setValue('')
       void navigate(`/wallets/${trimmed}`)
       return
     }
     if (isTxHash(trimmed)) {
+      trackInteraction('search', 'wallet_transaction')
       setError(null)
       setValue('')
       void navigate(`/tx/${trimmed.toLowerCase()}`)

@@ -190,11 +190,13 @@ describe('perps structured logs', () => {
     expect(analyticsMock.captureAnalyticsEvent).toHaveBeenNthCalledWith(1, 'perps page viewed', {
       surface: 'perps',
       arrival_source: 'insights',
+      arrival_destination: 'trade',
       macro_surface: 'nfp',
     })
     expect(analyticsMock.captureAnalyticsEvent).toHaveBeenNthCalledWith(2, 'perps order commit_started', {
       surface: 'perps',
       arrival_source: 'insights',
+      arrival_destination: 'trade',
       macro_surface: 'nfp',
       direction: 'long',
       reduce_only: false,
@@ -202,6 +204,7 @@ describe('perps structured logs', () => {
     expect(analyticsMock.captureAnalyticsEvent).toHaveBeenNthCalledWith(3, 'perps order executed', {
       surface: 'perps',
       arrival_source: 'insights',
+      arrival_destination: 'trade',
       macro_surface: 'nfp',
       direction: 'long',
       reduce_only: false,

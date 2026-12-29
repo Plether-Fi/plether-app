@@ -626,6 +626,8 @@ describe('Cloudflare Pages Worker', () => {
     const csp = response.headers.get('content-security-policy') ?? ''
     expect(csp).toContain('https://challenges.cloudflare.com')
     expect(csp).toContain('connect-src \'self\' https://auth.privy.io')
+    expect(csp).toMatch(/connect-src [^;]*https:\/\/eu\.i\.posthog\.com(?: |;)/)
+    expect(csp).not.toMatch(/script-src [^;]*posthog/)
     expect(csp).toContain('https://*.rpc.privy.systems')
     expect(csp).toContain('https://explorer-api.walletconnect.com')
     expect(csp).toContain('wss://relay.walletconnect.com')

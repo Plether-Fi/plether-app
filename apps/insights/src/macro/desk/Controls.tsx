@@ -65,7 +65,7 @@ export function WindowControls({ window, ends, onChange }: {
   const setStart = (start: number) => { onChange({ ...window, start }); }
   const setEnd = (end: number) => { onChange({ start: window.start < end ? window.start : 0, end }); }
   return (
-    <div className="md-controls">
+    <div className="md-controls" data-insights-filter="macro_window">
       <div>
         <span className="md-label">Start</span>
         <div className="md-wide">

@@ -4,10 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { trackInteraction } from '../../analytics/client'
+import { installInteractions } from '../../analytics/interactions'
 import { MacroHubPage } from '../../pages/MacroHubPage'
 import { MacroEventPage } from '../../pages/MacroEventPage'
 import type { MacroManifest, MacroSeriesSnapshot } from '../types'
 
+vi.mock('../../analytics/client', () => ({ trackInteraction: vi.fn() }))
 vi.mock('../../hooks/useProtocolContext', () => ({
   useProtocolContext: () => ({ chainId: 42161 }),
 }))
@@ -157,7 +160,9 @@ describe('Macro workspace with published PLXY data', () => {
     expect(mock).toHaveBeenCalledTimes(2)
   })
 
-  it('ranks timed events, changes side and retains the exact custom scan through a replay', async () => {
+  it('ranks timed events, changes side and retains the exact custom scan through a replay', async ({ onTestFinished }) => {
+    vi.mocked(trackInteraction).mockClear()
+    onTestFinished(installInteractions())
     const mock = renderDesk('/macro/risk-scanner')
     const list = await screen.findByRole('group', { name: /Events ranked/ })
     const ranked = () => within(list).getAllByRole('button')
@@ -178,6 +183,9 @@ describe('Macro workspace with published PLXY data', () => {
     fireEvent.click(screen.getByRole('button', { name: '+60m' }))
     fireEvent.change(screen.getByLabelText('Start minute'), { target: { value: '5' } })
     fireEvent.change(screen.getByLabelText('Adverse move threshold'), { target: { value: '0.2' } })
+    expect(vi.mocked(trackInteraction).mock.calls).toEqual([
+      ['filter', 'risk_side'], ['filter', 'risk_window'], ['filter', 'risk_window'], ['filter', 'risk_threshold'],
+    ])
     fireEvent.click(within(list).getByRole('button', { name: /Fed decision/ }))
     fireEvent.click(screen.getByRole('link', { name: 'See paths →' }))
     expect(await screen.findByRole('img', { name: /since \+5m through \+60m for 6 releases/ })).toBeInTheDocument()
@@ -191,6 +199,8 @@ describe('Macro workspace with published PLXY data', () => {
     expect(screen.getByRole('button', { name: 'Short' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: /Fed decision/ })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('link', { name: /^Replay 16 Sept 2026/ }))
+    expect(trackInteraction).toHaveBeenCalledWith('replay', 'macro_release')
+    expect(trackInteraction).toHaveBeenLastCalledWith('replay', 'risk_release')
     expect(screen.getByRole('heading', { name: /FOMC · 16 Sept/ })).toBeInTheDocument()
     expect(screen.getByRole('img')).toHaveAccessibleName(/since \+5m through \+60m/)
   })

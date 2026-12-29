@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
+import { trackInteraction } from '../../analytics/client'
 import { macroSeriesOptions } from '../../api/macro'
 import { SlidingGroup } from '../../components/SlidingGroup'
 import { EmptyState, LoadingState } from '../../components/ui'
@@ -34,6 +35,7 @@ function ReleaseBars({ result, settings }: { result: RankedResult; settings: Ris
           const label = dateLabel(path.date, true) + ' · ' + percent(value) + (value ? ' at ' + minute(at) : '')
           return (
             <Link className={'md-bar' + (firstHit == null ? '' : ' md-hit')} key={path.row.slug}
+              onClick={() => { trackInteraction('replay', 'risk_release') }}
               to={scannerLink(catalyst.key, settings, true, path.row.slug)}
               title={label} aria-label={'Replay ' + label + (firstHit == null ? '' : ' · reached threshold at ' + minute(firstHit))}>
               <b className="md-mono">{percent(value)}</b>
@@ -76,8 +78,8 @@ export function RiskScanner({ manifest, calendar }: { manifest: MacroManifest; c
         PLXY {side === 'long' ? 'fell' : 'rose'} <strong>{percent(limit, 2)} or more</strong>
         {' '}from {minute(start, 'the pre-release close')} at any minute close through {minute(end)}.
       </p>
-      <div className="md-scan-controls">
-        <div>
+      <div className="md-scan-controls" data-insights-filter="risk_window">
+        <div data-insights-filter="risk_side">
           <span className="md-label">USD exposure</span>
           <SlidingGroup className="md-segments" role="group" aria-label="USD exposure" data-direction={side}
             indicatorClassName={side === 'long' ? 'border border-chart-blue/75 bg-chart-blue/10' : 'border border-chart-violet/75 bg-chart-violet/10'}>
@@ -94,7 +96,7 @@ export function RiskScanner({ manifest, calendar }: { manifest: MacroManifest; c
           <Segments label="Risk window end" options={SCAN_ENDS} value={end}
             onChange={value => { update({ start: start < value ? start : 0, end: value }); }} />
         </div>
-        <div>
+        <div data-insights-filter="risk_threshold">
           <span className="md-label">Adverse move</span>
           <Choice label="Adverse move threshold" value={limit} onChange={value => { update({ limit: Number(value) }); }}>
             {LIMITS.map(value => <option value={value} key={value}>{percent(value, 2)}</option>)}
@@ -123,7 +125,10 @@ export function RiskScanner({ manifest, calendar }: { manifest: MacroManifest; c
               const active = result === selected
               return (
                 <button key={catalyst.key} type="button" aria-pressed={active} className="md-scan-row"
-                  onClick={() => { setParams(changeParams(params, { series: catalyst.key }), { replace: true }); }}>
+                  onClick={() => {
+                    if (!active) trackInteraction('filter', 'risk_series')
+                    setParams(changeParams(params, { series: catalyst.key }), { replace: true })
+                  }}>
                   <span><strong>{shortTitle(catalyst)}</strong><small>{date}</small></span>
                   <span className="md-extra md-muted">{date}</span>
                   <span className="md-meter">

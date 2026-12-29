@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { trackInteraction } from '../analytics/client'
 import { useProtocolManifest, useTransactionTrace } from '../api'
 import { useContractAbiBundle } from '../contracts/registry'
 import { shortAddress } from '../utils/format'
@@ -85,6 +86,8 @@ function TraceFrameRow({
           {hasChildren ? (
             <button
               type="button"
+              aria-expanded={isTreeOpen}
+              data-insights-expand="trace_calls"
               onClick={() => {
                 onToggleTree(node.id)
               }}
@@ -126,6 +129,8 @@ function TraceFrameRow({
               {hasInspectableData ? (
                 <button
                   type="button"
+                  aria-expanded={isDetailOpen}
+                  data-insights-expand="trace_detail"
                   onClick={() => {
                     onToggleDetail(node.id)
                   }}
@@ -315,6 +320,7 @@ export function TransactionTracePanel({
 
   const handleExpandAll = () => {
     if (!decoded) return
+    trackInteraction('expand', 'trace_calls')
     const all = new Set<string>()
     collectAllIds(decoded.root, all)
     setCustomExpandedTreeIds(all)
@@ -369,6 +375,7 @@ export function TransactionTracePanel({
             <button
               type="button"
               onClick={() => {
+                trackInteraction('expand', 'execution_trace')
                 setRequested(true)
               }}
               className="min-h-touch cursor-pointer lg:min-h-control border border-brand-peach/45 bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach hover:bg-brand-peach/20"

@@ -84,7 +84,7 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
   return (
     <div className="macro-desk">
       <EventNavigation snapshot={snapshot} next={next} share={share} />
-      <article className="md-playbook" aria-label={{
+      <article className="md-playbook" data-insights-filter="macro_view" aria-label={{
         upcoming: 'Upcoming release playbook', live_waiting: 'Live waiting for release',
         live_reaction: 'Live release reaction', recap: 'Release replay recap',
       }[vm.phase]}>

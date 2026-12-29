@@ -426,7 +426,7 @@ export function ExecutionPage() {
               Directional realized PnL excludes fees, VPI and adjustments. Open a transaction to see the account change.
             </p>
           </div>
-          <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Filter trade tape">
+          <SlidingGroup className="flex flex-wrap gap-1.5" role="group" data-insights-filter="trade_tape" aria-label="Filter trade tape">
             {([
               ['all', 'All fills'],
               ['Open', 'Opens'],

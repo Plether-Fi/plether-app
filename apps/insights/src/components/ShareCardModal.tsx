@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { trackInteraction } from '../analytics/client'
 import type { ShareCardData } from '../utils/shareCard'
 import type { ShareCardDialog } from './ShareCardDialog'
 
@@ -87,6 +88,7 @@ export function ShareCardModal({
         loadMacroCards ? loadMacroCards().catch(() => []) : structuredClone(cards),
       ])
       setSnapshot({ Dialog: ShareCardDialog, cards: frozenCards, initialCardId, open: true })
+      trackInteraction('dialog', 'share_card')
       setStatus('idle')
     } catch {
       setStatus('error')

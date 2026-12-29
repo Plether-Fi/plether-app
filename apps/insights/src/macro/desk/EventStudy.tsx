@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { trackInteraction } from '../../analytics/client'
 import { macroSeriesOptions } from '../../api/macro'
 import { SlidingGroup } from '../../components/SlidingGroup'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui'
@@ -96,7 +97,7 @@ function ForecastFilters({ paths, group, onSelect, presser }: {
     )
   }
   return (
-    <SlidingGroup className="md-filters" indicatorClassName="md-filter-line" role="group" aria-label="Actual versus forecast">
+    <SlidingGroup className="md-filters" indicatorClassName="md-filter-line" role="group" data-insights-filter="macro_forecast" aria-label="Actual versus forecast">
       {groups.map(({ key, label, count }) => (
         <button key={key} type="button" aria-pressed={group === key} onClick={() => { onSelect(key); }}>
           {label.replace(' forecast', '')}{label.endsWith(' forecast') && <span className="md-forecast-word"> forecast</span>}
@@ -177,6 +178,7 @@ export function EventStudy({ entry, manifest, live, offset, requestedReplay }: {
     replay: null, from: null, until: null, replayBase: null,
   })
   const open = (path: ReleasePath, full = false) => {
+    trackInteraction('replay', 'macro_release')
     setHighlight(undefined)
     setParams(changeParams(historyParams, {
       replay: path.row.slug, from: full ? 0 : start, until: full ? studyEnds(catalyst, path).at(-1) ?? 15 : end,
@@ -190,7 +192,7 @@ export function EventStudy({ entry, manifest, live, offset, requestedReplay }: {
   }
   return (
     <>
-      <div className="md-study">
+      <div className="md-study" data-insights-filter="macro_view">
         <EventHeading entry={entry} offset={offset} live={live} replay={replay} latest={paths[0]}
           onBack={() => { setParams(historyParams); }} onReplay={path => { open(path, true); }} />
         {requestedReplay && !replay && <p role="status" className="md-warning">This replay is unavailable. Showing series history.</p>}

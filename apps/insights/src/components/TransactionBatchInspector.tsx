@@ -564,6 +564,8 @@ export function ProtocolEventTracePanel({
                       <span className="break-all">{summarizeEventPayload(ev.data)}</span>
                       <button
                         type="button"
+                        aria-expanded={isExpanded}
+                        data-insights-expand="event_json"
                         onClick={() => {
                           setExpandedLog((prev) => (prev === ev.logIndex ? null : ev.logIndex))
                         }}
