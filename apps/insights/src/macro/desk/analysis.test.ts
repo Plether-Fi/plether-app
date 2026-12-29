@@ -125,6 +125,6 @@ describe('PLXY release studies', () => {
     expect(inspect.searchParams.get('scan')).toBe('1')
     expect(readRisk(inspect.searchParams)).toEqual(settings)
     expect(readRisk(new URLSearchParams('start=15&end=15&limit=-1&side=invalid'))).toEqual(defaults)
-    expect(readWindow(new URLSearchParams('start=3.5&end=90'), [15, 60], 5)).toEqual({ start: 0, end: 15 })
+    expect(readWindow(new URLSearchParams('start=3.5&end=90'), [15, 60])).toEqual({ start: 0, end: 15 })
   })
 })

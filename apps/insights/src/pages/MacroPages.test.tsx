@@ -432,7 +432,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(100) })
     expect(unavailable).toHaveBeenCalledTimes(2)
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
       await vi.dynamicImportSettled()
     })
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible()
@@ -478,7 +478,7 @@ describe('Plether Macro UI & Integration workflows', () => {
 
     // Open share modal while stale -> PNG export disabled, canonical link offered instead
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
       await vi.dynamicImportSettled()
     })
     expect(screen.getByText(/Image export temporarily disabled/i)).toBeInTheDocument()
@@ -509,7 +509,9 @@ describe('Plether Macro UI & Integration workflows', () => {
     await waitFor(() => {
       expect(screen.getByText(/Correction \(rev 1\)/i)).toBeInTheDocument()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    const share = screen.getByRole('button', { name: 'Share card' })
+    expect(share).toHaveClass('primary-action')
+    fireEvent.click(share)
     expect(await screen.findByRole('dialog', { name: 'Share event' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
     unmountEvent()
@@ -718,7 +720,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(reversalBox).toHaveTextContent(/0\.05% \(5 bps\)/)
 
     // Share modal exposes +90m Recap option
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
     expect(await screen.findByRole('tab', { name: 'PLXY +90m' })).toBeInTheDocument()
     unmountEvent()
 

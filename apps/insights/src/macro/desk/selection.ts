@@ -5,10 +5,10 @@ export const LIMITS = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.5]
 export const SCAN_ENDS = [15, 60]
 export const CHECKPOINTS = [1, 5, 15, 30, 60, 90]
 
-export function readWindow(params: URLSearchParams, ends: number[], defaultStart: number, replay = false): TimeWindow {
+export function readWindow(params: URLSearchParams, ends: number[], replay = false): TimeWindow {
   const endParam = Number(params.get(replay ? 'until' : 'end'))
   const end = ends.includes(endParam) ? endParam : ends[replay ? ends.length - 1 : 0]
-  const startParam = Number(params.get(replay ? 'from' : 'start') ?? defaultStart)
+  const startParam = Number(params.get(replay ? 'from' : 'start') ?? 0)
   const start = Number.isInteger(startParam) && startParam >= 0 && startParam < end ? startParam : 0
   return { start, end }
 }
@@ -16,7 +16,7 @@ export function readWindow(params: URLSearchParams, ends: number[], defaultStart
 export function readRisk(params: URLSearchParams): RiskSettings {
   const limit = Number(params.get('limit'))
   return {
-    ...readWindow(params, SCAN_ENDS, 0),
+    ...readWindow(params, SCAN_ENDS),
     limit: LIMITS.includes(limit) ? limit : 0.15,
     side: params.get('side') === 'short' ? 'short' : 'long',
   }

@@ -28,7 +28,7 @@ export function EventPlaybook({ snapshot, vm, historyOnly }: ReleaseProps & { hi
   const chart = useRef<HTMLDivElement>(null)
   const longer = catalyst.windowPostMinutes === 90
   const ends = longer ? [15, 60, 90] : [15, 60]
-  const window = historyOnly ? readWindow(params, ends, 0) : { start: 0, end: 15 }
+  const window = historyOnly ? readWindow(params, ends) : { start: 0, end: 15 }
   const { start, end } = window
 
   // Use only the peers frozen into this release, including when revisiting an
