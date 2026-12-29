@@ -16,12 +16,12 @@ function snapshot(key: MacroCatalystKey) {
   return snapshot
 }
 
-function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey) {
+function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey, override?: MacroSeriesSnapshot) {
   const get = vi.fn(async (path: string) => {
     if (path === '/macro/current.json') return new Response(JSON.stringify(manifest), { headers: { Date: new Date(manifest.asOf).toUTCString() } })
     if (missing && path === manifest.seriesAssets[missing]) return new Response(null, { status: 503 })
     if (!Object.values(manifest.seriesAssets).includes(path)) throw new Error('Unexpected request ' + path)
-    return new Response(load(path))
+    return new Response(override && path === manifest.seriesAssets[key] ? JSON.stringify(override) : load(path))
   })
   vi.stubGlobal('fetch', get)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -35,6 +35,36 @@ function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Macro category history', () => {
+  it.each(['nfp', 'cpi', 'ppi', 'fomc', 'ecb'] as const)('keeps %s history accessible while a selected breakdown is missing', async key => {
+    const data = snapshot(key)
+    data.asOf = manifest.asOf
+    const released = data.releases.filter(row => row.schedulingStatus === 'released')
+    const [latest, previous] = released
+    delete latest.context!.report
+    latest.context!.details = []
+    const policy = data.catalyst.category === 'central_bank'
+    show(key, '?a=' + previous.slug + '&b=' + latest.slug + '&history=all', undefined, data)
+    const section = within(await screen.findByRole('region', { name: policy ? 'Inside the decision' : 'Inside the release' }))
+    const missing = section.getByText(/^Breakdown unavailable for/)
+    expect(missing).toBeVisible()
+    expect(section.getAllByRole('row').length).toBeGreaterThanOrEqual(released.length)
+    fireEvent.click(section.getByRole('button', { name: policy ? 'Two meetings' : 'Two releases' }))
+    expect(section.queryByRole('table')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Swap dates' }))
+    expect(screen.getByLabelText('First release')).toHaveValue(latest.slug)
+    expect(section.getByText(/^Breakdown unavailable for/)).toHaveTextContent(missing.textContent!)
+    fireEvent.click(section.getByRole('button', { name: policy ? 'All meetings' : 'All months' }))
+    expect(section.getAllByRole('row').length).toBeGreaterThanOrEqual(released.length)
+    if (key === 'cpi') expect(section.getByRole('button', { name: 'Trend' })).toBeVisible()
+  })
+
+  it.each(['fomc', 'ecb', 'boj'] as const)('summarizes the selected %s price window', key => {
+    const data = snapshot(key)
+    const leads = seriesStudy(data, new URLSearchParams()).horizons.map(end =>
+      seriesTakeaway(seriesStudy(data, new URLSearchParams({ end: String(end).toLowerCase() }))))
+    expect(new Set(leads).size).toBe(leads.length)
+  })
+
   it.each(manifest.catalysts)('keeps the published $key brief visible under the title without a toggle', async ({ key, eventBrief }) => {
     show(key)
     const header = (await screen.findByRole('heading', { level: 1 })).closest('header')!

@@ -212,7 +212,7 @@ function History({ snapshot, manifest, now, stale }: {
           {items.length > 0 && <SeriesDetail study={study} index={index} select={select} />}
           <SeriesFilters study={study} change={filter} />
         </div>
-        {items.length > 1 && <SeriesCompare study={study} params={params} change={change} selected={items[index]} />}
+        {items.length > 0 && <SeriesCompare study={study} params={params} change={change} selected={items[index]} />}
         <Archive study={study} />
         <SeriesSources study={study} />
       </article>

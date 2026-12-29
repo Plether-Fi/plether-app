@@ -75,7 +75,7 @@ export function HistoricalOutcomes({ paths, window, group, onSelect, actual, byP
           ))}
           {byPolicy && <p className="md-note">{paths.length === 1
             ? 'The decision matched the forecast.' : 'All ' + String(paths.length) + ' decisions matched forecasts.'}</p>}
-          {!byPolicy && !rows.length && <p className="md-note">No verified forecasts for these releases.</p>}
+          {!byPolicy && !rows.length && <p className="md-note">No recorded forecasts for these releases.</p>}
         </div>
       ) : <p className="md-note">No prior releases with a complete price path for this window.</p>}
     </section>

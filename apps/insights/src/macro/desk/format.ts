@@ -44,12 +44,7 @@ export function basisPoints(value: number) {
   return sign + (size > 0 && size < 0.005 ? '<0.01' : size.toFixed(2))
 }
 
-export function percent(n: number, digits = 3, signed = false) {
-  const sign = !signed || n === 0 ? '' : n < 0 ? '−' : '+'
-  const value = Math.abs(n)
-  const unit = 10 ** -digits
-  return sign + (value > 0 && value < unit / 2 ? '<' + unit.toFixed(digits) : value.toFixed(digits)) + '%'
-}
+export { percent } from '../percent'
 
 export function tone(n: number) {
   return n > 0 ? 'md-up' : n < 0 ? 'md-down' : 'md-muted'

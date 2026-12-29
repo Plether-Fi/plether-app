@@ -648,7 +648,7 @@ export function buildMacroArtifacts(
     const prevEvent =
       [...chronologicalAll.slice(0, idxAll)]
         .reverse()
-        .find((item) => item.catalyst === event.catalyst) ?? null
+        .find((item) => item.catalyst === event.catalyst && item.schedulingStatus === 'released' && item.values.firstActual) ?? null
 
     const policyAction = derivePolicyAction(event, catalyst)
     // Carry the same verified FX breakdown as the category page. Consumers of

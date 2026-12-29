@@ -39,8 +39,8 @@ export function StatementComparison<T extends string>({ statements, prior, histo
           }} />}
       </div>
       <p className="md-note">{history ? 'Changes compare consecutive statements available in this selection.' :
-        pair.length > 1 ? String(changed.length) + ' of ' + String(topics.length) + ' topics changed.' : 'Earlier statement unavailable.'}
-        {' '}These are reviewed summaries. Follow the dates to read the original statements.</p>
+        pair.length > 1 ? String(changed.length) + ' of ' + String(topics.length) + ' topics changed in the reviewed summaries.' : 'Earlier statement unavailable.'}
+        {' '}Labels compare summary wording. Follow the dates for the original statements.</p>
       {history ? (
         <ol className="fed-chronology">
           {statements.map((r, i) => <li key={r.publishedAt}>

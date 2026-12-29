@@ -123,7 +123,7 @@ export function MacroMethodologyPage() {
             percentage point (decimal scale 1, so <code className="font-mono">+0.3%</code> is
             stored as <code className="font-mono">3</code> and{' '}
             <code className="font-mono">−0.1%</code> as <code className="font-mono">-1</code>).
-            Core and 12-month rates never drive the headline surprise row.
+            Surprises are differences in percentage points (pp). Core and 12-month rates never drive the headline surprise row.
           </li>
           <li>
             <strong>Central-bank decisions (FOMC, ECB, BoJ):</strong> Policy instruments (FOMC
@@ -137,12 +137,14 @@ export function MacroMethodologyPage() {
           </li>
           <li>
             <strong>Expectation &amp; consensus policy:</strong> Official agencies supply schedules
-            and actuals, not market expectations. Surprise comparisons require a dated, documented
+            and actuals. Surprise comparisons use the recorded
             pre-release expectation locked at or before <code className="font-mono">T</code> — an
             economist survey median for data releases, <strong>CME FedWatch</strong> (derived from
             30-Day Fed Funds futures) for FOMC, or <strong>OIS modal</strong> pricing / survey for
-            ECB and BoJ. Missing pre-release proof leaves the release <em>Unclassified</em>;
-            expectations are never inferred from prior values or later revisions.
+            ECB and BoJ. Without a recorded pre-release expectation the result stays <em>Unclassified</em>.
+            Some historical source links lead to a market section or tool. They do not reproduce the
+            original poll or probabilities. Data and sources shows the recorded observation time
+            and flags missing source publication times.
           </li>
         </ul>
       </Panel>

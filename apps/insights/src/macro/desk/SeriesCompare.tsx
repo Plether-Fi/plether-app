@@ -4,12 +4,10 @@ import { Link, useLocation } from 'react-router-dom'
 import { nearbyRelease } from '../ecb'
 import { formatReferencePeriod, formatStatementPresserOutcomeLabel } from '../math'
 import { isBlsReport, priorMonth } from '../report'
-import { ReportBreakdown } from './ReportBreakdown'
+import { SeriesReports } from './SeriesReports'
 import { comparisonSummary, reportFacts, reportNumber } from './reportRows'
-import { Choice, Move, Segments } from './Controls'
-import { DecisionBreakdown } from './DecisionBreakdown'
+import { Choice, Move } from './Controls'
 import { asDecision, target, voteTally } from './fedFormat'
-import { EcbBreakdown } from './EcbBreakdown'
 import { policyRate, rateChange } from './policyFormat'
 import { move, overlaps } from './analysis'
 import { basisPoints, dateLabel, minute, percent, symbol, tone } from './format'
@@ -222,7 +220,7 @@ export function SeriesCompare({ study, params, change, selected }: {
     if (hash === '#decision') decision.current?.scrollIntoView({ block: 'start' })
   }, [hash])
   const pair = comparePair(items, params)
-  if (!pair) return null
+  if (!pair) return <SeriesReports study={study} pair={null} history change={change} anchor={decision} />
   const [a, b] = pair
   const first = a.row.context?.report
   const second = b.row.context?.report
@@ -231,10 +229,6 @@ export function SeriesCompare({ study, params, change, selected }: {
   const ecb = first?.kind === 'ecb' && second?.kind === 'ecb'
   const policy = fed || ecb
   const projections = items.filter(item => (ecbReport(item) ?? asDecision(item.row.context?.report))?.projections).slice(-2)
-  const filtered = !!study.meeting || !!study.policy || study.exclude
-  const meetingsLabel = filtered ? 'Selected meetings' : 'All meetings'
-  const history = params.has('history')
-  const monthsLabel = study.opposedOnly || study.exclude ? 'Selected months' : 'All months'
   const latest = items[items.length - 1]
   const previous = items[items.length - 2]
   const match = a.actual != null && a.actual === b.actual && a.forecast != null && a.forecast === b.forecast
@@ -255,12 +249,12 @@ export function SeriesCompare({ study, params, change, selected }: {
             {projections.length === 2 && <button className="md-link" type="button" onClick={() => {
               change({ a: projections[0].row.slug, b: projections[1].row.slug, breakdown: catalyst.key === 'ecb' ? 'projections' : 'dots', history: null })
             }}>{catalyst.key === 'ecb' ? 'Latest two projections' : 'Latest two SEPs'}</button>}
-            {(!!mix || policy) && (a !== previous || b !== latest) && (
+            {(a !== previous || b !== latest) && (
               <button className="md-link" type="button" onClick={() => { change({ a: previous.row.slug, b: latest.row.slug }) }}>
-                {policy ? 'Latest decisions' : 'Latest two'}
+                {catalyst.category === 'central_bank' ? 'Latest decisions' : 'Latest two'}
               </button>
             )}
-            {(!!mix || policy) && <button className="md-link" type="button" onClick={swap}>Swap dates</button>}
+            <button className="md-link" type="button" onClick={swap}>Swap dates</button>
             {custom && <button className="md-link" type="button" onClick={() => { change({ a: null, b: null }) }}>Reset</button>}
           </div>
         </div>
@@ -342,35 +336,7 @@ export function SeriesCompare({ study, params, change, selected }: {
           <PairBreadth pair={pair} end={study.end} years={years} />
         </aside>
       ) : <PairBreadth pair={pair} end={study.end} years={years} />}
-      {policy ? (
-        <section className="report-comparison" aria-label="Inside the decision" id="decision" ref={decision}>
-          <div className="md-between">
-            <h2>Inside the decision</h2>
-            {!history && <span className="md-label">A · {dateLabel(a.date, years)} &nbsp; B · {dateLabel(b.date, years)}</span>}
-            <Segments label="Comparison view" options={['Two meetings', meetingsLabel]} value={history ? meetingsLabel : 'Two meetings'}
-              onChange={value => { change({ history: value === meetingsLabel ? 'all' : null }) }} />
-          </div>
-          {ecb ? <EcbBreakdown history={history} meetings={(history ? items : pair).flatMap(item => {
-            const report = ecbReport(item)
-            return report ? [report] : []
-          })} total={history ? items.length : 2} /> : <DecisionBreakdown history={history} meetings={(history ? items : pair).flatMap(({ row }) => {
-            const report = asDecision(row.context?.report)
-            return report ? [{ report, slug: row.slug }] : []
-          })} total={history ? items.length : 2} />}
-        </section>
-      ) : isBlsReport(first) && isBlsReport(second) && first.kind === second.kind ? (
-        <section className="report-comparison" aria-label="Inside the release">
-          <div className="md-between">
-            <h2>Inside the release</h2>
-            {!history && <span className="md-label">A · {formatReferencePeriod(first.referencePeriod, 'short')} &nbsp; B · {formatReferencePeriod(second.referencePeriod, 'short')}</span>}
-            <Segments label="Comparison view" options={['Two releases', monthsLabel]} value={history ? monthsLabel : 'Two releases'}
-              onChange={value => { change({ history: value === monthsLabel ? 'all' : null }) }} />
-          </div>
-          <ReportBreakdown report={{ ...first, jobsDay: a.row.context?.jobsDay, cpiAtRelease: a.row.context?.cpiAtRelease, indexes: study.cpiIndexes }}
-            compare={{ ...second, jobsDay: b.row.context?.jobsDay, cpiAtRelease: b.row.context?.cpiAtRelease, indexes: study.cpiIndexes }}
-            history={history ? items.map(item => item.row) : undefined} ppiEditions={study.ppiEditions} />
-        </section>
-      ) : (first ?? second) && <p className="report-preview">Breakdown unavailable for {dateLabel(first ? b.date : a.date, true)}.</p>}
+      <SeriesReports study={study} pair={pair} history={params.has('history')} change={change} anchor={decision} />
     </section>
   )
 }

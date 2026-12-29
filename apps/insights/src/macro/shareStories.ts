@@ -93,8 +93,7 @@ function surpriseFact(vm: MacroEventViewModel) {
     return { headline: subject + ' matched forecasts.', surprise: formattedActual, surpriseLabel: 'as forecast' }
   }
   const above = direction === 'positive'
-  // Inflation surprises are differences of two rates, in percentage points.
-  const surprise = formattedDelta.replace(/^[+−-]/, '').replace('%', ' pp')
+  const surprise = formattedDelta.replace(/^[+−-]/, '')
   const surpriseLabel = above ? 'above forecast' : 'below forecast'
   const headline = key === 'nfp'
     ? subject + (above ? ' beat' : ' missed') + ' forecasts by ' + surprise + '.'

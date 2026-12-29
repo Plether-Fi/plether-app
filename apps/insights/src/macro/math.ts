@@ -1,3 +1,4 @@
+import { percent } from './percent.ts'
 import type {
   MacroBucketQuality,
   MacroCatalyst,
@@ -141,7 +142,16 @@ export function formatScaledValue(
   }
   const factor = 10 ** catalyst.decimalScale
   const formatted = (abs / factor).toFixed(catalyst.decimalScale)
-  return `${prefix}${formatted}${catalyst.unitShort}`
+  const unit = options.asDelta && catalyst.unitShort === '%' ? ' pp' : catalyst.unitShort
+  return `${prefix}${formatted}${unit}`
+}
+
+function describeMove(value: number, ending = false) {
+  if (value === 0) return ending ? 'finished flat' : 'was flat'
+  const verb = ending
+    ? value > 0 ? 'was up' : 'was down'
+    : value > 0 ? 'rose' : 'fell'
+  return verb + ' ' + percent(value).replace('<', 'less than ')
 }
 
 export function formatSignedPct(value: number | null | undefined, digits = 2): string {
@@ -571,21 +581,20 @@ export function computeStatementPresserReversal(params: {
   }
 
   const complete = !hasInteriorGap
-  const describeDir = (v: number) => `${v >= 0 ? 'rose' : 'fell'} ${Math.abs(v).toFixed(2)}%`
   const outcomePhrase: Record<MacroStatementPresserOutcome, string> = {
-    full_reversal: `a full press-conference reversal to ${formatSignedPct(totalReturn90mPct)} by +90m`,
-    fade: `a partial fade to ${formatSignedPct(totalReturn90mPct)} by +90m`,
-    continuation: `a continuation to ${formatSignedPct(totalReturn90mPct)} by +90m`,
-    pre_presser_reversal: `already reversed before the +30m press conference, finishing ${formatSignedPct(totalReturn90mPct)} by +90m`,
-    flat_statement: `statement reaction stayed within the ${eps.toFixed(2)}% noise floor (${formatSignedPct(totalReturn90mPct)} by +90m)`,
-    flat_presser: `press conference stayed within the ${eps.toFixed(2)}% noise floor (${formatSignedPct(totalReturn90mPct)} by +90m)`,
+    full_reversal: `a full press-conference reversal to ${percent(totalReturn90mPct, 3, true)} by +90m`,
+    fade: `a partial fade to ${percent(totalReturn90mPct, 3, true)} by +90m`,
+    continuation: `a continuation to ${percent(totalReturn90mPct, 3, true)} by +90m`,
+    pre_presser_reversal: `already reversed before the +30m press conference, finishing ${percent(totalReturn90mPct, 3, true)} by +90m`,
+    flat_statement: `statement reaction stayed within the ${eps.toFixed(2)}% noise floor (${percent(totalReturn90mPct, 3, true)} by +90m)`,
+    flat_presser: `press conference stayed within the ${eps.toFixed(2)}% noise floor (${percent(totalReturn90mPct, 3, true)} by +90m)`,
     insufficient_data: 'insufficient data',
   }
 
   const summaryText =
     outcome === 'flat_statement'
-      ? `PLXY moved ${formatSignedPct(statementReturn15mPct)} by +15m (${outcomePhrase[outcome]}).`
-      : `PLXY ${describeDir(statementReturn15mPct)} by +15m on the statement, then ${describeDir(presserReturnPct)} during the press conference (+30m → +90m) — ${outcomePhrase[outcome]}.`
+      ? `PLXY moved ${percent(statementReturn15mPct, 3, true)} by +15m (${outcomePhrase[outcome]}).`
+      : `PLXY ${describeMove(statementReturn15mPct)} by +15m on the statement, then ${describeMove(presserReturnPct)} during the press conference (+30m → +90m) — ${outcomePhrase[outcome]}.`
 
   return {
     noiseFloorPct: eps,
@@ -1137,20 +1146,9 @@ export function buildFactualTakeaway(input: {
   const rSec = secondary.returnPct
   if (r15 == null && rSec == null) return null
 
-  const describeMove = (val: number): string => {
-    const abs = Math.abs(val).toFixed(2)
-    if (Math.abs(val) < 0.005) return 'was flat (0.00%)'
-    return val > 0 ? `rose ${abs}%` : `fell ${abs}%`
-  }
-
   const parts: string[] = []
   if (r15 != null && rSec != null) {
-    const rSecWord =
-      Math.abs(rSec) < 0.005
-        ? 'finished flat (0.00%)'
-        : rSec > 0
-          ? `was up ${Math.abs(rSec).toFixed(2)}%`
-          : `was down ${Math.abs(rSec).toFixed(2)}%`
+    const rSecWord = describeMove(rSec, true)
     parts.push(`PLXY ${describeMove(r15)} by +15m and ${rSecWord} by ${secondaryLabel}`)
   } else if (r15 != null) {
     parts.push(`PLXY ${describeMove(r15)} by +15m (${secondaryLabel} pending or unavailable)`)
@@ -1163,7 +1161,7 @@ export function buildFactualTakeaway(input: {
       input.earlyExcursion.basisLabel.charAt(0).toLowerCase() +
       input.earlyExcursion.basisLabel.slice(1)
     parts.push(
-      `with a ${input.earlyExcursion.rangeWidthPct.toFixed(2)}% first-5m range (${basisLower})`,
+      `with a ${percent(input.earlyExcursion.rangeWidthPct)} first-5m range (${basisLower})`,
     )
   }
 

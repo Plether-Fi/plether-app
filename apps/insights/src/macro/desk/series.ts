@@ -199,22 +199,27 @@ export function seriesTakeaway({ items, end, catalyst, stats, opposedOnly, repor
     })
     if (matched.length) return `The ${duration} PLXY move was larger after PPI than CPI in ${String(matched.filter(Boolean).length)} of ${String(matched.length)} matched months.`
   }
-  if (catalyst.key === 'fomc' && stats?.directionalStatementCount) {
+  if (catalyst.key === 'fomc' && end === 90 && stats?.directionalStatementCount) {
     const opposite = stats.fullReversalCount + stats.fadeCount
     const n = stats.directionalStatementCount
-    return `During the press conference, ${String(opposite)} of ${String(n)} initial PLXY moves of at least ${String(stats.noiseFloorPct)}% faded or reversed.`
+    return `By +90m, ${String(opposite)} of ${String(n)} initial PLXY moves of at least ${String(stats.noiseFloorPct)}% faded or reversed during the press conference.`
   }
+  let context = ''
   if (catalyst.key === 'ecb') {
     const latest = items.at(-1)
     if (latest?.actual != null && latest.related?.actual != null) {
       const gap = latest.related.actual - latest.actual
-      return `On ${dateLabel(latest.date)}, the Fed upper bound was ${gap === 0 ? 'level with' : String(Math.abs(gap)) + ' bp ' + (gap > 0 ? 'above' : 'below')} the ECB deposit rate.`
+      context = ` On ${dateLabel(latest.date)}, the Fed upper bound was ${gap === 0 ? 'level with' : String(Math.abs(gap)) + ' bp ' + (gap > 0 ? 'above' : 'below')} the ECB deposit rate.`
     }
   }
-  if (catalyst.key === 'boj') {
-    const pairs = items.filter(item => item.row.context?.session && item.row.context.conference)
-    const opposite = pairs.filter(item => (reaction(item, 'Tokyo') ?? 0) * (reaction(item, 'Conference') ?? 0) < 0)
-    if (pairs.length) return `PLXY moved in opposite directions during the Tokyo session and press conference on ${String(opposite.length)} of ${String(pairs.length)} dates.`
+  if (catalyst.category === 'central_bank') {
+    const up = priced.filter(({ value }) => value > 0).length
+    const down = priced.filter(({ value }) => value < 0).length
+    const flat = total - up - down
+    const window = end === 'Tokyo' ? 'during the Tokyo session' :
+      end === 'Conference' ? 'in the first hour of the press conference' : 'by ' + time
+    const counts = [String(up) + ' up', String(down) + ' down', ...(flat ? [String(flat) + ' flat'] : [])]
+    return `PLXY ${window} · ${counts.join(', ')} across ${String(total)} recorded decisions.` + context
   }
   const biggest = priced.reduce((a, b) => Math.abs(a.value) >= Math.abs(b.value) ? a : b)
   const inline = biggest.item.row.surprise.direction === 'zero'
