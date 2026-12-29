@@ -46,6 +46,7 @@ Tiers carry forward across weeks (including across the Sepolia → Arbitrum One 
 
 * You can advance **at most one tier per week** (reaching Diamond from Iron requires 5 qualifying weeks).
 * **Two consecutive non-qualifying weeks** demote your account by one tier, down to a floor of **Iron**.
+* Reaching **Silver** or higher also unlocks a permanent affiliate link in the [Plether Referral Program](referral-program.md) (once generated, your code remains active even if you are later demoted).
 
 [![Plether Insights banner: View live weekly standings and tiers — live Divisions leaderboard and tier awards at insights.plether.com/divisions](../.gitbook/assets/banners/insights-divisions-leaderboard.svg)](https://insights.plether.com/divisions)
 
@@ -62,4 +63,5 @@ Each Discord account links to one owner wallet and its deterministic Trading Acc
 ### Continue from here
 
 * New to trading? Start with the [Trader quickstart](../trader-quickstart.md).
+* Reached Silver or higher? Generate your permanent affiliate link in the [Plether Referral Program](referral-program.md).
 * Check live standings and past epochs at [insights.plether.com](https://insights.plether.com).

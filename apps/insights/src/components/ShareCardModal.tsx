@@ -15,6 +15,7 @@ type ShareCardModalProps = (
   triggerLabel?: string
   triggerVariant?: 'primary' | 'secondary'
   shareUrl?: string
+  shareOrigin?: string
   disabledReason?: string | null
   referralCodes?: ReferralCodeSummary[]
   defaultIncludeReferral?: boolean
@@ -79,6 +80,7 @@ export function ShareCardModal({
   triggerLabel,
   triggerVariant,
   shareUrl,
+  shareOrigin,
   disabledReason,
   referralCodes,
   defaultIncludeReferral = false,
@@ -142,6 +144,7 @@ export function ShareCardModal({
           initialCardId={snapshot.initialCardId}
           initialStyle={snapshot.initialStyle}
           shareUrl={shareUrl}
+          shareOrigin={shareOrigin}
           disabledReason={disabledReason ?? (loadMacroCards && !snapshot.cards.length
             ? 'Could not load this release. Close and try again or copy the event link.' : null)}
           referralCodes={referralCodes}

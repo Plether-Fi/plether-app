@@ -1,10 +1,10 @@
 {
   "manifest": "STORYBOOK_SCREENSHOT_MAP.md",
-  "mappedReferences": 31,
-  "uniqueStories": 24,
+  "mappedReferences": 36,
+  "uniqueStories": 29,
   "manifestReferencesUpdated": 0,
   "prunedAssets": 0,
-  "replacements": 31,
+  "replacements": 36,
   "retainedSupportInstructions": 0,
   "captures": [
     {
@@ -69,6 +69,51 @@
         "width": 560
       },
       "storyPath": "/?path=/story/documentation-vaults--withdrawal-preview"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-insights-referral-program--account-page-referrals-tab.png",
+      "storyId": "insights-referral-program--account-page-referrals-tab",
+      "dimensions": {
+        "height": 1510,
+        "width": 1440
+      },
+      "storyPath": "/?path=/story/insights-referral-program--account-page-referrals-tab"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-insights-referral-program--affiliate-panel-silver-ready-to-generate.png",
+      "storyId": "insights-referral-program--affiliate-panel-silver-ready-to-generate",
+      "dimensions": {
+        "height": 390,
+        "width": 1200
+      },
+      "storyPath": "/?path=/story/insights-referral-program--affiliate-panel-silver-ready-to-generate"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-insights-referral-program--referrals-hub-mainnet.png",
+      "storyId": "insights-referral-program--referrals-hub-mainnet",
+      "dimensions": {
+        "height": 1445,
+        "width": 1440
+      },
+      "storyPath": "/?path=/story/insights-referral-program--referrals-hub-mainnet"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-insights-referral-program--share-card-studio-with-referral.png",
+      "storyId": "insights-referral-program--share-card-studio-with-referral",
+      "dimensions": {
+        "height": 893,
+        "width": 816
+      },
+      "storyPath": "/?path=/story/insights-referral-program--share-card-studio-with-referral"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-onboarding-wallet-terms-referral-modal--referred-by-silver-trader.png",
+      "storyId": "onboarding-wallet-terms-referral-modal--referred-by-silver-trader",
+      "dimensions": {
+        "height": 662,
+        "width": 560
+      },
+      "storyPath": "/?path=/story/onboarding-wallet-terms-referral-modal--referred-by-silver-trader"
     },
     {
       "asset": ".gitbook/assets/screenshots/storybook-perps-account-panel--connected-position.png",

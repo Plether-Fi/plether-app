@@ -210,7 +210,7 @@ const SAMPLE_WALLET_REFERRALS: WalletReferralsPayload = {
 const SAMPLE_WALLET_SUMMARY: WalletSummaryResponse = {
   network: {
     chainId: 42161,
-    releaseVersion: 'v2.2.0',
+    releaseVersion: 'v2.3.0',
     settlementAssetSymbol: 'USDG',
   },
   account: ALPHA_ACCOUNT,
@@ -265,7 +265,7 @@ const SAMPLE_DIVISIONS_PUBLICATION: DivisionPublication = {
   version: 1,
   scoringRelease: {
     router: '0x9999999999999999999999999999999999999999',
-    version: 'v2.2.0',
+    version: 'v2.3.0',
     assetSymbol: 'USDG',
   },
   source: {
@@ -304,7 +304,7 @@ const SAMPLE_LIVE_DIVISIONS: LiveDivisions = {
   status: 'ready',
   scoringRelease: {
     router: '0x9999999999999999999999999999999999999999',
-    version: 'v2.2.0',
+    version: 'v2.3.0',
     assetSymbol: 'USDG',
   },
   weekStartsAt: '2026-12-13T21:00:00Z',
@@ -391,6 +391,19 @@ function StoryInsightsFrame({
       },
       opts,
     )
+    qc.setQueryData(
+      ['insights', 'overview'],
+      {
+        network: {
+          chainId,
+          releaseVersion: 'v2.3.0',
+          settlementAssetSymbol: 'USDG',
+        },
+        headBlock: 541200100,
+        observedAt: '2026-12-15T09:00:00Z',
+      },
+      opts,
+    )
     qc.setQueryData(['insights', 'divisions'], SAMPLE_DIVISIONS_PUBLICATION, opts)
     qc.setQueryData(['insights', 'divisions', 'live'], SAMPLE_LIVE_DIVISIONS, opts)
     qc.setQueryData(['insights', 'divisions', 'live', 'summary'], SAMPLE_LIVE_SUMMARY, opts)
@@ -413,7 +426,7 @@ function StoryInsightsFrame({
       opts,
     )
     const emptyEvents: OnchainEventsResponse = {
-      network: { chainId, releaseVersion: 'v2.2.0', settlementAssetSymbol: 'USDG' },
+      network: { chainId, releaseVersion: 'v2.3.0', settlementAssetSymbol: 'USDG' },
       observedAt: '2026-12-15T09:00:00Z',
       events: [],
       hasMore: false,
@@ -698,7 +711,7 @@ const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
       traderLabel: '@alpha_trader',
       account: ALPHA_ACCOUNT,
       networkName: 'Arbitrum One',
-      releaseVersion: 'v2.2.0',
+      releaseVersion: 'v2.3.0',
       market: 'PLXY-PERP',
       side: 'long',
       observedAt: '2026-12-11T21:00:00Z',
@@ -715,7 +728,7 @@ const REFERRAL_SHARE_CARDS: ShareCardOption[] = [
       traderLabel: '@alpha_trader',
       account: ALPHA_ACCOUNT,
       networkName: 'Arbitrum One',
-      releaseVersion: 'v2.2.0',
+      releaseVersion: 'v2.3.0',
       accountBalanceAssets: '47850000000',
       realizedPnlAssets: '6420000000',
       volumeAssets: '1850000000000',
@@ -764,6 +777,7 @@ export const ShareCardStudioWithReferral: Story = {
       <ShareCardModal
         cards={REFERRAL_SHARE_CARDS}
         referralCodes={SAMPLE_WALLET_REFERRALS.affiliate.codes}
+        shareOrigin="https://insights.plether.com"
         defaultOpen
       />
     </StoryInsightsFrame>
