@@ -57,6 +57,7 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
   const { event, catalyst } = snapshot
   const { sessionWindow, schedulingStatus: status, overlappingReleases } = event
   const correction = event.values.corrections.at(-1)
+  const companions = event.values.report ? [] : event.values.secondaryContext
   const suspended = status === 'delayed' || status === 'cancelled'
   const hasTime = !suspended && vm.effectiveAt
   const sessionTime = !suspended && sessionWindow
@@ -114,14 +115,15 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
       </EventMeta>
 
       {(action != null || vm.surprise.direction !== 'unclassified' || overlappingReleases.length > 0 ||
-        event.values.secondaryContext.length > 0 || event.values.revisions.length > 0) && (
+        companions.length > 0 || event.values.revisions.length > 0) && (
         <div className="md-companions">
           {action && <b className="capitalize">{action}</b>}
           {vm.surprise.direction !== 'unclassified' && (
-            <b>{vm.surprise.label}{vm.surprise.formattedDelta && ' · ' + vm.surprise.formattedDelta}</b>
+            <b>{vm.surprise.label}{vm.surprise.formattedDelta && ' · ' + (event.catalyst === 'ppi'
+              ? vm.surprise.formattedDelta.replace('%', ' pp') + ' vs forecast' : vm.surprise.formattedDelta)}</b>
           )}
           {overlappingReleases.length > 0 && <span className="md-warning">Overlap · {overlappingReleases.join(', ')}</span>}
-          {event.values.secondaryContext.map(item => <span key={item.label}>{item.label} <strong>{item.value}</strong></span>)}
+          {companions.map(item => <span key={item.label}>{item.label} <strong>{item.value}</strong></span>)}
           {event.values.revisions.map(revision => (
             <span key={revision.revisedAt}>Revised {dateLabel(revision.revisedAt, true)} <strong>{formatScaledValue(revision.scaledInt, catalyst)}</strong></span>
           ))}

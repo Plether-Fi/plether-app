@@ -374,6 +374,213 @@ views label their independent minute-close calculation separately. Review
 and commit the derived archive and rebuilt public snapshots together. Builds
 and browser requests need no Pyth credential.
 
+### First-release payrolls and CPI
+
+The 2026 payrolls and CPI archive covers the December 2025 through November 2026 reference
+months. Each published event in `data/macro/events.json` can carry an optional
+`values.report`. Start with the same kind of dated BLS archive and the same
+schema as the latest reviewed report. The human-reviewed inputs live in the
+catalog so local builds and readers never need to fetch BLS.
+
+- Use the release URL and original publication time, reference month and
+  headline from that event. Record the actual capture and verification times
+  in UTC. Keep later revisions in the report that announced them.
+- For payrolls use Summary A, A-15, Summary B and B-1 through B-4 and B-8.
+  The headline is in thousands. Store industry changes and revisions in jobs,
+  household changes in people, pay in cents and hours, rates and indexes in
+  tenths. Retain the published monthly earnings precision with `not_stated`
+  when the change was given only in cents.
+- For CPI use Tables 1 and 6. Enter rates in tenths of a percent, prior
+  relative importance in thousandths of a percent and published monthly
+  effects in thousandths of a percentage point. Preserve `missing_base` for
+  omitted annual rates and `unavailable` for unpublished monthly rates.
+  Attach Real Earnings only for a matching publication time. Check row
+  definitions, seasonal flags and footnotes against `src/macro/report.ts`
+  and the display labels before importing a new vintage.
+- The builder finds the jobs report by reference month among published
+  payrolls. The CPI view shows nominal pay only if there is one matching
+  report and it was published by the time CPI came out. The original jobs
+  page contains no later inflation or real earnings observations.
+- For the CPI series comparison, `cpiIndexes` in the catalog contains a
+  separate vintage of seasonally adjusted [all items](https://fred.stlouisfed.org/data/CPIAUCSL)
+  and [core](https://fred.stlouisfed.org/data/CPILFESL) indexes from BLS via
+  FRED. Both tables were updated on December 10, 2026. Use the later update
+  time as `asOf`. Refresh both full series together in thousandths of an
+  index point, keeping the original dated BLS reports intact. Omit months
+  with missing observations. A three- or six-month annualized rate requires
+  every index level from start to finish, including intermediate months.
+  The December 2026 vintage agrees with all 24 original monthly rates at
+  published precision. If seasonal factors change, review differences
+  against the new vintage before updating that regression check.
+- Detail can follow a verified headline. Save just the report object in a
+  JSON file and supply the event's current content revision. A different
+  report needs a newer verification time. An identical retry is a no-op.
+  For a local review, use an offline dry run from `apps/insights` as below.
+  The slug, path and revision are examples.
+
+```sh
+npm run macro:publish-actual -- --slug nfp-2026-08-07 --report /tmp/payrolls.json --expected-revision 2 --dry-run
+```
+
+Add `--write-event` to that dry run to update the local catalog. Use the
+existing headline correction flow for an incorrect first actual. A change to
+that number clears incompatible detail. The publisher keeps historical inputs
+needed by frozen comparisons in `priorPrints`. Never manufacture observations
+for an absent survey or market window. Review the rebuilt catalog and assets
+together after running these checks.
+
+```sh
+npm run macro:build
+npm run macro:check -- --verify-built
+npm test -- src/macro
+```
+
+### First-release PPI and revision history
+
+The [BLS PPI archive](https://www.bls.gov/bls/news-release/ppi.htm) has 13
+publications in 2026. They cover November 2025 through November 2026.
+[January 14](https://www.bls.gov/news.release/archives/ppi_01142026.htm)
+also published the first October 2025 estimates after the shutdown. The
+January 30 report covers December. The February 12 and March 12 route IDs
+are stable, with the corrected BLS dates February 27 and March 18 in
+`effectiveAt`. The first four events lack verified consensus and price windows.
+
+The `ppi` report binds to the published monthly final demand headline.
+[ppi.ts](src/macro/ppi.ts) maps the BLS group and item codes to the displayed
+rows. Rates use tenths of a percent. Annual rates are unadjusted. The Table 1
+weights are that edition’s December relative importance in thousandths of a
+percent. The exclusion indexes overlap the main sectors. Product prices,
+distributor margins and intermediate demand are separate measures. Source
+any quantitative attribution in `drivers` directly from the release narrative.
+
+Table A has ten monthly series. The importer matches 12 earlier months to the
+preceding edition by reference period. A value first reported after a gap gets
+`first_published`. Keep unchanged rates and zeroes. A later edition can change
+the preceding four months and older rates during a seasonal update. Leave
+the original headline and archived surprise intact. Economic revisions to
+other months live in `values.report.revisions`, separate from editorial
+corrections. In **Revisions → All months**, open a reference month to inspect
+every available edition. Filters select first releases and retain the subsequent
+updates. The latest CPI in the event is limited to already published first
+prints. The series also offers a retrospective same-month match.
+
+#### Prepare an offline PPI candidate
+
+1. Record the verified first actual. Use the dated BLS archive URL for each
+   edition. Check the publication times, product definitions, Table 1 weight
+   date and Table 2 footnotes.
+2. Save the current edition’s Tables A, 1 and 2 as one tab-separated file
+   with one row per line and their `Table A.`, `Table 1.` and `Table 2.`
+   headings. Save the previous edition’s Table A separately. Keep the year
+   separators, all 13 months, group and item columns as strings, leading
+   zeros, published decimal precision, final-demand category rows and the
+   `(2)` suffix for unadjusted products. Pipe-separated cells also work.
+   The [December](src/macro/__fixtures__/ppi-2026-12-15.tsv) and
+   [November](src/macro/__fixtures__/ppi-2026-11-13-a.tsv) test files show
+   the required rows with shortened labels.
+3. Prepare the human-reviewed metadata. The example below reproduces the
+   [December 15 release](https://www.bls.gov/news.release/archives/ppi_12152026.htm)
+   from its reviewed inputs. For a new release, replace the dates, both
+   sources, the optional count of unadjusted products, the narrative and
+   any optional `note`. Use the actual UTC capture and verification times.
+
+```json
+{
+  "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm",
+  "capturedAt": "2026-12-29T08:21:26Z",
+  "verifiedAt": "2026-12-29T08:21:26Z",
+  "weightsAsOf": "2025-12",
+  "unadjustedProductCount": 19,
+  "drivers": "Gasoline fell 15.6% while fuel and lubricant retail margins rose 27.4%. BLS attributed over 80% of the goods decline to gasoline.",
+  "previousRelease": {
+    "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm",
+    "publishedAt": "2026-11-13T13:30:00Z",
+    "referencePeriod": "2026-10"
+  }
+}
+```
+
+Save that JSON to `/tmp/ppi-review.json`. From `apps/insights`, generate and
+review the candidate before using the existing report publisher. These
+commands only create a local candidate and run a dry check.
+
+```sh
+node scripts/prepare-ppi-report.mjs --slug ppi-2026-12-15 \
+  --review /tmp/ppi-review.json --current src/macro/__fixtures__/ppi-2026-12-15.tsv \
+  --previous src/macro/__fixtures__/ppi-2026-11-13-a.tsv > /tmp/ppi-report.json
+npm run macro:publish-actual -- --slug ppi-2026-12-15 --report /tmp/ppi-report.json --expected-revision 2 --dry-run
+```
+
+The importer checks overlapping months in Tables A and 1 and the parent
+indexes in Tables 1 and 2. When the preceding PPI edition is in the archive,
+the publisher also checks its publication time and every matching Table A
+value across all ten series. Compare the output with Tables B and C for
+intermediate demand and verify each product’s adjustment flag. On a
+changed BLS layout or footnote convention, review the mapping and tests
+before importing. Follow the local build and verification steps above.
+
+### FOMC decisions and projections
+
+The archive covers all eight [2026 policy statements](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm).
+The December 2025 statement and projections in `fomcBaseline` supply the
+comparison for the first 2026 statement and first 2026 SEP. They add no
+extra observation to the reaction study. January and March 2026 have
+official upper bounds, with no verified consensus or PLXY window. Existing
+frozen cohorts retain their original inputs. The apparent disagreement in
+April illustrates why a policy tally, a preferred rate action and a Board
+vote need separate fields.
+
+- Set `projectionsScheduled` from the Fed meeting calendar. Check the
+  statement date and time, both bounds of the previous and new ranges and
+  the implementation note. Store rate levels and changes in basis points.
+  The surprise calculation still uses the first upper bound. Only a
+  published decision can carry a report.
+- Match the `FomcReport` schema in [fomc.ts](src/macro/fomc.ts). Include
+  statement supporters only if the statement names them. Record the
+  preferred change from the prior range for every dissenter. A member can
+  support the rate action and oppose the guidance. Keep a later roll call
+  under `minutes`, with its release date. A conference note needs a dated
+  transcript, speaker, page and preliminary status. Omit follow-ups until
+  available. Refresh verification time on each update.
+- Write a short takeaway and summaries for all six statement topics.
+  Compare the original with the previous statement, retaining the exact
+  earlier summary when the substance is unchanged. The UI compares
+  summaries by topic and links to the statements for exact wording.
+- In projection months use the [Fed’s accessible tables](https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm).
+  Preserve Table 1 medians, central tendencies and ranges in tenths of a
+  percent. Use Figure 2 counts at exact levels in thousandths. Figure 3
+  bins span two tenths. Retain the current edition only and match years
+  by label, especially in September. Cross-check prior columns against the
+  preceding edition. The longer run has no core PCE. Some horizons have
+  fewer participants. The builder carries forward only a dated reference
+  to the last actual projections and a separate prior statement.
+
+#### Prepare an offline Fed candidate
+
+Save the statement and implementation note as visible text with their
+publication dates. Include the statement release time in Eastern time.
+Use the [December example](src/macro/__fixtures__/fomc-2026-12-09.tsv)
+for the normalized SEP file. Omit `--sep` on other dates. The review JSON
+contains `sourceUrl`, `capturedAt`, `verifiedAt`, `previousLower`, `takeaway`,
+`topics`, `vote`, `purchases`, `reinvestment` and optional `minutes` and
+`conference`. The two balance-sheet summaries are top-level review fields.
+The importer places them under `implementation` alongside the parsed rates.
+
+```sh
+node scripts/prepare-fomc-report.mjs --slug fomc-2026-12-09 \
+  --review /tmp/review.json --statement /tmp/statement.txt \
+  --implementation /tmp/implementation.txt --sep /tmp/sep.tsv > /tmp/decision.json
+npm run macro:publish-actual -- --slug fomc-2026-12-09 --report /tmp/decision.json --expected-revision 2 --dry-run
+```
+
+The offline importer checks both 2026 statement formats. A new layout,
+unexpected dissent explanation or split Board vote needs manual review.
+Verify the dated sources and use the local build steps above. Calendar
+and report changes require refreshed snapshots together with the catalog.
+Compare two decisions at `/macro/fomc?a=fomc-2026-04-29&b=fomc-2026-07-29&breakdown=votes#compare`
+or all projection releases at `/macro/fomc?meeting=sep&breakdown=dots&year=2027&history=all#decision`.
+For one edition’s full rate path use `/macro/fomc-2026-12-09?breakdown=dots&plot=path`.
+
 ## Optional analytics
 
 The [mainnet dashboard and rollout guide](../../docs/operations/insights-dashboard.md)

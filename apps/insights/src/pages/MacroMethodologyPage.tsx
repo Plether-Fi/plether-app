@@ -147,6 +147,105 @@ export function MacroMethodologyPage() {
       </Panel>
 
       <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Inside US payrolls, CPI and PPI</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          Select two publication dates to compare the months they describe. Each column uses the
+          original Bureau of Labor Statistics (BLS) release, including figures recovered later.
+          The source links show when BLS published the report and when we verified it. Suggested
+          pairs use economic readings and forecasts, independent of how PLXY moved. Choose
+          <em> All months</em> to follow a single measure across first estimates. Later releases
+          can revise the earlier months, so these rows describe what readers saw at each release.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/nfp">Payrolls</Link> count jobs.
+          Private goods, private services and government make up the total. Industry changes use
+          thousands of jobs. A difference of 0.1k means 100 jobs. Each revision compares the new
+          estimate with the last one available before that release. The three-month average includes
+          both revised months. The separate household survey counts people.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/cpi">CPI</Link> groups prices in two
+          ways. Food, energy and core cover the same basket as the eight spending groups. Count each
+          group once and leave out indented rows when adding effects. The weight is the prior month’s
+          relative importance. The rate measures the category’s own price change. The effect comes
+          from BLS Table 6 and measures how many percentage points the category added to or subtracted
+          from monthly CPI. Separate seasonal adjustment and rounding can leave small differences.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/ppi">PPI</Link> measures prices received by domestic
+          producers. Final demand covers goods, services and construction. Trade services measure the margin
+          between selling and acquisition prices. The exclusion indexes overlap the sectors. Rates describe
+          changes within an index, so adding them does not give the headline. Weights are the December
+          relative importance figures published with that report. Intermediate demand covers inputs to production.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          PPI revisions compare monthly rates in two consecutive BLS editions of Table A, matched by reference
+          month. The table shows the last four months and older changes within the preceding year. A first
+          publication after a gap has no prior estimate. Under <em>All months</em>, open a month to trace its
+          first print through later editions. The change in the main row is cumulative. Each dated revision
+          compares consecutive editions. The latest CPI at release was already public when PPI
+          came out. The same-month comparison includes CPI published later, with its publication date.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Monthly rates are seasonally adjusted unless marked NSA. Annual CPI and PPI use unadjusted prices.
+          Real Earnings is a companion release at the same time as CPI. B − A compares the second
+          report with the first. Rate and weight differences use percentage points (pp). A dash
+          means a value is unavailable. A missing comparison month, forecast or price window stays
+          blank even when the headline is available.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Real pay pairs the original jobs report with the same month’s CPI only when payrolls
+          had already been published. The payroll filter selects opposite signs for private and
+          total jobs. The CPI filter selects opposite signs for the energy and core effects.
+          The PPI filter does the same for monthly goods and services rates. These counts use reports
+          with verified detail and exclude zero from the matches.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          The CPI Trend view uses a separate dated set of seasonally adjusted BLS indexes from
+          FRED. Those levels can include revisions. For a complete span of n months, divide the
+          ending index by the starting index, raise the ratio to the power 12/n, subtract one and
+          multiply by 100. The result describes the pace of inflation if repeated for a year.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Inside a Fed decision</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          The <Link className="text-brand-peach underline" to="/macro/fomc">FOMC comparison</Link> shows the
+          previous and new target ranges. The headline, forecast and surprise use the upper bound.
+          A vote against the policy statement can reflect disagreement about the rate or the wording.
+          For example, on <Link className="text-brand-peach underline" to="/macro/fomc-2026-04-29?breakdown=votes">
+            29 April 2026</Link>, three of the four dissenters supported a hold. Board votes on interest
+          on reserves and primary credit are separate.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Statement changes compare reviewed summaries of six topics. Each event uses the preceding
+          statement. In history, each summary compares with the previous selected meeting. Open either
+          date for the Fed’s exact language. Press conference notes describe a later session. Minutes
+          can supply names missing from the statement, with the date those minutes became public.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          The <Link className="text-brand-peach underline" to="/macro/fomc?meeting=sep&breakdown=dots&history=all#decision">
+            dot plot</Link> compares the same calendar year across editions of the Fed’s Summary of
+          Economic Projections (SEP). Choose <em>All years</em> to inspect the full rate path
+          from one edition. The comparison on a meeting page uses the preceding SEP.
+          A meeting without new projections links to the last release. Each dot is one participant’s
+          judgment of an appropriate year-end rate midpoint or longer-run rate. Nonvoters also submit
+          projections. The dots are anonymous and cannot be tracked from one meeting to the next.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Figure 2 supplies the dot levels. Median changes use the rounded values in Table 1, in
+          percentage points. Central tendency drops the three highest and three lowest values.
+          Real GDP and inflation are fourth-quarter changes from a year earlier. Unemployment is a
+          fourth-quarter average. Figure 3 groups economic projections in pairs of tenths.
+          A zero means no participants in a range. A dash means no estimate was published.
+          See the <a className="text-brand-peach underline" target="_blank" rel="noopener noreferrer"
+            href="https://www.federalreserve.gov/monetarypolicy/guide-to-the-summary-of-economic-projections.htm">
+            Fed’s guide to the projections</a>.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
         <h2 className="text-xl font-semibold text-content-primary">
           Statement vs. Press Conference Reversal (FOMC &amp; ECB)
         </h2>

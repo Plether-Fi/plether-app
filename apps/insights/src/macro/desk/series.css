@@ -154,6 +154,7 @@
 .series-compare .md-choice select { text-align: end; }
 .series-compare td .md-link, .series-related { justify-content: end; gap: var(--space-6); }
 .series-related:hover { text-decoration: underline; }
+.series-pair td small { display: block; font: 450 var(--text-xs)/1.4 var(--font-sans); color: var(--md-muted); }
 .series-breadth { min-width: 0; border-left: 1px solid var(--md-rule); background: var(--color-surface-panel); }
 .series-breadth h3 { font-weight: 650; font-size: var(--text-base); line-height: var(--md-target); }
 .series-breadth h3 span { font-weight: 450; }

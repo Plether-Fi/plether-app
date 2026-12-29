@@ -54,6 +54,27 @@ function inspect({ dashboard, requireKeeperRows }) {
   const unit = parseFloat(root.fontSize) * parseFloat(root.getPropertyValue('--spacing'))
   if (!unit) issues.push('Missing spacing token')
   const below = key => matchMedia('(width < ' + root.getPropertyValue('--breakpoint-' + key) + ')').matches
+  for (const table of main.querySelectorAll('.report-table, .fed-table:not(.fed-log)')) {
+    for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
+      if (!visible(header)) continue
+      const cells = table.querySelectorAll('tbody td:not([colspan]):nth-child(' + (header.cellIndex + 1) + ')')
+      if (!cells.length || [header, ...cells].some(cell => !['right', 'end'].includes(getComputedStyle(cell).textAlign) ||
+          Math.abs(bounds(cell).right - bounds(header).right) > 1 || cell.scrollWidth > cell.clientWidth + 1))
+        issues.push('10. Report column alignment or clipping — ' + header.innerText)
+    }
+    for (const number of table.querySelectorAll('.report-number > span:last-child')) {
+      if (number.scrollWidth > number.clientWidth + 1 && number.clientWidth)
+        issues.push('10. Report number overflows — ' + number.innerText)
+    }
+  }
+  for (const plot of main.querySelectorAll('.fed-plot svg')) {
+    const box = bounds(plot)
+    const labels = [...plot.querySelectorAll('text')].map(bounds)
+    if (!plot.querySelector('circle') || labels.some((label, i) =>
+      label.left < box.left - 1 || label.right > box.right + 1 ||
+      labels.slice(i + 1).some(b => label.left < b.right && label.right > b.left && label.top < b.bottom && label.bottom > b.top)))
+      issues.push('8. Empty Fed dot plot or overlapping labels')
+  }
   if (dashboard) {
     const title = main.querySelector('h1')
     const label = title?.previousElementSibling

@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { buildMacroArtifacts } from '../src/macro/builder.ts';
 import {
   compareMacroManifestPrecedence,
@@ -385,6 +386,8 @@ function mergeLiveR2EventsIntoCatalog(updatedCatalog, existingR2Manifest, existi
 
 export function preparePublishedActualManifest({
   slug = null,
+  report = undefined,
+  expectedRevision = undefined,
   actualInt = undefined,
   sourceUrl = null,
   sourceLabel = null,
@@ -400,6 +403,12 @@ export function preparePublishedActualManifest({
   dataDir = MACRO_DATA_DIR,
   targetNetwork = 'mainnet',
 }) {
+  if (report !== undefined && (!slug || !report || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1 ||
+      actualInt !== undefined || correctionReason || sourceUrl || sourceLabel || publishedAtIso || disableLive ||
+      batchUpdates || rollbackManifestPath || rollbackManifest)) {
+    throw new Error('Use --report with --slug and --expected-revision only, separately from headline or rollback operations.');
+  }
+  if (report === undefined && expectedRevision !== undefined) throw new Error('--expected-revision requires --report.');
   if (rollbackManifestPath && rollbackManifest) {
     throw new Error('Cannot specify both rollbackManifestPath and rollbackManifest.');
   }
@@ -508,6 +517,27 @@ export function preparePublishedActualManifest({
   }
 
   const changedEvents = [];
+  if (report !== undefined) {
+    const target = updatedCatalog.events.find(e => e.slug === slug);
+    if (!target?.values.firstActual || target.schedulingStatus !== 'released') {
+      throw new Error('A breakdown requires a published first actual for ' + slug);
+    }
+    if (isDeepStrictEqual(report, target.values.report)) {
+      return { action: 'unchanged', eventsCatalog: null, changedEvents, mergedSlugs, built: null, manifest: existingR2Manifest };
+    }
+    if (target.contentRevision !== expectedRevision || Date.parse(nowIso) < Date.parse(target.checkedAt) ||
+        Date.parse(nowIso) < Date.parse(events.asOf) ||
+        (existingR2Manifest && Date.parse(nowIso) < Date.parse(existingR2Manifest.asOf)) ||
+        (target.values.report && Date.parse(report.verifiedAt) <= Date.parse(target.values.report.verifiedAt))) {
+      throw new StaleLocalCatalogError('Stale breakdown for ' + slug + '. Check the current content revision and verification time.');
+    }
+    target.supersededRevision = target.contentRevision;
+    target.contentRevision += 1;
+    target.checkedAt = nowIso;
+    target.values.report = report;
+    changedEvents.push({ slug, previousRevision: expectedRevision, nextRevision: target.contentRevision,
+      sourceUrl: report.sourceUrl, verifiedAt: report.verifiedAt });
+  }
   for (const upd of normalizedUpdates) {
     const target = updatedCatalog.events.find((e) => e.slug === upd.slug);
     if (!target) {
@@ -528,6 +558,15 @@ export function preparePublishedActualManifest({
         `Event "${upd.slug}" already has a verified firstActual; pass --correction-reason to publish a correction revision.`,
       );
     }
+    // A later correction must not rewrite comparisons frozen before it.
+    for (const event of updatedCatalog.events) {
+      const ref = event.frozenComparisonSet?.peers.find(peer => peer.slug === target.slug);
+      if (!ref || target.priorPrints?.some(p => p.contentRevision === ref.contentRevision)) continue;
+      const { firstActual, previousAsKnown, consensus } = target.values;
+      (target.priorPrints ??= []).push({ contentRevision: ref.contentRevision, referencePeriod: target.referencePeriod, effectiveAt: target.effectiveAt,
+        policyAction: target.policyAction, overlappingReleases: target.overlappingReleases, values: { firstActual, previousAsKnown, consensus } });
+    }
+    if (previousActualScaledInt !== upd.actualInt) delete target.values.report;
     target.supersededRevision = prevRev;
     target.contentRevision = nextRev;
     target.schedulingStatus = 'released';
@@ -576,7 +615,7 @@ export function preparePublishedActualManifest({
     throw new Error('Prepared manifest failed runtime validation.');
   }
 
-  const action = batchUpdates
+  const action = report !== undefined ? 'publish_report' : batchUpdates
     ? 'batch_publish'
     : normalizedUpdates.length > 0
       ? 'publish_actual'
@@ -616,6 +655,7 @@ export async function promoteManifestToR2({
   changedEvents = [],
   mergedSlugs = [],
   recordedAtIso = null,
+  expectedEtag = undefined,
 }) {
   if (!isValidMacroManifest(manifest)) {
     throw new Error('Refusing to promote invalid Macro manifest to R2.');
@@ -653,6 +693,9 @@ export async function promoteManifestToR2({
 
   // 1. Read existing R2 manifest + ETag strongly consistently
   const existing = await r2Client.getObject(r2Key);
+  if (expectedEtag !== undefined && (existing.etag ?? null) !== expectedEtag) {
+    throw new StaleLocalCatalogError('The live manifest changed while preparing the breakdown. Refresh before publishing.');
+  }
   let existingManifest = null;
   if (existing.exists && existing.text) {
     try {
@@ -960,6 +1003,11 @@ export async function clearR2ManifestOverride({ targetNetwork, r2Client }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { flags } = parseCliArgs(process.argv.slice(2));
   const slug = typeof flags.get('slug') === 'string' ? flags.get('slug') : null;
+  if (flags.has('report') && (typeof flags.get('report') !== 'string' || flags.has('clear-r2'))) {
+    throw new Error('--report requires a JSON file and cannot be combined with --clear-r2.');
+  }
+  const report = flags.has('report') ? JSON.parse(readFileSync(resolve(flags.get('report')), 'utf8')) : undefined;
+  const expectedRevision = flags.has('expected-revision') ? Number(String(flags.get('expected-revision'))) : undefined;
   const rawActual = flags.get('actual');
   const actualInt = typeof rawActual === 'string' && /^-?\d+$/.test(rawActual) ? Number(rawActual) : undefined;
   if (rawActual !== undefined && actualInt === undefined) {
@@ -1016,7 +1064,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 
   const batchUpdates = batchPath ? JSON.parse(readFileSync(resolve(batchPath), 'utf8')) : null;
   const { events: localEventsCatalog } = loadMacroInputs(dataDir);
-  const { existingR2Manifest, existingR2SnapshotsBySlug } = await loadExistingR2State({
+  const { existingR2Manifest, existingR2SnapshotsBySlug, etag } = await loadExistingR2State({
     r2Client,
     targetNetwork,
     localEvents: localEventsCatalog.events,
@@ -1029,6 +1077,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { manifest, eventsCatalog, built, mergedSlugs, changedEvents, action } =
     preparePublishedActualManifest({
       slug,
+      report,
+      expectedRevision,
       actualInt,
       sourceUrl,
       sourceLabel,
@@ -1045,8 +1095,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       targetNetwork,
     });
 
-  if (writeEvent && eventsCatalog) {
-    writeFileSync(join(dataDir, 'events.json'), JSON.stringify(eventsCatalog, null, 2) + '\n', 'utf8');
+  if (action === 'unchanged') {
+    console.log('Breakdown already recorded for ' + slug + '. No changes.');
+    process.exit(0);
   }
 
   const outcome = await promoteManifestToR2({
@@ -1063,7 +1114,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     changedEvents,
     mergedSlugs,
     recordedAtIso: nowIso,
+    expectedEtag: report !== undefined ? etag ?? null : undefined,
   });
+
+  if (writeEvent && eventsCatalog) {
+    writeFileSync(join(dataDir, 'events.json'), JSON.stringify(eventsCatalog, null, 2) + '\n', 'utf8');
+  }
 
   console.log(
     `Prepared Macro manifest ${manifest.publicationId} (rev ${String(manifest.manifestRevision ?? 1)}, ${targetNetwork}, action=${action}) -> ${outcome.target}${outcome.promoted ? ` [promoted to R2, ${String(outcome.uploadedAssets.length)} asset(s), audit=${String(outcome.auditKey)}]` : ' [local/dry-run]'}`,

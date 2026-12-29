@@ -11,6 +11,10 @@ import { runMacroCheck } from '../../scripts/check-macro.mjs'
 // @ts-expect-error -- CLI scripts are pure ESM .mjs modules
 import { runMacroImport } from '../../scripts/import-macro.mjs'
 // @ts-expect-error -- CLI scripts are pure ESM .mjs modules
+import { preparePpiReport } from '../../scripts/prepare-ppi-report.mjs'
+// @ts-expect-error -- CLI scripts are pure ESM .mjs modules
+import { prepareFomcReport, readSep } from '../../scripts/prepare-fomc-report.mjs'
+// @ts-expect-error -- CLI scripts are pure ESM .mjs modules
 import { buildMacroExportManifest } from '../../scripts/export-macro-manifest.mjs'
 // @ts-expect-error -- CLI scripts are pure ESM .mjs modules
 import {
@@ -30,7 +34,11 @@ import { renderMacroCardToPng } from '../../scripts/render-macro-card.mjs'
 import { runMacroPhase2Rehearsal } from '../../scripts/rehearse-macro-p2.mjs'
 import { buildShareCardSvg, buildShareTweetUrl } from '../utils/shareCard'
 import { buildOgCardSvg, selectMacroEventOgCardData } from '../og/ogCardSvg.js'
+import type { MacroEventsCatalog, MacroEventSnapshot } from './types'
 
+const seed = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../data/macro/events.json'), 'utf8')) as MacroEventsCatalog
+const firstId = 'macro-2027-01-08-r' + String(seed.manifestRevision + 1)
+const batchId = 'macro-2027-01-13-r' + String(seed.manifestRevision + 2)
 const tempDirs: string[] = []
 function makeTempDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -125,7 +133,95 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       runMacroCheck({ publicDir: outPublic, targetNetwork: 'mainnet', verifyBuilt: true }),
     ).not.toThrow()
     expect(built.manifest.catalysts.length).toBe(6)
-    expect(built.manifest.events.length).toBe(70)
+    expect(built.manifest.events.length).toBe(71)
+    expect(sitemap).toContain('https://insights.plether.com/macro/ppi-2026-01-30')
+  })
+
+  it.each(['04-29', '12-09'])('imports the %s Fed template and rejects inconsistent votes, terms and dates', day => {
+    const event = seed.events.find(e => e.slug === 'fomc-2026-' + day)!
+    const report = event.values.report
+    if (report?.kind !== 'fomc') throw new Error('Missing Fed report')
+    const { vote, implementation: ops } = report
+    const { purchases, reinvestment } = ops
+    const review = { ...report, purchases, reinvestment }
+    const date = day === '12-09' ? 'December 9, 2026' : 'April 29, 2026'
+    const start = day === '12-09' ? 'December 10, 2026' : 'April 30, 2026'
+    const rates = day === '12-09' ? '4 to 4-1/4' : '3‑1/2 to 3‑3/4'
+    const sep = day === '12-09' ? readFileSync(resolve(import.meta.dirname, '__fixtures__/fomc-2026-12-09.tsv'), 'utf8') : undefined
+    // Abbreviated, synthetic notices exercising the two layouts.
+    const roll = vote.supporters ?
+      'Voting for this action were ' + vote.supporters.join('; ') + '. Voting against this action were Stephen I. Miran, ' +
+      'who preferred to lower the target range today by 1/4 percentage point; and Beth M. Hammack, Neel Kashkari, and Lorie K. Logan, ' +
+      'who supported maintaining the target range today but did not support easing language.' : 'Adopted by a 12 – 0 vote.'
+    const statement = date + ' For release at 2:00 p.m. ' + (sep ? 'EST' : 'EDT') + ' Target range of ' + rates + ' percent. ' + roll
+    const implementation = [
+      date, 'Target range of ' + rates + ' percent.',
+      'Board voted unanimously to set reserve balances at ' + String(ops.reserveInterest / 100) + ' percent, effective ' + start,
+      'Effective ' + start + ', the Federal Open Market Committee directs the following.',
+      'standing overnight repurchase agreement operations at a rate of ' + String(ops.standingRepo / 100) + ' percent.',
+      'overnight reverse repurchase agreement operations at an offering rate of ' + String(ops.reverseRepo / 100) +
+        ' percent and with a per-counterparty limit of $160 billion.',
+      'Board voted unanimously to approve a primary credit rate to ' + String(ops.primaryCredit / 100) + ' percent.',
+    ].join('\n')
+    const input = { event, statement, implementation, sep, review, now: seed.asOf }
+    expect(prepareFomcReport(input)).toEqual(report)
+    const bad = (edits: Partial<typeof input>) => () => prepareFomcReport({ ...input, ...edits })
+    expect(bad({ statement: statement.replace('2:00', '2:30') })).toThrow(/publication date/)
+    expect(bad({ implementation: implementation.replace(rates, '2 to 3') })).toThrow(/Target differs/)
+    expect(bad({ implementation: implementation.replace('unanimously ', '') })).toThrow(/Board vote/)
+    expect(bad({ sep: sep ? undefined : 'extra' })).toThrow(/meeting calendar/)
+    if (sep) {
+      expect(bad({ statement: statement.replace('12 – 0', '11 - 1') })).toThrow(/tally/)
+      expect(() => readSep(sep.replace('4.625\t0\t9', '4.625\t0\t8'), report.publishedAt)).toThrow(/SEP dots/)
+      expect(() => readSep(sep.replace('Figure 3.D', 'Figure 3.X'), report.publishedAt)).toThrow(/Figure/)
+      expect(() => readSep(sep.replace('4.875', '4.9'), report.publishedAt)).toThrow(/precision/)
+    } else {
+      expect(bad({ statement: statement.replace('lower', 'raise') })).toThrow(/preferred/)
+      expect(bad({ statement: statement.replace('John C. Williams', 'Another member') })).toThrow(/supporters/)
+      expect(bad({ statement: statement.replace('Neel Kashkari, ', '') })).toThrow(/voter/)
+    }
+  })
+
+  it('reproduces PPI from the two offline BLS editions and refuses incomplete or inconsistent tables', () => {
+    const event = seed.events.find(e => e.slug === 'ppi-2026-12-15')!
+    const r = event.values.report
+    if (r?.kind !== 'ppi') throw new Error('Missing PPI report')
+    const { sourceUrl, capturedAt, verifiedAt, drivers, weightsAsOf, previousRelease } = r
+    const read = (file: string) => readFileSync(resolve(import.meta.dirname, '__fixtures__', file), 'utf8')
+    const current = read('ppi-2026-12-15.tsv')
+    const previous = read('ppi-2026-11-13-a.tsv')
+    const args = { event, current, previous, review: { sourceUrl, capturedAt, verifiedAt, drivers, weightsAsOf, previousRelease, unadjustedProductCount: 19 }, now: seed.asOf }
+    expect(preparePpiReport(args)).toEqual(r)
+    expect(preparePpiReport({ ...args, current: current.replaceAll('\t', ' | ').replaceAll('-', '−') })).toEqual(r)
+    for (const bad of [
+      current.replace('2025\n', '2024\n'), current.replace('gasoline\t05', 'gasoline\t5'),
+      current.replace('38.5\t-3.4', '38.5\t\t-3.4'), current.replace('portfolio(2)', 'portfolio'),
+      current.replace('trade\tFD\t423\t5.1', 'trade\tFD\t423\t5.2'),
+      current.replace('100.000\t5.7\t0.2', '100.000\t5.7\t0.1'),
+      current.replace('100.000\t5.7', '100.000\t5.6'), current.replace('-15.6', '—'),
+    ]) expect(() => preparePpiReport({ ...args, current: bad })).toThrow()
+    expect(() => preparePpiReport({ ...args, previous: current })).toThrow(/Table A months/)
+    expect(() => preparePpiReport({ ...args, event: { ...event, schedulingStatus: 'scheduled' } })).toThrow(/first actual/)
+  })
+
+  it('rejects PPI revisions that misstate the previous edition or any of its earlier Table A values', () => {
+    const slug = 'ppi-2026-12-15'
+    const event = seed.events.find(e => e.slug === slug)!
+    const report = structuredClone(event.values.report)
+    if (report?.kind !== 'ppi') throw new Error('Missing PPI report')
+    report.verifiedAt = '2026-12-30T01:00:00Z'
+    const publish = () => preparePublishedActualManifest({
+      slug, report, expectedRevision: event.contentRevision, nowIso: '2026-12-30T01:01:00Z',
+    })
+    for (const i of [0, 5, 11]) {
+      const { before } = report.revisions[i]
+      if (before === 'first_published') throw new Error('Expected previous Table A values')
+      before.trade++
+      expect(publish).toThrow(/Previous Table A differs.*trade/)
+      before.trade--
+    }
+    report.previousRelease.publishedAt = '2026-11-13T12:30:00Z'
+    expect(publish).toThrow(/Previous PPI edition/)
   })
 
   it('imports an offline fixture window into a reviewable candidate without overwriting published revisions', async () => {
@@ -148,6 +244,52 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(res.comparison?.next15m?.toFixed(2)).toBe('-0.37')
   })
 
+  it.each([
+    ['nfp-2026-08-07', 'nfp-2027-01-08'], ['ppi-2026-12-15', 'ppi-2027-01-14'],
+    ['fomc-2026-12-09', 'fomc-2027-01-27'],
+  ])('publishes %s detail independently and rejects a competing write from the same revision', async (slug, upcoming) => {
+    const before = seed.events.find(e => e.slug === slug)!
+    const report = { ...before.values.report!, note: 'Verified against the archived tables.', verifiedAt: '2026-12-30T01:00:00Z' }
+    const args = { slug, report, expectedRevision: before.contentRevision, nowIso: '2026-12-30T01:01:00Z' }
+    const candidate = preparePublishedActualManifest(args)
+    const next = candidate.built.eventSnapshots[slug] as MacroEventSnapshot
+    expect(candidate.action).toBe('publish_report')
+    expect(next.event).toEqual({ ...before, values: { ...before.values, report }, checkedAt: args.nowIso,
+      supersededRevision: before.contentRevision, contentRevision: before.contentRevision + 1 })
+    const previous = preparePublishedActualManifest({ nowIso: args.nowIso })
+    expect(next.archivedMetrics).toEqual(previous.built.eventSnapshots[slug].archivedMetrics)
+    expect(next.surprise).toEqual(previous.built.eventSnapshots[slug].surprise)
+    expect(candidate.built.eventSnapshots[upcoming].peers).toEqual(previous.built.eventSnapshots[upcoming].peers)
+    const r2Client = makeInMemoryR2Client()
+    const promote = { manifest: candidate.manifest, files: candidate.built.files, r2Client, targetNetwork: 'mainnet', expectedEtag: null }
+    await promoteManifestToR2(promote)
+    const writes = r2Client.putOrder.length
+    await expect(promoteManifestToR2(promote)).rejects.toThrow(StaleLocalCatalogError)
+    expect(r2Client.putOrder).toHaveLength(writes)
+    const state = await loadExistingR2State({ r2Client, targetNetwork: 'mainnet', localEvents: seed.events })
+    expect(preparePublishedActualManifest({ ...args, ...state })).toMatchObject({ action: 'unchanged', changedEvents: [] })
+    expect(() => preparePublishedActualManifest({ ...args, ...state, report: { ...report, note: 'Competing edit.' } }))
+      .toThrow(StaleLocalCatalogError)
+    expect(() => preparePublishedActualManifest({ ...args, report: { ...report, headline: 123 } })).toThrow(/invalid_release_report/)
+    expect(() => preparePublishedActualManifest({ ...args, expectedRevision: 1 })).toThrow(StaleLocalCatalogError)
+    expect(() => preparePublishedActualManifest({ ...args, slug: upcoming })).toThrow(/published first actual/)
+    expect(() => preparePublishedActualManifest({ ...args, actualInt: 10 })).toThrow(/separately from headline/)
+    expect(() => preparePublishedActualManifest({ ...args, report: { ...report, verifiedAt: before.values.report!.verifiedAt } }))
+      .toThrow(StaleLocalCatalogError)
+  })
+
+  it('clears incompatible details on headline correction and pins the original first print for existing comparisons', () => {
+    const nowIso = '2026-12-30T00:00:00Z'
+    const slug = 'nfp-2026-08-07'
+    const before = preparePublishedActualManifest({ nowIso })
+    const updated = preparePublishedActualManifest({
+      slug, nowIso, actualInt: -24, correctionReason: 'Test correction', sourceUrl: 'https://www.bls.gov/news.release/archives/empsit_08072026.htm',
+    })
+    expect(updated.built.eventSnapshots[slug].event.values.report).toBeUndefined()
+    expect(updated.built.eventSnapshots[slug].event.values.firstActual.scaledInt).toBe(-24)
+    expect(updated.built.eventSnapshots['nfp-2027-01-08'].peers).toEqual(before.built.eventSnapshots['nfp-2027-01-08'].peers)
+  })
+
   it('hot-publishes to R2 with conditional writes, uploads assets before manifest pointer swap, enforces revision ordering, and supports rollback & cleanup', async () => {
     const r2 = makeInMemoryR2Client()
 
@@ -159,8 +301,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       nowIso: '2027-01-08T13:30:20Z',
       targetNetwork: 'mainnet',
     })
-    expect(first.manifest.publicationId).toBe('macro-2027-01-08-r2')
-    expect(first.manifest.manifestRevision).toBe(2)
+    expect(first.manifest.publicationId).toBe(firstId)
+    expect(first.manifest.manifestRevision).toBe(seed.manifestRevision + 1)
 
     const res1 = await promoteManifestToR2({
       manifest: first.manifest,
@@ -180,7 +322,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     )
     expect(pointerIdx).toBeGreaterThan(lastAssetIdx)
     expect(r2.putOrder.at(-1)).toBe(res1.auditKey)
-    expect(res1.auditKey).toMatch(/^macro\/mainnet\/audit\/.*macro-2027-01-08-r2\.json$/)
+    expect(res1.auditKey).toMatch(/^macro\/mainnet\/audit\//)
+    expect(res1.auditKey.endsWith(firstId + '.json')).toBe(true)
 
     // 2. Non-advancing / stale revision publish is rejected before writing
     await expect(
@@ -262,7 +405,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       nowIso: '2027-01-08T13:32:00Z',
       targetNetwork: 'mainnet',
     })
-    expect(second.manifest.manifestRevision).toBe(3)
+    expect(second.manifest.manifestRevision).toBe(seed.manifestRevision + 2)
     expect(second.manifest.features.liveEnabled).toBe(false)
 
     // Simulate concurrent writer mutating current.json between read and conditional put
@@ -304,8 +447,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       nowIso: '2027-01-08T13:35:00Z',
       targetNetwork: 'mainnet',
     })
-    expect(rolled.manifest.manifestRevision).toBe(4)
-    expect(rolled.manifest.publicationId).toBe('macro-2027-01-08-r4')
+    expect(rolled.manifest.manifestRevision).toBe(seed.manifestRevision + 3)
+    expect(rolled.manifest.publicationId).toBe('macro-2027-01-08-r' + String(seed.manifestRevision + 3))
 
     // Post-Git-deploy R2 cleanup
     const cleared = await clearR2ManifestOverride({ targetNetwork: 'mainnet', r2Client: r2 })
@@ -669,9 +812,11 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
   it('builds P2.0 Pyth 6-feed export manifests for missing historical windows and optional overlap parity checks', () => {
     const missingOnly = buildMacroExportManifest({ includeExisting: false })
     expect(missingOnly.chainId).toBe(42161)
-    // 68 historical window slots across 6 catalysts (12 NFP + 12 CPI + 12 PPI + 8 FOMC + 8 ECB + 8 BoJ decision + 8 BoJ presser)
-    // minus 51 imported Apr-Dec 2026 windows = 17 missing (Jan-Mar 2026 pre-Pyth real_time coverage)
-    expect(missingOnly.requests).toHaveLength(17)
+    // 69 historical window slots across 6 catalysts (12 NFP + 12 CPI + 13 PPI + 8 FOMC + 8 ECB + 8 BoJ decision + 8 BoJ presser)
+    // minus 51 imported Apr-Dec 2026 windows = 18 missing (Jan-Mar 2026 pre-Pyth real_time coverage)
+    expect(missingOnly.requests).toHaveLength(18)
+    expect(missingOnly.requests).toContainEqual(expect.objectContaining({ slug: 'ppi-2026-01-30', effectiveAt: '2026-01-30T13:30:00Z' }))
+    expect(missingOnly.requests).toContainEqual(expect.objectContaining({ slug: 'ppi-2026-03-12', effectiveAt: '2026-03-18T12:30:00Z' }))
     expect(missingOnly.requests.some((r: { slug: string }) => r.slug === 'nfp-2026-12-04')).toBe(false)
     expect(missingOnly.requests.some((r: { slug: string }) => r.slug === 'cpi-2026-12-10')).toBe(false)
     expect(missingOnly.requests.some((r: { slug: string }) => r.slug === 'nfp-2026-04-03')).toBe(false)
@@ -682,7 +827,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(missingOnly.requests.some((r: { slug: string }) => r.slug === 'nfp-2027-01-08')).toBe(false)
 
     const withOverlap = buildMacroExportManifest({ includeExisting: true })
-    expect(withOverlap.requests).toHaveLength(68)
+    expect(withOverlap.requests).toHaveLength(69)
     const decNfp = withOverlap.requests.find((r: { slug: string }) => r.slug === 'nfp-2026-12-04')
     expect(decNfp).toEqual({
       slug: 'nfp-2026-12-04',
@@ -723,7 +868,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       mode: 'cli',
       action: 'publish_actual',
       previousPublicationId: null,
-      nextPublicationId: 'macro-2027-01-08-r2',
+      nextPublicationId: firstId,
     })
     expect(promo1.auditRecord.changedEvents).toEqual([
       {
@@ -781,8 +926,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       targetNetwork: 'sepolia',
     })
     expect(batchPrep.action).toBe('batch_publish')
-    expect(batchPrep.manifest.manifestRevision).toBe(3)
-    expect(batchPrep.manifest.publicationId).toBe('macro-2027-01-13-r3')
+    expect(batchPrep.manifest.manifestRevision).toBe(seed.manifestRevision + 2)
+    expect(batchPrep.manifest.publicationId).toBe(batchId)
     expect(batchPrep.changedEvents).toHaveLength(2)
 
     const promo2 = await promoteManifestToR2({
@@ -798,9 +943,9 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     })
 
     // Pre-write rollback snapshot MUST exist in R2 under the previous publicationId
-    expect(promo2.rollbackSnapshotKey).toBe('macro/sepolia/snapshots/macro-2027-01-08-r2.json')
-    expect(r2.store.has('macro/sepolia/snapshots/macro-2027-01-08-r2.json')).toBe(true)
-    expect(promo2.previousPublicationId).toBe('macro-2027-01-08-r2')
+    expect(promo2.rollbackSnapshotKey).toBe('macro/sepolia/snapshots/' + firstId + '.json')
+    expect(r2.store.has('macro/sepolia/snapshots/' + firstId + '.json')).toBe(true)
+    expect(promo2.previousPublicationId).toBe(firstId)
 
     // Audit entry MUST be stored immutably in R2 with full batch diff metadata
     expect(r2.store.has(promo2.auditKey)).toBe(true)
@@ -816,9 +961,9 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(persistedAudit.mode).toBe('github_actions')
     expect(persistedAudit.action).toBe('batch_publish')
     expect(persistedAudit.actor).toBe('backup-editor')
-    expect(persistedAudit.previousPublicationId).toBe('macro-2027-01-08-r2')
-    expect(persistedAudit.nextPublicationId).toBe('macro-2027-01-13-r3')
-    expect(persistedAudit.rollbackSnapshotKey).toBe('macro/sepolia/snapshots/macro-2027-01-08-r2.json')
+    expect(persistedAudit.previousPublicationId).toBe(firstId)
+    expect(persistedAudit.nextPublicationId).toBe(batchId)
+    expect(persistedAudit.rollbackSnapshotKey).toBe('macro/sepolia/snapshots/' + firstId + '.json')
     expect(persistedAudit.changedEvents.map((c) => c.slug)).toEqual(['nfp-2027-01-08', 'cpi-2027-01-13'])
 
     // 3. Post-publish live HTTP verification hook
@@ -880,7 +1025,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
             },
           }),
       }),
-    ).rejects.toThrow(/--rollback-id macro-2027-01-08-r2/)
+    ).rejects.toThrow('--rollback-id ' + firstId)
     await expect(
       verifyLivePublishedMacro({
         origin: 'https://insights.sepolia.plether.com',
@@ -901,13 +1046,13 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       }),
     ).rejects.toBeInstanceOf(LiveVerificationError)
 
-    // 4. One-command R2-native --rollback-id restores macro-2027-01-08-r2 cleanly with bumped revision
+    // 4. One-command R2-native --rollback-id restores the original publication cleanly with bumped revision
     const loadedSnap = await loadR2RollbackSnapshot({
       r2Client: r2,
       targetNetwork: 'sepolia',
-      publicationId: 'macro-2027-01-08-r2',
+      publicationId: firstId,
     })
-    expect(loadedSnap.snapshotKey).toBe('macro/sepolia/snapshots/macro-2027-01-08-r2.json')
+    expect(loadedSnap.snapshotKey).toBe('macro/sepolia/snapshots/' + firstId + '.json')
     const rollbackPrep = preparePublishedActualManifest({
       rollbackManifest: loadedSnap.manifest,
       existingR2Manifest: batchPrep.manifest,
@@ -915,8 +1060,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       targetNetwork: 'sepolia',
     })
     expect(rollbackPrep.action).toBe('rollback')
-    expect(rollbackPrep.manifest.manifestRevision).toBe(4)
-    expect(rollbackPrep.manifest.publicationId).toBe('macro-2027-01-13-r4')
+    expect(rollbackPrep.manifest.manifestRevision).toBe(seed.manifestRevision + 3)
+    expect(rollbackPrep.manifest.publicationId).toBe('macro-2027-01-13-r' + String(seed.manifestRevision + 3))
     const promoRollback = await promoteManifestToR2({
       manifest: rollbackPrep.manifest,
       targetNetwork: 'sepolia',
@@ -926,7 +1071,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       recordedAtIso: '2027-01-13T13:32:00Z',
     })
     expect(promoRollback.promoted).toBe(true)
-    expect(promoRollback.rollbackSnapshotKey).toBe('macro/sepolia/snapshots/macro-2027-01-13-r3.json')
+    expect(promoRollback.rollbackSnapshotKey).toBe('macro/sepolia/snapshots/' + batchId + '.json')
     // Restored manifest reverts NFP back to +180k and CPI back to pending
     const currentAfterRollback = JSON.parse(r2.store.get('macro/sepolia/current.json')!.text) as {
       events: { slug: string; valuesSummary: { firstActualText: string | null } }[]
