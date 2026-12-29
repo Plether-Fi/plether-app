@@ -2130,6 +2130,942 @@
       "generatedAt": "2026-12-29T13:13:27Z",
       "model": "OpenAI Codex (GPT-6)",
       "template": "Takata sought {a.alternative} on {a.date}. The Board adopted that target on {b.date} by a {b.vote} vote. Asada and Sato preferred to wait for more evidence on the effects of earlier increases."
+    },
+    "pce-2026-02-20": {
+      "basis": "932646a4da5daf5112a6e0988b7692b32eb87d8f1cec004d17946ecc99056778",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "PCE prices rose {headline} in {date}, matching core inflation at {core}. Services {services} to the monthly increase, twice the contribution from goods. Real spending grew just {realSpending}."
+    },
+    "pce-2026-03-13": {
+      "basis": "bf13b31cb8c3b4db64ae9f4f27ff25a6ba4e51ebb6021f57f0e208d51564e89b",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "PCE inflation came in at {headline} in {date}, below the {core} core rate. Energy {energy}, while health care alone {health}. Real disposable income rose {realDisposable} against a {realSpending} rise in real spending."
+    },
+    "pce-2026-02-20|pce-2026-03-13": {
+      "basis": "0564ec9ae835507145f12ebd85c6d7610c035d5554c673237d9f94472eb00328",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation eased from {a.headline} in {a.date} to {b.headline} in {b.date}. Core inflation was steady at {b.core}, while energy went from a small boost to a drag."
+    },
+    "pce-2026-04-09": {
+      "basis": "e88e901befdd4fbf8a40857dfd11f037074e8a8b99c9cdb3655c0d5b26c586a0",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation came in at {headline} in {date}. Goods {goods}, more than services. Real disposable income changed by {realDisposable}, while real spending still grew {realSpending}."
+    },
+    "pce-2026-02-20|pce-2026-04-09": {
+      "basis": "c0ddce790a59de6d381a1525127b2ac1eabc41c5e5ef4e01e7c48beb134279d6",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. The larger contribution switched from services to goods, which {b.goods} in the later report."
+    },
+    "pce-2026-03-13|pce-2026-04-09": {
+      "basis": "b60f6f51e7b35bb9ff018730a101c3c7a288f71f34740a1cdc45707413724648",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real spending grew {a.realSpending} in {a.date} and {b.realSpending} in {b.date}. The income backdrop changed sharply, with real disposable income moving from {a.realDisposable} to {b.realDisposable}."
+    },
+    "pce-2026-04-30": {
+      "basis": "04540bec5dd7d68df86483691c53d014d339c11dcad12aff5658d570b2ad2386",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "PCE inflation reached {headline} in {date}, while the core rate was {core}. Energy alone {energy} to the monthly change. The prior month’s real spending growth was revised from {priorSpending} to {revisedSpending}."
+    },
+    "pce-2026-02-20|pce-2026-04-30": {
+      "basis": "c41849ab5c192767eb6219f3e8b0da145ea61131c394995b6112bcfd2c39eef5",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Headline inflation rose from {a.headline} in {a.date} to {b.headline} in {b.date}. Core inflation moved the other way, from {a.core} to {b.core}. Energy alone {b.energy} in the later month."
+    },
+    "pce-2026-03-13|pce-2026-04-30": {
+      "basis": "8a4a77864f294b87ee23951c4be48bfe091f36982259d72462976d65243c67df",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energy} in {a.date} and {b.energy} in {b.date}. That swing helped push headline inflation above the core rate in the later report."
+    },
+    "pce-2026-04-09|pce-2026-04-30": {
+      "basis": "c6e6dd694ced1413cb300a20b0c42cb92e876b5bc361311026657df40fce362a",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation rose from {a.headline} in {a.date} to {b.headline} in {b.date}. BEA also revised the earlier month’s real spending growth from {b.priorSpending} to {b.revisedSpending}."
+    },
+    "pce-2026-05-28": {
+      "basis": "0725f4aad6af5dd6dd60f2fcc66688934c1982b04017c348c2f6dd6531ef4e59",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "PCE inflation was {headline} in {date}, double the core rate of {core}. Energy {energy} and housing {housing}. Real disposable income changed by {realDisposable} and the saving rate was {saving}."
+    },
+    "pce-2026-02-20|pce-2026-05-28": {
+      "basis": "cf042b488a6fffb50cc2df1a9fb073fed87bed717cbb9288f5322c4f245b5ff6",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. Core inflation fell from {a.core} to {b.core}, while energy took a larger role."
+    },
+    "pce-2026-03-13|pce-2026-05-28": {
+      "basis": "5721bbc0d26ddd1ef1805046bd5058c1c3009cf477f80c4700ffd8d027d32a7a",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core inflation slowed from {a.core} in {a.date} to {b.core} in {b.date}. The saving rate also fell from {a.saving} to {b.saving} as real disposable income went from growth to contraction."
+    },
+    "pce-2026-04-09|pce-2026-05-28": {
+      "basis": "216e08481e493fe9bcda8bb7a527da8ada0a49f2939d21d0ee01150297682f8d",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. The similar totals hide a shift in the goods mix. Energy {a.energy} in the earlier report and {b.energy} in the later one."
+    },
+    "pce-2026-04-30|pce-2026-05-28": {
+      "basis": "2aa4cd78ee34d605a6b4568ff3c6f790d87819725b6ee79eadc6117e09e8f797",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energy} in {a.date} and {b.energy} in {b.date}. As that boost faded, headline inflation slowed from {a.headline} to {b.headline}."
+    },
+    "pce-2026-06-25": {
+      "basis": "8e221743ea042a28ee66faa2dd080371733c5b1bfdc8610dd14beb4339a48b81",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Prices rose {headline} in {date}, taking annual inflation to {annual}. Services {services} to the monthly increase, with finance and insurance alone accounting for about a third of that contribution."
+    },
+    "pce-2026-02-20|pce-2026-06-25": {
+      "basis": "c29db40a43911a4e2bcfcb54e8c136d829e026e5a3156d87047b6e07971fef66",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. Real spending grew faster in the later month, at {b.realSpending}, while the saving rate was lower."
+    },
+    "pce-2026-03-13|pce-2026-06-25": {
+      "basis": "4c0809c503b10664d287cca98c59a839a5451f22cbd139c9798cc3cd2cabf05f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "In {a.date}, health care {a.health} to inflation. In {b.date}, finance and insurance {b.finance}. Services made the larger contribution than goods in both reports."
+    },
+    "pce-2026-04-09|pce-2026-06-25": {
+      "basis": "6c6ea1136dd7531d28ca50040a45b9604f280f805e6cbb49f6a731f3b610e94d",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation went from {a.annual} in {a.date} to {b.annual} in {b.date}. Monthly inflation was identical at {b.headline}, but the larger contribution shifted from goods to services."
+    },
+    "pce-2026-04-30|pce-2026-06-25": {
+      "basis": "812cf93cbad4c70646cb8c492640ddd72eb6acf142586d61499e05876d5fa44c",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energy} in {a.date} and {b.energy} in {b.date}. Core inflation held at {b.core} even as the headline rate cooled from {a.headline} to {b.headline}."
+    },
+    "pce-2026-05-28|pce-2026-06-25": {
+      "basis": "af9ad6d0660e63e04f2747a15c642332443a939881eda917c71440dbcb60418a",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation held at {b.headline} across the {a.date} and {b.date} releases. Real spending initially rose {a.realSpending} in the earlier report, then BEA revised that figure to {b.revisedSpending}. Real spending grew {b.realSpending} in {b.date}."
+    },
+    "pce-2026-07-30": {
+      "basis": "c2d59e7765d3a7f8c66e48f91e91b36d3ef1e7b8445323f35d90796ff7a83272",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation turned negative at {headline} in {date}. Energy {energy}, more than offsetting the rise in services prices. Core inflation stayed positive at {core} and real spending grew {realSpending}."
+    },
+    "pce-2026-02-20|pce-2026-07-30": {
+      "basis": "09cc4c0f5b3bda1621fb9a5f88b7901f460621368373c6027646a248eb44a70e",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly prices rose {a.headline} in {a.date} and the change turned negative at {b.headline} in {b.date}. Real spending picked up from {a.realSpending} to {b.realSpending}."
+    },
+    "pce-2026-03-13|pce-2026-07-30": {
+      "basis": "c51267ae944007276bedf0d52cfbd40df43a5ae1f202ad9aca257cc819b8b572",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation was {a.annual} in {a.date} and {b.annual} in {b.date}. The monthly readings went in the opposite direction, from {a.headline} to {b.headline}."
+    },
+    "pce-2026-04-09|pce-2026-07-30": {
+      "basis": "d974ca3e93aa706a684b5d048697a5c65fcdc50f13bc16f470f46dddd310b25b",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods {a.goods} in {a.date} and {b.goods} in {b.date}. Services still added to inflation in both reports, but their contribution was smaller in the later month."
+    },
+    "pce-2026-04-30|pce-2026-07-30": {
+      "basis": "52de39e95ac4ca33d5ce854c45f76e81ea2a2d0b14826479ceb97ba86d1655fd",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energy} in {a.date} and {b.energy} in {b.date}. That reversal accounts for much of the swing in monthly inflation from {a.headline} to {b.headline}."
+    },
+    "pce-2026-05-28|pce-2026-07-30": {
+      "basis": "e46651e9ce98c2023f6802a566907ccc477b05fdd44a7ba1f7b28f81e3e12393",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation moved from {a.headline} in {a.date} to {b.headline} in {b.date}. Real disposable income changed from {a.realDisposable} to {b.realDisposable}, and real spending accelerated."
+    },
+    "pce-2026-06-25|pce-2026-07-30": {
+      "basis": "d6c32822a4ba7f9d08186c3d738c0af1276ec176f3e7a1c72835131c40663630",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation went from {a.headline} in {a.date} to {b.headline} in {b.date}. Real spending growth for the earlier month was revised from {b.priorSpending} to {b.revisedSpending}, matching the later month."
+    },
+    "pce-2026-08-26": {
+      "basis": "4f213376f6bbef25979fab380c8af3c3bbaec2415561c25e1af01b74922c0dbf",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation was {headline} in {date}. Services {services}, while goods {goods}. Real spending was flat despite a {realDisposable} gain in inflation-adjusted disposable income."
+    },
+    "pce-2026-02-20|pce-2026-08-26": {
+      "basis": "5e2ccb96bb6aa70fb8eda6bc486c68fb1bace55e47ebf27e155328e26f8f27ee",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services {a.services} in {a.date} and {b.services} in {b.date}. Goods switched from a positive contribution to a drag, helping cut monthly inflation from {a.headline} to {b.headline}."
+    },
+    "pce-2026-03-13|pce-2026-08-26": {
+      "basis": "b665e43a8ea6596045344491578c1de546f9e9e772f3731ce3edc48f9d595205",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core inflation slowed from {a.core} in {a.date} to {b.core} in {b.date}. Both reports showed a drag from energy, and both recorded gains in real disposable income."
+    },
+    "pce-2026-04-09|pce-2026-08-26": {
+      "basis": "2c484089f85c1b70065ad1c446f35d36d4249e534f4de775a7bd89855e3e9180",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real spending rose {a.realSpending} in {a.date} and was flat in {b.date}. Real disposable income moved in the opposite direction, from {a.realDisposable} to {b.realDisposable}."
+    },
+    "pce-2026-04-30|pce-2026-08-26": {
+      "basis": "5a44f5fd0d85465c2b4deb2fdf07ed747bb6f99bc3039e3397cf38d08e6fcb43",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} release showed inflation of {a.headline}, compared with {b.headline} in {b.date}. Energy went from the biggest boost to a drag, while services still added to inflation."
+    },
+    "pce-2026-05-28|pce-2026-08-26": {
+      "basis": "b04d469338317a2a0c1f3b6dd0e6e867a24d6911154e89d959b381e51cd0cbf6",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core inflation was {a.core} in {a.date} and {b.core} in {b.date}. The headline gap narrowed as energy went from a boost to a drag."
+    },
+    "pce-2026-06-25|pce-2026-08-26": {
+      "basis": "d3d46f51f4cb1df761ea4d1f55b2a242240dc9cbad6f4c550e7dd08b0ed03f1b",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services {a.services} in {a.date} and {b.services} in {b.date}. Finance and insurance contributed equally to each reading, even as the overall services contribution fell."
+    },
+    "pce-2026-07-30|pce-2026-08-26": {
+      "basis": "f111a56b4028100aed4cf494990f1aab61b6ea424b898b79f7fd44e1de7f46c5",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The monthly change in prices rose from {a.headline} in {a.date} to {b.headline} in {b.date}. Annual inflation held at {b.annual}, and real spending growth stalled."
+    },
+    "pce-2026-09-30": {
+      "basis": "0b13e5d708eea7b56112d37c5ad425cdeff46c4cb02c0aae16efd850bca3a51f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Prices rose {headline} in {date}, with services contributing more than goods. Real spending grew {realSpending} despite flat real disposable income. BEA revised the previous month’s inflation from {priorFirst} to {priorRevised}."
+    },
+    "pce-2026-02-20|pce-2026-09-30": {
+      "basis": "fe54ab47f33f93ddbc2e7248824049ab6a9c28edc6b16a557d0d8a8780171368",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. Both reports showed flat real disposable income, but the later gain in real spending was much larger at {b.realSpending}."
+    },
+    "pce-2026-03-13|pce-2026-09-30": {
+      "basis": "84554b5d98bbbf7fe321ef9886ff078ff5bcde35c138211a71220da165a723ea",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. Core inflation fell from {a.core} to {b.core}, while energy switched from a drag to a boost."
+    },
+    "pce-2026-04-09|pce-2026-09-30": {
+      "basis": "5e5b2a0b1d07977503dce153aecd31661274a41916fe7dcad95feb34c208acaa",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real spending grew {a.realSpending} in {a.date} and {b.realSpending} in {b.date}. The faster pace came alongside lower core inflation and flat real disposable income."
+    },
+    "pce-2026-04-30|pce-2026-09-30": {
+      "basis": "21999bb4cb4270c0f50b5fbd380e9711d457972d8455355e42519bde7474d0eb",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Nominal spending rose {a.spending} in {a.date} and {b.spending} in {b.date}. With slower inflation, the later report showed more of that increase translating into real growth."
+    },
+    "pce-2026-05-28|pce-2026-09-30": {
+      "basis": "431c125d024509273c2705ef873a4264c9b23e295fb36de71c757d3a451f2ab1",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core inflation was {a.core} in {a.date} and {b.core} in {b.date}. Despite that similarity, the saving rate was much higher in the later report, rising from {a.saving} to {b.saving}."
+    },
+    "pce-2026-06-25|pce-2026-09-30": {
+      "basis": "c1e35ad112f70c46c351d0a166d10660d65fd7897cedf4d9b8b9b8f7f78363bd",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation slowed from {a.annual} in {a.date} to {b.annual} in {b.date}. Growth in real spending doubled from {a.realSpending} to {b.realSpending}."
+    },
+    "pce-2026-07-30|pce-2026-09-30": {
+      "basis": "d2263f3b03c04ff5122df6d6f672e0eec7f1054095af2b1790f7125b117c4769",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energy} in {a.date} and {b.energy} in {b.date}. The monthly price change turned positive even as annual inflation slowed from {a.annual} to {b.annual}."
+    },
+    "pce-2026-08-26|pce-2026-09-30": {
+      "basis": "c75262bc4df8dfbcf1c0f55ab93eb87b1fa29fbaed09ce07d9dfb9cd0a83041c",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation was first reported at {a.headline} for {a.date}. The {b.date} release revised that to {b.priorRevised} and put the new month at {b.headline}. Real spending grew {b.realSpending}."
+    },
+    "pce-2026-10-29": {
+      "basis": "0a14b592a38ac0ade3962e92c56b05ec0115b620982b26eb18b6af8af4380f30",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation reached {headline} in {date} against a core reading of {core}. Energy {energy} to the monthly change. Nominal spending rose {spending}, leaving real spending flat."
+    },
+    "pce-2026-02-20|pce-2026-10-29": {
+      "basis": "69290f122ebec97b572afe378580f7de3bf647a2409e0212158eef8b4b066038",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Services {a.services} in {a.date} and {b.services} in {b.date}. Goods made the difference. They {a.goods} in the earlier report and {b.goods} in the later one."
+    },
+    "pce-2026-03-13|pce-2026-10-29": {
+      "basis": "8982ec80ac53e81e6f16978bbeaeaf10219e818554a67cefc333f6fada39ec18",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation rose from {a.headline} in {a.date} to {b.headline} in {b.date}. Energy switched from a drag to a boost while core inflation eased from {a.core} to {b.core}."
+    },
+    "pce-2026-04-09|pce-2026-10-29": {
+      "basis": "2f71e32757c06181d29e21c2ec3249c909fe6f8a340bf00b6a149d86604677d1",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core inflation fell from {a.core} in {a.date} to {b.core} in {b.date}. Headline inflation went the other way, with energy adding more in the later month."
+    },
+    "pce-2026-04-30|pce-2026-10-29": {
+      "basis": "30944e3fadef1adaaa58d626d5a6ade9f7667ea5ec662ad2f599d1af3a60ce19",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation slowed from {a.headline} in {a.date} to {b.headline} in {b.date}. The core rate was unchanged at {b.core}, while the energy contribution was roughly halved."
+    },
+    "pce-2026-05-28|pce-2026-10-29": {
+      "basis": "05b9234c60f500e94bbd2d0890ae8dacc383c6ae710505e3eaef6c4ca77b8c28",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation moved from {a.headline} in {a.date} to {b.headline} in {b.date}. Nominal spending grew at the same pace in both reports, leaving real spending flat in the later one."
+    },
+    "pce-2026-06-25|pce-2026-10-29": {
+      "basis": "4d5e22ec3251727d93cd803fca5ecfff75c05526808133ff3132e43b2f01d550",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation fell from {a.annual} in {a.date} to {b.annual} in {b.date}. Monthly inflation rose instead, as energy added more and the core rate held steady."
+    },
+    "pce-2026-07-30|pce-2026-10-29": {
+      "basis": "1a97b8da37529f00c949592c44f971c8e176963ee1a575f36e64bc78211f17d1",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energy} in {a.date} and {b.energy} in {b.date}. Against that price swing, real spending went from growth of {a.realSpending} to a standstill."
+    },
+    "pce-2026-08-26|pce-2026-10-29": {
+      "basis": "ef08b502d04ffdc536b55589e2fddaa73b6e7c5e242856a06474321fb6dba35f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real spending was flat in both {a.date} and {b.date}. Real disposable income changed by {a.realDisposable} and {b.realDisposable} respectively, putting households on different footing."
+    },
+    "pce-2026-09-30|pce-2026-10-29": {
+      "basis": "9d64d6ca30fcc227263be281687f08075535772581534623182ec8236a2c750d",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real spending was first reported up {a.realSpending} for {a.date}. The {b.date} release revised that gain to {b.revisedSpending} and showed no growth in the latest month. Energy {b.energy} to inflation."
+    },
+    "pce-2026-11-25": {
+      "basis": "c45fd4d8c44d195dfbbd4c182b5d0705972aaf3490afc6f1442e6d3d91706a1e",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Headline and core inflation both came in at {headline} in {date}. Real spending was flat even as real disposable income rose {realDisposable}. The saving rate reached {saving}."
+    },
+    "pce-2026-02-20|pce-2026-11-25": {
+      "basis": "f16083485b8a1121142da3c08ae9c8b5c99ccc2afbe82c4ca1bb01766213dc50",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation edged down from {a.headline} in {a.date} to {b.headline} in {b.date}. Annual inflation was higher in the later report, at {b.annual} compared with {a.annual}."
+    },
+    "pce-2026-03-13|pce-2026-11-25": {
+      "basis": "695b1f7313b4c5fabb0c73cabf69ec6c2ed224dbda6f51f501821013418570cc",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. Energy turned positive while core inflation slowed from {a.core} to {b.core}."
+    },
+    "pce-2026-04-09|pce-2026-11-25": {
+      "basis": "fa02e962a924ad70c224fad3b3d5134f88a8fd451d967ccbbce0f20716a2675a",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Goods {a.goods} in {a.date} and {b.goods} in {b.date}. Services contributed more in the later month, but the drop in the goods contribution was larger."
+    },
+    "pce-2026-04-30|pce-2026-11-25": {
+      "basis": "9d51acd99926111f1c59a35f5eee6f6f6ed3a3bdad87eeac5ef8eedbc37368d1",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation slowed from {a.headline} in {a.date} to {b.headline} in {b.date}. Energy went from a large contribution to a small one, while core inflation held at {b.core}."
+    },
+    "pce-2026-05-28|pce-2026-11-25": {
+      "basis": "6fb6058d0f6612a28dd51b4b95e929d3e566d8962bba50b90a0a139147719d46",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "In {a.date}, prices rose {a.headline} and real disposable income changed by {a.realDisposable}. In {b.date}, inflation was {b.headline} and real disposable income grew {b.realDisposable}."
+    },
+    "pce-2026-06-25|pce-2026-11-25": {
+      "basis": "553324f893e4a0bd2d1f621b7a317ad549759222b1cc956d7c39fe682afa2170",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} report put core inflation at {a.core} and {b.date} came in at {b.core}. Services made a much smaller contribution to headline inflation in the later month, especially finance and insurance."
+    },
+    "pce-2026-07-30|pce-2026-11-25": {
+      "basis": "12e28bb0bfb4691beda7faeaa844b38e20e346631ab7986d9405054e0571eec8",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation went from {a.headline} in {a.date} to {b.headline} in {b.date}. Goods prices recovered and services contributed more, while real spending growth stalled."
+    },
+    "pce-2026-08-26|pce-2026-11-25": {
+      "basis": "68a2561cf099fb942bc47f2f0dfa5fc75a7c43f3bf8845b5432d00aa8936c7ee",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Finance and insurance {a.finance} in {a.date} and {b.finance} in {b.date}. Total services contributed equally, so other services made up the difference."
+    },
+    "pce-2026-09-30|pce-2026-11-25": {
+      "basis": "ac93b4a8f42d910dbba08b6eb143718cdca4d84f01c7a3171bcefb49790c4a70",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation was {a.headline} in {a.date} and {b.headline} in {b.date}. The real spending readings were much further apart, at {a.realSpending} and {b.realSpending}."
+    },
+    "pce-2026-10-29|pce-2026-11-25": {
+      "basis": "8c3de58ace1f6fe347580d0cf7b075c1fe9577a5fe94c0af0b7fa0aacd3d24d7",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation slowed from {a.headline} in {a.date} to {b.headline} in {b.date}. Energy {a.energy} in the earlier report and only {b.energy} in the later one. Both reports initially showed flat real spending."
+    },
+    "pce-2026-12-23": {
+      "basis": "310ebfb46054cc82ca233a545a40e08f2b355a0c18ef2df316c433e78e12ea38",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation eased to {headline} in {date}. Energy {energy}, offsetting most of the increase from services. Real spending grew {realSpending} after BEA revised the previous month from {priorSpending} to {revisedSpending}."
+    },
+    "pce-2026-02-20|pce-2026-12-23": {
+      "basis": "281246581affd15b835fbaccfe68f066921f2fff171a26d7ecfd132434577374",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation slowed from {a.headline} in {a.date} to {b.headline} in {b.date}. The services contribution was similar, but goods changed from a boost to a drag."
+    },
+    "pce-2026-03-13|pce-2026-12-23": {
+      "basis": "78c0e81b030731aaeeea2d13746897ebc99556538807d4aac2352474b20af333",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly core inflation fell from {a.core} in {a.date} to {b.core} in {b.date}. Annual core inflation went the other way, from {a.coreAnnual} to {b.coreAnnual}."
+    },
+    "pce-2026-04-09|pce-2026-12-23": {
+      "basis": "aff709d9cc5e3b9464fc6032a850f4b46e36e7f5db881c64626475261c011dae",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "In {a.date}, goods {a.goods} to inflation. In {b.date}, they {b.goods}. A larger contribution from services only partly offset that swing."
+    },
+    "pce-2026-04-30|pce-2026-12-23": {
+      "basis": "cd657e1920c69488fd8816dbda458fca5a508f1b3ae9b6f3ebf50877fcf9a1ed",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy {a.energy} in {a.date} and {b.energy} in {b.date}. The shift accounts for almost all the gap between the headline readings of {a.headline} and {b.headline}."
+    },
+    "pce-2026-05-28|pce-2026-12-23": {
+      "basis": "403142892a61381be1b5e5f4d21d94172c49e0cdde3259d56778f1e7e38a94ea",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core inflation was {a.core} in {a.date} and {b.core} in {b.date}. The energy contribution reversed sign, while real spending grew faster in the later report."
+    },
+    "pce-2026-06-25|pce-2026-12-23": {
+      "basis": "b9142a5daa42a24ac7d72a979771c99458dbf56b12fce09622f85fc06b3e4951",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real spending grew {a.realSpending} in {a.date} and {b.realSpending} in {b.date}. The same real gain required less nominal spending growth as inflation eased from {a.headline} to {b.headline}."
+    },
+    "pce-2026-07-30|pce-2026-12-23": {
+      "basis": "dd5b7eda19b6d9de20cef7eb4b5fcfd78186abd2ebbc915b7f8b1a2791a166b2",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Energy weighed on both reports. It {a.energy} in {a.date} and {b.energy} in {b.date}. The larger services contribution in the later month kept monthly inflation positive."
+    },
+    "pce-2026-08-26|pce-2026-12-23": {
+      "basis": "2b467c8136ac0bf65925a957fb099b1ee5408d307682c67787eea944504a6f50",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Core inflation was {a.core} in {a.date} and {b.core} in {b.date}. A larger drag from energy helped bring the later headline down to {b.headline}."
+    },
+    "pce-2026-09-30|pce-2026-12-23": {
+      "basis": "f93c9eb1e5cffa897d8ff088618ef5c2a97c9824059d12fa712958cead11869f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inflation slowed from {a.headline} in {a.date} to {b.headline} in {b.date}. The core rate held at {b.core}, while goods switched from adding to inflation to pulling it down."
+    },
+    "pce-2026-10-29|pce-2026-12-23": {
+      "basis": "9cf527e5333712d5c32a463feb8e2ae94c7b7eee604b18dc1d16e79bdf06fe3d",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Monthly inflation fell from {a.headline} in {a.date} to {b.headline} in {b.date}. The services contribution changed little, while energy went from a boost to a drag."
+    },
+    "pce-2026-11-25|pce-2026-12-23": {
+      "basis": "8fac94bd130840281ec85495447d435ad0cd8521bf5206da4d6cbce417741752",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annual inflation held at {b.annual} across the {a.date} and {b.date} releases. The monthly rate slowed from {a.headline} to {b.headline}, while BEA revised the earlier real spending figure from {b.priorSpending} to {b.revisedSpending}."
+    },
+    "gdp-2026-02-20": {
+      "basis": "225b28cc083e9d1660effa7d0e44d5908e80408d1332d34a9b4901737540ebbd",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real GDP grew at a {headline} annual rate in the {date}. Consumer spending {consumption}, more than the overall increase, while government {government}. Private domestic demand rose {demand}."
+    },
+    "gdp-2026-03-13": {
+      "basis": "d260149822498334b6bd20050c0d65ce41e7c0a63308b1cc9d8b235304ce4224",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {date} put annualized GDP growth at {headline}, down from {priorFirst}. Government {government} and net exports {trade}. Private domestic demand also slowed relative to the prior estimate, to {demand}."
+    },
+    "gdp-2026-02-20|gdp-2026-03-13": {
+      "basis": "2eba894d890b65a18c66a3e6f33037d623e9fd2a27f1c38f5b0d83b746c6bf44",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annualized GDP growth was cut from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Net exports switched from a small boost to a drag and the government drag grew."
+    },
+    "gdp-2026-04-09": {
+      "basis": "8634db9731e0f9a6470a647e9ce5982edc11cf4c57fa5d79d81e16e1026caebd",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "BEA revised annualized GDP growth from {priorFirst} to {headline} in the {date}. Private investment {investment}, while government {government}. Private domestic demand still grew at {demand}."
+    },
+    "gdp-2026-02-20|gdp-2026-04-09": {
+      "basis": "afd5643746cbc6da36ff59d6fb187160e93be9713963617e940a23c2686a634c",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put annualized growth at {a.headline}. By the {b.date} it stood at {b.headline}. Lower contributions from both consumer spending and investment accounted for much of the revision."
+    },
+    "gdp-2026-03-13|gdp-2026-04-09": {
+      "basis": "bf9b328f733a2c55ae5fddc2d8421c9ce72e827ca5ae8eedb486c72f1b25e9df",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth was marked down from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Net exports still {b.trade}, while the inventory contribution was cut in half."
+    },
+    "gdp-2026-04-30": {
+      "basis": "819e6aab17db2ac1339b25aab1ac96e21598bd3aa9007315e4a2be277c93f5cf",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {date} put annualized GDP growth at {headline}, up from {priorQuarter} in the previous quarter. Private investment {investment} and consumer spending {consumption}, while net exports {trade}."
+    },
+    "gdp-2026-02-20|gdp-2026-04-30": {
+      "basis": "b7e679d07fd1aa71db11f5a5d02cbe8770ec4ead8b904968af2ff85b0a6b2693",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth rose from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Government switched from a drag to a boost, helping offset a much larger drag from net exports."
+    },
+    "gdp-2026-03-13|gdp-2026-04-30": {
+      "basis": "a57e1696b67524ae9a88f107d03ad0582bc2846c2a849fb2577173bf0f2efcac",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} against {b.headline} in the {b.date}. The later quarter had a larger contribution from investment despite a smaller boost from consumers."
+    },
+    "gdp-2026-04-09|gdp-2026-04-30": {
+      "basis": "ddaa1546979653a5414882cece8a67eabbf4a8d109c49faf24b352081bd70100",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline}. The {b.date} showed a pickup to {b.headline}. Government went from subtracting nearly a point to making a positive contribution."
+    },
+    "gdp-2026-05-28": {
+      "basis": "91a687d53b74aa32998e3dfd6f03e704f63a3f60fef8c302c4c9337506fee070",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annualized growth fell from {priorFirst} to {headline} in the {date}. Inventories {inventories}, a small part of the contribution from private investment. Private domestic demand grew at {demand}."
+    },
+    "gdp-2026-02-20|gdp-2026-05-28": {
+      "basis": "84b2e4393fb2abb74fe52f3c41247713eeca0df85082957fa8258f2ca8b69dd2",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth was relatively close at {a.headline} in the {a.date} and {b.headline} in the {b.date}. The mix shifted sharply as government spending recovered and net exports weakened."
+    },
+    "gdp-2026-03-13|gdp-2026-05-28": {
+      "basis": "25057de6157e3bf80f3cd6719d8289235d4614b39ca6c54ccccd55616f1e6c33",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annualized growth accelerated from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Investment contributed more than twice as much in the later quarter."
+    },
+    "gdp-2026-04-09|gdp-2026-05-28": {
+      "basis": "04f11515cbb4ef6de839abbbea4b6592229ae6eb855495f1914311e40e312a0f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Investment {a.investment} in the {a.date} and {b.investment} in the {b.date}. The larger boost to growth came mainly from fixed investment, even as the inventory contribution shrank."
+    },
+    "gdp-2026-04-30|gdp-2026-05-28": {
+      "basis": "b6caa84497bb5dcf820273968652d4e01622bbe7f307ffd405f151493d7d9669",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "BEA cut growth from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Inventories {a.inventories} initially and just {b.inventories} after revision."
+    },
+    "gdp-2026-06-25": {
+      "basis": "d1b2ea1e3096ac14f7d3f651e879cf0e5f9a37394deec75707807068668ecc44",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {date} raised annualized growth from {priorFirst} to {headline}, even as private demand was cut from {priorDemand} to {demand}. Net exports {trade}. In the previous estimate they {priorTrade}."
+    },
+    "gdp-2026-02-20|gdp-2026-06-25": {
+      "basis": "fd72dec69c3054d50d5c40dcc01dce5d92cf7d26dfbded5bf1c666439c2486be",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline}, compared with {b.headline} in the {b.date}. Despite higher overall growth, private domestic demand slowed from {a.demand} to {b.demand}."
+    },
+    "gdp-2026-03-13|gdp-2026-06-25": {
+      "basis": "e4a84a56585b63d83ab7663db52a36381b61b1c75646e02f8e8441a59cf589dc",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real GDP grew at {a.headline} in the {a.date} and {b.headline} in the {b.date}. Government and investment both contributed more in the later quarter, while consumer spending contributed less."
+    },
+    "gdp-2026-04-09|gdp-2026-06-25": {
+      "basis": "d9fd7b81b1f15f76304e2fd5e6dc0164911ca11255044309ef4c22efe3bb403e",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth picked up from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private domestic demand slipped from {a.demand} to {b.demand}, suggesting little improvement in underlying sales."
+    },
+    "gdp-2026-04-30|gdp-2026-06-25": {
+      "basis": "4617ce2b677893ae49e19762c4f8fae605b195687faacbc45c1c9c1b47912385",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth changed little from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Net exports {a.trade} initially and {b.trade} after revision, offsetting a weaker contribution from consumers."
+    },
+    "gdp-2026-05-28|gdp-2026-06-25": {
+      "basis": "90c893428e5a408382ccd66a0d297e89411d16f99a169b60539af7f217d11e57",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline}. The {b.date} raised it to {b.headline} even as private domestic demand was revised down from {a.demand} to {b.demand}. The trade drag shrank."
+    },
+    "gdp-2026-07-30": {
+      "basis": "a284fa67f7b95dc989b000b9740767d917b6380205e19520ad440550045b0240",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Real GDP grew at a {headline} annual rate in the {date}, well below growth in private domestic demand of {demand}. Inventories {inventories} and net exports {trade}."
+    },
+    "gdp-2026-02-20|gdp-2026-07-30": {
+      "basis": "1637f601a9a3483ae2a629f4040d101fcc982c8cfd2e7d1cdcc706eb183cc482",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth was similar at {a.headline} in the {a.date} and {b.headline} in the {b.date}. Private domestic demand was stronger in the later quarter, but inventories went from a boost to a drag."
+    },
+    "gdp-2026-03-13|gdp-2026-07-30": {
+      "basis": "138ec460a40025c63fcabf326ea0aa34d20e26077d09663c97667458d64534e6",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} against {b.headline} in the {b.date}. Consumer spending contributed more in the later quarter and government was a smaller drag."
+    },
+    "gdp-2026-04-09|gdp-2026-07-30": {
+      "basis": "2fc3483fa4cf9689b72b058d3d09fe2231d32d06f6efb15a877e4d47b2d6040d",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private domestic demand rose from {a.demand} growth in the {a.date} to {b.demand} in the {b.date}. Inventories and net exports both weighed on the stronger quarter."
+    },
+    "gdp-2026-04-30|gdp-2026-07-30": {
+      "basis": "5ac3aa48ba3eff561c81f5482ea43590a6581f03fd195cbc7e10006acd6e638c",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth eased from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Consumer spending added more, but inventories switched from a positive contribution to a drag."
+    },
+    "gdp-2026-05-28|gdp-2026-07-30": {
+      "basis": "4f4d8aebfcb052aafe2ddc5d7f2ef9328c9b74e34aac492bd32e471692474247",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} and {b.date} showed similar growth at {a.headline} and {b.headline}. The later quarter relied more on consumer spending, with less support from business inventories."
+    },
+    "gdp-2026-06-25|gdp-2026-07-30": {
+      "basis": "3e33b694cf5cee90041c1e27cd8508bdfebbfc23fb1c609186c63bbdbf6874a0",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth slowed from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private domestic demand more than doubled its growth rate, but net exports were a larger drag and inventories turned negative."
+    },
+    "gdp-2026-08-26": {
+      "basis": "5edce7e477a2becb996f645045e5bfec2986ff1d84fe80a1ce20b90a34979ffe",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth held at an annualized {headline} in the {date}. Private domestic demand rose to {demand} from the prior estimate of {priorDemand}, while inventories {inventories} and net exports {trade}."
+    },
+    "gdp-2026-02-20|gdp-2026-08-26": {
+      "basis": "eb1138a0986f3b6b0ef227af149b1afd23ddc1d13d6ef33cfbe18d1e9e5b48e7",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} and the {b.date} showed {b.headline}. The nearly identical rates mask a much stronger consumer contribution and a larger trade drag in the later quarter."
+    },
+    "gdp-2026-03-13|gdp-2026-08-26": {
+      "basis": "e30be2bc5b8efaf240dc630898bb8f19e5c1b39b52953550c49efe1688ef059a",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annualized growth more than doubled from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private domestic demand also more than doubled its pace, reaching {b.demand}."
+    },
+    "gdp-2026-04-09|gdp-2026-08-26": {
+      "basis": "341551ef619b83967dc9ac29fbb6ba20ba1e719f7e55f3d5ddbd51679e9733d8",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline}. The {b.date} showed {b.headline}, with much stronger private demand even as net exports and inventories weighed on output."
+    },
+    "gdp-2026-04-30|gdp-2026-08-26": {
+      "basis": "d052dc79eb205374e69bf45c2d8c1b95b6978e6881559e758b3a2ccd40c74ee5",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "GDP growth slowed from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Household spending contributed more than twice as much in the later quarter, but inventories turned negative."
+    },
+    "gdp-2026-05-28|gdp-2026-08-26": {
+      "basis": "e0f7689a127e9df1737943a9fdf90867bb51113b0204cc4a46c5a59b4be141f5",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth moved from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private domestic demand accelerated from {a.demand} to {b.demand}, while government shifted from a boost to a drag."
+    },
+    "gdp-2026-06-25|gdp-2026-08-26": {
+      "basis": "f9285eb2be304fe2a594d7a8e1c05e224fa2fb43d0f20c67b080c674fed4058f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} against {b.headline} in the {b.date}. Consumer spending made a much larger contribution in the later quarter, while net exports imposed a larger drag."
+    },
+    "gdp-2026-07-30|gdp-2026-08-26": {
+      "basis": "f73cf9896d5d5ef4e9840a4929f56459128f67b42e491c22810a332d813a2b31",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} and {b.date} both showed annualized growth of {b.headline}. Consumer spending {a.consumption} initially and {b.consumption} after revision. A larger drag from net exports offset much of that gain."
+    },
+    "gdp-2026-09-30": {
+      "basis": "4e1c47dbee3c6e568769ba214954d10e3609dd64c3226f79b9853b8e2098117e",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {date} raised annualized growth from {priorFirst} to {headline}. Consumer spending {consumption}, while inventories {inventories}. The prior quarter now showed {priorQuarter} growth."
+    },
+    "gdp-2026-02-20|gdp-2026-09-30": {
+      "basis": "445993a2f19f8ee44f828e1f7f04adb46ac4660ef17b38e5cc10e9c26c5d6cf9",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline} against {b.headline} in the {b.date}. Private demand grew almost twice as fast in the later quarter, while inventories and trade both weighed on growth."
+    },
+    "gdp-2026-03-13|gdp-2026-09-30": {
+      "basis": "bbe8555f66587018c99ae1002c8a6f986e33fc593ae2532ed3fc63de666f0083",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth rose from {a.headline} in the {a.date} to {b.headline} in the {b.date}. The later quarter had more support from consumer spending and almost no drag from government."
+    },
+    "gdp-2026-04-09|gdp-2026-09-30": {
+      "basis": "5c0acda6c34bf20d2cfa5e35b19c5735f6d3e9af3537c13416312cbe625dbd16",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} and the {b.date} showed {b.headline}. The stronger quarter also had higher quarterly PCE inflation, at {b.pce} annualized compared with {a.pce}."
+    },
+    "gdp-2026-04-30|gdp-2026-09-30": {
+      "basis": "efb88a4a92434389f145662ee2f351f0c95ca1f5372d0bb4cf7ff5c2b2122464",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth was close at {a.headline} in the {a.date} and {b.headline} in the {b.date}. The later quarter drew more support from consumers and less from government and private investment."
+    },
+    "gdp-2026-05-28|gdp-2026-09-30": {
+      "basis": "299db9bfff2059d2689ebf0efaa747617a285e873ae66c0c6d2a084ae6cbead5",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private domestic demand grew at {a.demand} in the {a.date} and {b.demand} in the {b.date}. The pickup was larger than the rise in GDP growth as inventories switched to a drag."
+    },
+    "gdp-2026-06-25|gdp-2026-09-30": {
+      "basis": "0bc8f2ccf56bbfb4dba19f3201b05512094b809f743ac263663a9eda42cf0454",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline}, close to the {b.headline} in the {b.date}. The later release also restated the earlier quarter at {b.priorQuarter}, reversing the apparent comparison."
+    },
+    "gdp-2026-07-30|gdp-2026-09-30": {
+      "basis": "d9eef13fcc5342611981d39bb298e67d7f6aeef691c02d091008629a93822d13",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth was revised up from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private demand strengthened and the inventory drag narrowed, even as net exports subtracted more."
+    },
+    "gdp-2026-08-26|gdp-2026-09-30": {
+      "basis": "8eaf91a5d8578293fb50ed4abaa760e04970a2c544730465bc6d6fc38c757c0f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline}. The {b.date} raised it to {b.headline}. Consumer spending and investment both contributed more after revision."
+    },
+    "gdp-2026-10-29": {
+      "basis": "bcd949c81c6569a2c802aa319c5e1f4a2a6a9b6897d5fd07d0a61bc3b3f79830",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {date} put annualized GDP growth at {headline}. Private investment {investment}, with inventories accounting for nearly half that gain. Net exports {trade}, offsetting more than the entire investment contribution."
+    },
+    "gdp-2026-02-20|gdp-2026-10-29": {
+      "basis": "10350ded9de414b349f4a6150bcbb5c9d0bd4e7b9df5dc24acf8d9fc16d4f2dc",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth rose from {a.headline} in the {a.date} to {b.headline} in the {b.date}. A larger contribution from investment and a swing in government spending outweighed a much bigger drag from trade."
+    },
+    "gdp-2026-03-13|gdp-2026-10-29": {
+      "basis": "d72cab48324d201c800b10a69cf1fdf99b0f15c0a0f1f29f54e79bc08d222882",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} against {b.headline} in the {b.date}. Investment alone {b.investment} in the later report, nearly matching the full GDP gain."
+    },
+    "gdp-2026-04-09|gdp-2026-10-29": {
+      "basis": "bc3742e9796502b9adeb2751814f8f0dce058dbf348ddfb13220077cbc75401e",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "GDP grew at {a.headline} in the {a.date} and {b.headline} in the {b.date}. Government changed from a drag to a boost. Private domestic demand also grew faster, reaching {b.demand}."
+    },
+    "gdp-2026-04-30|gdp-2026-10-29": {
+      "basis": "00f6cc71599c286708cf1955270a312b140976cfcf8a288d0db5c37579714b67",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private domestic demand grew at {a.demand} in the {a.date} and {b.demand} in the {b.date}. The later quarter also got a much bigger boost from inventories, partly offset by a wider trade drag."
+    },
+    "gdp-2026-05-28|gdp-2026-10-29": {
+      "basis": "b77412eba82a3601244ae4e21ab99f0ca81f64c395ca13d25b96e2da5a1217d2",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline} and the {b.date} showed {b.headline}. Higher growth in the later report came with lower quarterly core PCE inflation, at {b.corePce} annualized versus {a.corePce}."
+    },
+    "gdp-2026-06-25|gdp-2026-10-29": {
+      "basis": "d2ea7ce4ac73bff3b47b376f8062447d7d294a034a287a55b1683e3c691c2d99",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer spending {a.consumption} in the {a.date} and {b.consumption} in the {b.date}. The much larger boost helped lift growth despite a steeper drag from net exports."
+    },
+    "gdp-2026-07-30|gdp-2026-10-29": {
+      "basis": "00b734eb0fe1655e2b3c197404d5215aa01c316157a45f4f78822388c9bfb30c",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth accelerated from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Inventories switched from a drag to a large positive contribution. The trade drag also increased."
+    },
+    "gdp-2026-08-26|gdp-2026-10-29": {
+      "basis": "0d2c038d8e08a7a2c0a1c3a68fcfc9efaf0fc1500350f5400e1f1ecaaa734059",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} against {b.headline} in the {b.date}. Investment became the largest positive contributor, with fixed investment and inventories adding roughly equal amounts."
+    },
+    "gdp-2026-09-30|gdp-2026-10-29": {
+      "basis": "99abfe29257585c7ce78a7b180db8f2b247a3ea1b40fc2dd2acaf8036942603d",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Consumer spending {a.consumption} in the {a.date} and {b.consumption} in the {b.date}. The larger shift was in inventories, which went from a drag to a substantial boost."
+    },
+    "gdp-2026-11-25": {
+      "basis": "7bed09d103b5859612ec1e40127802f6318cdd03b969209b9382a548626f1128",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annualized growth was revised from {priorFirst} to {headline} in the {date}. Private domestic demand rose to {demand} from {priorDemand}. Fixed investment {fixed}, more than the inventory contribution."
+    },
+    "gdp-2026-02-20|gdp-2026-11-25": {
+      "basis": "608985cd2b055f8389492fc7f06a3bee50a7bee5b4d3839ebfe1734323b1ea22",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth rose from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private demand grew more than twice as fast in the later quarter, while net exports swung from a small boost to a large drag."
+    },
+    "gdp-2026-03-13|gdp-2026-11-25": {
+      "basis": "5263c7d2cb1b99de07f04cbdf255209e2ca217b8fe5bed521e3ae37a5a7ec284",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put annualized growth at {a.headline} against {b.headline} in the {b.date}. Government went from a large drag to a sizable boost and private investment added more."
+    },
+    "gdp-2026-04-09|gdp-2026-11-25": {
+      "basis": "6642e83eda440cfd07dfa7acdbe5176ba51d0321f40ddd166e58f6f3d402c561",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private investment {a.investment} in the {a.date} and {b.investment} in the {b.date}. That increase in support was larger than the deterioration in the contribution from trade."
+    },
+    "gdp-2026-04-30|gdp-2026-11-25": {
+      "basis": "ba7381196e9f96cf1f8d9e60e8a5efccec1640886586b6a3bbcb5b14b281fb23",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} and the {b.date} showed {b.headline}. Consumer spending and investment both more than doubled their contributions in the later quarter."
+    },
+    "gdp-2026-05-28|gdp-2026-11-25": {
+      "basis": "4787f1b85c863d3e89687b95763753140aea621580037a2893d20e8c617e0a03",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth strengthened from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Meanwhile, quarterly PCE inflation slowed from {a.pce} to {b.pce} at an annual rate."
+    },
+    "gdp-2026-06-25|gdp-2026-11-25": {
+      "basis": "fa61b944d2de22c7d7166fc94d1821d84395de67b43bc7ccf234cd447f7ac6c3",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Private domestic demand went from {a.demand} growth in the {a.date} to {b.demand} in the {b.date}. Faster fixed investment and stronger consumer spending more than offset a much larger drag from net exports."
+    },
+    "gdp-2026-07-30|gdp-2026-11-25": {
+      "basis": "66c43db057b9bb0f0568d61d75cdb41c56aa4c5a43f20c7630ca2e277f59afa0",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inventories {a.inventories} in the {a.date} and {b.inventories} in the {b.date}. This shift supported the acceleration from {a.headline} growth to {b.headline}."
+    },
+    "gdp-2026-08-26|gdp-2026-11-25": {
+      "basis": "3a7dd596c65c978a09a34f99aaa017524d781f68eb2397bf89739caca525d70f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth accelerated from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private investment went from a smaller contributor than consumer spending to the largest source of growth."
+    },
+    "gdp-2026-09-30|gdp-2026-11-25": {
+      "basis": "f7637b5a106378d147cc4db2d0116262398fa5365f2d4679887d171fda2711d6",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} against {b.headline} in the {b.date}. The contribution from investment rose sharply, while the GDP price index slowed from {a.prices} to {b.prices} annualized growth."
+    },
+    "gdp-2026-10-29|gdp-2026-11-25": {
+      "basis": "9060846028bffd9e61a362f9bc402cae8de096966b4462e6b0fb8061cd449dcb",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth was revised up from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Fixed investment {a.fixed} initially and {b.fixed} after revision. The inventory contribution barely changed."
+    },
+    "gdp-2026-12-23": {
+      "basis": "f6554e79476112ed562b39c324d2bdadee98677ec4423d8fbc7206784aa0b111",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annualized real GDP growth held at {headline} in the {date}. Private domestic demand was revised down from {priorDemand} to {demand}, while inventories {inventories}."
+    },
+    "gdp-2026-02-20|gdp-2026-12-23": {
+      "basis": "af30f7ea7f09aec2b953e4f612c984c4bf62fb20b632a3c2507dfba0e36a8729",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Annualized growth was {a.headline} in the {a.date} and {b.headline} in the {b.date}. Government swung from a drag to a boost. The later quarter also got much more support from investment."
+    },
+    "gdp-2026-03-13|gdp-2026-12-23": {
+      "basis": "ed9ad1483e391d5d10c1f01e7dfd75932349bebb95b33ee04d1caece1a300257",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed annualized growth of {a.headline} against {b.headline} in the {b.date}. The larger consumer contribution and stronger fixed investment came alongside a much wider drag from trade."
+    },
+    "gdp-2026-04-09|gdp-2026-12-23": {
+      "basis": "fe685556ee30e15ddf15efab7606068fa1d63d4e5ce0602f65b307dab4cf6172",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth rose from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Private demand accelerated from {a.demand} to {b.demand} and inventories made a much larger contribution."
+    },
+    "gdp-2026-04-30|gdp-2026-12-23": {
+      "basis": "69628f57823027ed9ac6861cf9f341616dee6135fa8104a37d0321e14c0e0c71",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline}. In the {b.date} growth reached {b.headline}, with a much larger contribution from inventories despite weaker exports."
+    },
+    "gdp-2026-05-28|gdp-2026-12-23": {
+      "basis": "5ecc9fb2a4195677e099b9950cadd775e9ab4789931b6e9719bc5403dc148221",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "GDP growth accelerated from {a.headline} in the {a.date} to {b.headline} in the {b.date}. The pace of core PCE inflation fell from {a.corePce} to {b.corePce} on the same quarterly annualized basis."
+    },
+    "gdp-2026-06-25|gdp-2026-12-23": {
+      "basis": "13858d02abb054dc3433c68c45c4ff13f8f5e66b7a1d72b10040fc436f85328f",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth more than doubled from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Household spending and inventories both contributed more in the later quarter, overcoming a larger trade drag."
+    },
+    "gdp-2026-07-30|gdp-2026-12-23": {
+      "basis": "89bb02a5dfd9e36077c92ab45174c1443e82023e3c12b861f9c825a441cca75a",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} showed growth of {a.headline} compared with {b.headline} in the {b.date}. Private investment supplied the largest boost in the later report, while quarterly PCE inflation slowed."
+    },
+    "gdp-2026-08-26|gdp-2026-12-23": {
+      "basis": "094c4f59161ab8e204fd53ad287eb6c0f8df86ab7353d609ed0d1a406593a1e3",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Inventories {a.inventories} in the {a.date} and {b.inventories} in the {b.date}. The swing was nearly as large as the increase in the GDP growth rate from {a.headline} to {b.headline}."
+    },
+    "gdp-2026-09-30|gdp-2026-12-23": {
+      "basis": "2157f461c742945347382dac01de39c6bfd2665aef4afb81e5ed3f29fd829059",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth rose from {a.headline} in the {a.date} to {b.headline} in the {b.date}. Inventories went from a drag to a boost, while the contribution from net exports became more negative."
+    },
+    "gdp-2026-10-29|gdp-2026-12-23": {
+      "basis": "55e81770df3879f16a4d6b7031462864a49596da3f0f60c0bbb8f2025e5dc74a",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "The {a.date} put growth at {a.headline}. The {b.date} raised it to {b.headline}, with stronger contributions from both fixed investment and inventories. The drag from trade narrowed."
+    },
+    "gdp-2026-11-25|gdp-2026-12-23": {
+      "basis": "06e2518dcba3a23b2c00ef3f48ca61eb89316b2d8f320ee302467e8ca8dfff79",
+      "generatedAt": "2026-12-29T14:47:38Z",
+      "model": "OpenAI Codex (GPT-6)",
+      "template": "Growth held at {b.headline} between the {a.date} and the {b.date}. Inventories {a.inventories} initially and {b.inventories} after revision. Private domestic demand was marked down from {a.demand} to {b.demand}."
     }
   }
 }

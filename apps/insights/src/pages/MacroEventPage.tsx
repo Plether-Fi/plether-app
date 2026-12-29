@@ -40,7 +40,8 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
   const suspended = event.schedulingStatus === 'delayed' || event.schedulingStatus === 'cancelled'
   const liveEnabled = manifest.features.liveEnabled && event.liveEnabled && !suspended
   const end = catalyst.windowPostMinutes ?? 60
-  const prices = useMacroEventWindow(event.slug, {
+  const priceSlug = snapshot.companion?.catalyst === 'pce' ? snapshot.companion.slug : event.slug
+  const prices = useMacroEventWindow(priceSlug, {
     effectiveAt: event.effectiveAt,
     isArchived: !!snapshot.archivedWindow,
     liveEnabled,
@@ -59,10 +60,10 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
 
   const vm = useMemo(() => buildMacroEventViewModel({
     snapshot,
-    liveWindow: prices.data?.data.slug === event.slug && prices.shouldFetch ? prices.data.data : null,
+    liveWindow: prices.data?.data.slug === priceSlug && prices.shouldFetch ? prices.data.data : null,
     nowMs,
     exportsEnabled: manifest.features.exportsEnabled,
-  }), [snapshot, prices.data, prices.shouldFetch, event.slug, nowMs, manifest.features.exportsEnabled])
+  }), [snapshot, prices.data, prices.shouldFetch, priceSlug, nowMs, manifest.features.exportsEnabled])
 
   const origin = typeof window !== 'undefined' && window.location.origin.startsWith('http')
     ? window.location.origin : 'https://insights.plether.com'
@@ -120,8 +121,8 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
       </article>
       <footer className="md-publication">
         <span title={vm.publicationId}>PLXY · {metrics?.evidenceLabel ?? manifest.expectedBasket.seriesId} · As of {formatUtc(vm.asOfIso)}</span>
-        <Link to="/macro/methodology">Methodology &amp; formulas</Link>
-        {trade && <a className="md-link" href={trade.href} target="_blank" rel="noopener noreferrer">{trade.label} ↗</a>}
+        <Link className="action-target" to="/macro/methodology">Methodology &amp; formulas</Link>
+        {trade && <a className="md-link action-target" href={trade.href} target="_blank" rel="noopener noreferrer">{trade.label} ↗</a>}
       </footer>
       {metrics && (
         <aside className="md-note" aria-label="Evidence provenance and notes">

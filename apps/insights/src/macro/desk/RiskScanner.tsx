@@ -23,11 +23,12 @@ function ReleaseBars({ result, settings }: { result: RankedResult; settings: Ris
     <section className="md-inspect" aria-label="Adverse moves by release">
       <div className="md-between">
         <h2>{shortTitle(catalyst)} · worst move against <span className={settings.side === 'long' ? 'text-chart-blue' : 'text-chart-violet'}>{settings.side}</span></h2>
-        <Link className="md-link" to={scannerLink(catalyst.key, settings, true)}>See paths →</Link>
+        <Link className="md-link action-target shrink-0" to={scannerLink(catalyst.key, settings, true)}>See paths →</Link>
       </div>
       <p className="md-bar-summary">
         {typical == null ? 'Small sample' : 'Median adverse ' + percent(typical)}
         {' · '}{years.length > 1 ? years[0] + '–' + years[years.length - 1] : years[0]}
+        {result.paired && ' · Each shared release counts once'}
         {overlapCount > 0 && ' · ' + String(overlapCount) + ' with overlapping releases'}
       </p>
       <div className={'md-bars' + (byTime.length > 12 ? ' md-bars-many' : '')}>
@@ -65,8 +66,9 @@ export function RiskScanner({ manifest, calendar }: { manifest: MacroManifest; c
   const failed = timed.filter((cat, i) => queries[i].isError || !manifest.seriesAssets[cat.key])
   const loading = queries.some(query => query.isLoading)
   const ranked = rankSeries(queries.flatMap(query => query.data ? [query.data] : []), settings)
-  const selected = ranked.find(item => item.catalyst.key === params.get('series')) ?? ranked.at(0)
-  const missing = timed.filter(cat => !failed.includes(cat) && !ranked.some(result => result.catalyst.key === cat.key))
+  const covers = (item: RankedResult, key: string | null) => item.catalyst.key === key || (item.paired && key === 'gdp')
+  const selected = ranked.find(item => covers(item, params.get('series'))) ?? ranked.at(0)
+  const missing = timed.filter(cat => !failed.includes(cat) && !ranked.some(result => covers(result, cat.key)))
   const sessions = manifest.catalysts.filter(cat => !timed.includes(cat) &&
     manifest.events.some(event => event.catalyst === cat.key && event.timingPrecision === 'day_only'))
   const update = (changes: Partial<RiskSettings>) => { setParams(changeParams(params, changes), { replace: true }); }

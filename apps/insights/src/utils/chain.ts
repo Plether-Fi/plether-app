@@ -75,9 +75,9 @@ export function vaultsAppUrl(chainId?: number | null): string {
   return `${chain.tradeAppUrl}/vaults`
 }
 
-export type MacroAttributionTag = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj'
+export type MacroAttributionTag = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'pce' | 'gdp' | 'fomc' | 'ecb' | 'boj'
 
-const ALLOWED_MACRO_TAGS = new Set<string>(['hub', 'nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'])
+const ALLOWED_MACRO_TAGS = new Set<string>(['hub', 'nfp', 'cpi', 'ppi', 'pce', 'gdp', 'fomc', 'ecb', 'boj'])
 
 /**
  * Attaches coarse, allowlisted Insights attribution parameters to a Plether app URL.

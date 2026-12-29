@@ -70,7 +70,7 @@ export function MacroMethodologyPage() {
       <Panel className="space-y-4 p-6">
         <h2 className="text-xl font-semibold text-content-primary">Worked timeline &amp; variable release windows</h2>
         <p className="text-sm leading-6 text-content-secondary">
-          For standard minute-aligned US data releases (NFP, CPI, PPI), Plether Macro reads 76
+          For standard minute-aligned US data releases (NFP, CPI, PPI, PCE, GDP), Plether Macro reads 76
           sixty-second buckets across <code className="font-mono">[T−16m, T+60m)</code>. For
           central-bank decisions with a scheduled press conference (FOMC, ECB), the window extends
           to 106 buckets across <code className="font-mono">[T−16m, T+90m)</code> with a distinct{' '}
@@ -118,12 +118,16 @@ export function MacroMethodologyPage() {
             context only.
           </li>
           <li>
-            <strong>US CPI &amp; US PPI:</strong> First reported seasonally adjusted monthly change
-            in all-items CPI-U or Final Demand PPI, stored as signed integers in tenths of a
+            <strong>US CPI, PPI and PCE</strong> · First reported seasonally adjusted monthly change
+            in all-items CPI-U, final demand PPI or the PCE price index, stored as signed integers in tenths of a
             percentage point (decimal scale 1, so <code className="font-mono">+0.3%</code> is
             stored as <code className="font-mono">3</code> and{' '}
             <code className="font-mono">−0.1%</code> as <code className="font-mono">-1</code>).
             Surprises are differences in percentage points (pp). Core and 12-month rates never drive the headline surprise row.
+          </li>
+          <li>
+            <strong>US GDP</strong> · Real output growth from the previous quarter, seasonally adjusted and
+            annualized. Each estimate uses tenths of a percent. A forecast must cover the same quarter and estimate.
           </li>
           <li>
             <strong>Central-bank decisions (FOMC, ECB, BoJ):</strong> Policy instruments (FOMC
@@ -162,6 +166,28 @@ export function MacroMethodologyPage() {
           difference follows the columns, second minus first. Swapping the dates reverses its sign.
           Summaries exclude market moves, forecasts from polls and later transcripts. Correcting a
           source retires the affected summary until a replacement is published.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Inside US PCE and GDP</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          The Bureau of Economic Analysis (BEA) often releases these reports at the same minute. They share a single
+          PLXY window, counted once in the risk scanner when the full samples match. The chart cannot separate the
+          effects of the two reports. Overlap filters mark additional releases such as the ECB decision.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/pce">PCE</Link> measures prices for personal consumption
+          expenditures. Compare each category’s monthly price change with its contribution to total inflation and
+          the change in real spending. Core excludes food and energy. BEA tables 2.6, 2.8.1, 2.8.4, 2.8.7 and 2.8.8
+          come from the original release. Revisions compare the preceding three months with the prior edition.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <Link className="text-brand-peach underline" to="/macro/gdp">GDP</Link> tracks real output. The advance,
+          second and third estimates describe the same quarter. Filter by estimate for comparisons across quarters.
+          Private domestic demand combines household spending and private fixed investment. Table 1.1.2 gives signed
+          contributions in percentage points, including the subtraction for imports. Tables 1.1.7 and 2.3.7 give
+          annualized quarterly price changes. These differ from the monthly PCE figures released alongside GDP.
         </p>
       </Panel>
 

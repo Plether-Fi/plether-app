@@ -1,4 +1,4 @@
-export type MacroCatalystKey = 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj'
+export type MacroCatalystKey = 'nfp' | 'cpi' | 'ppi' | 'pce' | 'gdp' | 'fomc' | 'ecb' | 'boj'
 export type MacroCurrency = 'USD' | 'EUR' | 'JPY'
 export type MacroCatalystCategory = 'data_release' | 'central_bank'
 export type MacroImportance = 'tier1' | 'tier2'
@@ -189,6 +189,8 @@ export interface MacroFrozenComparisonSet {
 }
 
 export interface MacroEventRecord {
+  gdpEstimate?: import('./bea').GdpEstimate
+  sharedWindowSlug?: string
   slug: string
   catalyst: MacroCatalystKey
   referencePeriod: string
@@ -516,6 +518,8 @@ export interface MacroSeriesContext {
 }
 
 export interface MacroSeriesReleaseRow {
+  companion?: import('./bea').JointRelease
+  gdpEstimate?: import('./bea').GdpEstimate
   context?: MacroSeriesContext
   slug: string
   catalyst: MacroCatalystKey
@@ -594,6 +598,8 @@ export interface MacroHubSeriesSummary {
 }
 
 export interface MacroManifestEventSummary {
+  companion?: import('./bea').JointRelease
+  gdpEstimate?: import('./bea').GdpEstimate
   slug: string
   catalyst: MacroCatalystKey
   referencePeriod: string
@@ -709,6 +715,7 @@ export interface MacroSeriesSnapshot {
 }
 
 export interface MacroEventSnapshot {
+  companion?: import('./bea').JointRelease
   aiSummary?: import('./summary').MacroSummary
   fomcPrior?: import('./fomc').FomcPrior
   ecbPrior?: import('./ecb').EcbPrior

@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { indexCurrencies } from '../../hedge/reference'
 import { Link, useLocation } from 'react-router-dom'
+import { estimateNames, isBeaReport, previousQuarter } from '../bea'
+import { beaFacts } from './beaRows'
 import { bojVote } from '../boj'
 import { nearbyRelease } from '../ecb'
 import { formatReferencePeriod, formatStatementPresserOutcomeLabel } from '../math'
 import { isBlsReport, priorMonth } from '../report'
+import { PathsChart } from './PathsChart'
 import { ReportSummary } from './ReportSummary'
 import { SeriesReports } from './SeriesReports'
 import { comparisonSummary, reportFacts, reportNumber } from './reportRows'
@@ -12,7 +15,7 @@ import { Choice, Move } from './Controls'
 import { asDecision, target, voteTally } from './fedFormat'
 import { policyRate, rateChange } from './policyFormat'
 import { move, overlaps } from './analysis'
-import { basisPoints, dateLabel, minute, percent, symbol, timeLabel, tone } from './format'
+import { basisPoints, dateLabel, minute, pathColor, percent, symbol, timeLabel, tone } from './format'
 import { breakdown, comparePair, comparisonBrief, horizonLabel, reaction, releaseLink, type Horizon, type Observation, type Study } from './series'
 import type { ParamChanges } from './selection'
 
@@ -58,9 +61,11 @@ function bojReport(item: Observation) {
 function comparisonFields({ catalyst, end }: Study, pair: readonly Observation[]): Field[] {
   const fields: Field[] = [
     ['Actual', item => item.row.firstActualText ?? '—'],
-    ['Forecast', item => item.forecast == null ? '—' : item.row.consensusText],
     ['PLXY · ' + horizonLabel(end), item => price(item, end)],
   ]
+  if ((catalyst.key !== 'gdp' && catalyst.key !== 'pce') || pair.some(item => item.forecast != null)) {
+    fields.splice(1, 0, ['Forecast', item => item.forecast == null ? '—' : item.row.consensusText])
+  }
   const report = pair.find(item => item.row.context?.report)?.row.context?.report
   if (isBlsReport(report)) {
     fields.unshift(['Report month', item => formatReferencePeriod(item.row.referencePeriod, 'short')])
@@ -78,6 +83,30 @@ function comparisonFields({ catalyst, end }: Study, pair: readonly Observation[]
         return match.value === 'missing_base' ? 'Omitted*' : reportNumber(match.value, match.unit)
       }])
     }
+  }
+  if (catalyst.key === 'gdp' || catalyst.key === 'pce') {
+    const gdp = catalyst.key === 'gdp'
+    fields.unshift([gdp ? 'Quarter' : 'Report month', item => formatReferencePeriod(item.row.referencePeriod, 'short')])
+    if (gdp) fields.splice(1, 0, ['Estimate', ({ row }) => row.gdpEstimate ? estimateNames[row.gdpEstimate] : '—'])
+    if (isBeaReport(report)) {
+      for (const fact of beaFacts(report)) fields.push([fact.label, ({ row }) => {
+        const r = row.context?.report
+        const match = isBeaReport(r) && beaFacts(r).find(item => item.id === fact.id)
+        return match ? reportNumber(match.value, match.unit) : '—'
+      }])
+      fields.push([gdp ? 'GDP revision' : 'Prior month revision', ({ row }) => {
+        const r = row.context?.report
+        if (r?.kind === 'pce') return reportNumber(r.revisions[0].after.headline - r.revisions[0].before.headline, 'points')
+        if (r?.kind === 'gdp') return r.previousEstimate ? reportNumber(r.headline - r.previousEstimate.headline, 'points') : 'First estimate'
+        return '—'
+      }])
+    }
+    if (pair.some(item => item.row.companion)) fields.push([gdp ? 'PCE · m/m' : 'GDP · ann.', ({ row }) => {
+      const other = row.companion
+      return other && <Link className="series-related" to={'/macro/' + other.slug}>
+        {other.actual == null ? '—' : reportNumber(other.actual, 'rate')} ↗
+      </Link>
+    }])
   }
   switch (catalyst.key) {
     case 'cpi':
@@ -231,6 +260,29 @@ function PairBreadth({ pair, end, years }: { pair: readonly Observation[]; end: 
   )
 }
 
+function PairReaction({ pair, end, years }: { pair: readonly Observation[]; end: Horizon; years: boolean }) {
+  if (typeof end !== 'number') return null
+  const paths = pair.flatMap(item => item.path && reaction(item, end) != null ? [item.path] : [])
+  const both = pair.every(item => item.row.companion)
+  return (
+    <section className="report-leaders" aria-label="PLXY comparison">
+      <h3>{both && 'PCE + GDP · '}PLXY reaction</h3>
+      <p className="md-label">From the pre-release close through {minute(end)}.</p>
+      {paths.length > 0 && <PathsChart paths={paths} start={0} end={end} rebase={false} presser={false} />}
+      <dl>
+        {pair.map((item, index) => (
+          <div key={item.row.slug}>
+            <dt>{paths.length === 2 && <i className="md-dot" style={{ backgroundColor: pathColor(index) }} />}
+              {dateLabel(item.date, years)}</dt>
+            <dd className="md-mono">{reaction(item, end) == null ? 'Unavailable' : price(item, end)}</dd>
+          </div>
+        ))}
+      </dl>
+      {both && <p className="md-note">The releases share one PLXY window per date. Their individual effects cannot be separated.</p>}
+    </section>
+  )
+}
+
 function comparisonLink(item: Observation) {
   return item.row.context?.report && !item.path ? 'Report' : 'Replay'
 }
@@ -268,7 +320,11 @@ export function SeriesCompare({ study, params, change, selected }: {
   const sameAction = !!a.row.policyAction && a.row.policyAction === b.row.policyAction
   const similar = a.forecast != null && b.forecast != null &&
     a.row.surprise.direction === b.row.surprise.direction && a.row.policyAction === b.row.policyAction
-  const reason = match ? 'Matching prints and forecasts' : custom ? null :
+  const earlierStage = b.row.gdpEstimate && items.find(item =>
+    item.row.referencePeriod === previousQuarter(b.row.referencePeriod) && item.row.gdpEstimate === b.row.gdpEstimate)
+  const sameQuarter = b.row.gdpEstimate && a.row.referencePeriod === b.row.referencePeriod
+  const reason = sameQuarter ? 'Same quarter · different estimates' :
+    b.row.gdpEstimate && a.row.gdpEstimate === b.row.gdpEstimate ? 'Same estimate across quarters' : match ? 'Matching prints and forecasts' : custom ? null :
     sameAction ? 'Same policy action' : similar ? 'Closest surprise in the same direction' : 'Latest two releases'
   const swap = () => { change({ a: b.row.slug, b: a.row.slug }) }
   const years = items[0].date.slice(0, 4) !== items[items.length - 1].date.slice(0, 4)
@@ -278,6 +334,9 @@ export function SeriesCompare({ study, params, change, selected }: {
         <div className="md-between series-compare-heading">
           <h2>Compare releases{reason && <span className="md-label">{reason}</span>}</h2>
           <div className="series-compare-actions">
+            {earlierStage && earlierStage !== a && <button className="md-link" type="button" onClick={() => {
+              change({ a: earlierStage.row.slug, b: b.row.slug, history: null })
+            }}>Same estimate last quarter</button>}
             {projections.length === 2 && <button className="md-link" type="button" onClick={() => {
               change({ a: projections[0].row.slug, b: projections[1].row.slug, breakdown: catalyst.key === 'fomc' ? 'dots' : 'projections', history: null })
             }}>{catalyst.key === 'fomc' ? 'Latest two SEPs' : 'Latest two projections'}</button>}
@@ -330,6 +389,7 @@ export function SeriesCompare({ study, params, change, selected }: {
             </td>)}
           </tr></tfoot>
         </table>
+        {pair.some(item => item.row.companion) && <p className="md-note">GDP is annualized quarterly growth. Monthly PCE measures the change in prices.</p>}
         {catalyst.key === 'boj' && <p className="md-note">Actual and forecast use the overnight target. The Tokyo session includes the decision.
           Each window uses its own starting price. JPY measures the yen’s contribution to PLXY where available.</p>}
         {catalyst.key === 'ecb' && <p className="md-note">Actual and forecast use the deposit rate. The Fed gap uses the latest
@@ -372,6 +432,11 @@ export function SeriesCompare({ study, params, change, selected }: {
               </div>
             ))}</dl>
           </section>
+          <PairBreadth pair={pair} end={study.end} years={years} />
+        </aside>
+      ) : isBeaReport(first) && isBeaReport(second) ? (
+        <aside className="series-companion">
+          <PairReaction pair={pair} end={study.end} years={years} />
           <PairBreadth pair={pair} end={study.end} years={years} />
         </aside>
       ) : <PairBreadth pair={pair} end={study.end} years={years} />}

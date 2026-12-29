@@ -2049,6 +2049,28 @@ describe('Plether Macro Pages Worker routes, R2 manifest precedence, live window
     expect(badAsset.headers.get('content-type')).toContain('application/json')
   })
 
+  it('serves the same recorded PLXY minutes under each joint event API slug', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const assets = {
+      fetch: vi.fn(async (input: Request | URL | string) => {
+        const { pathname } = new URL(input instanceof Request ? input.url : input)
+        return new Response(readFileSync('public' + pathname, 'utf8'), { headers: { 'Content-Type': 'application/json' } })
+      }),
+    }
+    const windowFor = async (slug: string) => {
+      const url = 'https://insights.plether.com/api/insights/v1/macro/events/' + slug + '/window'
+      const response = await worker.fetch(new Request(url), { ASSETS: assets })
+      expect(response.status).toBe(200)
+      const { data } = await response.json() as { data: { slug: string; archived: boolean; finalizedMinutes: unknown[] } }
+      expect(data).toMatchObject({ slug, archived: true })
+      expect(data.finalizedMinutes).toHaveLength(76)
+      return data.finalizedMinutes
+    }
+    expect(await windowFor('gdp-2026-12-23')).toEqual(await windowFor('pce-2026-12-23'))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('rejects unsupported methods, query overrides, unknown slugs, and serves archived events directly without upstream reads', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

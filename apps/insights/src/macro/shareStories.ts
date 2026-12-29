@@ -1,6 +1,7 @@
 import { indexCurrencies } from '../hedge/reference.ts'
 import { macroCardReturnText } from './macroCardSvg.js'
-import { REVERSAL_NOISE_FLOOR_PCT, SAMPLE_MEDIAN_MIN } from './math.ts'
+import { estimateNames } from './bea.ts'
+import { formatReferencePeriod, formatScaledValue, REVERSAL_NOISE_FLOOR_PCT, SAMPLE_MEDIAN_MIN } from './math.ts'
 import type { MacroCatalystKey, MacroCurrencyMoves, MacroEventSnapshot, MacroHorizon, MacroSeriesReleaseRow } from './types.ts'
 import {
   buildMacroMatrixCardPayload,
@@ -13,10 +14,12 @@ import {
 interface Pair { leftLabel: string; leftValue: string; rightLabel: string; rightValue: string }
 type Story = { headline: string; note?: string } & (
   | { type: 'print'; forecast: string; actual: string }
-  | { type: 'move'; surprise: string; surpriseLabel: string; period: string; returnPct: number; path?: number[] }
+  | ({ type: 'move'; period: string; returnPct: number; path?: number[] } & (
+    { surprise: string; surpriseLabel: string } | { firstPrint: string; firstPrintLabel: string; surprise?: never }
+  ))
   | { type: 'breadth'; period: string; directions: number[] }
   | { type: 'reversal'; before: number; after: number }
-  | ({ type: 'schedule' | 'session' | 'reversal' } & Pair)
+  | ({ type: 'schedule' | 'session' | 'reversal' | 'joint' } & Pair)
   | { type: 'history'; matched: number; total: number; lines: [string, string]; caption: string }
 )
 export type MacroCardStory = Story & { text: string }
@@ -26,7 +29,7 @@ interface Choice { id: CardId; label: string; data: Payload; imageOnly?: boolean
 
 const labels: Record<CardId, string> = {
   history: 'History', schedule: 'Schedule', print: 'Forecast vs actual', move: 'Surprise + PLXY',
-  breadth: 'Dollar breadth', reversal: 'Reversal', session: 'Sessions',
+  joint: 'PCE + GDP', breadth: 'Dollar breadth', reversal: 'Reversal', session: 'Sessions',
   '15m': 'PLXY +15m', '60m': 'PLXY +60m', '90m': 'PLXY +90m',
 }
 
@@ -36,6 +39,7 @@ export function isMacroCardId(value: unknown): value is CardId {
 
 const titles: Record<MacroCatalystKey, string> = {
   nfp: 'US nonfarm payrolls', cpi: 'US CPI · monthly', ppi: 'US PPI · monthly',
+  pce: 'US PCE prices · monthly', gdp: 'US real GDP · annualized',
   fomc: 'Fed target upper bound', ecb: 'ECB deposit rate', boj: 'BoJ policy rate',
 }
 
@@ -115,9 +119,11 @@ function describe(story: Story) {
       return headline + ' · ' + String(story.matched) + ' of ' + String(story.total) + ' · ' + story.lines.join(' ') + ' ' + story.caption
     case 'print':
       return headline + ' · Forecast ' + story.forecast + ' · First print ' + story.actual
-    case 'move':
-      return headline + ' · ' + story.surprise + ' ' + story.surpriseLabel + ' · PLXY ' +
+    case 'move': {
+      const print = 'firstPrint' in story ? story.firstPrintLabel + ' ' + story.firstPrint : story.surprise + ' ' + story.surpriseLabel
+      return headline + ' · ' + print + ' · PLXY ' +
         macroCardReturnText(story.returnPct) + (story.period === 'Tokyo session' ? ' · ' : ' after ') + story.period
+    }
     case 'breadth': {
       const up = story.directions.filter(d => d > 0).length
       const down = story.directions.filter(d => d < 0).length
@@ -130,6 +136,7 @@ function describe(story: Story) {
       if ('before' in story) return headline + ' USD rose against ' + String(story.before) + ' of 6 currencies at 1 min and ' +
         String(story.after) + ' of 6 at 15 min.'
       return describePair(headline, story)
+    case 'joint':
     case 'schedule':
     case 'session':
       return describePair(headline, story)
@@ -162,7 +169,9 @@ export function macroShareOptions(
   const at = event.effectiveAt ?? event.sessionWindow?.startAt ?? event.originalScheduledAt
   const stamp = date.format(Date.parse(at))
   const title = titles[event.catalyst]
-  const note = overlaps(event) || overlaps(snapshot) ? 'Overlapping release' : undefined
+  const otherOverlap = overlaps(event) || overlaps(snapshot)
+  const note = snapshot.companion ? (otherOverlap ? 'PCE + GDP · Other overlap' : 'PCE + GDP · Shared move') :
+    otherOverlap ? 'Overlapping release' : undefined
   const options: Choice[] = []
   function add(id: CardId, data: Payload, story?: Story) {
     const when = id === 'history' && event.effectiveAt ? stamp + ' · ' + utc(event.effectiveAt) + ' UTC' : stamp
@@ -192,6 +201,18 @@ export function macroShareOptions(
   if (upcoming || requestedCard === 'schedule') addSchedule()
   if (upcoming) return options
 
+  const { companion } = snapshot
+  const estimate = companion?.catalyst === 'gdp' ? companion.estimate : event.gdpEstimate
+  const pce = event.catalyst === 'pce' ? event : companion
+  const gdp = event.catalyst === 'gdp' ? event : companion
+  const otherPrint = formatScaledValue(companion?.actual, snapshot.catalyst)
+  const joint = companion && pce && gdp && estimate && otherPrint && vm.firstActualText ? {
+    headline: 'PCE + GDP · ' + estimateNames[estimate] + ' estimate',
+    leftLabel: 'PCE · ' + formatReferencePeriod(pce.referencePeriod, 'short') + ' m/m',
+    leftValue: event.catalyst === 'pce' ? vm.firstActualText : otherPrint,
+    rightLabel: 'GDP · ' + formatReferencePeriod(gdp.referencePeriod, 'short') + ' ann.',
+    rightValue: event.catalyst === 'gdp' ? vm.firstActualText : otherPrint,
+  } : null
   const fact = surpriseFact(vm)
   const headline = fact?.headline ?? title
   const live = !snapshot.archivedMetrics
@@ -237,14 +258,23 @@ export function macroShareOptions(
   function addMove(data: MacroRecapCardPayload | null) {
     if (!data) return
     const minutes = parseInt(data.horizon, 10)
-    if (!fact) {
-      add(data.horizon, data)
+    if (!fact && !joint) {
+      add(data.horizon, snapshot.companion ? { ...data, catalystTitle: 'PCE + GDP · Shared PLXY window' } : data)
       return
     }
     const points = vm.metrics?.points.filter(p => p.offsetMinutes >= 0 && p.offsetMinutes <= minutes)
     const path = points?.length === minutes + 1 && points.every((p, i) =>
       p.offsetMinutes === i && !p.provisional && p.priceComplete && Number.isFinite(p.returnPct))
       ? points.map(p => Number(p.returnPct)) : undefined
+    if (!fact && joint) {
+      const prices = event.catalyst === 'pce'
+      const paired = prices ? joint.rightLabel + ' ' + joint.rightValue : joint.leftLabel + ' ' + joint.leftValue
+      add(data.horizon, data, { type: 'move', headline: 'PCE + GDP · Shared PLXY window',
+        firstPrint: prices ? joint.leftValue : joint.rightValue, firstPrintLabel: prices ? joint.leftLabel : joint.rightLabel,
+        note: paired + (otherOverlap ? ' · Other overlap' : ''), returnPct: data.returnPct, period: String(minutes) + ' min', path })
+      return
+    }
+    if (!fact) return
     add(data.horizon === '15m' ? 'move' : data.horizon, data, { type: 'move', headline: title, note,
       surprise: fact.surprise, surpriseLabel: fact.surpriseLabel, returnPct: data.returnPct,
       period: String(minutes) + ' min', path })
@@ -254,6 +284,8 @@ export function macroShareOptions(
     add('move', base, { type: 'move', headline: title, note, surprise: fact.surprise,
       surpriseLabel: fact.surpriseLabel, returnPct: session.returnPct, period: 'Tokyo session' })
   } else addMove(first)
+  if (joint) add('joint', base, { type: 'joint', ...joint,
+    note: reactionUnavailable ? 'Released together · PLXY reaction unavailable' : 'Released together · One shared PLXY window' })
   if (fact && vm.consensusText && vm.firstActualText) {
     add('print', base, { type: 'print', headline: title, forecast: vm.consensusText, actual: vm.firstActualText })
   }

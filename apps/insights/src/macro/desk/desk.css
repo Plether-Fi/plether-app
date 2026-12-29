@@ -88,6 +88,8 @@ p.md-warning { padding-block: var(--space-10); }
 .md-calendar header { position: sticky; top: 0; padding-block: var(--space-12); background: inherit; border-bottom: 1px solid var(--md-rule); }
 .md-calendar h3 { margin: var(--space-16) 0 var(--space-8); font-weight: 650; font-size: var(--text-sm); color: var(--md-sub); }
 .md-calendar-item { display: grid; align-items: center; gap: var(--space-6); grid-template-columns: var(--space-56) 1fr auto; min-height: var(--size-touch); border-bottom: 1px solid var(--md-rule); font-size: var(--text-sm); }
+.bea-date { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-6); }
+.bea-date .md-link { display: inline-flex; min-width: var(--md-target); min-height: var(--md-target); align-items: center; }
 .md-calendar-item small { color: var(--color-warning); margin-left: var(--space-6); }
 
 /* Release details and comparison */

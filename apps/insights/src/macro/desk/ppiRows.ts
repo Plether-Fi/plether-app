@@ -2,6 +2,7 @@ import {
   finalDemand, finalDetails, finalExclusions, intermediateDemand, inputDetails, producerProducts, revisionSeries, serviceWatch,
   type FinalDemandId, type InputId, type ProductId, type RevisionId,
 } from '../ppi'
+import type { MonthlyPrint } from './MonthlyHistory'
 import type { PpiReport } from '../report'
 import type { MacroSeriesReleaseRow } from '../types'
 import type { ReportField, ReportRow, ReportView } from './reportRows'
@@ -82,24 +83,17 @@ export function producerFacts(r: PpiReport): ReportRow[] {
   ]
 }
 
-export interface PpiPrint {
-  slug: string
-  publishedAt: string
-  value: number
-  change: number | null
-}
-
 // Filter the original months, never the later editions that revised them.
 // Each change is against the immediately preceding BLS edition, even if an
 // intermediate report isn't in the local archive.
 export function ppiHistory(month: MacroSeriesReleaseRow, editions: MacroSeriesReleaseRow[], id: RevisionId) {
   const first = month.context?.report
   if (first?.kind !== 'ppi') return []
-  const initial: PpiPrint = {
+  const initial: MonthlyPrint = {
     slug: month.slug, publishedAt: first.publishedAt, change: null,
     value: id === 'headline' ? first.headline : first.finalDemand[id].monthly,
   }
-  const later = editions.flatMap(({ slug, context }): PpiPrint[] => {
+  const later = editions.flatMap(({ slug, context }): MonthlyPrint[] => {
     const report = context?.report
     if (report?.kind !== 'ppi' || Date.parse(report.publishedAt) <= Date.parse(first.publishedAt)) return []
     const row = report.revisions.find(entry => entry.period === first.referencePeriod)

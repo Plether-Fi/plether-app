@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { formatReferencePeriod } from '../math'
-import type { RevisionId } from '../ppi'
+import { revisionSeries, type RevisionId } from '../ppi'
 import type { MacroSeriesReleaseRow } from '../types'
 import { Choice } from './Controls'
-import { PpiHistory } from './PpiHistory'
+import { MonthlyHistory } from './MonthlyHistory'
 import { ppiHistory } from './ppiRows'
-import { mainRows, reportFacts, reportNumber, reportRows, revisionText, type ReportField, type ReportData, type ReportRow, type ReportView } from './reportRows'
+import { flatten, mainRows, reportFacts, reportNumber, reportRows, revisionText, type ReportField, type ReportData, type ReportRow, type ReportView } from './reportRows'
 import { changeParams } from './selection'
 
 export function EffectBar({ value, scale }: { value: number; scale: number }) {
@@ -16,14 +16,7 @@ export function EffectBar({ value, scale }: { value: number; scale: number }) {
   </span>
 }
 
-function flatten(rows: ReportRow[], expanded?: Set<string>, depth = 0): (ReportRow & { depth: number })[] {
-  return rows.flatMap(row => [
-    { ...row, depth },
-    ...(row.children && (!expanded || expanded.has(row.id)) ? flatten(row.children, expanded, depth + 1) : []),
-  ])
-}
-
-function ValueCell({ row, scale }: { row: ReportRow; scale: number }) {
+export function ValueCell({ row, scale }: { row: ReportRow; scale: number }) {
   return (
     <td>
       <span className="report-number">
@@ -78,7 +71,7 @@ export function ReportHistory({ report, releases, view, field, viewKey, ppiEditi
         {chooser}
         <span className="md-label" aria-live="polite">{rows.filter(row => row.prints.length > 1).length} of {rows.length} months with a later estimate</span>
       </div>
-      <PpiHistory rows={rows} id={id} />
+      <MonthlyHistory rows={rows} id={id.toLowerCase()} label={revisionSeries[id][1]} agency="BLS" initial="final-demand" />
       <p className="report-explainer">Open a month to see each publication and its change from the preceding edition.
         Latest uses all later reports in the archive, including dates outside the filter. A dash means no later estimate is available.</p>
     </>
@@ -139,26 +132,41 @@ export function ReportTable({ report, compare, view, field }: {
   view: ReportView
   field: ReportField
 }) {
-  const [expanded, setExpanded] = useState(() => new Set(view === 'Components' ? ['energy', 'core', 'services'] :
-    view === 'Final demand' ? ['goods', 'services'] : view === 'Products' ? ['energy', 'trade'] : []))
-  const revisions = report.kind === 'ppi' && view === 'Revisions'
+  return <MeasureTable view={view} initial={view === 'Components' ? ['energy', 'core', 'services'] :
+    view === 'Final demand' ? ['goods', 'services'] : view === 'Products' ? ['energy', 'trade'] : []}
+    first={formatReferencePeriod(report.referencePeriod, 'short')} data={reportRows(report, view, field)}
+    second={compare && formatReferencePeriod(compare.referencePeriod, 'short')}
+    other={compare && reportRows(compare, view, field)} revisions={report.kind === 'ppi' && view === 'Revisions'}
+    sort={view === 'Industries' || view === 'Spending'} />
+}
+
+export function MeasureTable({ data, first, second, other = [], view, initial, revisions, sort, estimate }: {
+  data: ReportRow[]
+  first: string
+  second?: string
+  other?: ReportRow[]
+  view: string
+  initial?: string[]
+  revisions?: boolean
+  sort?: boolean
+  estimate?: boolean
+}) {
+  const [expanded, setExpanded] = useState(() => new Set(initial))
+  const compare = !!second
   const singleRevision = revisions && !compare
-  const other = compare ? reportRows(compare, view, field) : []
   const byId = new Map(flatten(other).map(row => [row.id, row]))
-  // Keep the normal revision window plus every older change in either
-  // vintage, including the annual seasonal adjustment recalculation.
-  const rows = reportRows(report, view, field).filter((row, i) =>
-    !revisions || i < 4 || row.value !== 0 || (byId.get(row.id)?.value ?? 0) !== 0)
+  // PPI may have older changes from the annual seasonal adjustment.
+  const rows = data.filter((row, i) =>
+    !revisions || estimate === true || i < 4 || row.value !== 0 || (byId.get(row.id)?.value ?? 0) !== 0)
   const size = (n: ReportRow['value'] | undefined) => typeof n === 'number' ? Math.abs(n) : 0
   const magnitude = (row: ReportRow) => Math.max(size(row.value), size(byId.get(row.id)?.value))
-  if (view === 'Industries' || view === 'Spending') rows.sort((a, b) => magnitude(b) - magnitude(a))
+  if (sort) rows.sort((a, b) => magnitude(b) - magnitude(a))
   const all = flatten(rows)
   const parents = all.filter(row => row.children).map(row => row.id)
   const showAll = parents.every(key => expanded.has(key))
   const visible = flatten(rows, expanded)
   const scale = Math.max(1, ...all.filter(row => row.bar).map(magnitude))
   const singlePrice = !compare && !!rows[0].price
-  const month = (r: ReportData) => formatReferencePeriod(r.referencePeriod, 'short')
   const toggle = (id: string) => {
     const next = new Set(expanded)
     if (next.has(id)) next.delete(id)
@@ -167,7 +175,7 @@ export function ReportTable({ report, compare, view, field }: {
   }
   return (
     <table className={'report-table' + (compare ? ' report-pair' : singlePrice ? ' report-price' : singleRevision ? ' report-revisions' : '')}>
-      <caption className="sr-only">{view} · {month(report)}{compare && ' and ' + month(compare)}</caption>
+      <caption className="sr-only">{view} · {first}{compare && ' and ' + second}</caption>
       <thead>
         <tr>
           <th scope="col">
@@ -178,12 +186,12 @@ export function ReportTable({ report, compare, view, field }: {
                   {showAll ? 'Collapse all' : 'Expand all'}
                 </button>
               </>
-            ) : revisions ? singleRevision ? 'Month' : 'Earlier month' : view === 'Spending' ? 'Category' : 'Measure'}
+            ) : revisions && !estimate ? singleRevision ? 'Month' : 'Earlier month' : view === 'Spending' ? 'Category' : 'Measure'}
           </th>
           {singlePrice && <><th className="report-weight" scope="col">Prior weight</th><th scope="col">m/m</th></>}
           {singleRevision && <><th scope="col">Previous</th><th scope="col">Now</th></>}
-          <th scope="col">{compare ? month(report) : singlePrice ? 'Effect' : singleRevision ? 'Revision' : 'Value'}</th>
-          {compare && <><th scope="col">{month(compare)}</th><th scope="col" title="Second release minus first">B − A</th></>}
+          <th scope="col">{compare ? first : singlePrice ? 'Effect' : singleRevision ? 'Revision' : 'Value'}</th>
+          {compare && <><th scope="col">{second}</th><th scope="col" title="Second release minus first">B − A</th></>}
         </tr>
       </thead>
       <tbody>
@@ -199,7 +207,7 @@ export function ReportTable({ report, compare, view, field }: {
                   <button type="button" aria-expanded={expanded.has(item.id)} onClick={() => { toggle(item.id) }}>
                     <i className="md-chevron" />{item.label}
                   </button>
-                ) : <span>{singleRevision && item.revision ? formatReferencePeriod(item.revision.period, 'short') : item.label}</span>}
+                ) : <span>{singleRevision && !estimate && item.revision ? formatReferencePeriod(item.revision.period, 'short') : item.label}</span>}
                 {singlePrice && item.price && <small>Weight {reportNumber(item.price.weight, 'weight')}</small>}
               </th>
               {singlePrice && item.price && (
@@ -208,10 +216,10 @@ export function ReportTable({ report, compare, view, field }: {
                   <td>{reportNumber(item.price.monthly, 'rate')}</td>
                 </>
               )}
-              {singleRevision && item.revision && <>
-                <td>{item.revision.was === null ? '—' : reportNumber(item.revision.was, 'rate')}</td>
-                <td>{reportNumber(item.revision.now, 'rate')}</td>
-              </>}
+              {singleRevision && (item.revision ? <>
+                <td>{item.revision.was === null ? '—' : reportNumber(item.revision.was, item.revision.unit ?? 'rate')}</td>
+                <td>{reportNumber(item.revision.now, item.revision.unit ?? 'rate')}</td>
+              </> : <><td>—</td><td>—</td></>)}
               <ValueCell row={singleRevision ? { ...item, revision: undefined } : item} scale={scale} />
               {compare && <>
                 {second ? <ValueCell row={second} scale={scale} /> : <td>—</td>}

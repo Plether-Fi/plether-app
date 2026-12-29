@@ -1,5 +1,6 @@
 import { indexCurrencies } from '../../hedge/reference'
 import { buildCohortComparisonFromRows, formatScaledValue, subtractUtcMonthsMs } from '../math'
+import { estimateNames, estimates } from '../bea'
 import { isBlsReport } from '../report'
 import { matchesSummary, pairKey } from '../summary'
 import type { MacroCatalyst, MacroCohortHorizonKey, MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
@@ -95,7 +96,9 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const meetingOptions = filters && archive.some(({ row }) => row.context?.report?.kind === catalyst.key)
     ? Object.entries(filters) : []
   const meeting = meetingOptions.find(([key]) => params.get('meeting') === key)?.[0]
+  const estimate = catalyst.key === 'gdp' ? estimates.find(stage => stage === params.get('estimate')) : undefined
   const candidates = archive.filter(({ row }) => {
+    if (estimate && row.gdpEstimate !== estimate) return false
     if ((policy && row.policyAction !== policy) || (exclude && overlaps(row).length)) return false
     if (!meeting) return true
     const r = row.context?.report
@@ -142,15 +145,15 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
     ? buildCohortComparisonFromRows(catalyst, items.map(item => item.row)).statementPresserStats : null
   return { catalyst, archive: filtered, items, horizons, end, period, months, decisions, policy, count, exclude, stats,
     asOf: snapshot.asOf, aiComparisons: snapshot.aiComparisons,
-    meeting, meetingOptions,
-    ppiEditions: catalyst.key === 'ppi' ? archive.map(item => item.row) : undefined,
+    meeting, meetingOptions, estimate,
+    monthlyEditions: catalyst.key === 'ppi' || catalyst.key === 'pce' ? archive.map(item => item.row) : undefined,
     opposedOnly, opposedCount: opposed.length, reportCount: reports.length, cpiIndexes: snapshot.cpiIndexes }
 }
 
 export type Study = ReturnType<typeof seriesStudy>
 
 const metric = {
-  nfp: 'Payroll change', cpi: 'CPI change', ppi: 'PPI change',
+  nfp: 'Payroll change', cpi: 'CPI change', ppi: 'PPI change', pce: 'PCE prices', gdp: 'Real GDP',
   fomc: 'Upper bound', ecb: 'Deposit rate', boj: 'Overnight target',
 }
 
@@ -159,7 +162,7 @@ export function comparisonBrief(study: Study, pair: readonly [Observation, Obser
   const key = pairKey(a.row.slug, b.row.slug)
   const summary = study.aiComparisons?.[key]
   const releases = pair.map(({ row }) => ({
-    slug: row.slug, contentRevision: row.contentRevision, report: row.context?.report,
+    slug: row.slug, contentRevision: row.contentRevision, report: row.context?.report, companion: row.companion,
   }))
   if (a.actual == null || b.actual == null || a.row.slug === b.row.slug ||
       pair.some(({ actual, row }) => row.schedulingStatus !== 'released' || row.context?.report?.headline !== actual) ||
@@ -167,9 +170,13 @@ export function comparisonBrief(study: Study, pair: readonly [Observation, Obser
   const delta = formatScaledValue(b.actual - a.actual, study.catalyst, { asDelta: true })
   if (!delta) return null
   const years = a.date.slice(0, 4) !== b.date.slice(0, 4)
+  const sameQuarter = a.row.gdpEstimate && b.row.gdpEstimate && a.row.referencePeriod === b.row.referencePeriod
+  const comparison = sameQuarter && a.row.gdpEstimate && b.row.gdpEstimate
+    ? 'GDP revision · ' + estimateNames[b.row.gdpEstimate] + ' − ' + estimateNames[a.row.gdpEstimate]
+    : null
   const difference = metric[study.catalyst.key] + ' · ' + dateLabel(b.date, years) + ' − ' +
     dateLabel(a.date, years) + ' = ' + delta.replace(/ bps$/, ' bp')
-  return { summary, releases, difference }
+  return { summary, releases, difference: comparison ? comparison + ' = ' + delta : difference }
 }
 
 export function releaseLink({ row }: Observation, end: Horizon) {
@@ -186,7 +193,7 @@ export function comparePair(items: Observation[], params: URLSearchParams) {
   if (!latest || items.length < 2) return null
   let second = latest
   let first = items[items.length - 2]
-  for (let i = items.length - 1; i > 0; i--) {
+  for (let i = items.length - 1; i > 0 && !latest.row.gdpEstimate; i--) {
     const item = items[i]
     if (item.actual == null || item.forecast == null) continue
     const match = items.slice(0, i).reverse().find(peer =>

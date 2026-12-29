@@ -22,7 +22,7 @@ describe('Insights & Macro coarse arrival attribution', () => {
     window.history.replaceState({}, '', '/')
   })
 
-  it.each(['hub', 'nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'] as const)(
+  it.each(['hub', 'nfp', 'cpi', 'ppi', 'pce', 'gdp', 'fomc', 'ecb', 'boj'] as const)(
     'accepts src=insights with allowlisted macro=%s',
     (macro) => {
       expect(parseInsightsAttributionSearch(`?src=insights&macro=${macro}`)).toEqual({

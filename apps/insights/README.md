@@ -376,7 +376,7 @@ and browser requests need no Pyth credential.
 
 ### AI summaries and pair comparisons
 
-The checked-in backfill covers 61 published reports and all 294 same-series
+The checked-in backfill covers 85 published reports and all 426 same-series
 pairs. Codex wrote the individual narratives from dated report fields. The
 archive is `data/macro/summaries.json`. Its keys are a release slug or two
 slugs joined by `|` in publication order. The browser reads the final text,
@@ -387,8 +387,8 @@ selection minus the first, so it reverses on swap.
 
 `summaryFacts.ts` admits only published reports whose headline and period
 match the first actual. It omits prices of PLXY, predictions from polls,
-later press conferences, minutes and later revisions. PPI can include a
-revision **announced in** that report. A projection change uses the same
+later press conferences, minutes and later revisions. PPI, PCE and GDP can
+include revisions **announced in** that report. A projection change uses the same
 measure and forecast year in two dated rounds. BoJ fiscal years and realized
 figures remain distinct. The publisher inserts formatted numbers and dates
 into the model’s prose. Each draft is bound to the exact input digest,
@@ -586,6 +586,86 @@ intermediate demand and verify each product’s adjustment flag. On a
 changed BLS layout or footnote convention, review the mapping and tests
 before importing. Follow the local build and verification steps above.
 
+### BEA personal income, spending and gross domestic product
+
+The 2026 archive covers 12 [Personal Income and Outlays](https://www.bea.gov/data/income-saving/personal-income)
+releases for December 2025 through November 2026 and all three [GDP estimates](https://www.bea.gov/data/gdp/gross-domestic-product)
+for each quarter from Q4 2025 through Q3 2026. The release date drives the
+calendar and price chart. The reference period drives the economic comparison.
+
+- PCE measures the **monthly change in the price index**. The report also shows
+  core and annual inflation, real spending by category, income and the saving
+  rate. Contributions are percentage points of monthly inflation. Energy,
+  housing and services excluding both are supplemental cuts of the same total.
+  Each edition stores changes for the previous three months. The history view
+  follows each original month through the available subsequent editions within
+  that scope. Annual updates can change earlier periods outside this scope.
+- GDP measures **annualized quarterly real growth**. Store the quarter as
+  `YYYY-Qn` and set `gdpEstimate` to `advance`, `second` or `third`.
+  Only compare a revision to the preceding estimate for that quarter. A new
+  quarter starts with a null `previousEstimate`. The current release's
+  `priorQuarter` can reflect an annual update. Keep the prior quarter's own
+  report as originally published. Contributions already include the sign for
+  imports. Private domestic demand is real final sales to private domestic
+  purchasers, covering consumption and private fixed investment.
+- Store rates in tenths of a percent, contributions in hundredths of a
+  percentage point and saving as a percent of disposable income. Preserve
+  the first headline and any numerical zeros. Leave unverified forecasts
+  empty. Both series can display reports and AI comparisons without prices
+  or a survey. The 2026 backfill has no verified pre-release survey vintages.
+
+#### Reproduce or prepare an edition
+
+1. Confirm the [BEA calendar](https://www.bea.gov/news/schedule/full) and
+   the dated release. Set the official first actual, UTC publication time,
+   capture time, verification time and previous value as known before release.
+   Match the news URL to that edition. For a joint announcement, use the
+   publisher's batch option for both slugs when both figures are available.
+2. Open the [BEA National Accounts Data Archive](https://apps.bea.gov/histdata/).
+   Select GDP and Personal Income for the exact publication date. Export the
+   worksheets below from the original Section 1 and Section 2 workbooks as
+   UTF-8 TSV files named after the sheets. Retain the title, data publication
+   date, `Line` header, line numbers, BEA series codes and original precision.
+   Use unformatted numeric values and preserve blank cells. Check the latest
+   period and the release date on every sheet.
+3. For PCE use the monthly worksheets `T20600-M`, `T20801-M`, `T20804-M`,
+   `T20807-M` and `T20808-M`. Keep at least 13 months. Export the income,
+   real spending and price-change tables from the previous publication into a
+   second directory. The first baseline is the joint October and November
+   2025 report published January 22, 2026.
+4. For GDP use `T10102-Q`, `T10107-Q` and `T20307-Q` with the prior quarter
+   included. Read private demand from the release text. Pass 55 for 5.5%.
+   Process each quarter in estimate order so the preceding estimate can be
+   checked against the archive.
+
+```sh
+node scripts/prepare-bea-report.mjs --slug pce-2026-12-23 \
+  --tables ./december --previous ./november
+node scripts/prepare-bea-report.mjs --slug gdp-2026-12-23 \
+  --tables ./december --demand-tenths 55
+```
+
+These commands read local files and print candidate JSON. Review the rates,
+contribution totals and revisions against the press release and original
+workbooks before adding `values.report`. Rebuild and verify the summaries
+as described above. The browser links to those vintage workbooks.
+
+#### One PLXY window for a joint release
+
+When PCE and GDP share a confirmed instant, set the GDP event's
+`sharedWindowSlug` to the PCE slug and keep both `activeWindowRevision`
+values identical. Import prices and calculate currency moves once using
+the PCE slug. The export manifest uses the same owner even with a GDP
+filter. The event, series and share views identify both reports. The
+risk scanner counts identical paired samples once. Separate releases
+retain their own price windows. Remove the alias if the timing changes.
+
+February 20 and March 13 have no complete six-feed history. April 9 through
+October 29 use eight reconstructed Pyth windows. November 25 and December 23
+use public protocol candles. Each available window contains 76 minutes.
+The April 30 and October 29 windows also overlap ECB decisions. Excluding
+overlaps removes those observations while keeping the other joint releases.
+
 ### FOMC decisions and projections
 
 The archive covers all eight [2026 policy statements](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm).
@@ -689,8 +769,9 @@ published forecasts without receiving a report.
    Optional `nearby` entries cover US PPI and simultaneous advance GDP and income releases.
    Match a release during the window to an `overlap` marker on the event. Include outside
    releases in `overlappingReleases` when they actually overlap. The builder already detects
-   the in-catalog PPI pairs. October's 08:30 EDT announcement preceded the decision by
-   45 minutes and stays out of that filter.
+   the in-catalog PPI, GDP and PCE windows. October's US announcement preceded
+   the ECB decision by 45 minutes. The two price windows overlap, so the filter
+   applies even though the earlier announcement has no marker inside the ECB chart.
 
 Use the importer after publishing the deposit rate. It prints a candidate and makes
 no network requests or catalog changes. Use the current revision for each dry run.

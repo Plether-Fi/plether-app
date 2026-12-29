@@ -1,4 +1,5 @@
 import { formatUtc } from '../../utils/format'
+import { beaWorkbooks, isBeaReport } from '../bea'
 import { matchesSummary, type MacroSummary, type SummaryRelease } from '../summary'
 import type { MacroEventSnapshot } from '../types'
 import { dateLabel, symbol } from './format'
@@ -7,17 +8,22 @@ import { Source } from './StatementComparison'
 function Sources({ summary, releases }: { summary: MacroSummary; releases: SummaryRelease[] }) {
   // Resolve every link from the validated release, never from model output.
   const links = new Map<string, string>()
-  for (const { slug, report, priorProjections } of releases) {
+  for (const { slug, report, priorProjections, companion } of releases) {
     const source = summary.sources.find(item => item.slug === slug)
     if (!source || !report) continue
     const date = dateLabel(report.publishedAt, true)
     links.set(report.sourceUrl, symbol(report.kind) + ' · ' + date)
+    if (isBeaReport(report)) {
+      for (const { url, label } of beaWorkbooks(report, companion)) links.set(url, label + ' · ' + date + ' · XLSX')
+    }
     if (source.projections && 'projections' in report && report.projections) {
       links.set(report.projections.sourceUrl, 'Projections · ' + date)
     }
     if (source.priorProjections && priorProjections) links.set(priorProjections, 'Prior projections')
-    if (source.priorRelease && report.kind === 'ppi') {
-      links.set(report.previousRelease.sourceUrl, 'PPI · ' + dateLabel(report.previousRelease.publishedAt, true))
+    const previous = report.kind === 'ppi' || report.kind === 'pce' ? report.previousRelease :
+      report.kind === 'gdp' ? report.previousEstimate : null
+    if (source.priorRelease && previous) {
+      links.set(previous.sourceUrl, report.kind.toUpperCase() + ' · ' + dateLabel(previous.publishedAt, true))
     }
   }
   return (
@@ -56,7 +62,8 @@ export function ReleaseSummary({ snapshot, fallback }: { snapshot: MacroEventSna
   const report = event.values.report
   const prior = report?.kind === 'fomc' ? fomcPrior : report?.kind === 'ecb' ? ecbPrior : bojPrior
   const releases = [{
-    slug: event.slug, contentRevision: event.contentRevision, report, priorProjections: prior?.projections?.sourceUrl,
+    slug: event.slug, contentRevision: event.contentRevision, report, companion: snapshot.companion,
+    priorProjections: prior?.projections?.sourceUrl,
   }]
   if (event.schedulingStatus !== 'released' || !report || report.headline !== event.values.firstActual?.scaledInt ||
       !matchesSummary(aiSummary, asOf, releases)) return <p aria-live="polite">{fallback}</p>

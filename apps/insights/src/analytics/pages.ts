@@ -51,7 +51,7 @@ export function pageFor(pathname: string): Page {
     if (path === '/macro/risk-scanner') return { path, page, macro_surface: 'risk' }
     return { path, page }
   }
-  const macro = /^\/macro\/(nfp|cpi|ppi|fomc|ecb|boj)(-\d{4}-\d{2}-\d{2}(?:-[a-z0-9]+)*)?\/?$/.exec(pathname)
+  const macro = /^\/macro\/(nfp|cpi|ppi|pce|gdp|fomc|ecb|boj)(-\d{4}-\d{2}-\d{2}(?:-[a-z0-9]+)*)?\/?$/.exec(pathname)
   if (macro) {
     return {
       path: macro[2] ? '/macro/:event' : '/macro/:series',

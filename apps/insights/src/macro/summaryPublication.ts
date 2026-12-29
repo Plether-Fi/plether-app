@@ -65,7 +65,7 @@ export function renderDraft(draft: SummaryDraft, inputs: SummaryFacts[], asOf: s
   const sources = inputs.map(({ slug, revision, publishedAt }, i) => ({
     slug, revision, publishedAt,
     projections: [...used[i]].some(key => /\d{4}$/.test(key)),
-    priorRelease: used[i].has('priorFirst') || used[i].has('priorRevised'),
+    priorRelease: ['priorFirst', 'priorRevised', 'priorDemand', 'priorTrade', 'priorSpending', 'revisedSpending'].some(key => used[i].has(key)),
     priorProjections: [...used[i]].some(key => key.startsWith('prior_')),
   }))
   return { text, sources, model, generatedAt }

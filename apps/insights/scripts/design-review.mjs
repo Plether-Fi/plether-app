@@ -145,6 +145,17 @@ function inspect({ dashboard, requireKeeperRows }) {
     if (below('lg') && (box.width < 44 || box.height < 44))
       issues.push('Small mobile target — ' + (target.getAttribute('aria-label') || target.innerText))
   }
+  // A clipped catalyst still has a full hit box, even when the group hides it.
+  for (const nav of main.querySelectorAll('.series-nav nav')) {
+    const group = bounds(nav)
+    const minimum = below('lg') ? 44 : 36
+    for (const link of nav.querySelectorAll('a')) {
+      const box = bounds(link)
+      if (box.width < minimum || box.height < minimum || box.left < group.left || box.right > group.right ||
+          box.top < group.top || box.bottom > group.bottom)
+        issues.push('4. Undersized or clipped catalyst link — ' + link.innerText)
+    }
+  }
   const controls = [...document.querySelectorAll('.insights-header :is(input,button)')].filter(visible)
   for (const [i, control] of controls.entries()) {
     const box = bounds(control)

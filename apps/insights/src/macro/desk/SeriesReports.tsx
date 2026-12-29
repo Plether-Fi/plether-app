@@ -1,5 +1,7 @@
 import type { RefObject } from 'react'
 import { formatReferencePeriod } from '../math'
+import { isBeaReport, estimateNames } from '../bea'
+import { BeaBreakdown } from './BeaBreakdown'
 import { isBlsReport } from '../report'
 import { BojBreakdown } from './BojBreakdown'
 import { Segments } from './Controls'
@@ -27,12 +29,12 @@ export function SeriesReports({ study, pair, history, change, anchor }: {
   const policy = catalyst.category === 'central_bank'
   const title = policy ? 'Inside the decision' : 'Inside the release'
   const two = policy ? 'Two meetings' : 'Two releases'
-  const filtered = !!study.meeting || !!study.policy || study.exclude || study.opposedOnly
-  const all = (filtered ? 'Selected' : 'All') + (policy ? ' meetings' : ' months')
+  const filtered = !!study.estimate || !!study.meeting || !!study.policy || study.exclude || study.opposedOnly
+  const all = (filtered ? 'Selected' : 'All') + (policy ? ' meetings' : catalyst.key === 'gdp' ? ' estimates' : ' months')
   const years = dates[0].date.slice(0, 4) !== dates[dates.length - 1].date.slice(0, 4)
   const label = (item: Observation) => policy
     ? dateLabel(item.date, years)
-    : formatReferencePeriod(item.row.referencePeriod, 'short')
+    : formatReferencePeriod(item.row.referencePeriod, 'short') + (item.row.gdpEstimate ? ' · ' + estimateNames[item.row.gdpEstimate] : '')
   const bls = dates.flatMap(({ row }) => {
     const report = row.context?.report
     return isBlsReport(report) ? [{ ...report, jobsDay: row.context?.jobsDay, cpiAtRelease: row.context?.cpiAtRelease, indexes: study.cpiIndexes }] : []
@@ -41,6 +43,11 @@ export function SeriesReports({ study, pair, history, change, anchor }: {
     if (!history && missing.length) return null
     const scope = { history, total: dates.length }
     switch (catalyst.key) {
+      case 'pce':
+      case 'gdp':
+        return <BeaBreakdown monthlyEditions={study.monthlyEditions} editions={dates.flatMap(({ row }) => isBeaReport(row.context?.report)
+          ? [{ report: row.context.report, companion: row.companion }] : [])}
+          history={history ? items.map(item => item.row) : undefined} />
       case 'boj':
         return <BojBreakdown {...scope} meetings={dates.flatMap(({ row }) =>
           row.context?.report?.kind === 'boj' ? [row.context.report] : [])} />
@@ -52,7 +59,7 @@ export function SeriesReports({ study, pair, history, change, anchor }: {
           row.context?.report?.kind === 'fomc' ? [{ report: row.context.report, slug: row.slug }] : [])} />
       default:
         return <ReportBreakdown report={bls[0]} compare={history ? undefined : bls[1]}
-          history={history ? items.map(item => item.row) : undefined} ppiEditions={study.ppiEditions} />
+          history={history ? items.map(item => item.row) : undefined} ppiEditions={study.monthlyEditions} />
     }
   }
   return (

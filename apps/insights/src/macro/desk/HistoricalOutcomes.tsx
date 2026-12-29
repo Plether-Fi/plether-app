@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { median, SAMPLE_MEDIAN_MIN } from '../math'
 import type { MacroCatalyst, MacroEarlyExcursion, MacroPolicyAction, MacroSurpriseDirection } from '../types'
-import { GROUPS, groupPaths, move, type Group, type ReleasePath, type TimeWindow } from './analysis'
+import { GROUPS, groupByEstimate, groupPaths, move, reactionGroups, type Group, type ReleasePath, type TimeWindow } from './analysis'
 import { Move } from './Controls'
 import { minute, percent } from './format'
 import { scannerLink } from './selection'
@@ -45,12 +45,13 @@ export function HistoricalOutcomes({ paths, window, group, onSelect, actual, byP
 }) {
   // When rate decisions all met forecasts, the decision itself is the
   // meaningful split. Keep the forecast match visible alongside the counts.
+  const estimates = groupByEstimate(paths)
   const rows = (byPolicy
     ? (['hike', 'hold', 'cut'] as const).map(key => ({
       label: labels[key], matches: paths.filter(path => path.row.policyAction === key),
       matched: action === key, selected: key === policy, select: () => { onPolicy(key === policy ? null : key); },
     }))
-    : (['positive', 'zero', 'negative'] as const).map(key => ({
+    : reactionGroups(paths).map(key => ({
       label: GROUPS[key], matches: groupPaths(paths, key), matched: key === actual,
       selected: key === group, select: () => { onSelect(key === group ? 'all' : key); },
     }))).filter(row => row.matches.length)
@@ -62,9 +63,9 @@ export function HistoricalOutcomes({ paths, window, group, onSelect, actual, byP
         <span className="md-label">PLXY · {minute(window.start)} → {minute(window.end)}</span>
       </div>
       {paths.length > 0 ? (
-        <div role="group" aria-label={byPolicy ? 'Policy decisions' : 'Actual versus forecast'}>
+        <div role="group" aria-label={byPolicy ? 'Policy decisions' : estimates ? 'GDP estimate' : 'Actual versus forecast'}>
           <div className="md-outcome md-columns">
-            <span>{byPolicy ? 'Decision' : 'Actual vs forecast'}</span><span>Up</span><span>Down</span><span>Median</span>
+            <span>{byPolicy ? 'Decision' : estimates ? 'GDP estimate' : 'Actual vs forecast'}</span><span>Up</span><span>Down</span><span>Median</span>
           </div>
           <Outcome label={only?.label ?? (byPolicy ? 'All decisions' : 'All releases')} paths={paths} window={window}
             selected={byPolicy ? !policy : group === 'all'} matched={false}
@@ -75,6 +76,7 @@ export function HistoricalOutcomes({ paths, window, group, onSelect, actual, byP
           ))}
           {byPolicy && <p className="md-note">{paths.length === 1
             ? 'The decision matched the forecast.' : 'All ' + String(paths.length) + ' decisions matched forecasts.'}</p>}
+          {estimates && <p className="md-note">Grouped by GDP estimate. No verified forecasts in this sample.</p>}
           {!byPolicy && !rows.length && <p className="md-note">No recorded forecasts for these releases.</p>}
         </div>
       ) : <p className="md-note">No prior releases with a complete price path for this window.</p>}
@@ -116,7 +118,7 @@ export function EarlyRisk({ catalyst, paths, current, basis, window, conference 
       <div className="md-between">
         <h2>{historical ? 'Worst first 5m' : 'First 5m risk'}</h2>
         {!conference && (
-          <Link className="md-link" to={scannerLink(catalyst.key, { side: 'long', start, end, limit: 0.15 })}>Risk scanner →</Link>
+          <Link className="md-link action-target" to={scannerLink(catalyst.key, { side: 'long', start, end, limit: 0.15 })}>Risk scanner →</Link>
         )}
       </div>
       <dl>{risk('long')}{risk('short')}</dl>
