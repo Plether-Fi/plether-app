@@ -35,6 +35,7 @@ export type AnalyticsPropertyValue = string | number | boolean | null | undefine
 export type AnalyticsProperties = Record<string, AnalyticsPropertyValue>
 
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
+const SEPOLIA_SAMPLE_RATE = 0.10
 const DEFAULT_REPLAY_SAMPLE_RATE = 0.05
 const DEFAULT_LOG_SERVICE_NAME = 'plether-web'
 const MAX_LOG_BODY_LENGTH = 256
@@ -585,9 +586,30 @@ function sanitizePostHogEvent(event: CaptureResult): CaptureResult {
   return { ...event, properties: sanitizedProperties }
 }
 
+function createBeforeSend(environment: AnalyticsEnv) {
+  if (environment !== 'sepolia') return sanitizePostHogEvent
+
+  // Sample at the SDK boundary so queued events and automatic Web Vitals
+  // follow the same decision. Errors and replay have separate controls.
+  let pageBucket: number | undefined
+  return (event: CaptureResult): CaptureResult | null => {
+    if (event.event === '$exception' || event.event === '$snapshot' || event.event === '$recording_observed') {
+      return sanitizePostHogEvent(event)
+    }
+
+    // The last 32 bits of a session UUID are random. No additional storage
+    // or wallet identity is needed to keep the whole session together.
+    const session: unknown = event.properties.$session_id
+    const bucket = typeof session === 'string' && /[\da-f]{8}$/i.test(session)
+      ? parseInt(session.slice(-8), 16) / 2 ** 32
+      : (pageBucket ??= Math.random())
+    return bucket < SEPOLIA_SAMPLE_RATE ? sanitizePostHogEvent(event) : null
+  }
+}
+
 export function createAnalyticsConfig(
   replaySampleRate: number,
-  logEnvironment: string
+  environment: AnalyticsEnv
 ): Partial<PostHogConfig> {
   return {
     api_host: envString('VITE_POSTHOG_HOST') ?? DEFAULT_POSTHOG_HOST,
@@ -601,13 +623,13 @@ export function createAnalyticsConfig(
     autocapture: false,
     capture_dead_clicks: false,
     capture_exceptions: false,
-    before_send: sanitizePostHogEvent,
+    before_send: createBeforeSend(environment),
     logs: {
       serviceName: DEFAULT_LOG_SERVICE_NAME,
-      environment: logEnvironment,
+      environment,
       serviceVersion: BUILD_COMMIT,
       resourceAttributes: {
-        'deployment.environment.name': logEnvironment,
+        'deployment.environment.name': environment,
       },
       captureConsoleLogs: false,
       maxBufferSize: 100,
@@ -682,7 +704,7 @@ export function initAnalytics(): Promise<void> {
   initializationScheduled = true
 
   const replaySampleRate = parseReplaySampleRate(envString('VITE_POSTHOG_REPLAY_SAMPLE_RATE'))
-  const logEnvironment = resolveAnalyticsEnvironment()
+  const environment = resolveAnalyticsEnvironment()
 
   initializationPromise = import('posthog-js').then(({ default: posthog }) => {
     if (getAnalyticsConsentPreference() !== 'granted') {
@@ -691,7 +713,7 @@ export function initAnalytics(): Promise<void> {
       pendingCaptures = []
       return
     }
-    posthog.init(token, createAnalyticsConfig(replaySampleRate, logEnvironment))
+    posthog.init(token, createAnalyticsConfig(replaySampleRate, environment))
     posthogClient = posthog
     initialized = true
 

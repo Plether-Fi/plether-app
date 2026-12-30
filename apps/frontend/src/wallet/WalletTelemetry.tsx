@@ -5,7 +5,7 @@ import { useWalletActions } from './useWalletActions'
 // Record bounded wallet outcomes without user IDs, addresses, login methods,
 // tokens, provider errors, or signing payloads.
 export function WalletTelemetry() {
-  const { configured, ready, signerReady, wallets, error } = useWalletActions()
+  const { configured, ready, signerReady, connectionPending, wallets, error } = useWalletActions()
   const [startedAt] = useState(() => performance.now())
   const reportedReady = useRef(false)
   const previousState = useRef<string | undefined>(undefined)
@@ -22,13 +22,15 @@ export function WalletTelemetry() {
   }, [configured, ready, startedAt])
 
   useEffect(() => {
-    if (!configured || !ready || previousState.current === connectionState) return
+    // Wagmi can briefly clear signer readiness while restoring the same wallet.
+    // Compare only settled states so a reconnect doesn't look like a new selection.
+    if (!configured || !ready || connectionPending || previousState.current === connectionState) return
     previousState.current = connectionState
     captureAnalyticsEvent('wallet_connection_state_changed', {
       component: 'wallet_provider',
       connected_state: connectionState,
     })
-  }, [configured, ready, connectionState])
+  }, [configured, ready, connectionPending, connectionState])
 
   useEffect(() => {
     if (!configured || !error) return

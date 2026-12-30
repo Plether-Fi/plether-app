@@ -8,8 +8,9 @@ import { trackInteraction } from './client'
 import { analyticsAvailable, getConsent, rememberSession, setConsent, visitorBootstrap } from './consent'
 import { pageFor, referral } from './pages'
 
-const { events, init, sdk } = vi.hoisted(() => {
+const { events, init, sdk, session } = vi.hoisted(() => {
   const events: CaptureResult[] = []
+  const session = { id: '019ef924-47fc-7000-8d54-fe50f05edf32' }
   let filter: PostHogConfig['before_send']
   const init = vi.fn((_key: string, config: Partial<PostHogConfig>) => { filter = config.before_send })
   const sdk = {
@@ -20,7 +21,7 @@ const { events, init, sdk } = vi.hoisted(() => {
       const result = filter({
         event, uuid: 'uuid', $set: { private: 'secret' }, $set_once: { private: 'secret' },
         properties: {
-          $session_id: '019ef924-47fc-7000-8d54-fe50f05edf32', $device_type: 'Mobile',
+          $session_id: session.id, $device_type: 'Mobile',
           $current_url: 'https://insights.plether.com/secret', $title: 'secret',
           $session_entry_pathname: '/secret', $referrer: 'secret', $initial_referrer: 'secret',
           distinct_id: 'secret', $set: { private: 'secret' }, field: 'secret',
@@ -29,7 +30,7 @@ const { events, init, sdk } = vi.hoisted(() => {
       if (result) events.push(result)
     }),
   }
-  return { events, init, sdk }
+  return { events, init, sdk, session }
 })
 
 vi.mock('posthog-js/dist/module.slim.no-external', () => ({ default: sdk }))
@@ -37,6 +38,8 @@ vi.mock('posthog-js/dist/module.slim.no-external', () => ({ default: sdk }))
 beforeEach(() => {
   vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
   vi.stubEnv('VITE_DEPLOYMENT_ENV', 'development')
+  sdk.capture.mockClear()
+  session.id = '019ef924-47fc-7000-8d54-fe50f05edf32'
   events.length = 0
   setConsent('denied')
 })
@@ -140,6 +143,29 @@ describe('Insights analytics', () => {
     act(restore)
     expect(getConsent()).toBe('unset')
     expect(events.map(e => e.event)).toEqual(['$pageview', '$pageleave', '$pageview', '$pageleave'])
+  })
+
+  it.each([
+    ['sepolia', '19999999', true],
+    ['sepolia', '1999999a', false],
+    ['mainnet', 'ffffffff', true],
+  ] as const)('samples whole %s sessions with UUID suffix %s', async (env, suffix, included) => {
+    vi.stubEnv('VITE_DEPLOYMENT_ENV', env)
+    vi.stubEnv('VITE_DEFAULT_CHAIN_ID', env === 'sepolia' ? '421614' : '42161')
+    const origin = env === 'sepolia' ? 'https://insights.sepolia.plether.com' : 'https://insights.plether.com'
+    vi.spyOn(window, 'location', 'get').mockReturnValue(new URL(origin) as unknown as Location)
+    session.id = '019ef924-47fc-7000-8d54-fe50' + suffix
+    vi.spyOn(Date, 'now').mockReturnValue(0x019ef92447fc)
+    mount()
+    act(() => { setConsent('granted') })
+    await waitFor(() => { expect(sdk.capture).toHaveBeenCalledTimes(1) })
+    fireEvent.click(screen.getByText('Risk'))
+    trackInteraction('search', 'global_wallet')
+    fireEvent.click(screen.getByText('Earn'))
+    expect(events.map(e => e.event)).toEqual(included
+      ? ['$pageview', '$pageleave', '$pageview', 'insights interaction', 'insights outbound clicked']
+      : [])
+    expect(visitorBootstrap().sessionID).toBe(session.id)
   })
 
   it('restricts production analytics to the matching environment, chain and host', () => {
