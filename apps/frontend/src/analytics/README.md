@@ -4,6 +4,13 @@ PostHog is used for anonymous product analytics and transaction diagnostics. Do 
 addresses, transaction hashes, order IDs, signatures, permits, RPC payloads,
 exact input amounts, exact balances, email addresses, or user identifiers.
 
+Product Analytics keeps all consented mainnet sessions and samples 10% of
+consented Sepolia sessions. Web Vitals and application events use the same
+random session UUID suffix. Events without a usable session ID share a
+fallback decision for the page. Logs, error tracking and session replay
+retain their own settings. The wallet reports settled connection changes
+and ignores temporary signer changes during reconnection.
+
 Allowed properties are intentionally coarse: `env` (`mainnet`, `sepolia`, or
 `development`), `deployment_name`, `src` (only the allowlisted coarse landing
 tags `x_brand`, `x_founder`, or `insights`, read into memory on initial entry

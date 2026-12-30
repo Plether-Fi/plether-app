@@ -862,6 +862,9 @@ The [mainnet dashboard and rollout guide](../../docs/operations/insights-dashboa
 cover traffic, engagement, feature use and trading app referrals. Analytics
 is off until the visitor opts in. The footer's **Analytics settings** control
 lets them change their choice and remove the browser and session identifiers.
+Mainnet keeps all consented sessions. Sepolia keeps 10% of consented sessions
+using the random suffix of the existing session UUID. Returning to the same
+session preserves the sampling decision across page loads.
 
 The Insights workflow passes the existing public ingestion token
 (`VITE_POSTHOG_KEY`) and `VITE_DEPLOYMENT_ENV`. The client checks the hostname

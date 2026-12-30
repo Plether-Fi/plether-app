@@ -26,6 +26,7 @@ interface Visit {
 let visit: Visit | undefined
 let sdk: Client | undefined
 let prepared: { event: Event; route: Page } | undefined
+const SEPOLIA_SAMPLE_RATE = 0.10
 
 // capture() invokes before_send synchronously. Only our explicit, typed event
 // and the SDK's session and device category may cross this boundary. In
@@ -34,8 +35,14 @@ function beforeSend(raw: CaptureResult): CaptureResult | null {
   if (!visit || raw.event !== prepared?.event.name || getConsent() !== 'granted') return null
   const { event, route } = prepared
   const { name, ...attributes } = event
-  const session: unknown = raw.properties.$session_id
-  if (isSessionId(session)) rememberSession(session)
+  const rawSession: unknown = raw.properties.$session_id
+  const session = isSessionId(rawSession) ? rawSession : undefined
+  if (session) rememberSession(session)
+  if (import.meta.env.VITE_DEPLOYMENT_ENV === 'sepolia') {
+    // Sample the random UUID tail so all events in a resumed session stay together.
+    const bucket = parseInt((session ?? visit.id).slice(-8), 16) / 2 ** 32
+    if (bucket >= SEPOLIA_SAMPLE_RATE) return null
+  }
   const device: unknown = raw.properties.$device_type
   return {
     uuid: raw.uuid,
@@ -46,7 +53,7 @@ function beforeSend(raw: CaptureResult): CaptureResult | null {
       distinct_id: visit.id,
       $process_person_profile: false,
       $is_identified: false,
-      $session_id: isSessionId(session) ? session : undefined,
+      $session_id: session,
       $device_type: device === 'Mobile' || device === 'Desktop' || device === 'Tablet' ? device : 'Other',
       $lib: 'web',
       $host: window.location.hostname,
