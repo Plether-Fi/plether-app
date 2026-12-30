@@ -188,6 +188,9 @@ export function BridgeDepositFlow({
         onDismiss={() => {
           void bridgeDeposit.dismissPending()
         }}
+        onRestartPending={() => {
+          void bridgeDeposit.dismissPending(true)
+        }}
         onCloseModal={onClose}
       />
     )

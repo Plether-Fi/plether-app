@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Alert, Button, ModalActions, ModalStatusCard, ModalStepList, TokenAmount, TransactionHashLink, type ModalStepItem } from './ui'
 import {
   BRIDGE_DESTINATION_CHAIN_ID,
@@ -21,6 +22,7 @@ export interface BridgeProgressCardProps {
   onCompleteMarginDeposit: () => void
   onRecoverPartialToken: (tokenAddress: `0x${string}`, amountRaw?: string) => void
   onDismiss: () => void
+  onRestartPending?: () => void
   onCloseModal: () => void
 }
 
@@ -35,8 +37,8 @@ function buildBridgeSteps(
     if (stage === 'switching_origin_chain' || stage === 'checking_allowance' || stage === 'resetting_allowance' || stage === 'approving' || stage === 'signing_bridge') {
       return 'in_progress'
     }
-    if (stage === 'waiting_origin_tx') return 'confirming'
-    if (stage === 'failed' || stage === 'refunded') return 'error'
+    if (stage === 'waiting_origin_tx' || (stage === 'verifying_receipt' && isSameChainSwap)) return 'confirming'
+    if (stage === 'failed' || stage === 'refunded' || stage === 'origin_replaced') return 'error'
     return 'completed'
   }
 
@@ -45,7 +47,7 @@ function buildBridgeSteps(
       return 'pending'
     }
     if (stage === 'bridging' || stage === 'verifying_receipt') return 'confirming'
-    if (stage === 'partial_received' || stage === 'refunded' || stage === 'failed') return 'error'
+    if (stage === 'partial_received' || stage === 'refunded' || stage === 'failed' || stage === 'origin_replaced') return 'error'
     return 'completed'
   }
 
@@ -131,8 +133,11 @@ export function BridgeProgressCard({
   onCompleteMarginDeposit,
   onRecoverPartialToken,
   onDismiss,
+  onRestartPending,
   onCloseModal,
 }: BridgeProgressCardProps) {
+  const [showRestartConfirmation, setShowRestartConfirmation] = useState(false)
+  const [restartAcknowledged, setRestartAcknowledged] = useState(false)
   const originChain = pendingRecord ? getBridgeChain(pendingRecord.fromChainId) : undefined
   const originChainName = originChain?.name ?? 'origin network'
   const tokenSymbol = pendingRecord?.fromTokenSymbol ?? 'stablecoin'
@@ -148,6 +153,12 @@ export function BridgeProgressCard({
   const destTxHref = destTxHash
     ? getBridgeExplorerTxUrl(BRIDGE_DESTINATION_CHAIN_ID, destTxHash)
     : undefined
+  const canRestartPending = Boolean(onRestartPending && pendingRecord && status?.status !== 'DONE' && (
+    stage === 'waiting_origin_tx' ||
+    stage === 'bridging' ||
+    stage === 'origin_replaced' ||
+    stage === 'verifying_receipt'
+  ))
 
   if (stage === 'completed') {
     const creditedDisplay = creditedAmount > 0n
@@ -295,9 +306,36 @@ export function BridgeProgressCard({
       ) : null}
 
       {error ? (
-        <Alert variant="error" hideIcon>
+        <Alert variant={canRestartPending ? 'warning' : 'error'} hideIcon>
           {error}
         </Alert>
+      ) : null}
+
+      {canRestartPending ? (
+        <div className="space-y-3">
+          {showRestartConfirmation ? (
+            <>
+              <Alert variant="warning" title="Check the original transaction first">
+                The saved transaction may still complete. Starting another deposit could convert and deposit twice your intended amount and incur additional fees. Check its status in your wallet or the block explorer before continuing.
+              </Alert>
+              <label className="flex items-start gap-2 text-sm text-content-secondary">
+                <input
+                  type="checkbox"
+                  checked={restartAcknowledged}
+                  onChange={(event) => { setRestartAcknowledged(event.target.checked) }}
+                />
+                I understand the original transaction may still complete.
+              </label>
+              <Button type="button" variant="danger" disabled={!restartAcknowledged} onClick={onRestartPending}>
+                Stop tracking and start a new deposit
+              </Button>
+            </>
+          ) : (
+            <Button type="button" variant="secondary" onClick={() => { setShowRestartConfirmation(true) }}>
+              Stop tracking this transaction
+            </Button>
+          )}
+        </div>
       ) : null}
 
       {stage === 'ready_to_deposit' || stage === 'depositing_margin' ? (
