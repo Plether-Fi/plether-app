@@ -264,6 +264,40 @@ describe('analytics client', () => {
     })
   })
 
+  it.each([
+    ['sepolia', '19999999', true],
+    ['sepolia', '1999999a', false],
+    ['mainnet', 'ffffffff', true],
+    ['development', 'ffffffff', true],
+  ] as const)('samples product events and Web Vitals together on %s for session suffix %s', (env, suffix, included) => {
+    const before = createAnalyticsConfig(0.05, env).before_send
+    if (typeof before !== 'function') throw new Error('missing before_send filter')
+    const properties = {
+      $session_id: '019ef924-47fc-7000-8d54-fe50' + suffix,
+      $current_url: 'https://app.sepolia.plether.com/?secret=hidden',
+    }
+    for (const event of ['perps page viewed', 'wallet_connection_state_changed', '$web_vitals', 'perps order executed']) {
+      const result = before({ event, uuid: 'test', properties })
+      if (included) expect(result?.properties.$current_url).toBe('https://app.sepolia.plether.com/')
+      else expect(result).toBeNull()
+    }
+    expect(before({ event: '$exception', uuid: 'test', properties })?.properties).toEqual({ $session_id: properties.$session_id })
+    expect(before({ event: '$snapshot', uuid: 'test', properties })?.event).toBe('$snapshot')
+  })
+
+  it('uses one fallback sampling decision per page when a Sepolia event lacks a usable session ID', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0.1).mockReturnValue(0)
+    try {
+      const before = createAnalyticsConfig(0, 'sepolia').before_send
+      if (typeof before !== 'function') throw new Error('missing before_send filter')
+      expect(before({ event: 'perps page viewed', uuid: 'one', properties: {} })).toBeNull()
+      expect(before({ event: '$web_vitals', uuid: 'two', properties: { $session_id: 'invalid' } })).toBeNull()
+      expect(random).toHaveBeenCalledOnce()
+    } finally {
+      random.mockRestore()
+    }
+  })
+
   it('allow-lists structured log attributes and redacts embedded sensitive values', () => {
     expect(sanitizeFrontendLogAttributes({
       component: 'perps_trade_ticket',
