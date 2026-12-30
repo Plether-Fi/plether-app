@@ -201,7 +201,9 @@ export function BridgeDepositFlow({
   const needsImpactConfirm = quoteState.priceImpact?.level === 'confirm' && !highImpactConfirmed
   const hasZeroOriginGas = balances.nativeBalance !== undefined && balances.nativeBalance === 0n
   const fundingUrl =
-    isConnected && ownerAddress && parsedAmount > 0n && !exceedsBalance && !hasZeroOriginGas &&
+    isConnected && ownerAddress && parsedAmount > 0n && !balances.isLoading &&
+    selectedTokenBalance !== undefined && !exceedsBalance &&
+    balances.nativeBalance !== undefined && !hasZeroOriginGas &&
     !bridgeDeposit.isBusy && !bridgeDeposit.pendingRecord && !bridgeDeposit.error && !isBlockedByImpact &&
     !quoteState.quote && !quoteState.isDebouncing && !quoteState.isFetching && !quoteState.isLoading &&
     quoteState.error instanceof BridgeRouteUnavailableError && isBridgeDepositBuildEnabled()
@@ -363,12 +365,12 @@ export function BridgeDepositFlow({
 
       {fundingUrl ? (
         <aside className="space-y-1 text-sm text-content-secondary">
+          <p>External service. Bitpont can earn fees on eligible routes. Review a fresh quote and total costs.</p>
           <a className="text-brand-peach underline" href={fundingUrl} target="_blank" rel="noopener noreferrer">
             {isSameChainSwap ? 'Swap' : 'Bridge'} USDC to Arbitrum USDG on Bitpont ↗
           </a>
           <p>
-            Review the new quote and fees on Bitpont. Receive USDG in your Owner Wallet, then return
-            to deposit it into margin separately.
+            Receive USDG in your Owner Wallet, then return to recheck your balance and deposit it into margin separately.
           </p>
         </aside>
       ) : null}

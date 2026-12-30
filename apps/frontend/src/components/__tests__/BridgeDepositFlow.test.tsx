@@ -150,6 +150,27 @@ describe('BridgeDepositFlow', () => {
       expect(alternative()).toHaveAttribute('rel', 'noopener noreferrer')
       expect(screen.getByText(/Owner Wallet.*separately/)).toBeVisible()
       expect(deposit.executeBridge).not.toHaveBeenCalled()
+
+      hookMocks.balances.isLoading = true
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.isLoading = false
+      hookMocks.balances.nativeBalance = undefined
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.nativeBalance = 0n
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.nativeBalance = 100_000_000_000_000_000n
+      hookMocks.balances.getTokenBalance.mockReturnValueOnce(undefined)
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.getTokenBalance.mockReturnValueOnce(99_000_000n)
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      rerender(flow())
+      expect(alternative()).toBeVisible()
+      expect(screen.getByText(/Bitpont can earn fees/)).toBeVisible()
       hookMocks.quoteState.error = { message: 'Invalid quote' }
       rerender(flow())
       expect(alternative()).toBeNull()
