@@ -111,7 +111,7 @@ export function compareCoverage(history: HistoryResult) {
     const { points, breach, hedge, effectiveness } = result
     const end = points[points.length - 1]
     if (breach || hedge.belowMinimum) {
-      return { coverage, issue: breach ? 'Stopped on ' + breach.date : 'Below minimum' } as const
+      return { coverage, issue: breach ? { code: 'stopped' as const, date: breach.date } : { code: 'minimum' as const } } as const
     }
     const low = points.reduce((a, b) => (a.hedged && b.hedged && a.hedged.months < b.hedged.months) ? a : b)
     return { coverage, issue: null, low: low.hedged, end: end.hedged, effectiveness, cost: end.close?.cost } as const

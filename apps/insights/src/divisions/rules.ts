@@ -1,14 +1,18 @@
 export const TIERS = ['Iron', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'] as const
 export type Tier = typeof TIERS[number]
 
-export const TIER_REQUIREMENTS: Record<Tier, string> = {
-  Iron: 'Trade in a completed week',
-  Bronze: 'Finish in profit',
-  Silver: 'Top 50% of profitable traders',
-  Gold: 'Top 20% of profitable traders',
-  Platinum: 'Top 10% of profitable traders',
-  Diamond: 'Top 5% of profitable traders',
+// Historical wallet responses use free-form strings. Resolve known names
+// for the label only and leave unknown IDs visible as received.
+export function historyTierId(id: string) {
+  return TIERS.find(tier => tier.toLowerCase() === id.toLowerCase()) ?? id
 }
+
+export const PROFITABLE_TIER_CUTOFFS: readonly { tier: Tier; percent: number }[] = [
+  { tier: 'Diamond', percent: 5 },
+  { tier: 'Platinum', percent: 10 },
+  { tier: 'Gold', percent: 20 },
+  { tier: 'Silver', percent: 50 },
+]
 
 export const DIVISIONS_START = '2026-10-12T00:00:00Z'
 export const FIRST_WEEK_START = '2026-10-11T21:00:00Z'

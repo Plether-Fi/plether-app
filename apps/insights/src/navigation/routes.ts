@@ -1,15 +1,18 @@
+import { english, type MessageId, type Translate } from '../i18n'
+import type { MacroCatalystKey } from '../macro/types'
+
 export type NavPillarId = 'overview' | 'markets' | 'macro' | 'hedge' | 'liquidity' | 'system' | 'divisions'
 
 export interface NavSectionTab {
   to: string
-  label: string
-  shortLabel: string
-  description: string
+  labelId: MessageId
+  shortLabelId: MessageId
+  descriptionId: MessageId
 }
 
 export interface NavPillar {
   id: NavPillarId
-  label: string
+  labelId: MessageId
   to: string
   tabs: readonly NavSectionTab[]
 }
@@ -17,150 +20,150 @@ export interface NavPillar {
 export const NAV_PILLARS: readonly NavPillar[] = [
   {
     id: 'overview',
-    label: 'Overview',
+    labelId: 'shell.pillar.overview',
     to: '/',
     tabs: [],
   },
   {
     id: 'markets',
-    label: 'Markets',
+    labelId: 'shell.pillar.markets',
     to: '/execution',
     tabs: [
       {
         to: '/execution',
-        label: 'Execution & FAD Risk',
-        shortLabel: 'Execution',
-        description: 'Order reliability, FAD liquidation watchlist, protections & trade tape',
+        labelId: 'shell.tab.execution',
+        shortLabelId: 'shell.compact.execution',
+        descriptionId: 'shell.description.execution',
       },
       {
         to: '/oracle',
-        label: 'Oracle & FX Calendar',
-        shortLabel: 'Oracle',
-        description: 'Pyth 6-feed FX basket admission, value-guards & FX freeze schedule',
+        labelId: 'shell.tab.oracle',
+        shortLabelId: 'shell.compact.oracle',
+        descriptionId: 'shell.description.oracle',
       },
     ],
   },
   {
     id: 'macro',
-    label: 'Macro',
+    labelId: 'shell.pillar.macro',
     to: '/macro',
     tabs: [
       {
         to: '/macro',
-        label: 'Events',
-        shortLabel: 'Events',
-        description: 'Compare PLXY reactions, replay a release or follow the next event live',
+        labelId: 'shell.tab.events',
+        shortLabelId: 'shell.compact.events',
+        descriptionId: 'shell.description.events',
       },
       {
         to: '/macro/risk-scanner',
-        label: 'Risk scanner',
-        shortLabel: 'Risk scanner',
-        description: 'Compare historical adverse moves for long and short USD exposure',
+        labelId: 'shell.tab.scanner',
+        shortLabelId: 'shell.compact.scanner',
+        descriptionId: 'shell.description.scanner',
       },
     ],
   },
   {
     id: 'hedge',
-    label: 'FX Sandbox',
+    labelId: 'shell.pillar.hedge',
     to: '/sandbox',
     tabs: [],
   },
   {
     id: 'liquidity',
-    label: 'Liquidity',
+    labelId: 'shell.pillar.liquidity',
     to: '/liquidity',
     tabs: [
       {
         to: '/liquidity',
-        label: 'Solvency & LP Ops',
-        shortLabel: 'LP Ops',
-        description: 'Pool efficiency, solvency envelope, custody parity & epoch settlements',
+        labelId: 'shell.tab.liquidity',
+        shortLabelId: 'shell.compact.liquidity',
+        descriptionId: 'shell.description.liquidity',
       },
       {
         to: '/treasury',
-        label: 'Treasury',
-        shortLabel: 'Treasury',
-        description: 'Protocol fee revenue, treasury balances & disbursements',
+        labelId: 'shell.tab.treasury',
+        shortLabelId: 'shell.compact.treasury',
+        descriptionId: 'shell.description.treasury',
       },
     ],
   },
   {
     id: 'system',
-    label: 'System',
+    labelId: 'shell.pillar.system',
     to: '/protocol',
     tabs: [
       {
         to: '/protocol',
-        label: 'Protocol & Contracts',
-        shortLabel: 'Protocol',
-        description: 'Verified contract manifest, live risk parameters & safety controls',
+        labelId: 'shell.tab.protocol',
+        shortLabelId: 'shell.compact.protocol',
+        descriptionId: 'shell.description.protocol',
       },
       {
         to: '/keepers',
-        label: 'Keepers',
-        shortLabel: 'Keepers',
-        description: 'Permissionless keeper fleet, latency & bounties',
+        labelId: 'shell.tab.keepers',
+        shortLabelId: 'shell.compact.keepers',
+        descriptionId: 'shell.description.keepers',
       },
       {
         to: '/trading-accounts',
-        label: 'Trading Accounts',
-        shortLabel: 'Accounts',
-        description: 'ZeroDev Kernel v4 smart wallets, ETH vs. sponsored gas & ops',
+        labelId: 'shell.tab.accounts',
+        shortLabelId: 'shell.compact.accounts',
+        descriptionId: 'shell.description.accounts',
       },
       {
         to: '/sponsored',
-        label: 'Sponsored AA',
-        shortLabel: 'Sponsored',
-        description: 'ERC-4337 Paymaster runway & UserOp receipts',
+        labelId: 'shell.tab.sponsored',
+        shortLabelId: 'shell.compact.sponsored',
+        descriptionId: 'shell.description.sponsored',
       },
       {
         to: '/infra',
-        label: 'AWS Infra',
-        shortLabel: 'Infra',
-        description: 'ECS workers, RDS pool, Nitro RPC & bundler health',
+        labelId: 'shell.tab.infra',
+        shortLabelId: 'shell.compact.infra',
+        descriptionId: 'shell.description.infra',
       },
     ],
   },
   {
     id: 'divisions',
-    label: 'Divisions',
+    labelId: 'shell.pillar.divisions',
     to: '/divisions',
     tabs: [
       {
         to: '/divisions',
-        label: 'Live Leaderboard',
-        shortLabel: 'Leaderboard',
-        description: 'Current weekly Divisions standings & live returns',
+        labelId: 'shell.tab.divisions',
+        shortLabelId: 'shell.compact.divisions',
+        descriptionId: 'shell.description.divisions',
       },
       {
         to: '/results',
-        label: 'Weekly Results',
-        shortLabel: 'Results',
-        description: 'Published weekly Divisions standings & tier awards',
+        labelId: 'shell.tab.results',
+        shortLabelId: 'shell.compact.results',
+        descriptionId: 'shell.description.results',
       },
       {
         to: '/referrals',
-        label: 'Referrals',
-        shortLabel: 'Referrals',
-        description: 'Silver+ affiliate links, top referrers & verified connections',
+        labelId: 'shell.tab.referrals',
+        shortLabelId: 'shell.compact.referrals',
+        descriptionId: 'shell.description.referrals',
       },
       {
         to: '/register',
-        label: 'Link Discord',
-        shortLabel: 'Link Discord',
-        description: 'Register a Trading Account & Discord handle for Divisions',
+        labelId: 'shell.tab.register',
+        shortLabelId: 'shell.compact.register',
+        descriptionId: 'shell.description.register',
       },
       {
         to: '/methodology',
-        label: 'Methodology',
-        shortLabel: 'Methodology',
-        description: 'Divisions scoring, qualification & tier rules',
+        labelId: 'shell.tab.methodology',
+        shortLabelId: 'shell.compact.methodology',
+        descriptionId: 'shell.description.methodology',
       },
       {
         to: '/archive/september-2026',
-        label: 'Sept 2026 Archive',
-        shortLabel: 'Archive',
-        description: 'Archived September 2026 trading competition results',
+        labelId: 'shell.tab.archive',
+        shortLabelId: 'shell.compact.archive',
+        descriptionId: 'shell.description.archive',
       },
     ],
   },
@@ -251,107 +254,99 @@ function shortRouteId(raw: string): string {
   return `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`
 }
 
-/**
- * Resolves a route-specific browser document title so sub-routes never retain
- * stale titles after client-side navigation.
- */
-export function resolveRouteTitle(pathname: string): string {
-  const p = normalizePath(pathname)
-  const suffix = 'Plether Insights'
+const pageTitles: Partial<Record<string, MessageId>> = {
+  '/execution': 'shell.tab.execution',
+  '/macro': 'shell.title.macro',
+  '/macro/risk-scanner': 'shell.title.scanner',
+  '/macro/methodology': 'shell.title.macroMethodology',
+  '/sandbox': 'shell.pillar.hedge',
+  '/oracle': 'shell.tab.oracle',
+  '/liquidity': 'shell.tab.liquidity',
+  '/treasury': 'shell.title.treasury',
+  '/protocol': 'shell.tab.protocol',
+  '/keepers': 'shell.tab.keepers',
+  '/trading-accounts': 'shell.tab.accounts',
+  '/sponsored': 'shell.tab.sponsored',
+  '/infra': 'shell.title.infra',
+  '/divisions': 'shell.title.divisions',
+  '/results': 'shell.tab.results',
+  '/referrals': 'shell.tab.referrals',
+  '/register': 'shell.title.register',
+  '/methodology': 'shell.title.methodology',
+  '/archive/september-2026': 'shell.tab.archive',
+  '/archive/september-2026/methodology': 'shell.title.archiveMethodology',
+}
 
-  if (p === '/') return `${suffix} — Protocol Command Center`
-  if (p === '/execution') return `Execution & FAD Risk — ${suffix}`
-  if (p === '/macro') return `Macro Events — ${suffix}`
-  if (p === '/macro/risk-scanner') return `Macro Risk Scanner — ${suffix}`
-  if (p === '/macro/methodology') return `Macro Methodology — ${suffix}`
-  if (p === '/macro/nfp') return `US Nonfarm Payrolls (NFP) — Plether Macro — ${suffix}`
-  if (p === '/macro/cpi') return `US Consumer Price Index (CPI) — Plether Macro — ${suffix}`
-  if (p === '/macro/pce') return `US PCE Price Index — Plether Macro — ${suffix}`
-  if (p === '/macro/gdp') return `US Real GDP — Plether Macro — ${suffix}`
-  if (p === '/macro/ppi') return `US Producer Price Index (PPI) — Plether Macro — ${suffix}`
-  if (p === '/macro/fomc') return `Federal Reserve Rate Decision (FOMC) — Plether Macro — ${suffix}`
-  if (p === '/macro/ecb') return `ECB Monetary Policy Decision — Plether Macro — ${suffix}`
-  if (p === '/macro/boj') return `Bank of Japan Policy Decision — Plether Macro — ${suffix}`
-  if (p.startsWith('/macro/')) {
-    const slug = decodeURIComponent(p.slice('/macro/'.length))
-    if (/^(?:nfp|cpi|ppi|pce|gdp|fomc|ecb|boj)-\d{4}-\d{2}-\d{2}(?:-[a-z0-9]+)*$/.test(slug)) {
-      const [series, year, month, day] = slug.split('-')
-      const labels: Record<string, string> = {
-        nfp: 'US Payrolls (NFP)',
-        cpi: 'US CPI',
-        ppi: 'US PPI',
-        pce: 'US PCE',
-        gdp: 'US GDP',
-        fomc: 'FOMC',
-        ecb: 'ECB',
-        boj: 'BoJ',
-      }
-      const label = labels[series] ?? series.toUpperCase()
-      return `${label} ${year}-${month}-${day} — Plether Macro — ${suffix}`
+export const macroSeriesNames = {
+  nfp: { full: 'shell.series.nfp', short: 'shell.series.nfpShort' },
+  cpi: { full: 'shell.series.cpi', short: 'shell.series.cpiShort' },
+  pce: { full: 'shell.series.pce', short: 'shell.series.pceShort' },
+  gdp: { full: 'shell.series.gdp', short: 'shell.series.gdpShort' },
+  ppi: { full: 'shell.series.ppi', short: 'shell.series.ppiShort' },
+  fomc: { full: 'shell.series.fomc', short: 'shell.series.fomcShort' },
+  ecb: { full: 'shell.series.ecb', short: 'shell.series.ecbShort' },
+  boj: { full: 'shell.series.boj', short: 'shell.series.bojShort' },
+} satisfies Record<MacroCatalystKey, { full: MessageId; short: MessageId }>
+
+function isSeries(key: string): key is MacroCatalystKey {
+  return Object.hasOwn(macroSeriesNames, key)
+}
+
+// A malformed percent escape in a pasted URL must not break the header.
+function decodeSegment(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function pageName(path: string, t: Translate, fmt: typeof english.fmt): string {
+  const title = pageTitles[path]
+  if (title) return t(title)
+
+  if (path.startsWith('/macro/')) {
+    const slug = decodeSegment(path.slice('/macro/'.length))
+    if (isSeries(slug)) return t('shell.title.series', { name: t(macroSeriesNames[slug].full) })
+    const match = /^([a-z]+)-(\d{4}-\d{2}-\d{2})(?:-[a-z0-9]+)*$/.exec(slug)
+    if (match && isSeries(match[1])) {
+      return t('shell.title.release', { name: t(macroSeriesNames[match[1]].short), date: fmt.calendarDay(match[2]) })
     }
-    return `Macro Event ${slug} — ${suffix}`
-  }
-  if (p === '/sandbox') return `FX Sandbox — ${suffix}`
-  if (p === '/oracle') return `Oracle & FX Calendar — ${suffix}`
-  if (p.startsWith('/oracle/updates/')) {
-    const id = decodeURIComponent(p.slice('/oracle/updates/'.length))
-    return `Oracle Update #${id} — ${suffix}`
-  }
-  if (p.startsWith('/oracle/feeds/')) {
-    const id = decodeURIComponent(p.slice('/oracle/feeds/'.length))
-    return `Pyth Feed ${shortRouteId(id)} — ${suffix}`
-  }
-  if (p === '/liquidity') return `Solvency & LP Ops — ${suffix}`
-  if (p.startsWith('/liquidity/epochs/')) {
-    const epoch = decodeURIComponent(p.slice('/liquidity/epochs/'.length))
-    return `LP Epoch #${epoch} — ${suffix}`
-  }
-  if (p === '/treasury') return `Treasury & Revenue — ${suffix}`
-  if (p === '/protocol') return `Protocol & Contracts — ${suffix}`
-  if (p.startsWith('/protocol/contracts/')) {
-    const id = decodeURIComponent(p.slice('/protocol/contracts/'.length))
-    return `Contract ${id} — ${suffix}`
-  }
-  if (p === '/keepers') return `Keepers — ${suffix}`
-  if (p.startsWith('/keepers/')) {
-    const addr = decodeURIComponent(p.slice('/keepers/'.length))
-    return `Keeper ${shortRouteId(addr)} — ${suffix}`
-  }
-  if (p === '/trading-accounts') return `Trading Accounts — ${suffix}`
-  if (p.startsWith('/trading-accounts/')) {
-    const addr = decodeURIComponent(p.slice('/trading-accounts/'.length))
-    return `Smart Account ${shortRouteId(addr)} — ${suffix}`
-  }
-  if (p === '/sponsored') return `Sponsored AA — ${suffix}`
-  if (p === '/infra') return `AWS Infrastructure — ${suffix}`
-  if (p.startsWith('/wallets/')) {
-    const parts = p.split('/').filter(Boolean)
-    const addr = decodeURIComponent(parts[1] ?? '')
-    if (parts[2] === 'positions' && parts[3]) {
-      return `Position ${decodeURIComponent(parts[3])} — ${suffix}`
-    }
-    return `Trading Account ${shortRouteId(addr)} — ${suffix}`
-  }
-  if (p.startsWith('/tx/')) {
-    const hash = decodeURIComponent(p.slice('/tx/'.length))
-    return `Transaction ${shortRouteId(hash)} — ${suffix}`
-  }
-  if (p === '/divisions') return `Divisions Leaderboard — ${suffix}`
-  if (p.startsWith('/divisions/wallets/')) {
-    const addr = decodeURIComponent(p.slice('/divisions/wallets/'.length))
-    return `Divisions ${shortRouteId(addr)} — ${suffix}`
-  }
-  if (p === '/results') return `Weekly Results — ${suffix}`
-  if (p === '/referrals') return `Referrals — ${suffix}`
-  if (p === '/register') return `Link Discord & Wallet — ${suffix}`
-  if (p === '/methodology') return `Divisions Methodology — ${suffix}`
-  if (p === '/archive/september-2026') return `Sept 2026 Archive — ${suffix}`
-  if (p === '/archive/september-2026/methodology') return `Sept 2026 Methodology — ${suffix}`
-  if (p.startsWith('/competitions/')) {
-    const parts = p.split('/').filter(Boolean)
-    const addr = parts[3] ? decodeURIComponent(parts[3]) : ''
-    return addr ? `Competition ${shortRouteId(addr)} — ${suffix}` : `Competition Archive — ${suffix}`
+    return t('shell.title.event', { slug })
   }
 
-  return `Page Not Found — ${suffix}`
+  const [, section, id = '', child, detail] = path.split('/')
+  const shortId = shortRouteId(decodeSegment(id))
+  if (section === 'oracle' && child) {
+    if (id === 'updates') return t('shell.title.update', { id: decodeSegment(child) })
+    if (id === 'feeds') return t('shell.title.feed', { id: shortRouteId(decodeSegment(child)) })
+  }
+  if (section === 'liquidity' && id === 'epochs' && child) {
+    return t('shell.title.epoch', { epoch: decodeSegment(child) })
+  }
+  if (section === 'protocol' && id === 'contracts' && child) {
+    return t('shell.title.contract', { id: decodeSegment(child) })
+  }
+  if (section === 'keepers' && id) return t('shell.title.keeper', { address: shortId })
+  if (section === 'trading-accounts' && id) return t('shell.title.smartAccount', { address: shortId })
+  if (section === 'wallets' && id) {
+    if (child === 'positions' && detail) return t('shell.title.position', { id: decodeSegment(detail) })
+    return t('shell.title.wallet', { address: shortId })
+  }
+  if (section === 'tx' && id) return t('shell.title.transaction', { hash: shortId })
+  if (section === 'divisions' && id === 'wallets' && child) {
+    return t('shell.title.divisionsWallet', { address: shortRouteId(decodeSegment(child)) })
+  }
+  if (section === 'competitions' && id) {
+    return detail
+      ? t('shell.title.competition', { address: shortRouteId(decodeSegment(detail)) })
+      : t('shell.title.competitionArchive')
+  }
+  return t('shell.title.notFound')
+}
+
+export function resolveRouteTitle(pathname: string, t: Translate = english.t, fmt = english.fmt): string {
+  const path = normalizePath(pathname)
+  if (path === '/') return t('shell.title.overview')
+  return t('shell.title.page', { page: pageName(path, t, fmt) })
 }

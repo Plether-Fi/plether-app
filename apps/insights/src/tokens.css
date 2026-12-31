@@ -149,6 +149,23 @@
   :root { --size-header-action: var(--size-control); }
 }
 
+/* Keep Uncut Sans for Latin text and digits. Select the local script font
+   before generic system fallback, including on mixed-language devices. */
+:root:lang(zh-CN) {
+  --font-sans: 'Uncut Sans', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif;
+  --font-display: Georgia, 'Times New Roman', 'Songti SC', SimSun, 'Noto Serif CJK SC', serif;
+}
+
+:root:lang(ja) {
+  --font-sans: 'Uncut Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif;
+  --font-display: Georgia, 'Times New Roman', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif;
+}
+
+:root:lang(ko) {
+  --font-sans: 'Uncut Sans', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif;
+  --font-display: Georgia, 'Times New Roman', 'AppleMyungjo', Batang, 'Noto Serif CJK KR', serif;
+}
+
 /* Keep px-named CSS aliases outside @theme. Tailwind reserves --space-N
    for space-x-N / space-y-N, where N counts four-pixel steps. */
 :root {

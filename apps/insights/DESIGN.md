@@ -93,6 +93,8 @@ Check actual foreground and background pairs, including tinted badges within ban
 
 Use the [Fluent web type ramp](https://fluent2.microsoft.design/typography) with Uncut Sans for reading, the display serif for page titles, and monospace with tabular figures for comparable values, addresses and times.
 
+Simplified Chinese, Japanese and Korean use local script fonts from the same type tokens. Keep Latin digits and units in the existing faces. Use system fallback for Vietnamese vowels outside the bundled font. Apply strict line breaking in Chinese and Japanese and keep Korean words together where space allows. Check dense labels and mixed-script amounts in both themes at phone widths.
+
 | Role | Utility | Size / leading in px |
 | --- | --- | --- |
 | Small secondary annotation, caption | text-2xs, text-xs | 10/14, 12/16 |

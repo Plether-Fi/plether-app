@@ -15,8 +15,6 @@ export const manualFeeShareApprovals = [
   },
 ] as const
 
-export const manualFeeShareExplanation = 'Approved personally by Stan after a verification call. Normal fee-share eligibility conditions were waived by his decision.'
-
 export function manualFeeShareApproval(competitionSlug: string, address: string) {
   return manualFeeShareApprovals.find((approval) =>
     approval.competitionSlug === competitionSlug && approval.address === address.toLowerCase(),

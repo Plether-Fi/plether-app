@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount}K",
+  "formats.millions": "{amount}M",
+  "formats.billions": "{amount}B",
+  "formats.unavailable": "사용할 수 없음",
+  "formats.justNow": "방금 전",
+  "formats.secondsAgo": "{count, number}초 전",
+  "formats.minutesAgo": "{count, number}분 전",
+  "formats.hoursAgo": "{count, number}시간 전",
+  "formats.daysAgo": "{count, number}일 전"
+}

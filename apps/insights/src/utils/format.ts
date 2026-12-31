@@ -14,64 +14,57 @@ export function parseUnits(value: string): bigint | null {
   }
 }
 
-function formatWhole(value: bigint): string {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)
+const compactScales = [
+  { units: 1_000_000_000_000_000n, suffix: 'B' },
+  { units: 1_000_000_000_000n, suffix: 'M' },
+  { units: 1_000_000_000n, suffix: 'K' },
+] as const
+
+// Keep rounding identical for the browser, share cards and English-only exports.
+export function assetParts(value: string | null | undefined, signed: boolean, compact: boolean) {
+  const units = value == null ? null : parseUnits(value)
+  if (units == null) return null
+  const magnitude = units < 0n ? -units : units
+  const sign = units < 0n ? '-' : signed && units > 0n ? '+' : ''
+  // Signed settlement amounts must not turn a nonzero gain or loss into ±0.00.
+  if (signed && magnitude > 0n && magnitude < 10_000n) {
+    const fraction = magnitude.toString().padStart(ASSET_DECIMALS, '0').replace(/0+$/, '')
+    return { sign, whole: 0n, fraction, suffix: '' }
+  }
+  const threshold = compact ? compactScales.find(item => magnitude >= item.units) : undefined
+  const scale = threshold?.units ?? 1_000_000n
+  const hundredths = (magnitude * 100n + scale / 2n) / scale
+  return {
+    sign,
+    whole: hundredths / 100n,
+    fraction: (hundredths % 100n).toString().padStart(2, '0'),
+    suffix: threshold?.suffix ?? '',
+  }
+}
+
+const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+
+function englishAssets(value: string | null | undefined, signed: boolean, compact: boolean): string {
+  const parts = assetParts(value, signed, compact)
+  if (!parts) return '—'
+  const { sign, whole, fraction, suffix } = parts
+  return `${sign}${suffix ? whole.toString() : wholeFormat.format(whole)}.${fraction}${suffix} USDG`
 }
 
 export function formatAssets(value: string | null | undefined): string {
-  if (value == null) return '—'
-  const units = parseUnits(value)
-  if (units == null) return '—'
-
-  const negative = units < 0n
-  const absolute = negative ? -units : units
-  const divisor = 10n ** BigInt(ASSET_DECIMALS - 2)
-  const rounded = (absolute + divisor / 2n) / divisor
-  const scale = 100n
-  const whole = rounded / scale
-  const fraction = rounded % scale
-  const fractionText = `.${fraction.toString().padStart(2, '0')}`
-  return `${negative ? '-' : ''}${formatWhole(whole)}${fractionText} USDG`
-}
-
-// Signed settlement amounts must not turn a nonzero gain or loss into ±0.00.
-function formatSignedAmount(value: string | null | undefined, compact: boolean): string {
-  const units = value == null ? null : parseUnits(value)
-  if (units == null) return '—'
-  const magnitude = units < 0n ? -units : units
-  const sign = units < 0n ? '-' : units > 0n ? '+' : ''
-  if (magnitude > 0n && magnitude < 10_000n) {
-    return sign + '0.' + magnitude.toString().padStart(ASSET_DECIMALS, '0').replace(/0+$/, '') + ' USDG'
-  }
-  return sign + (compact ? formatCompactAssets : formatAssets)(String(magnitude))
+  return englishAssets(value, false, false)
 }
 
 export function formatSignedAssets(value: string | null | undefined): string {
-  return formatSignedAmount(value, false)
+  return englishAssets(value, true, false)
 }
 
 export function formatCompactAssets(value: string | null | undefined): string {
-  if (value == null) return '—'
-  const units = parseUnits(value)
-  if (units == null) return '—'
-  const absolute = units < 0n ? -units : units
-  const thresholds = [
-    { units: 1_000_000_000_000_000n, suffix: 'B' },
-    { units: 1_000_000_000_000n, suffix: 'M' },
-    { units: 1_000_000_000n, suffix: 'K' },
-  ]
-  const threshold = thresholds.find((item) => absolute >= item.units)
-  if (!threshold) return formatAssets(value)
-
-  const hundredths = (absolute * 100n + threshold.units / 2n) / threshold.units
-  const sign = units < 0n ? '-' : ''
-  const whole = hundredths / 100n
-  const fraction = hundredths % 100n
-  return `${sign}${whole.toString()}.${fraction.toString().padStart(2, '0')}${threshold.suffix} USDG`
+  return englishAssets(value, false, true)
 }
 
 export function formatSignedCompactAssets(value: string | null | undefined): string {
-  return formatSignedAmount(value, true)
+  return englishAssets(value, true, true)
 }
 
 export function formatRoi(roiBps: number | null | undefined): string {
@@ -164,7 +157,7 @@ export function formatTimeAgo(value: string | null | undefined, nowMs = Date.now
   }).format(new Date(ts))
 }
 
-export function formatCountdown(target: string, now: number): string {
+export function countdownParts(target: string, now: number) {
   const targetTime = new Date(target).getTime()
   const remaining = Number.isFinite(targetTime) ? Math.max(0, targetTime - now) : 0
   const seconds = Math.floor(remaining / 1_000)
@@ -172,20 +165,28 @@ export function formatCountdown(target: string, now: number): string {
   const hours = Math.floor((seconds % 86_400) / 3_600)
   const minutes = Math.floor((seconds % 3_600) / 60)
   const finalSeconds = seconds % 60
+  return { days, hours, minutes, finalSeconds }
+}
+
+export function formatCountdown(target: string, now: number): string {
+  const { days, hours, minutes, finalSeconds } = countdownParts(target, now)
   return `${String(days)}d ${hours.toString().padStart(2, '0')}h ${minutes.toString().padStart(2, '0')}m ${finalSeconds.toString().padStart(2, '0')}s`
 }
 
-export function formatPrice(value: string | null | undefined): string {
+export function formatPrice(
+  value: string | null | undefined,
+  format = (n: number, options: Intl.NumberFormatOptions) => n.toLocaleString('en-US', options),
+): string {
   if (!value) return '—'
   const trimmed = value.trim()
   if (/^\d+$/.test(trimmed)) {
     const raw = BigInt(trimmed)
     if (raw > 0n && raw < PLXY_PRICE_CAP) {
       const display = Number(PLXY_PRICE_CAP - raw) / 10 ** PERPS_PRICE_DECIMALS
-      return display.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 5 })
+      return format(display, { minimumFractionDigits: 4, maximumFractionDigits: 5 })
     }
   }
   const parsed = Number(trimmed)
   if (!Number.isFinite(parsed)) return value
-  return parsed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 5 })
+  return format(parsed, { minimumFractionDigits: 2, maximumFractionDigits: 5 })
 }

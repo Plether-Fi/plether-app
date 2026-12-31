@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { Tier } from '../divisions/rules'
 import { resolvePerpsChain } from '../utils/chain'
 
 const API_ROOT = '/api/insights/v1'
 const REQUEST_TIMEOUT_MS = 20_000
+export const REFERRAL_PAGE_SIZE = 25
 
 export interface ReferralCodeSummary {
   code: string
@@ -130,8 +131,6 @@ export interface RecentReferralsPayload {
 
 export interface AffiliateLinkTarget {
   id: 'landing' | 'app' | 'insights' | 'short'
-  label: string
-  description: string
   url: string
 }
 
@@ -172,14 +171,10 @@ export function buildAffiliateLinks(code: string, chainId?: number | null): Affi
     return [
       {
         id: 'app',
-        label: 'Trading App (Sepolia)',
-        description: 'Direct link to Arbitrum Sepolia trading app',
         url: `${chain.tradeAppUrl}/?ref=${encoded}`,
       },
       {
         id: 'insights',
-        label: 'Insights (Sepolia)',
-        description: 'Direct link to Sepolia Insights portal',
         url: `${insightsOrigin}/?ref=${encoded}`,
       },
     ]
@@ -188,26 +183,18 @@ export function buildAffiliateLinks(code: string, chainId?: number | null): Affi
   return [
     {
       id: 'landing',
-      label: 'Main Page',
-      description: 'plether.com landing page (cookie persists to App & Insights)',
       url: `https://plether.com/?ref=${encoded}`,
     },
     {
       id: 'short',
-      label: 'Short Link',
-      description: 'Compact shareable link on plether.com',
       url: `https://plether.com/r/${encoded}`,
     },
     {
       id: 'app',
-      label: 'Trading App',
-      description: 'Direct link to app.plether.com',
       url: `${chain.tradeAppUrl}/?ref=${encoded}`,
     },
     {
       id: 'insights',
-      label: 'Insights',
-      description: 'Direct link to insights.plether.com',
       url: `${insightsOrigin}/?ref=${encoded}`,
     },
   ]
@@ -237,6 +224,7 @@ async function requestInsightsEnvelope<T>(
         payload?.error?.message ?? 'Referral data is temporarily unavailable.',
         response.status,
         payload?.error?.code ?? 'REFERRALS_REQUEST_FAILED',
+        retryAfterSeconds(response),
       )
     }
     if (payload?.data === undefined) {
@@ -286,7 +274,7 @@ export function useWalletReferrals(
   options: { limit?: number; offset?: number } = {},
 ) {
   const normalized = address?.trim().toLowerCase() ?? ''
-  const limit = options.limit ?? 25
+  const limit = options.limit ?? REFERRAL_PAGE_SIZE
   const offset = options.offset ?? 0
   return useQuery({
     queryKey: ['insights', 'referrals', 'wallet', normalized, limit, offset],
@@ -312,7 +300,7 @@ export function useReferralsLeaderboard(options: {
   offset?: number
   q?: string
 } = {}) {
-  const limit = options.limit ?? 25
+  const limit = options.limit ?? REFERRAL_PAGE_SIZE
   const offset = options.offset ?? 0
   const q = options.q?.trim() ?? ''
   const params = new URLSearchParams({
@@ -331,7 +319,7 @@ export function useReferralsLeaderboard(options: {
 }
 
 export function useRecentReferrals(options: { limit?: number; offset?: number } = {}) {
-  const limit = options.limit ?? 25
+  const limit = options.limit ?? REFERRAL_PAGE_SIZE
   const offset = options.offset ?? 0
   return useQuery({
     queryKey: ['insights', 'referrals', 'recent', limit, offset],

@@ -1,7 +1,8 @@
+import { useMessages } from '../i18n/analytics'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DEFAULT_EVENTS_PAGE_SIZE, type OnchainEventItem } from '../api/events'
-import { formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { eventBadgeClass, summarizeEventPayload } from '../utils/onchainEvents'
 import { TxHashLink } from './TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
@@ -40,7 +41,7 @@ export interface OnchainEventTraceProps<TFilter extends string = string> {
   onFirstPage?: () => void
   /** Route back-link metadata passed to TxHashLink. */
   fromPath?: string
-  fromLabel?: string
+  sourceName?: string
   emptyTitle?: string
   emptyMessage?: string
   /** Pre-expand a specific event ID (useful for Storybook). */
@@ -75,12 +76,15 @@ export function OnchainEventTrace<TFilter extends string = string>({
   onNextPage,
   onFirstPage,
   fromPath,
-  fromLabel,
-  emptyTitle = 'No on-chain events recorded',
-  emptyMessage = 'Indexed contract events matching the current filter will stream here automatically.',
+  sourceName,
+  emptyTitle: customEmptyTitle,
+  emptyMessage: customEmptyMessage,
   initialExpandedId = null,
   caption,
 }: OnchainEventTraceProps<TFilter>) {
+  const i18n = useMessages()
+  const emptyTitle = customEmptyTitle ?? i18n.t('analytics.noOnChainEventsRecorded')
+  const emptyMessage = customEmptyMessage ?? i18n.t('analytics.indexedContractEventsMatchingTheCurrent')
   const [expandedId, setExpandedId] = useState<string | null>(initialExpandedId)
   const filterKey = activeFilter ?? ''
   const [clientPageState, setClientPageState] = useState<{ key: string; page: number }>({
@@ -146,10 +150,14 @@ export function OnchainEventTrace<TFilter extends string = string>({
             {!isLoading && visibleEvents.length > 0 ? (
               <span className="ml-2 font-mono text-xs font-normal text-content-tertiary">
                 {isServerPaginated
-                  ? `(${String(rangeStart)}–${String(rangeEnd)}${hasMore ? '+' : ''})`
+                  ? `(${i18n.fmt.number(rangeStart)}–${i18n.fmt.number(rangeEnd)}${hasMore ? '+' : ''})`
                   : totalClientPages > 1
-                    ? `(${String(rangeStart)}–${String(rangeEnd)} of ${String(events.length)})`
-                    : `(${String(events.length)}${hasMore ? '+' : ''})`}
+                    ? i18n.t('analytics.rangestartRangeendOfCount', {
+                        rangeStart: i18n.fmt.number(rangeStart),
+                        rangeEnd: i18n.fmt.number(rangeEnd),
+                        count: i18n.fmt.number(events.length),
+                      })
+                    : `(${i18n.fmt.number(events.length)}${hasMore ? '+' : ''})`}
               </span>
             ) : null}
           </h2>
@@ -159,7 +167,11 @@ export function OnchainEventTrace<TFilter extends string = string>({
         <div className="flex flex-wrap items-center gap-2">
           {extraControls}
           {filters && filters.length > 0 && onFilterChange ? (
-            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label={`${title} filter`}>
+            <SlidingGroup
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label={i18n.t('analytics.filter', { title })}
+            >
               {filters.map((f) => {
                 const active = f.id === activeFilter
                 return (
@@ -193,13 +205,13 @@ export function OnchainEventTrace<TFilter extends string = string>({
           </div>
         ) : awaitingDeploy ? (
           <EmptyState
-            title="On-chain event feed awaiting backend deployment"
-            message="Deploy the updated Insights events API endpoint to stream indexed contract logs here."
+            title={i18n.t('analytics.onChainEventFeedAwaitingBackend')}
+            message={i18n.t('analytics.deployTheUpdatedInsightsEventsApi')}
           />
         ) : isError ? (
           <ErrorState
-            title="Unable to load on-chain events"
-            message={errorMessage ?? 'Unexpected API error'}
+            title={i18n.t('analytics.unableToLoadOnChainEvents')}
+            message={errorMessage ?? i18n.t('analytics.unexpectedApiError')}
             onRetry={onRetry}
           />
         ) : visibleEvents.length > 0 ? (
@@ -209,14 +221,26 @@ export function OnchainEventTrace<TFilter extends string = string>({
                 <caption className="sr-only">{caption ?? title}</caption>
                 <thead className="max-sm:sr-only border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                   <tr>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3">Time (UTC)</th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3">Tx</th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3">Event</th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3">Contract</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
+                      {i18n.t('analytics.timeUtc')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
+                      {i18n.t('analytics.tx')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
+                      {i18n.t('analytics.event')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
+                      {i18n.t('analytics.contract')}
+                    </th>
                     {!hideAccountColumn ? (
-                      <th scope="col" className="whitespace-nowrap px-4 py-3">Account</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3">
+                        {i18n.t('analytics.account')}
+                      </th>
                     ) : null}
-                    <th scope="col" className="px-4 py-3">Decoded data</th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('analytics.decodedData')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody
@@ -226,29 +250,32 @@ export function OnchainEventTrace<TFilter extends string = string>({
                 >
                   {visibleEvents.map((ev) => {
                     const isExpanded = expandedId === ev.id
-                    const eventIdForTx =
-                      ev.source === 'perps' ? `${ev.txHash}:${String(ev.logIndex)}` : undefined
+                    const eventIdForTx = ev.source === 'perps' ? `${ev.txHash}:${String(ev.logIndex)}` : undefined
                     return (
-                      <tr key={ev.id} className="align-top transition-colors hover:bg-app-bg/35 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2 max-sm:p-4 max-sm:[&>td]:p-0 max-sm:[&>td]:whitespace-normal max-sm:[&>td]:wrap-anywhere">
+                      <tr
+                        key={ev.id}
+                        className="align-top transition-colors hover:bg-app-bg/35 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2 max-sm:p-4 max-sm:[&>td]:p-0 max-sm:[&>td]:whitespace-normal max-sm:[&>td]:wrap-anywhere"
+                      >
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-content-secondary">
                           {ev.occurredAt ? (
-                            formatUtc(ev.occurredAt)
+                            i18n.fmt.formatUtc(ev.occurredAt)
                           ) : (
-                            <span className="text-content-tertiary">Timestamp unavailable</span>
+                            <span className="text-content-tertiary">
+                              {i18n.t('analytics.timestampUnavailable')}
+                            </span>
                           )}
                           <div className="mt-0.5 text-2xs text-content-tertiary">
-                            blk #{Number(ev.blockNumber).toLocaleString('en-US')} · log #{ev.logIndex}
+                            {i18n.t('analytics.blkLog', {
+                              blockNumber: i18n.fmt.number(BigInt(ev.blockNumber)),
+                              logIndex: ev.logIndex,
+                            })}
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 max-sm:text-right">
                           <TxHashLink
                             txHash={ev.txHash}
                             eventId={eventIdForTx}
-                            state={
-                              fromPath
-                                ? { from: fromPath, fromLabel: fromLabel ?? title }
-                                : undefined
-                            }
+                            state={fromPath ? { from: fromPath, sourceName } : undefined}
                           />
                         </td>
                         <td className="col-span-2 whitespace-nowrap px-4 py-3 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
@@ -259,7 +286,9 @@ export function OnchainEventTrace<TFilter extends string = string>({
                           </span>
                           {ev.orderId ? (
                             <div className="mt-1 font-mono text-2xs text-content-tertiary">
-                              {ev.orderId.startsWith('#') ? ev.orderId : `order #${ev.orderId}`}
+                              {ev.orderId.startsWith('#')
+                                ? ev.orderId
+                                : i18n.t('analytics.orderOrderid', { orderId: ev.orderId })}
                             </div>
                           ) : null}
                         </td>
@@ -302,7 +331,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                               }}
                               className="min-h-touch min-w-touch shrink-0 cursor-pointer text-xs lg:min-h-control font-semibold text-brand-peach hover:underline"
                             >
-                              {isExpanded ? 'Hide JSON' : 'JSON'}
+                              {isExpanded ? i18n.t('analytics.hideJson') : i18n.t('analytics.json')}
                             </button>
                           </div>
                           {isExpanded ? (
@@ -319,15 +348,20 @@ export function OnchainEventTrace<TFilter extends string = string>({
             </div>
             {showPagination ? (
               <nav
-                aria-label={`${title} pagination`}
+                aria-label={i18n.t('analytics.pagination', { title })}
                 className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/30 px-4 py-2.5 font-mono text-xs"
               >
                 <span className="text-content-tertiary tabular-nums">
-                  Showing {String(rangeStart)}–{String(rangeEnd)}
-                  {!isServerPaginated ? ` of ${String(events.length)}` : ''} · Page{' '}
-                  <strong className="text-content-primary">{String(currentPage)}</strong>
-                  {!isServerPaginated ? ` of ${String(totalClientPages)}` : ''}
-                  {isFetchingPage ? ' · Loading…' : ''}
+                  {i18n.rich('analytics.showingPage', {
+                    rangeStart: i18n.fmt.number(rangeStart),
+                    rangeEnd: i18n.fmt.number(rangeEnd),
+                    state: !isServerPaginated ? i18n.t('analytics.ofCount', { count: i18n.fmt.number(events.length) }) : '',
+                    strong: <strong className="text-content-primary">{i18n.fmt.number(currentPage)}</strong>,
+                    state2: !isServerPaginated
+                      ? i18n.t('analytics.ofTotalclientpages', { totalClientPages: i18n.fmt.number(totalClientPages) })
+                      : '',
+                    state3: isFetchingPage ? i18n.t('analytics.loading') : '',
+                  })}
                 </span>
 
                 <div className="flex items-center gap-1.5">
@@ -338,7 +372,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                       onClick={handleFirst}
                       className="min-h-touch lg:min-h-control cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Latest
+                      {i18n.t('analytics.latest')}
                     </button>
                   ) : null}
                   <button
@@ -347,7 +381,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     onClick={handlePrev}
                     className="min-h-touch lg:min-h-control cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    ← Prev
+                    {i18n.t('analytics.prev')}
                   </button>
                   <button
                     type="button"
@@ -355,7 +389,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     onClick={handleNext}
                     className="min-h-touch lg:min-h-control cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    Next →
+                    {i18n.t('analytics.next')}
                   </button>
                 </div>
               </nav>

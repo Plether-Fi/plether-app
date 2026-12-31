@@ -1,11 +1,11 @@
+import { parseAmount, type InputValue } from './input'
 import type { Currency } from './reference'
-import { parseAmount } from './format'
 import { initialPositionSettings } from './position'
 import type { Expense, Inputs } from './simulation'
 
 export interface Setup extends Omit<Inputs, 'treasury' | 'expenses'> {
-  treasury: string
-  expenses: { currency: Currency; monthly: string }[]
+  treasury: InputValue
+  expenses: { currency: Currency; monthly: InputValue }[]
 }
 
 export const initialSetup: Setup = {

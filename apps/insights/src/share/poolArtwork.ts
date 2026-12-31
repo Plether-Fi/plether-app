@@ -1,19 +1,15 @@
-import { amount, bpsPercent, NA, tradingWindow } from './format.ts'
 import { INK, LONG, PEACH, PLUM, SHORT, SUBTLE, WARNING, fit } from './frame.ts'
-import { join, timestamp, type Artwork, type CardLayout } from './layout.ts'
+import { join, type Artwork, type CardLayout } from './layout.ts'
 import type { LiquidityEfficiencyShareCardData, TradingSummaryShareCardData } from './types'
 
-function multiple(value?: number | null) {
-  return value == null || !Number.isFinite(value) ? NA : value.toFixed(2) + '×'
-}
-
 function turnover(data: LiquidityEfficiencyShareCardData, layout: CardLayout): Artwork {
-  const { accent, heading, highlights, label, pair } = layout
-  const stamp = timestamp(data, data.observedAt)
-  const value = multiple(data.turnover24hX100 == null ? null : data.turnover24hX100 / 100)
-  const yield7d = bpsPercent(data.annualizedFeeYield7dBps)
-  const title = 'Pool turnover · 24h'
-  const fee = '7d fee yield, annualized'
+  const { accent, heading, highlights, label, pair, numbers, copy, i18n } = layout
+  const multiple = (n: number) => Number.isFinite(n) ? numbers.decimal(n, 2) + '×' : numbers.na
+  const { stamp, source } = layout.stamp(data, data.observedAt)
+  const value = data.turnover24hX100 == null ? numbers.na : multiple(data.turnover24hX100 / 100)
+  const yield7d = numbers.bps(data.annualizedFeeYield7dBps)
+  const title = copy('sharing.card.turnover')
+  const fee = copy('sharing.card.yield')
   // The pool API supplies 28 six-hour buckets, including the current one.
   // Keep the entire week on the x axis, even if some observations are missing.
   const history = data.turnoverSeries ?? []
@@ -35,19 +31,20 @@ function turnover(data: LiquidityEfficiencyShareCardData, layout: CardLayout): A
     }).join('')}</g>`
   }
   const avg = data.turnover7dAvgDailyX100
-  const average = avg == null ? '' : '7d daily avg ' + multiple(avg / 100)
-  const high = peak == null ? '' : 'Peak daily rate ' + multiple(peak)
+  const average = avg == null ? '' : i18n?.t('sharing.average', { value: multiple(avg / 100) }) ?? '7d daily avg ' + multiple(avg / 100)
+  const high = peak == null ? '' : i18n?.t('sharing.card.peak', { value: multiple(peak) }) ?? 'Peak daily rate ' + multiple(peak)
   const leftSize = fit(value, 118, 493)
   const rightSize = fit(yield7d, 106, 525)
   const y = bars ? (highlights ? 339 : 344) : 381
   return {
-    section: 'Liquidity', stamp,
+    section: i18n?.t('analytics.liquidity') ?? 'Liquidity', stamp,
     body: heading(title, { y: highlights ? 218 : 229 }) +
-      label(value, 60, y, leftSize, value === NA ? SUBTLE : accent) +
-      label(yield7d, 1140, y, rightSize, yield7d === NA ? SUBTLE : INK, 'end') +
-      pair('24h volume / pool', fee, y + 61, 43, SUBTLE, SUBTLE) + bars +
+      label(value, 60, y, leftSize, value === numbers.na ? SUBTLE : accent) +
+      label(yield7d, 1140, y, rightSize, yield7d === numbers.na ? SUBTLE : INK, 'end') +
+      pair(copy('sharing.card.volumePool'), fee, y + 61, 43, SUBTLE, SUBTLE) + bars +
       pair(average, high, 565, 42, SUBTLE, SUBTLE),
-    text: join(title + ' ' + value, fee + ' ' + yield7d, average, high, stamp),
+    text: join(i18n?.t('sharing.turnover24', { turnover: value }) ?? title + ' ' + value,
+      i18n?.t('sharing.yield', { yield: yield7d }) ?? fee + ' ' + yield7d, average, high, source),
   }
 }
 
@@ -58,19 +55,21 @@ function split(rawLeft?: string | null, rawRight?: string | null) {
   return Number(rawLeft) / total
 }
 
-function proportion(ratio: number) {
-  if (ratio > 0 && ratio < .0005) return '<0.1%'
-  if (ratio < 1 && ratio > .9995) return '>99.9%'
-  return (ratio * 100).toFixed(1).replace(/\.0$/, '') + '%'
+function proportion(ratio: number, { i18n }: CardLayout) {
+  const format = (n: number) => i18n?.fmt.percent(n, Number.isInteger(n) ? 0 : 1) ?? String(n) + '%'
+  if (ratio > 0 && ratio < .0005) return '<' + format(.1)
+  if (ratio < 1 && ratio > .9995) return '>' + format(99.9)
+  return format(Number((ratio * 100).toFixed(1)))
 }
 
 function distribution(
-  { line, pair, highlights }: CardLayout, ratio: number | null, y: number,
+  layout: CardLayout, ratio: number | null, y: number,
   left: string, right: string, empty: string, a: string, b: string,
 ) {
+  const { line, pair, highlights, i18n } = layout
   if (ratio == null) return { svg: line(empty, y, 44), text: empty }
-  const l = left + ' ' + proportion(ratio)
-  const r = right + ' ' + proportion(1 - ratio)
+  const l = (i18n?.code(left) ?? left) + ' ' + proportion(ratio, layout)
+  const r = (i18n?.code(right) ?? right) + ' ' + proportion(1 - ratio, layout)
   const leftWidth = ratio * 1080
   const gap = Math.min(5, leftWidth / 2, (1080 - leftWidth) / 2)
   // A thin outline separates both pale series from the orange canvas.
@@ -87,41 +86,52 @@ function distribution(
 }
 
 export function poolArtwork(data: LiquidityEfficiencyShareCardData, layout: CardLayout): Artwork {
-  const { figure, heading, highlights, label } = layout
+  const { figure, heading, highlights, label, numbers, copy, i18n } = layout
   if (data.view !== 'utilization') return turnover(data, layout)
-  const stamp = timestamp(data, data.observedAt)
-  const title = 'Open interest / pool value'
-  const value = bpsPercent(data.grossOiToPoolBps)
+  const { stamp, source } = layout.stamp(data, data.observedAt)
+  const title = copy('sharing.card.utilization')
+  const value = numbers.bps(data.grossOiToPoolBps)
   const oi = distribution(layout, split(data.currentLongOiAssets, data.currentShortOiAssets), 416, 'Long', 'Short',
-    data.currentGrossOiAssets === '0' ? 'No open interest' : 'Market split unavailable', LONG, SHORT)
+    copy(data.currentGrossOiAssets === '0' ? 'sharing.card.noInterest' : 'sharing.card.noSplit'), LONG, SHORT)
   const pool = distribution(layout, split(data.seniorTvlAssets, data.juniorTvlAssets), 537, 'Senior', 'Junior',
-    data.poolTvlAssets === '0' ? 'No pool deposits' : 'Pool split unavailable', WARNING, PEACH)
-  const gross = amount(data.currentGrossOiAssets, data.assetSymbol, false, true)
-  const detail = gross !== NA ? 'Gross ' + gross : ''
+    copy(data.poolTvlAssets === '0' ? 'sharing.card.noDeposits' : 'sharing.card.noPoolSplit'), WARNING, PEACH)
+  const gross = numbers.assets(data.currentGrossOiAssets, data.assetSymbol, false, true)
+  const detail = gross === numbers.na ? '' : i18n?.t('sharing.card.gross', { value: gross }) ?? 'Gross ' + gross
+  const poolValue = data.poolTvlAssets != null && i18n?.t('sharing.pool', {
+    amount: numbers.assets(data.poolTvlAssets, data.assetSymbol, false, true),
+  })
   return {
-    section: 'Liquidity', stamp,
+    section: i18n?.t('analytics.liquidity') ?? 'Liquidity', stamp,
     body: heading(title, { y: highlights ? 218 : 229 }) + figure(value, INK, 303, 108, 590) +
       label(detail, 1140, 326, fit(detail, 42, 470), SUBTLE, 'end', 500) + oi.svg + pool.svg,
-    text: join(title + ' ' + value, detail, oi.text, pool.text, stamp),
+    text: join(i18n?.t('sharing.gross', { ratio: value }) ?? title + ' ' + value, detail, oi.text, poolValue, pool.text, source),
   }
 }
 
-export function tradingArtwork(data: TradingSummaryShareCardData, { figure, heading, highlights, line }: CardLayout): Artwork {
-  const stamp = timestamp(data, data.observedAt)
-  const window = tradingWindow(data)
-  const title = 'PLXY notional volume · ' + window
-  const value = data.headlineValueOverride ?? amount(data.headlineMetricAssets, data.assetSymbol, false, true)
-  const fills = data.executedFills == null ? '' : data.executedFills.toLocaleString('en-US') + ' fills'
-  const traders = data.activeTraders == null ? '' : data.activeTraders.toLocaleString('en-US') + ' active accounts'
-  const rate = data.fillRateBps != null ? bpsPercent(data.fillRateBps) + ' fill rate' : ''
-  const fees = data.feesAssets == null ? '' : amount(data.feesAssets, data.assetSymbol, false, true) + ' fees'
-  const take = data.takeRateBpsX100 == null ? '' : (data.takeRateBpsX100 / 100).toFixed(2) + ' bps take rate'
-  const current = data.currentOiAssets == null ? '' : 'Current open interest ' + amount(data.currentOiAssets, data.assetSymbol, false, true)
+export function tradingArtwork(data: TradingSummaryShareCardData, layout: CardLayout): Artwork {
+  const { figure, heading, highlights, line, numbers, i18n } = layout
+  const { stamp, source } = layout.stamp(data, data.observedAt)
+  const amount = (raw?: string | null) => numbers.assets(raw, data.assetSymbol, false, true)
+  const window = i18n?.window(data.window) ?? data.window
+  const title = i18n?.t('sharing.card.volume', { window }) ?? 'PLXY notional volume · ' + window
+  const value = data.headlineValueOverride ?? amount(data.headlineMetricAssets)
+  const fills = data.executedFills == null ? '' : i18n?.t('sharing.fills', { count: data.executedFills })
+    ?? data.executedFills.toLocaleString('en-US') + ' fills'
+  const traders = data.activeTraders == null ? '' : i18n?.t('sharing.accounts', { count: data.activeTraders })
+    ?? data.activeTraders.toLocaleString('en-US') + ' active accounts'
+  const rate = data.fillRateBps == null ? '' : i18n?.t('sharing.fillRate', { rate: numbers.bps(data.fillRateBps) })
+    ?? numbers.bps(data.fillRateBps) + ' fill rate'
+  const fees = data.feesAssets == null ? '' : i18n?.t('sharing.fees', { amount: amount(data.feesAssets) })
+    ?? amount(data.feesAssets) + ' fees'
+  const take = data.takeRateBpsX100 == null ? '' : i18n?.t('sharing.take', { rate: i18n.fmt.formatTakeRateBpsX100(data.takeRateBpsX100) })
+    ?? (data.takeRateBpsX100 / 100).toFixed(2) + ' bps take rate'
+  const current = data.currentOiAssets == null ? '' : i18n?.t('sharing.interest', { amount: amount(data.currentOiAssets) })
+    ?? 'Current open interest ' + amount(data.currentOiAssets)
   const metrics = fills || rate ? join(fills, rate || traders) : join(fees, take) || traders
   const context = current || (rate ? traders : '')
   return {
-    section: 'Execution', stamp,
+    section: i18n?.t('analytics.execution') ?? 'Execution', stamp,
     body: heading(title, { y: highlights ? 224 : 229 }) + figure(value, PEACH, 350) + line(metrics, highlights ? 495 : 481, 52, INK) + line(context, 563, 44),
-    text: join(title + ' ' + value, fills, rate, traders, fees, take, current, stamp),
+    text: join(i18n?.t('sharing.volume', { window, volume: value }) ?? title + ' ' + value, fills, rate, traders, fees, take, current, source),
   }
 }

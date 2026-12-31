@@ -1,3 +1,6 @@
+import { AnalyticsPage } from '../components/AnalyticsPage'
+import { MaskCard } from '../components/MaskCard'
+import { type Messages, useMessages } from '../i18n/liquidity'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -11,7 +14,6 @@ import {
   useLiquiditySettlements,
   useLiquiditySolvency,
   useMarketFadRisk,
-  type DecodedMask,
   type LiquidityAttributionRange,
   type LiquidityEventCategory,
   type LiquidityEventTranche,
@@ -38,14 +40,16 @@ import { TxHashLink } from '../components/TxHashLink'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain, vaultsAppUrl, withInsightsSource } from '../utils/chain'
-import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
-const EXECUTION_PATH_LABELS: Record<LpSettlementObservation['executionPath'], string> = {
-  no_matured_work: 'No matured work',
-  cached_mark: 'Cached mark',
-  atomic_oracle_refresh: 'Atomic oracle refresh',
-  unknown: 'Unknown',
+function getExecutionPathLabels(i18n: Messages): Record<LpSettlementObservation['executionPath'], string> {
+  return {
+    no_matured_work: i18n.t('liquidity.noMaturedWork'),
+    cached_mark: i18n.t('liquidity.cachedMark'),
+    atomic_oracle_refresh: i18n.t('liquidity.atomicOracleRefresh'),
+    unknown: i18n.t('analytics.unknown'),
+  }
 }
 
 function readinessTone(readiness?: LpSettlementObservation['readiness'] | null): StatusTone {
@@ -64,22 +68,22 @@ function readinessTone(readiness?: LpSettlementObservation['readiness'] | null):
   }
 }
 
-function readinessLabel(readiness?: LpSettlementObservation['readiness'] | null): string {
+function readinessLabel(i18n: Messages, readiness?: LpSettlementObservation['readiness'] | null): string {
   switch (readiness) {
     case 'ready':
-      return 'Settlement ready'
+      return i18n.t('liquidity.settlementReady')
     case 'ready_with_warnings':
-      return 'Ready with warnings'
+      return i18n.t('liquidity.readyWithWarnings')
     case 'incomplete':
-      return 'Observation incomplete'
+      return i18n.t('liquidity.observationIncomplete')
     case 'blocked':
-      return 'Settlement blocked'
+      return i18n.t('liquidity.settlementBlocked')
     case 'faulted':
-      return 'Critical fault'
+      return i18n.t('liquidity.criticalFault')
     case 'paused':
-      return 'Settlement paused'
+      return i18n.t('liquidity.settlementPaused')
     default:
-      return 'Awaiting observation'
+      return i18n.t('liquidity.awaitingObservation')
   }
 }
 
@@ -94,77 +98,22 @@ function txStatusTone(status: string): StatusTone {
   return 'unknown'
 }
 
-function MaskCard({
-  title,
-  description,
-  mask,
-  severity,
-}: {
-  title: string
-  description: string
-  mask: DecodedMask
-  severity: 'warning' | 'blocked'
-}) {
-  const active = mask.activeBits.length > 0
-  return (
-    <div className="border border-brand-border/20 bg-app-bg/55 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold text-content-primary">{title}</h3>
-        <StatusPill
-          className="shrink-0"
-          tone={active ? (severity === 'warning' ? 'degraded' : 'blocked') : 'ready'}
-          label={active ? `${String(mask.activeBits.length)} active` : 'Clear'}
-        />
-      </div>
-      <p className="mt-1.5 text-xs leading-5 text-content-secondary">{description}</p>
-      <div className="mt-3 space-y-2 border-t border-brand-border/15 pt-2.5 font-mono text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-content-tertiary">Raw: {mask.raw}</span>
-          {active ? (
-            <span className="text-brand-peach">
-              Bits: {mask.activeBits.map((bit) => `#${String(bit)}`).join(', ')}
-            </span>
-          ) : (
-            <span className="text-positive">0 active bits</span>
-          )}
-        </div>
-        {active && mask.labels && mask.labels.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {mask.labels.map((label) => (
-              <span
-                key={label}
-                className={`border px-1.5 py-0.5 text-2xs font-semibold ${
-                  severity === 'warning'
-                    ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
-                    : 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
-                }`}
-              >
-                {label}
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
 function FreshnessBar({ title, windowData }: { title: string; windowData: SnapshotFreshnessWindow }) {
+  const i18n = useMessages()
   const observedPct =
-    windowData.expectedHours > 0
-      ? Math.min(100, (windowData.observedHours / windowData.expectedHours) * 100)
-      : 0
+    windowData.expectedHours > 0 ? Math.min(100, (windowData.observedHours / windowData.expectedHours) * 100) : 0
   const freshPct =
-    windowData.expectedHours > 0
-      ? Math.min(100, (windowData.freshHours / windowData.expectedHours) * 100)
-      : 0
+    windowData.expectedHours > 0 ? Math.min(100, (windowData.freshHours / windowData.expectedHours) * 100) : 0
 
   return (
     <div className="space-y-2 border border-brand-border/20 bg-app-bg/50 p-4">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         <span className="font-mono text-xs text-content-secondary tabular-nums">
-          {windowData.freshHours}/{windowData.expectedHours} fresh hrs
+          {i18n.t('liquidity.freshHrs', {
+            freshHours: windowData.freshHours,
+            expectedHours: windowData.expectedHours,
+          })}
         </span>
       </div>
       <div className="h-2.5 w-full overflow-hidden bg-surface-raised">
@@ -177,15 +126,17 @@ function FreshnessBar({ title, windowData }: { title: string; windowData: Snapsh
         </div>
       </div>
       <div className="flex flex-wrap justify-between gap-2 text-xs text-content-tertiary">
-        <span>Observed: {windowData.observedHours} hrs</span>
-        <span>Stale-mark gaps: {windowData.staleHours}</span>
+        <span>{i18n.t('liquidity.observedHrs', { observedHours: windowData.observedHours })}</span>
+        <span>{i18n.t('liquidity.staleMarkGaps', { staleHours: windowData.staleHours })}</span>
         <span>
-          Latest mark:{' '}
-          {windowData.latestMarkFresh === true
-            ? 'Fresh'
-            : windowData.latestMarkFresh === false
-              ? 'Stale'
-              : 'Unavailable'}
+          {i18n.t('liquidity.latestMark', {
+            state:
+              windowData.latestMarkFresh === true
+                ? i18n.t('analytics.fresh')
+                : windowData.latestMarkFresh === false
+                  ? i18n.t('analytics.stale')
+                  : i18n.t('analytics.unit.unavailable'),
+          })}
         </span>
       </div>
     </div>
@@ -196,17 +147,21 @@ function isEndpointNotDeployed(error: unknown): boolean {
   return error instanceof InsightsApiError && error.status === 404
 }
 
-const LIQUIDITY_EVENT_CATEGORY_TABS: readonly { id: LiquidityEventCategory; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'requests', label: 'Deposit / Redeem Requests' },
-  { id: 'transfers', label: 'Share Transfers' },
-]
+function getLiquidityEventCategoryTabs(i18n: Messages): readonly { id: LiquidityEventCategory; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('analytics.all') },
+    { id: 'requests', label: i18n.t('liquidity.depositRedeemRequests') },
+    { id: 'transfers', label: i18n.t('liquidity.shareTransfers') },
+  ]
+}
 
-const LIQUIDITY_TRANCHE_OPTIONS: readonly { id: LiquidityEventTranche; label: string }[] = [
-  { id: 'all', label: 'Both Vaults' },
-  { id: 'senior', label: 'Senior' },
-  { id: 'junior', label: 'Junior' },
-]
+function getLiquidityTrancheOptions(i18n: Messages): readonly { id: LiquidityEventTranche; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('liquidity.bothVaults') },
+    { id: 'senior', label: i18n.t('analytics.senior') },
+    { id: 'junior', label: i18n.t('analytics.junior') },
+  ]
+}
 
 export function LiquidityOpsPage() {
   const protocol = useProtocolContext()
@@ -233,13 +188,16 @@ export function LiquidityOpsPage() {
 
   const settlements = settlementsQuery.data
   const forensics = forensicsQuery.data
-  const chainId =
-    settlements?.network.chainId ?? forensics?.network.chainId ?? protocol.chainId
+  const i18n = useMessages(
+    settlements?.network.settlementAssetSymbol ??
+      forensics?.network.settlementAssetSymbol ??
+      efficiencyQuery.data?.network.settlementAssetSymbol ??
+      solvencyQuery.data?.network.settlementAssetSymbol,
+  )
+  const chainId = settlements?.network.chainId ?? forensics?.network.chainId ?? protocol.chainId
   const chain = resolvePerpsChain(chainId)
   const releaseVersion =
-    settlements?.network.releaseVersion ??
-    forensics?.network.releaseVersion ??
-    protocol.releaseVersion
+    settlements?.network.releaseVersion ?? forensics?.network.releaseVersion ?? protocol.releaseVersion
 
   const latestObs = settlements?.latestObservation ?? null
   const awaitingDeploy =
@@ -256,14 +214,14 @@ export function LiquidityOpsPage() {
           : 'stale'
 
   const bannerLabel = awaitingDeploy
-    ? 'Awaiting Stage 1 backend deploy'
+    ? i18n.t('liquidity.awaitingStage1BackendDeploy')
     : settlementsQuery.isError && forensicsQuery.isError
-      ? 'LP telemetry unavailable'
+      ? i18n.t('liquidity.lpTelemetryUnavailable')
       : latestObs
-        ? readinessLabel(latestObs.readiness)
+        ? readinessLabel(i18n, latestObs.readiness)
         : settlementsQuery.isLoading || forensicsQuery.isLoading
-          ? 'Loading LP settlement telemetry'
-          : 'No settlement observations yet'
+          ? i18n.t('liquidity.loadingLpSettlementTelemetry')
+          : i18n.t('liquidity.noSettlementObservationsYet')
 
   const blockNumber =
     latestObs?.observedBlock ??
@@ -277,15 +235,24 @@ export function LiquidityOpsPage() {
   const efficiency = efficiencyQuery.data ?? null
 
   const [params] = useSearchParams()
-  const efficiencyShareCards = (['turnover', 'utilization'] as const).flatMap(view => {
+  const efficiencyShareCards = (['turnover', 'utilization'] as const).flatMap((view) => {
     const data = liquidityCard(efficiency, view)
-    return data ? [{ id: view, label: view === 'turnover' ? 'Turnover & yield' : 'Pool utilization', data }] : []
+    return data
+      ? [
+          {
+            id: view,
+            label: view === 'turnover' ? i18n.t('liquidity.turnoverYield') : i18n.t('liquidity.poolUtilization'),
+            data,
+          },
+        ]
+      : []
   })
-  const selectedShare = efficiencyShareCards.find(card => card.id === params.get('card'))
+  const selectedShare = efficiencyShareCards.find((card) => card.id === params.get('card'))
 
   return (
-    <div className="space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-8">
       <DataFreshnessBanner
+        loading={settlementsQuery.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={releaseVersion}
@@ -295,19 +262,17 @@ export function LiquidityOpsPage() {
         statusLabel={bannerLabel}
         note={
           settlements?.monitorAddress
-            ? `Monitor ${shortAddress(settlements.monitorAddress)}`
-            : 'LP Settlement Engine & Risk Forensics'
+            ? i18n.t('liquidity.monitor', { monitorAddress: shortAddress(settlements.monitorAddress) })
+            : i18n.t('liquidity.lpSettlementEngineRiskForensics')
         }
       />
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <DashboardHeading
-          label="LP Settlement Engine &amp; Risk Forensics"
-          title="Epoch Settlements, Attribution Audit &amp; Pool Forensics"
+          label={i18n.t('liquidity.lpSettlementEngineRiskForensics')}
+          title={i18n.t('liquidity.epochSettlementsAttributionAuditPoolForensics')}
         >
-          Deep settlement and accounting telemetry complementing the main app’s Vaults page—
-          auditing hourly epoch execution, decoded settlement bitmasks, trace-attribution
-          residuals, stale-mark snapshot coverage, and vault indexer lag.
+          {i18n.t('liquidity.deepSettlementAndAccountingTelemetryComplementing')}
         </DashboardHeading>
         {efficiencyShareCards.length > 0 ? (
           <div className="shrink-0">
@@ -316,8 +281,11 @@ export function LiquidityOpsPage() {
         ) : null}
       </header>
       {['turnover', 'utilization'].includes(params.get('card') ?? '') && (
-        <SharedSelection card={selectedShare} loading={efficiencyQuery.isLoading}
-          unavailable="The selected pool snapshot is unavailable." />
+        <SharedSelection
+          card={selectedShare}
+          loading={efficiencyQuery.isLoading}
+          unavailable={i18n.t('liquidity.theSelectedPoolSnapshotIsUnavailable')}
+        />
       )}
 
       {awaitingDeploy ? (
@@ -325,25 +293,37 @@ export function LiquidityOpsPage() {
           role="status"
           className="border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-3 text-sm text-brand-yellow"
         >
-          <strong>Connected backend does not serve Stage 1 LP endpoints yet (HTTP 404).</strong>{' '}
-          Deploy the updated backend containing{' '}
-          <code className="font-mono text-xs">/api/insights/v1/liquidity/settlements</code> and{' '}
-          <code className="font-mono text-xs">/api/insights/v1/liquidity/forensics</code> to
-          populate live LP settlement and forensics data here.
+          <strong>{i18n.t('liquidity.connectedBackendDoesNotServeStage')}</strong>
+          {i18n.rich('liquidity.deployTheUpdatedBackendContainingAnd', {
+            code: <code className="font-mono text-xs">{'/api/insights/v1/liquidity/settlements'}</code>,
+            code2: <code className="font-mono text-xs">{'/api/insights/v1/liquidity/forensics'}</code>,
+          })}
         </div>
       ) : null}
 
       <section aria-labelledby="lp-ops-kpis-title">
         <h2 id="lp-ops-kpis-title" className="sr-only">
-          Settlement &amp; accounting health
+          {i18n.t('liquidity.settlementAccountingHealth')}
         </h2>
         <Panel className="p-4 sm:p-6">
           {settlementsQuery.isLoading && forensicsQuery.isLoading ? (
             <LoadingState rows={3} />
           ) : !latestObs && !settlements && !fresh7d ? (
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
-              <span>Latest LP epoch &amp; 24h settlements: <strong className="text-content-secondary">Unavailable</strong></span>
-              <span>7d mark freshness &amp; indexer lag: <strong className="text-content-secondary">Unavailable</strong></span>
+              <span>
+                {i18n.rich('liquidity.latestLpEpoch24hSettlements', {
+                  strong: (
+                    <strong className="text-content-secondary">{i18n.t('analytics.unit.unavailable')}</strong>
+                  ),
+                })}
+              </span>
+              <span>
+                {i18n.rich('liquidity.period7dMarkFreshnessIndexerLag', {
+                  strong: (
+                    <strong className="text-content-secondary">{i18n.t('analytics.unit.unavailable')}</strong>
+                  ),
+                })}
+              </span>
             </div>
           ) : (
             <div className="grid gap-5 lg:grid-cols-12 lg:items-center">
@@ -351,22 +331,22 @@ export function LiquidityOpsPage() {
               <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    Latest LP Epoch
+                    {i18n.t('liquidity.latestLpEpoch')}
                   </p>
                   {latestObs ? (
                     <StatusPill
                       tone={readinessTone(latestObs.readiness)}
-                      label={readinessLabel(latestObs.readiness)}
+                      label={readinessLabel(i18n, latestObs.readiness)}
                     />
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <span className="font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-                    {latestObs ? `#${latestObs.epoch.toLocaleString('en-US')}` : 'Unavailable'}
+                    {latestObs ? `#${i18n.fmt.number(latestObs.epoch)}` : i18n.t('analytics.unit.unavailable')}
                   </span>
                   {latestObs ? (
                     <span className="font-mono text-xs text-content-secondary">
-                      {EXECUTION_PATH_LABELS[latestObs.executionPath]} · {latestObs.healthState}
+                      {getExecutionPathLabels(i18n)[latestObs.executionPath]} · {i18n.code(latestObs.healthState)}
                     </span>
                   ) : null}
                 </div>
@@ -374,10 +354,12 @@ export function LiquidityOpsPage() {
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-xs tabular-nums">
                     <span>
                       <strong className="text-positive">
-                        {settlements.summary.confirmedSettlements24h.toLocaleString('en-US')}
+                        {i18n.fmt.number(settlements.summary.confirmedSettlements24h)}
                       </strong>{' '}
                       <span className="text-content-tertiary">
-                        confirmed (24h · {String(settlements.summary.observedEpochs24h)} epochs)
+                        {i18n.t('liquidity.confirmed24hEpochs', {
+                          observedEpochs24h: settlements.summary.observedEpochs24h,
+                        })}
                       </span>
                     </span>
                     <span
@@ -387,10 +369,14 @@ export function LiquidityOpsPage() {
                           : 'text-content-tertiary'
                       }
                     >
-                      {String(settlements.summary.failedOrReverted24h)} failed
+                      {i18n.t('liquidity.failed', {
+                        failedOrReverted24h: i18n.fmt.number(settlements.summary.failedOrReverted24h),
+                      })}
                     </span>
                     <span className="text-content-tertiary">
-                      {String(settlements.summary.replacedAttempts24h)} gas-bumped
+                      {i18n.t('liquidity.gasBumped', {
+                        replacedAttempts24h: i18n.fmt.number(settlements.summary.replacedAttempts24h),
+                      })}
                     </span>
                   </div>
                 ) : null}
@@ -400,22 +386,24 @@ export function LiquidityOpsPage() {
               <div className="space-y-3 lg:col-span-6">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
-                    <span className="text-content-tertiary">7d Mark Freshness</span>
+                    <span className="text-content-tertiary">{i18n.t('liquidity.period7dMarkFreshness')}</span>
                     {fresh7d ? (
                       <span className="tabular-nums">
-                        <strong
-                          className={
-                            fresh7d.staleHours > 0 ? 'text-brand-yellow' : 'text-positive'
-                          }
-                        >
-                          {String(fresh7d.freshHours)}/{String(fresh7d.expectedHours)} hrs
+                        <strong className={fresh7d.staleHours > 0 ? 'text-brand-yellow' : 'text-positive'}>
+                          {i18n.t('liquidity.freshhoursExpectedhoursHrs', {
+                            freshHours: i18n.fmt.number(fresh7d.freshHours),
+                            expectedHours: i18n.fmt.number(fresh7d.expectedHours),
+                          })}
                         </strong>{' '}
                         <span className="text-content-tertiary">
-                          ({String(fresh7d.staleHours)} stale gaps · {String(fresh7d.observedHours)} observed)
+                          {i18n.t('liquidity.staleGapsObserved', {
+                            staleHours: fresh7d.staleHours,
+                            observedHours: i18n.fmt.number(fresh7d.observedHours),
+                          })}
                         </span>
                       </span>
                     ) : (
-                      <span className="text-content-tertiary">Unavailable</span>
+                      <span className="text-content-tertiary">{i18n.t('analytics.unit.unavailable')}</span>
                     )}
                   </div>
                   <div className="h-2 w-full overflow-hidden border border-brand-border/20 bg-app-bg">
@@ -432,27 +420,28 @@ export function LiquidityOpsPage() {
 
                 <dl className="grid grid-cols-1 gap-y-2 border-t border-brand-border/15 pt-2.5 font-mono text-xs sm:grid-cols-2 sm:divide-x sm:divide-brand-border/20">
                   <div className="flex items-baseline justify-between gap-3 sm:pr-4">
-                    <dt className="text-content-tertiary">Vault indexer lag</dt>
+                    <dt className="text-content-tertiary">{i18n.t('liquidity.vaultIndexerLag')}</dt>
                     <dd
                       className={`font-semibold tabular-nums ${
-                        activityIndexer && activityIndexer.lagSeconds > 120
-                          ? 'text-brand-yellow'
-                          : 'text-positive'
+                        activityIndexer && activityIndexer.lagSeconds > 120 ? 'text-brand-yellow' : 'text-positive'
                       }`}
                     >
                       {activityIndexer
-                        ? `${activityIndexer.lagBlocks.toLocaleString('en-US')} blk (${String(activityIndexer.lagSeconds)}s)`
+                        ? i18n.t('liquidity.blkS', {
+                            lagBlocks: i18n.fmt.number(activityIndexer.lagBlocks),
+                            lagSeconds: i18n.fmt.number(activityIndexer.lagSeconds),
+                          })
                         : '—'}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3 sm:pl-4">
-                    <dt className="text-content-tertiary">Return attribution block</dt>
+                    <dt className="text-content-tertiary">{i18n.t('liquidity.returnAttributionBlock')}</dt>
                     <dd className="font-semibold tabular-nums text-content-primary">
                       {forensics?.attributionWorker.indexedThroughBlock
-                        ? Number(forensics.attributionWorker.indexedThroughBlock).toLocaleString('en-US')
+                        ? i18n.fmt.number(BigInt(forensics.attributionWorker.indexedThroughBlock))
                         : activityIndexer
-                          ? Number(activityIndexer.lastIndexedBlock).toLocaleString('en-US')
-                          : 'Unavailable'}
+                          ? i18n.fmt.number(BigInt(activityIndexer.lastIndexedBlock))
+                          : i18n.t('analytics.unit.unavailable')}
                     </dd>
                   </div>
                 </dl>
@@ -509,17 +498,16 @@ export function LiquidityOpsPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 id="settlement-masks-title" className="text-xl font-semibold">
-              Latest epoch settlement masks
+              {i18n.t('liquidity.latestEpochSettlementMasks')}
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
-              Sanitized on-chain SettlementMonitorLens observation flags — zero raw RPC errors or
-              calldata
+              {i18n.t('liquidity.sanitizedOnChainSettlementmonitorlensObservationFlags')}
             </p>
           </div>
           {settlements?.monitorAddress ? (
             <div className="inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary">
               <span title={settlements.monitorAddress}>
-                Monitor {shortAddress(settlements.monitorAddress)}
+                {i18n.t('liquidity.monitor', { monitorAddress: shortAddress(settlements.monitorAddress) })}
               </span>
               <CopyButton value={settlements.monitorAddress} />
               <ArbiscanButton
@@ -537,8 +525,8 @@ export function LiquidityOpsPage() {
           </Panel>
         ) : settlementsQuery.isError && !awaitingDeploy ? (
           <ErrorState
-            title="Settlement monitor telemetry unavailable"
-            message={settlementsQuery.error.message}
+            title={i18n.t('liquidity.settlementMonitorTelemetryUnavailable')}
+            message={i18n.error(settlementsQuery.error)}
             onRetry={() => void settlementsQuery.refetch()}
           />
         ) : latestObs ? (
@@ -546,64 +534,72 @@ export function LiquidityOpsPage() {
             <div className="flex flex-wrap items-center gap-3 text-xs text-content-secondary">
               <StatusPill
                 tone={readinessTone(latestObs.readiness)}
-                label={readinessLabel(latestObs.readiness)}
+                label={readinessLabel(i18n, latestObs.readiness)}
               />
               <span>
-                Observation complete:{' '}
+                {i18n.t('liquidity.observationComplete')}
                 <strong className="text-content-primary">
                   {latestObs.observationComplete === null
-                    ? 'Unknown'
+                    ? i18n.t('analytics.unknown')
                     : latestObs.observationComplete
-                      ? 'Yes'
-                      : 'No'}
+                      ? i18n.t('analytics.yes')
+                      : i18n.t('analytics.no')}
                 </strong>
               </span>
               <span>
-                Matured work:{' '}
+                {i18n.t('liquidity.maturedWork')}
                 <strong className="text-content-primary">
                   {latestObs.hasMaturedWork === null
-                    ? 'Unknown'
+                    ? i18n.t('analytics.unknown')
                     : latestObs.hasMaturedWork
-                      ? 'Queued'
-                      : 'None'}
+                      ? i18n.t('liquidity.queued')
+                      : i18n.t('analytics.none')}
                 </strong>
               </span>
               <span>
-                Paused:{' '}
+                {i18n.t('liquidity.paused')}
                 <strong className="text-content-primary">
-                  {latestObs.paused === null ? 'Unknown' : latestObs.paused ? 'Yes' : 'No'}
+                  {latestObs.paused === null
+                    ? i18n.t('analytics.unknown')
+                    : latestObs.paused
+                      ? i18n.t('analytics.yes')
+                      : i18n.t('analytics.no')}
                 </strong>
               </span>
               <Link
                 to={`/liquidity/epochs/${String(latestObs.epoch)}`}
                 className="ml-auto font-mono font-semibold text-brand-peach hover:underline"
               >
-                Inspect Epoch #{latestObs.epoch} →
+                {i18n.t('liquidity.inspectEpoch', { epoch: latestObs.epoch })}
               </Link>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <MaskCard
-                title="Operational blocker mask"
-                description="Conditions preventing epoch execution (cooldowns, pause state, queue guards)."
+                title={i18n.t('liquidity.operationalBlockerMask')}
+                description={i18n.t('liquidity.conditionsPreventingEpochExecutionCooldownsPause')}
+                kind="operationalBlocker"
                 mask={latestObs.masks.operationalBlocker}
                 severity="blocked"
               />
               <MaskCard
-                title="Warning mask"
-                description="Non-blocking advisory flags surfaced by SettlementMonitorLens."
+                title={i18n.t('liquidity.warningMask')}
+                description={i18n.t('liquidity.nonBlockingAdvisoryFlagsSurfacedBy')}
+                kind="warning"
                 mask={latestObs.masks.warning}
                 severity="warning"
               />
               <MaskCard
-                title="Dependency failure mask"
-                description="Combined status & health dependency failures (oracle freshness, engine/clearinghouse state)."
+                title={i18n.t('liquidity.dependencyFailureMask')}
+                description={i18n.t('liquidity.combinedStatusHealthDependencyFailuresOracle')}
+                kind="dependencyFailure"
                 mask={latestObs.masks.dependencyFailure}
                 severity="blocked"
               />
               <MaskCard
-                title="Critical fault mask"
-                description="Terminal NAV or accounting invariant violations halting automated settlement."
+                title={i18n.t('liquidity.criticalFaultMask')}
+                description={i18n.t('liquidity.terminalNavOrAccountingInvariantViolations')}
+                kind="criticalFault"
                 mask={latestObs.masks.criticalFault}
                 severity="blocked"
               />
@@ -612,8 +608,8 @@ export function LiquidityOpsPage() {
         ) : (
           <Panel>
             <EmptyState
-              title="No settlement monitor observations available"
-              message="Once SettlementMonitorLens observations are indexed by /api/insights/v1/liquidity/settlements, live bitmask diagnostics will appear here."
+              title={i18n.t('liquidity.noSettlementMonitorObservationsAvailable')}
+              message={i18n.t('liquidity.onceSettlementmonitorlensObservationsAreIndexedBy')}
             />
           </Panel>
         )}
@@ -622,12 +618,14 @@ export function LiquidityOpsPage() {
       <section aria-labelledby="recent-settlements-title" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="recent-settlements-title" className="text-xl font-semibold">
-            Recent LP epoch settlements
+            {i18n.t('liquidity.recentLpEpochSettlements')}
           </h2>
           {settlements ? (
             <span className="text-xs text-content-tertiary">
-              24h backlog epochs: {settlements.summary.backlogEpochs24h} · Deferred entries:{' '}
-              {settlements.summary.deferredEntryEpochs24h}
+              {i18n.t('liquidity.period24hBacklogEpochsDeferredEntries', {
+                backlogEpochs24h: settlements.summary.backlogEpochs24h,
+                deferredEntryEpochs24h: settlements.summary.deferredEntryEpochs24h,
+              })}
             </span>
           ) : null}
         </div>
@@ -645,26 +643,45 @@ export function LiquidityOpsPage() {
           ) : settlements && settlements.recentSettlements.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-4xl text-left text-sm">
-                <caption className="sr-only">Recent hourly LP epoch settlement transactions</caption>
+                <caption className="sr-only">
+                  {i18n.t('liquidity.recentHourlyLpEpochSettlementTransactions')}
+                </caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-3">Epoch</th>
-                    <th scope="col" className="px-4 py-3">Status</th>
-                    <th scope="col" className="px-4 py-3">Path</th>
-                    <th scope="col" className="px-4 py-3 text-right">Latency</th>
-                    <th scope="col" className="px-4 py-3 text-right">Senior (Dep / Red)</th>
-                    <th scope="col" className="px-4 py-3 text-right">Junior (Dep / Red)</th>
-                    <th scope="col" className="px-4 py-3">Flags</th>
-                    <th scope="col" className="px-4 py-3">Tx</th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('liquidity.epoch')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('analytics.status')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('liquidity.path')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('analytics.latency')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('liquidity.seniorDepRed')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('liquidity.juniorDepRed')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('liquidity.flags')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('analytics.tx')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {settlements.recentSettlements.map((row) => {
                     const flags: string[] = []
-                    if (row.seniorBacklog) flags.push('Senior backlog')
-                    if (row.juniorBacklog) flags.push('Junior backlog')
-                    if (row.entriesDeferred) flags.push('Entries deferred')
-                    if (row.replacementCount > 0) flags.push(`Replaced ×${String(row.replacementCount)}`)
+                    if (row.seniorBacklog) flags.push(i18n.t('analytics.seniorBacklog'))
+                    if (row.juniorBacklog) flags.push(i18n.t('analytics.juniorBacklog'))
+                    if (row.entriesDeferred) flags.push(i18n.t('analytics.entriesDeferred'))
+                    if (row.replacementCount > 0)
+                      flags.push(i18n.t('liquidity.replaced', { replacementCount: i18n.fmt.number(row.replacementCount) }))
                     return (
                       <tr
                         key={`${String(row.epoch)}-${row.txHash ?? row.createdAt}`}
@@ -679,26 +696,26 @@ export function LiquidityOpsPage() {
                           </Link>
                         </td>
                         <td className="px-4 py-3">
-                          <StatusPill tone={txStatusTone(row.status)} label={row.status} />
+                          <StatusPill tone={txStatusTone(row.status)} label={i18n.code(row.status)} />
                         </td>
                         <td className="px-4 py-3 text-xs text-content-secondary">
-                          {EXECUTION_PATH_LABELS[row.executionPath]}
+                          {getExecutionPathLabels(i18n)[row.executionPath]}
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                           {row.confirmationLatencySeconds !== null
-                            ? `${String(row.confirmationLatencySeconds)}s`
+                            ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(row.confirmationLatencySeconds) })
                             : '—'}
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
-                          {formatCompactAssets(row.seniorDepositAssets)} /{' '}
-                          {formatCompactAssets(row.seniorRedeemAssets)}
+                          {i18n.fmt.formatCompactAssets(row.seniorDepositAssets)} /{' '}
+                          {i18n.fmt.formatCompactAssets(row.seniorRedeemAssets)}
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
-                          {formatCompactAssets(row.juniorDepositAssets)} /{' '}
-                          {formatCompactAssets(row.juniorRedeemAssets)}
+                          {i18n.fmt.formatCompactAssets(row.juniorDepositAssets)} /{' '}
+                          {i18n.fmt.formatCompactAssets(row.juniorRedeemAssets)}
                         </td>
                         <td className="px-4 py-3 text-xs text-content-secondary">
-                          {flags.length > 0 ? flags.join(' · ') : 'Clean'}
+                          {flags.length > 0 ? flags.join(' · ') : i18n.t('liquidity.clean')}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                           {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
@@ -711,8 +728,8 @@ export function LiquidityOpsPage() {
             </div>
           ) : (
             <EmptyState
-              title="No LP epoch settlement transactions recorded"
-              message="Settled hourly epoch transactions, capital flows, backlog flags, and confirmation latencies will appear here once indexed."
+              title={i18n.t('liquidity.noLpEpochSettlementTransactionsRecorded')}
+              message={i18n.t('liquidity.settledHourlyEpochTransactionsCapitalFlows')}
             />
           )}
         </Panel>
@@ -720,7 +737,7 @@ export function LiquidityOpsPage() {
 
       <section aria-labelledby="forensics-title" className="space-y-4">
         <h2 id="forensics-title" className="text-xl font-semibold">
-          Attribution residuals &amp; vault indexer forensics
+          {i18n.t('liquidity.attributionResidualsVaultIndexerForensics')}
         </h2>
 
         {forensicsQuery.isLoading ? (
@@ -729,27 +746,27 @@ export function LiquidityOpsPage() {
           </Panel>
         ) : forensicsQuery.isError && !awaitingDeploy ? (
           <ErrorState
-            title="Vault forensics unavailable"
-            message={forensicsQuery.error.message}
+            title={i18n.t('liquidity.vaultForensicsUnavailable')}
+            message={i18n.error(forensicsQuery.error)}
             onRetry={() => void forensicsQuery.refetch()}
           />
         ) : forensics ? (
           <div className="space-y-4">
             <div className="grid gap-4 lg:grid-cols-2">
               <FreshnessBar
-                title="7-day hourly snapshot coverage"
+                title={i18n.t('liquidity.period7DayHourlySnapshotCoverage')}
                 windowData={forensics.snapshotFreshness.window7d}
               />
               <FreshnessBar
-                title="30-day hourly snapshot coverage"
+                title={i18n.t('liquidity.period30DayHourlySnapshotCoverage')}
                 windowData={forensics.snapshotFreshness.window30d}
               />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Panel className="p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold">Vault Activity Indexer</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold">{i18n.t('liquidity.vaultActivityIndexer')}</h3>
                   <StatusPill
                     tone={
                       !activityIndexer
@@ -760,75 +777,75 @@ export function LiquidityOpsPage() {
                     }
                     label={
                       !activityIndexer
-                        ? 'Unavailable'
+                        ? i18n.t('analytics.unit.unavailable')
                         : activityIndexer.backfillComplete
-                          ? 'Backfill complete'
-                          : 'Backfilling'
+                          ? i18n.t('liquidity.backfillComplete')
+                          : i18n.t('liquidity.backfilling')
                     }
                   />
                 </div>
                 {activityIndexer ? (
                   <dl className="mt-4 space-y-2 text-xs">
                     <div className="flex justify-between gap-3">
-                      <dt className="text-content-tertiary">Indexed / Safe head</dt>
+                      <dt className="text-content-tertiary">{i18n.t('liquidity.indexedSafeHead')}</dt>
                       <dd className="font-mono tabular-nums">
-                        {Number(activityIndexer.lastIndexedBlock).toLocaleString('en-US')} /{' '}
-                        {Number(activityIndexer.safeHeadBlock).toLocaleString('en-US')}
+                        {i18n.fmt.number(BigInt(activityIndexer.lastIndexedBlock))} /{' '}
+                        {i18n.fmt.number(BigInt(activityIndexer.safeHeadBlock))}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3">
-                      <dt className="text-content-tertiary">Block / Time lag</dt>
+                      <dt className="text-content-tertiary">{i18n.t('liquidity.blockTimeLag')}</dt>
                       <dd className="font-mono tabular-nums">
-                        {activityIndexer.lagBlocks.toLocaleString('en-US')} blocks ·{' '}
-                        {activityIndexer.lagSeconds}s
+                        {i18n.t('liquidity.blocksS', {
+                          lagBlocks: activityIndexer.lagBlocks,
+                          lagSeconds: activityIndexer.lagSeconds,
+                        })}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3">
-                      <dt className="text-content-tertiary">Last successful poll</dt>
-                      <dd className="font-mono tabular-nums">{activityIndexer.pollAgeSeconds}s ago</dd>
+                      <dt className="text-content-tertiary">{i18n.t('liquidity.lastSuccessfulPoll')}</dt>
+                      <dd className="font-mono tabular-nums">
+                        {i18n.t('liquidity.sAgo', { pollAgeSeconds: activityIndexer.pollAgeSeconds })}
+                      </dd>
                     </div>
                   </dl>
                 ) : (
-                  <p className="mt-3 text-xs text-content-tertiary">No indexer state recorded.</p>
+                  <p className="mt-3 text-xs text-content-tertiary">{i18n.t('liquidity.noIndexerStateRecorded')}</p>
                 )}
               </Panel>
 
               <Panel className="p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold">Deposit Attribution Indexer</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold">{i18n.t('liquidity.depositAttributionIndexer')}</h3>
                   <StatusPill
-                    tone={
-                      !depositAttr
-                        ? 'unknown'
-                        : depositAttr.backfillComplete
-                          ? 'ready'
-                          : 'degraded'
-                    }
+                    tone={!depositAttr ? 'unknown' : depositAttr.backfillComplete ? 'ready' : 'degraded'}
                     label={
                       !depositAttr
-                        ? 'Unavailable'
+                        ? i18n.t('analytics.unit.unavailable')
                         : depositAttr.backfillComplete
-                          ? 'Backfill complete'
-                          : 'Backfilling'
+                          ? i18n.t('liquidity.backfillComplete')
+                          : i18n.t('liquidity.backfilling')
                     }
                   />
                 </div>
                 {depositAttr ? (
                   <dl className="mt-4 space-y-2 text-xs">
                     <div className="flex justify-between gap-3">
-                      <dt className="text-content-tertiary">Confirmed through block</dt>
+                      <dt className="text-content-tertiary">{i18n.t('liquidity.confirmedThroughBlock')}</dt>
                       <dd className="font-mono tabular-nums">
-                        {Number(depositAttr.confirmedThroughBlock).toLocaleString('en-US')}
+                        {i18n.fmt.number(BigInt(depositAttr.confirmedThroughBlock))}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3">
-                      <dt className="text-content-tertiary">Last successful poll</dt>
-                      <dd className="font-mono tabular-nums">{depositAttr.pollAgeSeconds}s ago</dd>
+                      <dt className="text-content-tertiary">{i18n.t('liquidity.lastSuccessfulPoll')}</dt>
+                      <dd className="font-mono tabular-nums">
+                        {i18n.t('liquidity.sAgo', { pollAgeSeconds: depositAttr.pollAgeSeconds })}
+                      </dd>
                     </div>
                   </dl>
                 ) : (
                   <p className="mt-3 text-xs text-content-tertiary">
-                    No deposit-attribution state recorded.
+                    {i18n.t('liquidity.noDepositAttributionStateRecorded')}
                   </p>
                 )}
               </Panel>
@@ -837,28 +854,41 @@ export function LiquidityOpsPage() {
             <Panel>
               <div className="border-b border-brand-border/20 px-5 py-4">
                 <h3 className="text-base font-semibold">
-                  Recent Junior return attribution residual audits
+                  {i18n.t('liquidity.recentJuniorReturnAttributionResidualAudits')}
                 </h3>
                 <p className="mt-1 text-xs text-content-tertiary">
-                  Verifies exact reconciliation between 7-day diluted share price change and the 8
-                  trace-proven attribution components.
+                  {i18n.t('liquidity.verifiesExactReconciliationBetween7Day')}
                 </p>
               </div>
               {forensics.attributionWorker.recentReports.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-3xl text-left text-sm">
                     <caption className="sr-only">
-                      Junior vault return attribution residual audit history
+                      {i18n.t('liquidity.juniorVaultReturnAttributionResidualAudit')}
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-4 py-3">Block range</th>
-                        <th scope="col" className="px-4 py-3 text-right">Trace blocks</th>
-                        <th scope="col" className="px-4 py-3 text-right">7d return</th>
-                        <th scope="col" className="px-4 py-3 text-right">Net return</th>
-                        <th scope="col" className="px-4 py-3 text-right">Junior liq. fees</th>
-                        <th scope="col" className="px-4 py-3">Attribution accuracy</th>
-                        <th scope="col" className="px-4 py-3">Updated</th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('liquidity.blockRange')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('liquidity.traceBlocks')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('liquidity.period7dReturn')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('liquidity.netReturn')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('liquidity.juniorLiqFees')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('liquidity.attributionAccuracy')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('liquidity.updated')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -869,32 +899,32 @@ export function LiquidityOpsPage() {
                         >
                           <td className="px-4 py-3 font-mono text-xs tabular-nums">
                             <div>
-                              {Number(report.startBlockNumber).toLocaleString('en-US')} →{' '}
-                              {Number(report.endBlockNumber).toLocaleString('en-US')}
+                              {i18n.fmt.number(BigInt(report.startBlockNumber))} →{' '}
+                              {i18n.fmt.number(BigInt(report.endBlockNumber))}
                             </div>
                             <span className="text-2xs text-content-tertiary">
-                              schema v{report.schemaVersion}
+                              {i18n.t('liquidity.schemaV', { schemaVersion: report.schemaVersion })}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
-                            {report.sourceBlockCount?.toLocaleString('en-US') ?? '—'}
+                            {report.sourceBlockCount != null ? i18n.fmt.number(report.sourceBlockCount) : '—'}
                           </td>
                           <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {report.reportedReturnPp !== null
-                              ? `${report.reportedReturnPp > 0 ? '+' : ''}${report.reportedReturnPp.toFixed(4)}%`
+                              ? `${report.reportedReturnPp > 0 ? '+' : ''}${i18n.fmt.percent(report.reportedReturnPp, 4)}`
                               : '—'}
                           </td>
                           <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
-                            {formatCompactAssets(report.netReturnUsdg)}
+                            {i18n.fmt.formatCompactAssets(report.netReturnUsdg)}
                           </td>
                           <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
-                            {formatCompactAssets(report.liquidationFeesUsdg)}
+                            {i18n.fmt.formatCompactAssets(report.liquidationFeesUsdg)}
                           </td>
                           <td className="px-4 py-3">
                             <ResidualAccuracyMeter report={report} />
                           </td>
                           <td className="px-4 py-3 text-xs text-content-secondary">
-                            {formatUtc(report.updatedAt)}
+                            {i18n.fmt.formatUtc(report.updatedAt)}
                           </td>
                         </tr>
                       ))}
@@ -903,8 +933,8 @@ export function LiquidityOpsPage() {
                 </div>
               ) : (
                 <EmptyState
-                  title="No attribution reports cached yet"
-                  message="Trace-proven 7-day Junior attribution reports appear after a complete 169-hour window is indexed."
+                  title={i18n.t('liquidity.noAttributionReportsCachedYet')}
+                  message={i18n.t('liquidity.traceProven7DayJuniorAttribution')}
                 />
               )}
             </Panel>
@@ -912,26 +942,25 @@ export function LiquidityOpsPage() {
         ) : (
           <Panel>
             <EmptyState
-              title="Vault forensics awaiting backend endpoint"
-              message="Snapshot freshness, attribution residual audits, and vault indexer lag will render here once /api/insights/v1/liquidity/forensics is available."
+              title={i18n.t('liquidity.vaultForensicsAwaitingBackendEndpoint')}
+              message={i18n.t('liquidity.snapshotFreshnessAttributionResidualAuditsAnd')}
             />
           </Panel>
         )}
       </section>
 
       <OnchainEventTrace
-        title="Live LP vault events"
-        subtitle="Indexed Senior & Junior ERC-7540 async deposit/redeem requests and ERC-4626 share mints, burns, and transfers"
+        title={i18n.t('liquidity.liveLpVaultEvents')}
+        subtitle={i18n.t('liquidity.indexedSeniorJuniorErc7540Async')}
         events={liquidityEventsQuery.data?.events ?? []}
         isLoading={liquidityEventsQuery.isLoading}
         isError={liquidityEventsQuery.isError}
         awaitingDeploy={
-          liquidityEventsQuery.error instanceof InsightsApiError &&
-          liquidityEventsQuery.error.status === 404
+          liquidityEventsQuery.error instanceof InsightsApiError && liquidityEventsQuery.error.status === 404
         }
-        errorMessage={liquidityEventsQuery.error?.message}
+        errorMessage={i18n.error(liquidityEventsQuery.error)}
         onRetry={() => void liquidityEventsQuery.refetch()}
-        filters={LIQUIDITY_EVENT_CATEGORY_TABS}
+        filters={getLiquidityEventCategoryTabs(i18n)}
         activeFilter={vaultEventCategory}
         onFilterChange={setVaultEventCategory}
         pageSize={liquidityEventPagination.pageSize}
@@ -948,11 +977,11 @@ export function LiquidityOpsPage() {
         extraControls={
           <SlidingGroup
             indicatorClassName="selected-control"
-            className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
+            className="inline-flex max-w-full flex-wrap border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
             role="group"
-            aria-label="Vault tranche filter"
+            aria-label={i18n.t('liquidity.vaultTrancheFilter')}
           >
-            {LIQUIDITY_TRANCHE_OPTIONS.map((opt) => (
+            {getLiquidityTrancheOptions(i18n).map((opt) => (
               <button
                 key={opt.id}
                 type="button"
@@ -960,7 +989,7 @@ export function LiquidityOpsPage() {
                 onClick={() => {
                   setVaultEventTranche(opt.id)
                 }}
-                className={`cursor-pointer px-2 py-1 font-semibold transition-colors ${
+                className={`min-h-touch flex-1 cursor-pointer px-2 py-1 font-semibold transition-colors lg:min-h-control ${
                   vaultEventTranche === opt.id
                     ? 'text-brand-peach'
                     : 'text-content-secondary hover:text-content-primary'
@@ -972,15 +1001,14 @@ export function LiquidityOpsPage() {
           </SlidingGroup>
         }
         fromPath="/liquidity"
-        fromLabel="Back to Liquidity"
-        caption="Live Senior and Junior LP vault events"
+        caption={i18n.t('liquidity.liveSeniorAndJuniorLpVault')}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-brand-border/20 pt-4 text-sm font-semibold">
         <a href={withInsightsSource(vaultsAppUrl(chainId))} className="text-brand-peach hover:underline">
-          Live TVL, share prices, return breakdown &amp; deposits on App ↗
+          {i18n.t('liquidity.liveTvlSharePricesReturnBreakdown')}
         </a>
       </div>
-    </div>
+    </AnalyticsPage>
   )
 }

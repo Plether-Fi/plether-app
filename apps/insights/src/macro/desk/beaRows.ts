@@ -1,40 +1,49 @@
+import type { Messages } from '../../i18n/macro'
 import {
-  estimateNames, gdpCategories, monthlyMeasures, pceCategories, quarterlyMeasures,
+  gdpCategories, monthlyMeasures, quarterlyMeasures,
   type BeaReport, type GdpCategory, type GdpReport, type PceCategory, type PceMonth, type PceReport,
 } from '../bea'
-import { formatReferencePeriod } from '../math'
 import type { MacroSeriesReleaseRow } from '../types'
 import type { MonthlyPrint } from './MonthlyHistory'
 import type { ReportRow } from './reportRows'
 
-export const pceViews = ['Prices', 'Spending', 'Households', 'Revisions'] as const
-export const gdpViews = ['Contributions', 'Growth & prices', 'Revisions'] as const
+export const pceViews = ['prices', 'spending', 'households', 'revisions'] as const
+export const gdpViews = ['contributions', 'growth', 'revisions'] as const
 export type BeaView = typeof pceViews[number] | typeof gdpViews[number]
 
-export function beaLabel(r: BeaReport) {
-  const period = formatReferencePeriod(r.referencePeriod, 'short')
-  return r.kind === 'gdp' ? period + ' · ' + estimateNames[r.estimate] : period
+export function beaMeasure(kind: BeaReport['kind'], key: keyof typeof monthlyMeasures | keyof typeof quarterlyMeasures, { t }: Messages) {
+  switch (key) {
+    case 'headline': return t(kind === 'gdp' ? 'macro.realGdp' : 'macro.bea.pcePrices')
+    case 'pce': return t('macro.bea.pcePrices')
+    case 'core': return t('macro.bea.corePce')
+    default: return t(`macro.bea.${key}`)
+  }
+}
+
+export function beaLabel(r: BeaReport, i18n: Messages) {
+  const period = i18n.period(r.referencePeriod, 'short')
+  return r.kind === 'gdp' ? period + ' · ' + i18n.t(`macro.scenario.${r.estimate}`) : period
 }
 
 function row(id: string, label: string, value: number, unit: ReportRow['unit'] = 'rate'): ReportRow {
   return { id, label, value, unit }
 }
 
-export function beaFacts(r: BeaReport) {
+export function beaFacts(r: BeaReport, i18n: Messages) {
   return r.kind === 'pce' ? [
-    row('core', 'Core · m/m', r.core), row('annual', 'PCE · y/y', r.annual),
-    row('coreAnnual', 'Core · y/y', r.coreAnnual), row('realSpending', 'Real spending · m/m', r.realSpending),
+    row('core', i18n.t('macro.bea.coreMonth'), r.core), row('annual', i18n.t('macro.bea.pceYear'), r.annual),
+    row('coreAnnual', i18n.t('macro.bea.coreYear'), r.coreAnnual), row('realSpending', i18n.t('macro.bea.realSpendingMonth'), r.realSpending),
   ] : [
-    row('priorQuarter', 'Prior quarter', r.priorQuarter), row('demand', 'Private demand', r.demand),
-    row('prices', 'GDP prices', r.prices), row('corePce', 'Core PCE · ann.', r.corePce),
+    row('priorQuarter', i18n.t('macro.bea.priorQuarter'), r.priorQuarter), row('demand', i18n.t('macro.bea.privateDemand'), r.demand),
+    row('prices', i18n.t('macro.bea.gdpPrices'), r.prices), row('corePce', i18n.t('macro.bea.coreAnn'), r.corePce),
   ]
 }
 
-export function beaDrivers(r: BeaReport) {
+export function beaDrivers(r: BeaReport, i18n: Messages) {
   if (r.kind === 'pce') return (['durables', 'nondurables', 'services'] as const).map(id =>
-    row(id, pceCategories[id], r.components[id].effect, 'contribution'))
+    row(id, i18n.t(`macro.bea.category.${id}`), r.components[id].effect, 'contribution'))
   return (['consumption', 'investment', 'trade', 'government'] as const).map(id =>
-    row(id, gdpCategories[id], r.contributions[id], 'contribution'))
+    row(id, i18n.t(`macro.bea.category.${id}`), r.contributions[id], 'contribution'))
 }
 
 const pceGroups: Partial<Record<PceCategory, PceCategory[]>> = {
@@ -49,26 +58,26 @@ const gdpGroups: Partial<Record<GdpCategory, GdpCategory[]>> = {
   government: ['federal', 'state'], federal: ['defense', 'nondefense'],
 }
 
-function pceRows(r: PceReport, view: BeaView, metric: string): ReportRow[] {
-  if (view === 'Revisions') {
+function pceRows(r: PceReport, view: BeaView, metric: string, i18n: Messages): ReportRow[] {
+  if (view === 'revisions') {
     const key = Object.keys(monthlyMeasures).find(k => k === metric) as keyof PceMonth | undefined ?? 'headline'
     return r.revisions.map(({ period, before, after }, i) => ({
-      ...row('prior' + String(i), ['Prior month', 'Two months earlier', 'Three months earlier'][i], after[key] - before[key], 'points'),
+      ...row('prior' + String(i), [i18n.t('macro.bea.priorMonth'), i18n.t('macro.bea.priorTwo'), i18n.t('macro.bea.priorThree')][i], after[key] - before[key], 'points'),
       revision: { period, was: before[key], now: after[key], unit: key === 'saving' ? 'percent' : 'rate' },
     }))
   }
-  if (view === 'Households') {
+  if (view === 'households') {
     return (['income', 'disposable', 'realDisposable', 'spending', 'realSpending', 'saving'] as const)
-      .map(id => row(id, monthlyMeasures[id], r[id], id === 'saving' ? 'percent' : 'rate'))
+      .map(id => row(id, i18n.t(`macro.bea.${id}`), r[id], id === 'saving' ? 'percent' : 'rate'))
   }
-  const field = view === 'Spending' ? 'real' : metric === 'rate' ? 'price' : 'effect'
+  const field = view === 'spending' ? 'real' : metric === 'rate' ? 'price' : 'effect'
   const category = (id: PceCategory): ReportRow => ({
-    ...row(id, pceCategories[id], r.components[id][field], field === 'effect' ? 'contribution' : 'rate'),
+    ...row(id, i18n.t(`macro.bea.category.${id}`), r.components[id][field], field === 'effect' ? 'contribution' : 'rate'),
     bar: true, children: pceGroups[id]?.map(category),
   })
   return [
     ...(['goods', 'services', 'energy', 'housing', 'coreServices'] as const).map(category),
-    ...(view === 'Prices' && field === 'price' ? [row('core', 'Core PCE', r.core)] : []),
+    ...(view === 'prices' && field === 'price' ? [row('core', i18n.t('macro.bea.corePce'), r.core)] : []),
   ]
 }
 
@@ -87,15 +96,15 @@ export function pceHistory(month: MacroSeriesReleaseRow, editions: MacroSeriesRe
   return [initial, ...later.sort((a, b) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt))]
 }
 
-function gdpRows(r: GdpReport, view: BeaView): ReportRow[] {
+function gdpRows(r: GdpReport, view: BeaView, i18n: Messages): ReportRow[] {
   const category = (id: GdpCategory): ReportRow => ({
-    ...row(id, gdpCategories[id], r.contributions[id], 'contribution'), bar: true,
+    ...row(id, i18n.t(`macro.bea.category.${id}`), r.contributions[id], 'contribution'), bar: true,
     children: gdpGroups[id]?.map(category),
   })
   const components = (['consumption', 'investment', 'trade', 'government'] as const).map(category)
-  if (view === 'Contributions') return components
+  if (view === 'contributions') return components
   const keys = Object.keys(quarterlyMeasures) as (keyof typeof quarterlyMeasures)[]
-  if (view === 'Growth & prices') return keys.map(k => row(k, quarterlyMeasures[k], r[k]))
+  if (view === 'growth') return keys.map(k => row(k, beaMeasure('gdp', k, i18n), r[k]))
   const prior = r.previousEstimate
   function revision(id: string, label: string, value: number, was?: number, effect = false): ReportRow {
     return {
@@ -106,12 +115,12 @@ function gdpRows(r: GdpReport, view: BeaView): ReportRow[] {
     }
   }
   return [
-    ...keys.map(k => revision(k, quarterlyMeasures[k], r[k], prior?.[k])),
+    ...keys.map(k => revision(k, beaMeasure('gdp', k, i18n), r[k], prior?.[k])),
     ...(Object.keys(gdpCategories) as GdpCategory[]).map(k =>
-      revision(k, gdpCategories[k], r.contributions[k], prior?.contributions[k], true)),
+      revision(k, i18n.t(`macro.bea.category.${k}`), r.contributions[k], prior?.contributions[k], true)),
   ]
 }
 
-export function beaRows(report: BeaReport, view: BeaView, metric: string) {
-  return report.kind === 'pce' ? pceRows(report, view, metric) : gdpRows(report, view)
+export function beaRows(report: BeaReport, view: BeaView, metric: string, i18n: Messages) {
+  return report.kind === 'pce' ? pceRows(report, view, metric, i18n) : gdpRows(report, view, i18n)
 }

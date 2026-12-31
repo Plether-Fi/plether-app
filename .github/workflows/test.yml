@@ -324,6 +324,9 @@ jobs:
           npm run macro:check
           npm run macro:build
 
+      - name: Check Insights translations
+        run: npm run i18n:check
+
       - name: Lint
         run: npx eslint . --cache --cache-location .eslintcache
 
@@ -336,3 +339,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Verify the Insights build, translation candidates and English rollback
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run i18n:smoke
+          npm run i18n:rehearse

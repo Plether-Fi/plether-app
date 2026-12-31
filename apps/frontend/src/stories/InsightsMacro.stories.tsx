@@ -7,7 +7,6 @@ import eventsJson from '../../../insights/data/macro/events.json'
 import dec10CpiWindowJson from '../../../insights/data/macro/windows/cpi-2026-12-10/1.json'
 import dec4NfpWindowJson from '../../../insights/data/macro/windows/nfp-2026-12-04/1.json'
 import type { MacroManifestQueryResult } from '../../../insights/src/api/macro'
-import { Layout } from '../../../insights/src/components/Layout'
 import {
   ShareCardModal,
   type ShareCardOption,
@@ -56,7 +55,7 @@ import { MacroHubPage } from '../../../insights/src/pages/MacroHubPage'
 import { MacroMethodologyPage } from '../../../insights/src/pages/MacroMethodologyPage'
 import { MacroSeriesPage } from '../../../insights/src/pages/MacroSeriesPage'
 import { buildShareCardSvg, svgToDataUrl } from '../../../insights/src/utils/shareCard'
-import './InsightsPositionBreakdown.css'
+import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const CATALYSTS = catalystsJson as unknown as MacroCatalystsCatalog
 const BASE_EVENTS = eventsJson as unknown as MacroEventsCatalog
@@ -1181,8 +1180,11 @@ function buildGlobalPhase2bStoryDataset(): StoryMacroDataset {
   }
 
   const fomcCat = FOMC_PHASE2_DATASET.manifest.catalysts[0]
+  // This story supplies its own PPI and policy meetings. Keep only the
+  // payroll and CPI releases from the shared catalog, which now has all six.
+  const baseSeries = (key: MacroCatalystKey) => key === 'nfp' || key === 'cpi'
   const allCatalysts: MacroCatalyst[] = [
-    ...ENRICHED_DATASET.manifest.catalysts,
+    ...ENRICHED_DATASET.manifest.catalysts.filter(({ key }) => baseSeries(key)),
     ppiCat,
     fomcCat,
     ecbCat,
@@ -1553,7 +1555,7 @@ function buildGlobalPhase2bStoryDataset(): StoryMacroDataset {
       boj: { total: 12, price: 0, surprise: 0, excursion: 0 },
     },
     events: [
-      ...ENRICHED_DATASET.manifest.events,
+      ...ENRICHED_DATASET.manifest.events.filter(({ catalyst }) => baseSeries(catalyst)),
       ...FOMC_PHASE2_DATASET.manifest.events,
       ...extraManifestEvents,
     ],
@@ -1698,7 +1700,7 @@ function MacroStoryFrame({
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialPath]}>
-        <Layout>
+        <InsightsPreviewLayout>
           <Routes>
             <Route path="/macro" element={<MacroHubPage />} />
             <Route path="/macro/risk-scanner" element={<MacroHubPage view="risk" />} />
@@ -1715,7 +1717,7 @@ function MacroStoryFrame({
             />
             <Route path="*" element={children} />
           </Routes>
-        </Layout>
+        </InsightsPreviewLayout>
       </MemoryRouter>
     </QueryClientProvider>
   )

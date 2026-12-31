@@ -1,43 +1,37 @@
+import { type Messages, useMessages } from '../i18n/execution'
 import { useState } from 'react'
-import {
-  formatRateBps,
-  type LatencyDistribution,
-  type OrderReliabilityBucket,
-  type OrderReliabilityCohort,
-} from '../api'
+import { type LatencyDistribution, type OrderReliabilityBucket, type OrderReliabilityCohort } from '../api'
 import { EmptyState, Panel } from './ui'
 import { IntervalTimeline } from './IntervalTimeline'
 import { SlidingGroup } from './SlidingGroup'
 
-function cohortTitle(seconds: number): string {
-  if (seconds === 3600) return '1 hour'
-  if (seconds === 86400) return '24 hours'
-  return `${String(seconds)}s`
+function cohortTitle(i18n: Messages, seconds: number): string {
+  if (seconds === 3600) return i18n.t('execution.period1Hour')
+  if (seconds === 86400) return i18n.t('execution.period24Hours')
+  return i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(seconds) })
 }
 
-function cohortStartLabel(seconds: number): string {
-  if (seconds === 3600) return '1h ago'
-  if (seconds === 86400) return '24h ago'
-  return `-${String(seconds)}s`
+function cohortStartLabel(i18n: Messages, seconds: number): string {
+  if (seconds === 3600) return i18n.t('execution.period1hAgo')
+  if (seconds === 86400) return i18n.t('execution.period24hAgo')
+  return i18n.t('execution.secondsS', { seconds: i18n.fmt.number(seconds) })
 }
 
-function bucketWidthLabel(windowSeconds: number, count: number): string {
+function bucketWidthLabel(i18n: Messages, windowSeconds: number, count: number): string {
   if (count <= 0) return ''
   const secs = Math.round(windowSeconds / count)
-  if (secs >= 3600 && secs % 3600 === 0) return `${String(secs / 3600)}h / block`
-  if (secs >= 60 && secs % 60 === 0) return `${String(secs / 60)}m / block`
-  return `${String(secs)}s / block`
+  if (secs >= 3600 && secs % 3600 === 0) return i18n.t('execution.hBlock', { secs: i18n.fmt.number(secs / 3600) })
+  if (secs >= 60 && secs % 60 === 0) return i18n.t('execution.mBlock', { secs: i18n.fmt.number(secs / 60) })
+  return i18n.t('execution.sBlock', { secs: i18n.fmt.number(secs) })
 }
 
-function formatUtcRange(startIso: string, endIso: string): string {
+function formatUtcRange(i18n: Messages, startIso: string, endIso: string): string {
   const fmt = (iso: string) => {
     const d = new Date(iso)
     if (Number.isNaN(d.getTime())) return iso
-    const hh = String(d.getUTCHours()).padStart(2, '0')
-    const mm = String(d.getUTCMinutes()).padStart(2, '0')
-    return `${hh}:${mm}`
+    return i18n.fmt.date(d, { hour: '2-digit', minute: '2-digit' })
   }
-  return `${fmt(startIso)}–${fmt(endIso)} UTC`
+  return i18n.t('execution.fmtFmt2Utc', { fmt: fmt(startIso), fmt2: fmt(endIso) })
 }
 
 function pctOf(value: number, total: number): number {
@@ -55,18 +49,25 @@ function classifyBucket(bucket: OrderReliabilityBucket): OutcomeKind {
   return 'executed'
 }
 
-function bucketTooltip(bucket: OrderReliabilityBucket): string {
-  const range = formatUtcRange(bucket.bucketStart, bucket.bucketEnd)
+function bucketTooltip(i18n: Messages, bucket: OrderReliabilityBucket): string {
+  const range = formatUtcRange(i18n, bucket.bucketStart, bucket.bucketEnd)
   if (bucket.totalOrders <= 0) {
-    return `${range} · No committed orders`
+    return i18n.t('execution.noCommittedOrders', { range })
   }
   const parts = [
-    `${bucket.totalOrders.toLocaleString('en-US')} orders`,
-    `${bucket.executedOrders.toLocaleString('en-US')} exec`,
+    i18n.t('execution.orders', { totalOrders: bucket.totalOrders }),
+    i18n.t('execution.exec', { executedOrders: i18n.fmt.number(bucket.executedOrders) }),
   ]
-  if (bucket.expiredOrders > 0) parts.push(`${bucket.expiredOrders.toLocaleString('en-US')} exp`)
-  if (bucket.otherFailedOrders > 0) parts.push(`${bucket.otherFailedOrders.toLocaleString('en-US')} fail`)
-  if (bucket.pendingOrders > 0) parts.push(`${bucket.pendingOrders.toLocaleString('en-US')} pending`)
+  if (bucket.expiredOrders > 0)
+    parts.push(i18n.t('execution.expiredordersExp', { expiredOrders: i18n.fmt.number(bucket.expiredOrders) }))
+  if (bucket.otherFailedOrders > 0)
+    parts.push(
+      i18n.t('execution.fail', {
+        otherFailedOrders: i18n.fmt.number(bucket.otherFailedOrders),
+      }),
+    )
+  if (bucket.pendingOrders > 0)
+    parts.push(i18n.t('execution.pending', { pendingOrders: i18n.fmt.number(bucket.pendingOrders) }))
   return `${range} · ${parts.join(' · ')}`
 }
 
@@ -85,11 +86,8 @@ function outcomeBlockClass(kind: OutcomeKind): string {
   }
 }
 
-export function OrderOutcomeProportionCard({
-  cohort,
-}: {
-  cohort: OrderReliabilityCohort
-}) {
+export function OrderOutcomeProportionCard({ cohort }: { cohort: OrderReliabilityCohort }) {
+  const i18n = useMessages()
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const total = cohort.totalOrders
   const timeline = cohort.timeline && cohort.timeline.length > 0 ? cohort.timeline : null
@@ -108,37 +106,39 @@ export function OrderOutcomeProportionCard({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <span className="text-xs font-semibold uppercase tracking-kicker text-content-secondary">
-            {cohortTitle(cohort.windowSeconds)}
+            {cohortTitle(i18n, cohort.windowSeconds)}
           </span>
           <span className="font-mono text-base font-semibold tabular-nums text-content-primary">
-            {formatRateBps(cohort.fillRateBps)}
+            {i18n.fmt.formatRateBps(cohort.fillRateBps)}
           </span>
-          <span className="text-xs text-content-tertiary">filled</span>
+          <span className="text-xs text-content-tertiary">{i18n.t('execution.filled')}</span>
         </div>
         <span className="font-mono text-xs tabular-nums text-content-tertiary">
-          {total.toLocaleString('en-US')} {total === 1 ? 'order' : 'orders'}
+          {i18n.t('execution.orderCount', { total })}
         </span>
       </div>
 
       {timeline ? (
         <div className="space-y-1.5">
           <IntervalTimeline
-            label={`${cohortTitle(cohort.windowSeconds)} order timeline`}
+            label={i18n.t('execution.orderTimeline', { cohortTitle: cohortTitle(i18n, cohort.windowSeconds) })}
             intervals={timeline}
             index={selectedIndex ?? timeline.length - 1}
             onSelect={setSelectedIndex}
-            onClear={() => { setSelectedIndex(null) }}
-            describe={bucketTooltip}
+            onClear={() => {
+              setSelectedIndex(null)
+            }}
+            describe={(bucket) => bucketTooltip(i18n, bucket)}
             color={(bucket) => outcomeBlockClass(classifyBucket(bucket))}
           />
           <div className="flex items-center justify-between font-mono text-2xs text-content-tertiary">
-            <span>{cohortStartLabel(cohort.windowSeconds)}</span>
-            <span>{bucketWidthLabel(cohort.windowSeconds, timeline.length)}</span>
-            <span>Now</span>
+            <span>{cohortStartLabel(i18n, cohort.windowSeconds)}</span>
+            <span>{bucketWidthLabel(i18n, cohort.windowSeconds, timeline.length)}</span>
+            <span>{i18n.t('execution.now')}</span>
           </div>
           {selectedBucket ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border border-brand-border/25 bg-surface-panel/60 px-2.5 py-1.5 font-mono text-xs">
-              <span className="text-content-primary">{bucketTooltip(selectedBucket)}</span>
+              <span className="text-content-primary">{bucketTooltip(i18n, selectedBucket)}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -146,7 +146,7 @@ export function OrderOutcomeProportionCard({
                 }}
                 className="min-h-touch min-w-touch text-xs text-interactive hover:underline lg:min-h-control"
               >
-                Clear
+                {i18n.t('analytics.clear')}
               </button>
             </div>
           ) : null}
@@ -156,7 +156,12 @@ export function OrderOutcomeProportionCard({
           <div
             className="flex h-3 w-full overflow-hidden bg-surface-panel"
             role="img"
-            aria-label={`${cohortTitle(cohort.windowSeconds)} order outcomes: ${String(cohort.executedOrders)} executed, ${String(cohort.expiredOrders)} expired, ${String(cohort.otherFailedOrders)} failed`}
+            aria-label={i18n.t('execution.orderOutcomesExecutedExpiredFailed', {
+              cohortTitle: cohortTitle(i18n, cohort.windowSeconds),
+              executedOrders: i18n.fmt.number(cohort.executedOrders),
+              expiredOrders: i18n.fmt.number(cohort.expiredOrders),
+              otherFailedOrders: i18n.fmt.number(cohort.otherFailedOrders),
+            })}
           >
             {total > 0 ? (
               <>
@@ -164,35 +169,47 @@ export function OrderOutcomeProportionCard({
                   <div
                     className="h-full bg-positive transition-all"
                     style={{ width: `${execPct.toFixed(2)}%` }}
-                    title={`Executed: ${cohort.executedOrders.toLocaleString('en-US')} (${execPct.toFixed(2)}%)`}
+                    title={i18n.t('execution.executed', {
+                      executedOrders: i18n.fmt.number(cohort.executedOrders),
+                      execPct: i18n.fmt.percent(execPct, 2),
+                    })}
                   />
                 ) : null}
                 {pendPct > 0 ? (
                   <div
                     className="h-full bg-brand-peach/70 transition-all"
                     style={{ width: `${pendPct.toFixed(2)}%` }}
-                    title={`Pending: ${cohort.pendingOrders.toLocaleString('en-US')} (${pendPct.toFixed(2)}%)`}
+                    title={i18n.t('execution.pendingPendingordersPendpct', {
+                      pendingOrders: i18n.fmt.number(cohort.pendingOrders),
+                      pendPct: i18n.fmt.percent(pendPct, 2),
+                    })}
                   />
                 ) : null}
                 {expPct > 0 ? (
                   <div
                     className="h-full bg-brand-yellow transition-all"
                     style={{ width: `${Math.max(expPct, 0.75).toFixed(2)}%` }}
-                    title={`Expired (r=2): ${cohort.expiredOrders.toLocaleString('en-US')} (${expPct.toFixed(2)}%)`}
+                    title={i18n.t('execution.expiredR2ExpiredordersExppct', {
+                      expiredOrders: i18n.fmt.number(cohort.expiredOrders),
+                      expPct: i18n.fmt.percent(expPct, 2),
+                    })}
                   />
                 ) : null}
                 {failPct > 0 ? (
                   <div
                     className="h-full bg-brand-orange transition-all"
                     style={{ width: `${Math.max(failPct, 0.75).toFixed(2)}%` }}
-                    title={`Failed: ${cohort.otherFailedOrders.toLocaleString('en-US')} (${failPct.toFixed(2)}%)`}
+                    title={i18n.t('execution.failed', {
+                      otherFailedOrders: i18n.fmt.number(cohort.otherFailedOrders),
+                      failPct: i18n.fmt.percent(failPct, 2),
+                    })}
                   />
                 ) : null}
               </>
             ) : null}
           </div>
           <p className="font-mono text-2xs text-content-tertiary">
-            Chronological per-window blocks activate after backend deploy
+            {i18n.t('execution.chronologicalPerWindowBlocksActivateAfter')}
           </p>
         </div>
       )}
@@ -202,34 +219,37 @@ export function OrderOutcomeProportionCard({
           <span className="inline-flex items-center gap-1.5 text-content-secondary">
             <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
             <span className={cohort.executedOrders > 0 ? 'text-positive' : 'text-content-tertiary'}>
-              {cohort.executedOrders.toLocaleString('en-US')}
+              {i18n.fmt.number(cohort.executedOrders)}
             </span>
-            <span className="text-content-tertiary">exec</span>
+            <span className="text-content-tertiary">{i18n.t('execution.exec2')}</span>
           </span>
           <span className="inline-flex items-center gap-1.5 text-content-secondary">
             <span className="h-1.5 w-1.5 rounded-full bg-brand-yellow" aria-hidden="true" />
             <span className={cohort.expiredOrders > 0 ? 'text-brand-yellow' : 'text-content-tertiary'}>
-              {cohort.expiredOrders.toLocaleString('en-US')}
+              {i18n.fmt.number(cohort.expiredOrders)}
             </span>
-            <span className="text-content-tertiary">exp</span>
+            <span className="text-content-tertiary">{i18n.t('execution.exp')}</span>
           </span>
           <span className="inline-flex items-center gap-1.5 text-content-secondary">
             <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" />
             <span className={cohort.otherFailedOrders > 0 ? 'text-brand-orange' : 'text-content-tertiary'}>
-              {cohort.otherFailedOrders.toLocaleString('en-US')}
+              {i18n.fmt.number(cohort.otherFailedOrders)}
             </span>
-            <span className="text-content-tertiary">fail</span>
+            <span className="text-content-tertiary">{i18n.t('execution.fail2')}</span>
           </span>
           {cohort.pendingOrders > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-content-secondary">
               <span className="h-1.5 w-1.5 rounded-full bg-brand-peach/70" aria-hidden="true" />
-              <span className="text-brand-peach">{cohort.pendingOrders.toLocaleString('en-US')}</span>
-              <span className="text-content-tertiary">pend</span>
+              <span className="text-brand-peach">{i18n.fmt.number(cohort.pendingOrders)}</span>
+              <span className="text-content-tertiary">{i18n.t('execution.pend')}</span>
             </span>
           ) : null}
         </div>
         <span className="text-content-tertiary">
-          {cohort.affectedAccounts}/{cohort.activeAccounts} accts affected
+          {i18n.t('execution.acctsAffected', {
+            affectedAccounts: cohort.affectedAccounts,
+            activeAccounts: cohort.activeAccounts,
+          })}
         </span>
       </div>
     </div>
@@ -241,9 +261,9 @@ function posPct(value: number | null, maxVal: number): number | null {
   return Math.max(0, Math.min(100, (value / maxVal) * 100))
 }
 
-function formatLatencyVal(value: number | null, unit: string): string {
+function formatLatencyVal(i18n: Messages, value: number | null, unit: string): string {
   if (value == null || !Number.isFinite(value)) return '—'
-  return `${value.toLocaleString('en-US')}${unit}`
+  return `${i18n.fmt.number(value)}${unit}`
 }
 
 export function ExecutionLatencyWhisker({
@@ -253,18 +273,14 @@ export function ExecutionLatencyWhisker({
   seconds: LatencyDistribution
   blocks: LatencyDistribution
 }) {
+  const i18n = useMessages()
   const [mode, setMode] = useState<'seconds' | 'blocks'>('seconds')
   const dist = mode === 'seconds' ? seconds : blocks
-  const unit = mode === 'seconds' ? 's' : ' blk'
-  const hasSamples = dist.sampleCount > 0 && (dist.max != null || dist.p99 != null || dist.p95 != null || dist.p50 != null)
+  const unit = mode === 'seconds' ? i18n.t('execution.secondsUnit') : i18n.t('execution.blk')
+  const hasSamples =
+    dist.sampleCount > 0 && (dist.max != null || dist.p99 != null || dist.p95 != null || dist.p50 != null)
 
-  const scaleMax = Math.max(
-    dist.max ?? 0,
-    dist.p99 ?? 0,
-    dist.p95 ?? 0,
-    dist.p50 ?? 0,
-    1,
-  )
+  const scaleMax = Math.max(dist.max ?? 0, dist.p99 ?? 0, dist.p95 ?? 0, dist.p50 ?? 0, 1)
 
   const p50Pos = posPct(dist.p50, scaleMax)
   const p95Pos = posPct(dist.p95, scaleMax)
@@ -276,15 +292,14 @@ export function ExecutionLatencyWhisker({
       <div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold">Latency distribution whisker</h3>
+            <h3 className="text-base font-semibold">{i18n.t('execution.latencyDistributionWhisker')}</h3>
             <p className="mt-0.5 text-xs text-content-tertiary">
-              Commit-to-execution median vs. tail spread ({dist.sampleCount.toLocaleString('en-US')}{' '}
-              {dist.sampleCount === 1 ? 'fill' : 'fills'})
+              {i18n.t('execution.commitToExecutionMedianVsTail', { sampleCount: dist.sampleCount })}
             </p>
           </div>
           <SlidingGroup
             role="group"
-            aria-label="Latency unit"
+            aria-label={i18n.t('execution.latencyUnit')}
             indicatorClassName="selected-control"
             className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 text-xs font-semibold"
           >
@@ -298,7 +313,7 @@ export function ExecutionLatencyWhisker({
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
-              Seconds
+              {i18n.t('execution.seconds')}
             </button>
             <button
               type="button"
@@ -310,7 +325,7 @@ export function ExecutionLatencyWhisker({
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
-              Blocks
+              {i18n.t('execution.blocks')}
             </button>
           </SlidingGroup>
         </div>
@@ -321,7 +336,13 @@ export function ExecutionLatencyWhisker({
               <div
                 className="relative flex h-6 items-center"
                 role="img"
-                aria-label={`Execution latency whisker (${mode}): p50 ${formatLatencyVal(dist.p50, unit)}, p95 ${formatLatencyVal(dist.p95, unit)}, p99 ${formatLatencyVal(dist.p99, unit)}, max ${formatLatencyVal(dist.max, unit)}`}
+                aria-label={i18n.t('execution.executionLatencyWhiskerP50P95P99', {
+                  mode,
+                  p50: formatLatencyVal(i18n, dist.p50, unit),
+                  p95: formatLatencyVal(i18n, dist.p95, unit),
+                  p99: formatLatencyVal(i18n, dist.p99, unit),
+                  max: formatLatencyVal(i18n, dist.max, unit),
+                })}
               >
                 {/* Full whisker rail from 0 to max */}
                 <div className="h-0.5 w-full bg-brand-border/25" />
@@ -375,7 +396,7 @@ export function ExecutionLatencyWhisker({
                   <span
                     className="absolute h-3 w-3 -translate-x-1/2 rounded-full border border-app-bg bg-chart-blue"
                     style={{ left: `${String(p50Pos)}%` }}
-                    title={`p50 median: ${formatLatencyVal(dist.p50, unit)}`}
+                    title={i18n.t('execution.p50Median', { p50: formatLatencyVal(i18n, dist.p50, unit) })}
                   />
                 ) : null}
 
@@ -384,7 +405,7 @@ export function ExecutionLatencyWhisker({
                   <span
                     className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-app-bg bg-chart-violet"
                     style={{ left: `${String(p95Pos)}%` }}
-                    title={`p95: ${formatLatencyVal(dist.p95, unit)}`}
+                    title={i18n.t('execution.p95P95', { p95: formatLatencyVal(i18n, dist.p95, unit) })}
                   />
                 ) : null}
 
@@ -393,7 +414,7 @@ export function ExecutionLatencyWhisker({
                   <span
                     className="absolute h-4 w-0.5 -translate-x-1/2 bg-chart-gold"
                     style={{ left: `${String(p99Pos)}%` }}
-                    title={`p99: ${formatLatencyVal(dist.p99, unit)}`}
+                    title={i18n.t('execution.p99P99', { p99: formatLatencyVal(i18n, dist.p99, unit) })}
                   />
                 ) : null}
 
@@ -402,14 +423,16 @@ export function ExecutionLatencyWhisker({
                   <span
                     className="absolute h-4 w-0.5 -translate-x-1/2 bg-chart-amber"
                     style={{ left: `${String(maxPos)}%` }}
-                    title={`Max: ${formatLatencyVal(dist.max, unit)}`}
+                    title={i18n.t('execution.maxMax', { max: formatLatencyVal(i18n, dist.max, unit) })}
                   />
                 ) : null}
               </div>
 
               <div className="mt-2 flex items-center justify-between font-mono text-2xs tabular-nums text-content-tertiary">
                 <span>0{unit}</span>
-                <span>{formatLatencyVal(dist.max ?? scaleMax, unit)} max</span>
+                <span>
+                  {i18n.t('execution.maxMax2', { max: formatLatencyVal(i18n, dist.max ?? scaleMax, unit) })}
+                </span>
               </div>
             </div>
 
@@ -417,45 +440,45 @@ export function ExecutionLatencyWhisker({
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
                 <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
                   <span className="h-2 w-2 rounded-full bg-chart-blue" aria-hidden="true" />
-                  <span>p50 median</span>
+                  <span>{i18n.t('execution.p50Median2')}</span>
                 </div>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-blue">
-                  {formatLatencyVal(dist.p50, unit)}
+                  {formatLatencyVal(i18n, dist.p50, unit)}
                 </p>
               </div>
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
                 <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
                   <span className="h-2 w-2 rounded-full bg-chart-violet" aria-hidden="true" />
-                  <span>p95</span>
+                  <span>{i18n.t('execution.p95')}</span>
                 </div>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-violet">
-                  {formatLatencyVal(dist.p95, unit)}
+                  {formatLatencyVal(i18n, dist.p95, unit)}
                 </p>
               </div>
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
                 <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
                   <span className="h-2 w-0.5 bg-chart-gold" aria-hidden="true" />
-                  <span>p99</span>
+                  <span>{i18n.t('execution.p99')}</span>
                 </div>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-gold">
-                  {formatLatencyVal(dist.p99, unit)}
+                  {formatLatencyVal(i18n, dist.p99, unit)}
                 </p>
               </div>
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
                 <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
                   <span className="h-2 w-0.5 bg-chart-amber" aria-hidden="true" />
-                  <span>Max</span>
+                  <span>{i18n.t('analytics.max')}</span>
                 </div>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-amber">
-                  {formatLatencyVal(dist.max, unit)}
+                  {formatLatencyVal(i18n, dist.max, unit)}
                 </p>
               </div>
             </div>
           </div>
         ) : (
           <EmptyState
-            title="Latency distribution unavailable"
-            message="Commit-to-execution latency percentiles will appear once finalized fills are indexed."
+            title={i18n.t('execution.latencyDistributionUnavailable')}
+            message={i18n.t('execution.commitToExecutionLatencyPercentilesWill')}
           />
         )}
       </div>

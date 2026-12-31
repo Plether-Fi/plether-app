@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { StatusTone } from '../components/StatusPill'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { ApiErrorBody } from './types'
 
 const API_ROOT = '/api/insights/v1'
@@ -201,6 +201,7 @@ async function fetchInfraEnvelope<T>(path: string, signal?: AbortSignal): Promis
       errBody?.error?.message ?? `Request failed (${String(res.status)})`,
       res.status,
       errBody?.error?.code,
+      retryAfterSeconds(res),
     )
   }
 
@@ -302,41 +303,6 @@ export function formatAgeDuration(seconds: number | null | undefined): string {
   return `${String(days)}d ago`
 }
 
-export function formatInfraReason(code: string | null | undefined): string {
-  if (!code) return 'Unverified'
-  switch (code) {
-    case 'READY':
-      return 'All checks healthy'
-    case 'DB_UNAVAILABLE':
-      return 'Database probe unreachable'
-    case 'RPC_NODE_LAG':
-      return 'Arbitrum Nitro RPC lagging or syncing'
-    case 'BUNDLER_UNAVAILABLE':
-      return 'Alto bundler unreachable or EntryPoint mismatch'
-    case 'KEEPER_STALE':
-      return 'Order keeper heartbeat stale or down'
-    case 'PROTECTION_WORKER_LAG':
-      return 'Protection worker checkpoint stale'
-    case 'ORACLE_UNAVAILABLE':
-      return 'Pyth oracle feeds stale or unavailable'
-    case 'OPEN_EXECUTION_UNAVAILABLE':
-      return 'Open execution blocked by oracle or trading policy'
-    case 'PROTECTION_TRIGGER_UNAVAILABLE':
-      return 'Oracle frozen for armed protection triggers'
-    case 'FUNDING_UNVERIFIED':
-      return 'Funding unverified'
-    case 'FUNDING_LOW':
-      return 'Low ETH runway'
-    case 'FUNDING_EMPTY':
-      return 'ETH depleted'
-    default:
-      return code
-        .toLowerCase()
-        .replaceAll('_', ' ')
-        .replace(/^\w/, (ch) => ch.toUpperCase())
-  }
-}
-
 export function infraHealthTone(status: string | null | undefined): StatusTone {
   switch (status) {
     case 'healthy':
@@ -360,105 +326,5 @@ export function infraHealthTone(status: string | null | undefined): StatusTone {
       return 'blocked'
     default:
       return 'unknown'
-  }
-}
-
-export function infraHealthLabel(status: string | null | undefined): string {
-  switch (status) {
-    case 'healthy':
-      return 'Healthy'
-    case 'ready':
-      return 'Ready'
-    case 'degraded':
-      return 'Degraded'
-    case 'down':
-      return 'Down'
-    case 'blocked':
-      return 'Blocked'
-    case 'paused':
-      return 'Paused'
-    case 'critical':
-      return 'Critical'
-    case 'scaled_zero':
-      return 'Scaled to 0'
-    default:
-      return 'Unknown'
-  }
-}
-
-export function ecsTaskSummary(ecs: AwsEcsStatus | null | undefined): {
-  label: string
-  tone: StatusTone
-} {
-  if (!ecs) {
-    return { label: 'ECS unverified', tone: 'unknown' }
-  }
-  const base = `${String(ecs.runningCount)}/${String(ecs.desiredCount)} tasks`
-  if (ecs.desiredCount === 0) {
-    return { label: '0/0 scaled', tone: 'stale' }
-  }
-  if (ecs.runningCount === 0) {
-    return { label: `${base} down`, tone: 'blocked' }
-  }
-  if (ecs.runningCount < ecs.desiredCount || ecs.pendingCount > 0) {
-    return {
-      label: ecs.pendingCount > 0 ? `${base} (+${String(ecs.pendingCount)} pending)` : base,
-      tone: 'stale',
-    }
-  }
-  return { label: base, tone: 'live' }
-}
-
-export function deriveInfraBanner(
-  data: InfraStatusResponse | undefined,
-  isLoading: boolean,
-  error: unknown,
-): { tone: StatusTone; statusLabel: string; note: string } {
-  if (error instanceof InsightsApiError && error.status === 404) {
-    return {
-      tone: 'unknown',
-      statusLabel: 'Awaiting Stage 6 backend deploy',
-      note: 'Endpoint /api/insights/v1/infra/status is not active on this backend yet',
-    }
-  }
-  if (error) {
-    return {
-      tone: 'blocked',
-      statusLabel: 'Infra telemetry unavailable',
-      note: 'Unable to load AWS & runtime health probes',
-    }
-  }
-  if (isLoading || !data) {
-    return {
-      tone: 'unknown',
-      statusLabel: 'Checking AWS infrastructure & runtime probes',
-      note: 'Querying ECS, RDS, EC2, Alto bundler, PostgreSQL, and Arbitrum Nitro RPC',
-    }
-  }
-
-  const { healthyServices, totalServices } = data.aws.summary
-  const ratio = `${String(healthyServices)}/${String(totalServices)}`
-  const cpNote = data.aws.controlPlaneAvailable
-    ? 'AWS ECS/RDS/EC2 control-plane + live probes active'
-    : 'Live runtime probes active (AWS control-plane API unconfigured)'
-
-  if (data.overallStatus === 'down') {
-    return {
-      tone: 'blocked',
-      statusLabel: `Core infrastructure degraded (${ratio} workers healthy)`,
-      note: cpNote,
-    }
-  }
-  if (data.overallStatus === 'degraded') {
-    return {
-      tone: 'stale',
-      statusLabel: `Degraded (${ratio} workers healthy)`,
-      note: cpNote,
-    }
-  }
-  return {
-    tone: 'live',
-    statusLabel: `All AWS & protocol services healthy (${ratio} workers)`,
-    note: cpNote,
   }
 }

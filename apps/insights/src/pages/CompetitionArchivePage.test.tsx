@@ -147,7 +147,8 @@ describe('CompetitionArchivePage', () => {
   it('still shows a blocking error when no cached data exists', () => {
     apiMocks.useLeaderboard.mockReturnValue({ isError: true, error: new Error('offline'), refetch: vi.fn() })
     render(<MemoryRouter><LeaderboardPage /></MemoryRouter>)
-    expect(screen.getByText('offline')).toBeInTheDocument()
+    expect(screen.getByText('Unable to load this data. Please try again in a moment.')).toBeInTheDocument()
+    expect(screen.queryByText('offline')).not.toBeInTheDocument()
     expect(screen.queryByText(/Showing the last available snapshot/)).not.toBeInTheDocument()
   })
 

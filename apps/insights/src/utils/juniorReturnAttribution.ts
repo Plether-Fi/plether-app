@@ -1,79 +1,96 @@
+import { englishMessages, type Messages } from '../i18n/liquidity'
 import type {
   JuniorReturnAttribution,
   JuniorReturnComponent,
   LiquidityAttributionResponse,
 } from '../api/liquidity'
+import { chartTextColumns } from './chartText'
 
-export type JuniorReturnCategory = 'Protocol Income' | 'Trading & Terminal NAV' | 'Deductions'
+export type JuniorReturnCategory = 'income' | 'trading' | 'deductions'
 
-export const JUNIOR_RETURN_COMPONENTS = [
+// Keep the full translation's word order. For compounds without a space,
+// use the localized parts so we never break a word at an arbitrary glyph.
+function chartLabel(label: string, compound: [string, string]) {
+  let lines = compound
+  let bestWidth = Infinity
+  for (const { index } of label.matchAll(/ /g)) {
+    const first = label.slice(0, index)
+    const second = label.slice(index + 1)
+    const width = Math.max(chartTextColumns(first), chartTextColumns(second))
+    if (width < bestWidth) {
+      lines = [first, second]
+      bestWidth = width
+    }
+  }
+  return { label, lines }
+}
+
+function getJuniorReturnComponents(i18n: Messages) {
+  return [
   {
     id: 'netVpi',
-    label: 'Net VPI',
-    category: 'Protocol Income',
-    lines: ['Net VPI'],
+    label: i18n.t('analytics.netVpi'),
+    category: 'income',
+    lines: [i18n.t('analytics.netVpi')],
     color: 'var(--color-chart-blue)',
-    description: 'VPI charges collected minus rebates paid.',
+    description: i18n.t('liquidity.vpiChargesCollectedMinusRebatesPaid'),
   },
   {
     id: 'liquidationFees',
-    label: 'Liquidation fees',
-    category: 'Protocol Income',
-    lines: ['Liquidation', 'fees'],
+    ...chartLabel(i18n.t('liquidity.liquidationFees'), [i18n.t('analytics.liquidation'), i18n.t('liquidity.fees')]),
+    category: 'income',
     color: 'var(--color-positive)',
-    description: 'The junior pool’s portion of collected liquidation fees.',
+    description: i18n.t('liquidity.theJuniorPoolSPortionOf'),
   },
   {
     id: 'realizedCarry',
-    label: 'Realized carry',
-    category: 'Protocol Income',
-    lines: ['Realized', 'carry'],
+    label: i18n.t('liquidity.realizedCarry'),
+    category: 'income',
+    lines: [i18n.t('liquidity.realized'), i18n.t('liquidity.carry')],
     color: 'var(--color-chart-violet)',
-    description: 'Carry actually collected by the pool, excluding uncollected accruals.',
+    description: i18n.t('liquidity.carryActuallyCollectedByThePool'),
   },
   {
     id: 'oracleSpread',
-    label: 'Oracle spread',
-    category: 'Protocol Income',
-    lines: ['Oracle', 'spread'],
+    ...chartLabel(i18n.t('liquidity.oracleSpread'), [i18n.t('analytics.oracle'), i18n.t('liquidity.spread')]),
+    category: 'income',
     color: 'var(--color-chart-gold)',
     description:
-      'Realized oracle spread, including confidence adjustments and frozen-market close spread. Excluded from settled trader PnL to avoid double counting.',
+      i18n.t('liquidity.realizedOracleSpreadIncludingConfidenceAdjustments'),
   },
   {
     id: 'settledTraderPnl',
-    label: 'Settled trader PnL',
-    category: 'Trading & Terminal NAV',
-    lines: ['Settled trader', 'PnL'],
+    label: i18n.t('liquidity.settledTraderPnl'),
+    category: 'trading',
+    lines: [i18n.t('liquidity.settledTrader'), i18n.t('liquidity.pnl')],
     color: 'var(--color-chart-accent)',
     description:
-      'Settled PnL from the pool’s perspective: trader losses add to returns and trader profits reduce returns. Excludes separately attributed spread, fees and carry.',
+      i18n.t('liquidity.settledPnlFromThePoolS'),
   },
   {
     id: 'openPositionValuation',
-    label: 'Open-position valuation',
-    category: 'Trading & Terminal NAV',
-    lines: ['Open-position', 'valuation'],
+    label: i18n.t('liquidity.openPositionValuation'),
+    category: 'trading',
+    lines: [i18n.t('liquidity.openPosition'), i18n.t('liquidity.valuation')],
     color: 'var(--color-chart-slate)',
     description:
-      'Effect of changes in outstanding positions’ terminal NAV valuation. Independently measured from TerminalNavBookV2, not a balancing plug.',
+      i18n.t('liquidity.effectOfChangesInOutstandingPositions'),
   },
   {
     id: 'seniorCoupon',
-    label: 'Senior coupon',
-    category: 'Deductions',
-    lines: ['Senior', 'coupon'],
+    ...chartLabel(i18n.t('liquidity.seniorCoupon'), [i18n.t('analytics.senior'), i18n.t('liquidity.coupon')]),
+    category: 'deductions',
     color: 'var(--color-content-secondary)',
-    description: 'Coupon allocated to the senior tranche, deducted from junior returns.',
+    description: i18n.t('liquidity.couponAllocatedToTheSeniorTranche'),
   },
   {
     id: 'maintenanceDilution',
-    label: 'Maintenance dilution',
-    category: 'Deductions',
-    lines: ['Maintenance', 'dilution'],
+    label: i18n.t('liquidity.maintenanceDilution'),
+    category: 'deductions',
+    lines: [i18n.t('liquidity.maintenance'), i18n.t('liquidity.dilution')],
     color: 'var(--color-brand-orange)',
     description:
-      'Reduction in existing LP ownership from issued and accrued maintenance-fee shares. The USDG amount is the economic value of dilution, not a cash expense.',
+      i18n.t('liquidity.reductionInExistingLpOwnershipFrom', { assetSymbol: i18n.assetSymbol }),
   },
 ] as const satisfies readonly {
   id: JuniorReturnComponent
@@ -83,6 +100,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   color: string
   description: string
 }[]
+}
 
 export interface JuniorReturnPeriod {
   startTimestamp: number
@@ -132,7 +150,10 @@ const signedInteger = (value: unknown): value is string =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function validAttribution(value: unknown): value is JuniorReturnAttribution {
+function validAttribution(
+  expected: ReturnType<typeof getJuniorReturnComponents>,
+  value: unknown,
+): value is JuniorReturnAttribution {
   if (
     !isRecord(value) ||
     value.method !== 'diluted-share-price-v1' ||
@@ -151,8 +172,8 @@ function validAttribution(value: unknown): value is JuniorReturnAttribution {
   }
   const components = value.components
   return (
-    Object.keys(components).length === JUNIOR_RETURN_COMPONENTS.length &&
-    JUNIOR_RETURN_COMPONENTS.every(({ id }) => {
+    Object.keys(components).length === expected.length &&
+    expected.every(({ id }) => {
       const item = components[id]
       return (
         isRecord(item) &&
@@ -207,7 +228,7 @@ export function juniorReturnPeriod(
 
 export function buildJuniorReturnBreakdown(
   period?: JuniorReturnPeriod,
-  attribution?: unknown,
+  attribution?: unknown, i18n = englishMessages
 ): JuniorReturnBreakdownResult | null {
   if (
     !period ||
@@ -253,12 +274,13 @@ export function buildJuniorReturnBreakdown(
   })
   if (!attribution) {
     return unavailable(
-      'Component attribution is not available for this window yet. Period return is calculated from diluted share prices; dollar income totals cannot determine the breakdown when liquidity changes.',
+      i18n.t('liquidity.componentAttributionIsNotAvailableFor'),
     )
   }
-  if (!validAttribution(attribution)) {
+  const components = getJuniorReturnComponents(i18n)
+  if (!validAttribution(components, attribution)) {
     return unavailable(
-      'Attribution is incomplete or invalid. No missing component has been treated as zero.',
+      i18n.t('liquidity.attributionIsIncompleteOrInvalidNo'),
     )
   }
   if (
@@ -268,25 +290,25 @@ export function buildJuniorReturnBreakdown(
     attribution.endDilutedSharePrice !== period.endDilutedSharePrice
   ) {
     return unavailable(
-      'Attribution does not match the selected share-price period. The component breakdown is unavailable.',
+      i18n.t('liquidity.attributionDoesNotMatchTheSelected'),
     )
   }
 
   let running = 0
-  const bars: ReturnBar[] = JUNIOR_RETURN_COMPONENTS.map((component) => {
+  const bars: ReturnBar[] = components.map((component) => {
     const item = attribution.components[component.id]
     const start = running
     running += item.contributionPp
     return { ...component, ...item, start, end: running }
   })
   if (!Number.isFinite(running)) {
-    return unavailable('Attribution is outside the supported numeric range.')
+    return unavailable(i18n.t('liquidity.attributionIsOutsideTheSupportedNumeric'))
   }
 
   const residualPp = returnPp - running
   const residualUsdg =
     BigInt(attribution.netReturnUsdg) -
-    JUNIOR_RETURN_COMPONENTS.reduce(
+    components.reduce(
       (sum, { id }) => sum + BigInt(attribution.components[id].amountUsdg),
       0n,
     )
@@ -294,11 +316,11 @@ export function buildJuniorReturnBreakdown(
   if (hasResidual) {
     bars.push({
       id: 'unexplained',
-      label: 'Unexplained difference',
-      lines: ['Unexplained', 'difference'],
+      label: i18n.t('liquidity.unexplainedDifference'),
+      lines: [i18n.t('liquidity.unexplained'), i18n.t('liquidity.difference')],
       color: 'var(--color-chart-gold)',
       description:
-        'Unexplained difference between the supplied attribution and the observed diluted share-price return. Not assigned to trader PnL or open-position valuation.',
+        i18n.t('liquidity.unexplainedDifferenceBetweenTheSuppliedAttribution'),
       contributionPp: residualPp,
       amountUsdg: residualUsdg.toString(),
       start: running,
@@ -307,11 +329,11 @@ export function buildJuniorReturnBreakdown(
   }
   bars.push({
     id: 'total',
-    label: 'Net junior return',
-    lines: ['Net junior', 'return'],
+    label: i18n.t('liquidity.netJuniorReturn'),
+    lines: [i18n.t('liquidity.netJunior'), i18n.t('liquidity.return')],
     color: 'var(--color-content-primary)',
     description:
-      'Ending diluted share price divided by starting diluted share price, minus one. Deposits and withdrawals are excluded from earnings.',
+      i18n.t('liquidity.endingDilutedSharePriceDividedBy'),
     contributionPp: returnPp,
     amountUsdg: attribution.netReturnUsdg,
     start: 0,
@@ -321,9 +343,9 @@ export function buildJuniorReturnBreakdown(
   let grossPreDeductionUsdg = 0n
   let totalDeductionsPp = 0
   let totalDeductionsUsdg = 0n
-  for (const component of JUNIOR_RETURN_COMPONENTS) {
+  for (const component of components) {
     const item = attribution.components[component.id]
-    if (component.category === 'Deductions') {
+    if (component.category === 'deductions') {
       totalDeductionsPp += item.contributionPp
       totalDeductionsUsdg += BigInt(item.amountUsdg)
     } else {

@@ -1,3 +1,4 @@
+import { useMessages } from '../i18n/sandbox'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -25,7 +26,12 @@ import '../hedge/revenue.css'
 import '../hedge/theme.css'
 import '../hedge/guide.css'
 
-const periods = [[30, '1M'], [90, '3M'], [180, '6M'], [365, '1Y']] as const
+const periods = [
+  [30, 'sandbox.period.30'],
+  [90, 'sandbox.period.90'],
+  [180, 'sandbox.period.180'],
+  [365, 'sandbox.period.365'],
+] as const
 
 interface Rates {
   markets: Market[]
@@ -46,6 +52,7 @@ interface Props extends Rates {
 }
 
 export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChange, navigation }: Props) {
+  const i18n = useMessages()
   const [chosenGoal, setChosenGoal] = useState<Goal>('expenses')
   const goal = controlledGoal ?? chosenGoal
   const changeGoal = onGoalChange ?? setChosenGoal
@@ -72,14 +79,15 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
   const revenue = useRevenueSimulation(business ?? lesson.business, markets, advanced && goal === 'revenue')
   const goalPanel = usePanelSlide(advanced ? ['expenses', 'revenue'].indexOf(goal) : -1)
   const panel = useRef<HTMLDivElement>(null)
-  const inputs = useMemo(() => spendingActive ? parseSetup(setup) : null, [setup, spendingActive])
-  const review = useMemo(() => inputs && mode === 'history'
-    ? risingCosts(inputs, markets) : null, [inputs, markets, mode])
+  const inputs = useMemo(() => (spendingActive ? parseSetup(setup) : null), [setup, spendingActive])
+  const review = useMemo(() => (inputs && mode === 'history' ? risingCosts(inputs, markets) : null), [inputs, markets, mode])
   const replay = period === 'replay' ? review?.replay : null
-  const history = useMemo(() => inputs && mode === 'history'
-    ? backtest(inputs, replay ?? markets, period === 'replay' ? 365 : period)
-    : undefined, [inputs, markets, replay, period, mode])
-  const stress = inputs && mode === 'stress' ? stressTest(inputs, latest, scenario.shocks, scenario.days, scenario.frozen) : null
+  const history = useMemo(
+    () => (inputs && mode === 'history' ? backtest(inputs, replay ?? markets, period === 'replay' ? 365 : period) : undefined),
+    [inputs, markets, replay, period, mode],
+  )
+  const stress =
+    inputs && mode === 'stress' ? stressTest(inputs, latest, scenario.shocks, scenario.days, scenario.frozen) : null
   const hedge = history?.hedge ?? stress?.hedge
   const point = history?.points.at(-1) ?? stress?.outcome
   const risk = history?.worst ?? stress?.risk ?? null
@@ -98,19 +106,34 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
         const bill = next.setup.expenses[0]
         const bills = spending.setup.expenses
         const expenses = bills.some(line => line.currency === bill.currency)
-          ? bills.map(line => line.currency === bill.currency ? bill : line)
+          ? bills.map(line => (line.currency === bill.currency ? bill : line))
           : [...bills, bill]
         setSpending({ ...spending, setup: { ...spending.setup, treasury: next.setup.treasury, expenses } })
       }
     }
 
     const personalized = current?.personalized ?? false
-    return <GuidedLesson profile={answers} lesson={lesson} markets={markets} snapshot={snapshot}
-      personalized={personalized}
-      apply={next => { applyNumbers(next, answers, true); }}
-      restore={() => { applyNumbers(sample, answers, false); }}
-      explore={next => { setExplored({ profile: answers, lesson: next, personalized }); }}
-      advanced={navigation.advanced} retake={navigation.retake} scope={navigation.guide.scope} />
+    return (
+      <GuidedLesson
+        profile={answers}
+        lesson={lesson}
+        markets={markets}
+        snapshot={snapshot}
+        personalized={personalized}
+        apply={next => {
+          applyNumbers(next, answers, true)
+        }}
+        restore={() => {
+          applyNumbers(sample, answers, false)
+        }}
+        explore={next => {
+          setExplored({ profile: answers, lesson: next, personalized })
+        }}
+        advanced={navigation.advanced}
+        retake={navigation.retake}
+        scope={navigation.guide.scope}
+      />
+    )
   }
 
   function reset() {
@@ -119,9 +142,22 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
     else setSpending({})
   }
 
-  const exportSpending = hedge && point ? () => { downloadCsv(hedge, history?.points ?? [point], mode); } : undefined
-  const header = <LabHeader latest={latest.date} goal={goal} changeGoal={changeGoal} reset={reset} guide={navigation?.guide}
-    onExport={revenue ? revenue.onExport : exportSpending} />
+  const exportSpending =
+    hedge && point
+      ? () => {
+          downloadCsv(hedge, history?.points ?? [point], mode)
+        }
+      : undefined
+  const header = (
+    <LabHeader
+      latest={latest.date}
+      goal={goal}
+      changeGoal={changeGoal}
+      reset={reset}
+      guide={navigation?.guide}
+      onExport={revenue ? revenue.onExport : exportSpending}
+    />
+  )
 
   if (revenue) {
     return (
@@ -149,24 +185,52 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
       {header}
       <div className="lab-grid" ref={goalPanel}>
         <aside className="min-w-0">
-          <TreasuryForm setup={setup} onChange={next => {
-            setSpending({ ...spending, setup: next,
-              period: period === 'replay' && next.expenses !== setup.expenses ? 365 : period })
-          }} hedge={hedge} />
+          <TreasuryForm
+            setup={setup}
+            onChange={next => {
+              setSpending({
+                ...spending,
+                setup: next,
+                period: period === 'replay' && next.expenses !== setup.expenses ? 365 : period,
+              })
+            }}
+            hedge={hedge}
+          />
           <PrivateNote />
         </aside>
         <div className="min-w-0 scroll-mt-24" ref={panel} tabIndex={-1}>
           <Panel className="lab-results">
             <div className="lab-toolbar lab-inset">
-              <SimulationTabs mode={mode} change={next => { setSpending({ ...spending, mode: next }); }} />
+              <SimulationTabs
+                mode={mode}
+                change={next => {
+                  setSpending({ ...spending, mode: next })
+                }}
+              />
               <SlidingGroup
                 className="lab-switch"
                 indicatorClassName="bg-surface-raised"
                 role="group"
-                aria-label="Display metric"
+                aria-label={i18n.t('sandbox.displayMetric')}
               >
-                <button type="button" aria-pressed={metric === 'months'} onClick={() => { setSpending({ ...spending, metric: 'months' }); }}>Runway</button>
-                <button type="button" aria-pressed={metric === 'power'} onClick={() => { setSpending({ ...spending, metric: 'power' }); }}>Buying power</button>
+                <button
+                  type="button"
+                  aria-pressed={metric === 'months'}
+                  onClick={() => {
+                    setSpending({ ...spending, metric: 'months' })
+                  }}
+                >
+                  {i18n.t('sandbox.runway')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={metric === 'power'}
+                  onClick={() => {
+                    setSpending({ ...spending, metric: 'power' })
+                  }}
+                >
+                  {i18n.t('sandbox.buyingPower')}
+                </button>
               </SlidingGroup>
             </div>
             <SimulationResults mode={mode}>
@@ -176,30 +240,57 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
                   {history && (
                     <div className="lab-inset pb-5">
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="lab-heading">{metric === 'months' ? 'Treasury runway' : 'Buying power'}</h2>
+                        <h2 className="lab-heading">
+                          {metric === 'months' ? i18n.t('sandbox.treasuryRunway') : i18n.t('sandbox.buyingPower')}
+                        </h2>
                         <SlidingGroup
                           className="lab-period"
                           indicatorClassName="lab-chip-indicator"
                           role="group"
-                          aria-label="History period"
+                          aria-label={i18n.t('sandbox.historyPeriod')}
                         >
-                          {periods.map(([days, label]) => (
-                            <button key={days} type="button" aria-pressed={period === days} onClick={() => { setSpending({ ...spending, period: days }); }}>{label}</button>
+                          {periods.map(([days, key]) => (
+                            <button
+                              key={days}
+                              type="button"
+                              aria-pressed={period === days}
+                              onClick={() => {
+                                setSpending({ ...spending, period: days })
+                              }}
+                            >
+                              {i18n.t(key)}
+                            </button>
                           ))}
                         </SlidingGroup>
                       </div>
-                      {replay && <p className="lab-note mt-3">Replaying the largest increase in monthly spend. Select a period to return to recent history.</p>}
+                      {replay && <p className="lab-note mt-3">{i18n.t('sandbox.replayingTheLargestIncreaseInMonthly')}</p>}
                       <RunwayChart key={period} result={history} metric={metric} />
                     </div>
                   )}
-                  {stress && <StressPanel result={stress} scenario={scenario} onChange={next => { setSpending({ ...spending, scenario: next }); }} metric={metric} />}
+                  {stress && (
+                    <StressPanel
+                      result={stress}
+                      scenario={scenario}
+                      onChange={next => {
+                        setSpending({ ...spending, scenario: next })
+                      }}
+                      metric={metric}
+                    />
+                  )}
                   <ResultStats hedge={hedge} point={point} history={history} risk={risk} />
-                  {history && <CoverageComparison history={history} metric={metric}
-                    select={coverage => { setSpending({ ...spending, setup: { ...setup, coverage } }); }} />}
+                  {history && (
+                    <CoverageComparison
+                      history={history}
+                      metric={metric}
+                      select={coverage => {
+                        setSpending({ ...spending, setup: { ...setup, coverage } })
+                      }}
+                    />
+                  )}
                 </>
               ) : (
                 <div className="lab-pad text-sm text-brand-yellow" role="alert">
-                  Enter positive holdings and monthly expenses with up to 12 whole digits and two decimal places. Use a period for decimals.
+                  {i18n.t('sandbox.input.spending')}
                 </div>
               )}
             </SimulationResults>
@@ -207,7 +298,15 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
           <RateSource date={latest.date} snapshot={snapshot} />
         </div>
       </div>
-      {review && setup.coverage > 0 && <RisingCostReview review={review} onReplay={() => { setSpending({ ...spending, period: 'replay' }); showPanel(); }} />}
+      {review && setup.coverage > 0 && (
+        <RisingCostReview
+          review={review}
+          onReplay={() => {
+            setSpending({ ...spending, period: 'replay' })
+            showPanel()
+          }}
+        />
+      )}
       {hedge && point && (
         <div className="lab-details">
           <ExposureBreakdown hedge={hedge} onTest={testMove} />
@@ -229,6 +328,7 @@ interface ExperienceProps {
 }
 
 export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalChange, initial }: ExperienceProps) {
+  const i18n = useMessages()
   const [{ preferences, scope }, setVisit] = useState<Visit>(() => initial
     ? { preferences: initial, scope: 'browser' } : readPreferences())
   const [chosenGoal, setChosenGoal] = useState<Goal | undefined>()
@@ -261,7 +361,7 @@ export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalCha
   const advanced = () => { change({ view: 'advanced', answers }) }
   const guide = {
     scope,
-    label: answers?.example ? 'Guided mode' : answers ? 'Resume quiz' : 'Take quiz',
+    label: answers?.example ? i18n.t('sandbox.guidedMode') : answers ? i18n.t('sandbox.resumeQuiz') : i18n.t('sandbox.takeQuiz'),
     run: () => { change({ view: answers?.example ? 'guided' : 'quiz', answers }); },
   }
   return (
@@ -279,6 +379,7 @@ export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalCha
 }
 
 export default function FxSandboxPage() {
+  const i18n = useMessages()
   const [params, setParams] = useSearchParams()
   const requested = params.get('goal')
   const goal = requested === 'revenue' || requested === 'expenses' ? requested : undefined
@@ -304,6 +405,6 @@ export default function FxSandboxPage() {
   })
   return <FxSandboxExperience goal={goal} onGoalChange={changeGoal} data={rates.data}
     pending={rates.isError
-      ? <ErrorState title="FX Sandbox" message="A complete year of daily exchange rates is unavailable." onRetry={() => void rates.refetch()} />
+      ? <ErrorState title={i18n.t('sandbox.fxSandbox')} message={i18n.t('sandbox.aCompleteYearOfDailyExchange')} onRetry={() => void rates.refetch()} />
       : <LoadingState />} />
 }

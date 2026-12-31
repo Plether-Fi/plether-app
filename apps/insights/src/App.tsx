@@ -7,6 +7,8 @@ import { Layout } from './components/Layout'
 import { Analytics } from './analytics/Analytics'
 import { LoadingState, Panel } from './components/ui'
 import { RegistrationWalletContext } from './wallet/context'
+import { useI18n } from './i18n'
+import { LocaleProvider } from './i18n/LocaleProvider'
 
 const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })))
 const CompetitionArchivePage = lazy(() => import('./pages/CompetitionArchivePage').then(m => ({ default: m.CompetitionArchivePage })))
@@ -148,45 +150,46 @@ function LegacyCompetitionWalletRedirect() {
 
 function NotFoundPage() {
   const location = useLocation()
+  const { t, rich } = useI18n()
   return (
     <Panel className="mx-auto max-w-2xl p-8 text-center">
       <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-        404 · Not Found
+        {t('shared.notFound.code')}
       </p>
-      <h1 className="mt-2 text-2xl font-semibold text-content-primary sm:text-3xl">
-        Page not found
+      <h1 data-insights-not-found="" className="mt-2 text-2xl font-semibold text-content-primary sm:text-3xl">
+        {t('shared.notFound.heading')}
       </h1>
       <p className="mt-3 text-sm leading-6 text-content-secondary">
-        No Insights view exists at{' '}
-        <code className="inline-block max-w-full wrap-anywhere border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs text-content-primary">
-          {location.pathname}
-        </code>
-        .
+        {rich('shared.notFound.body', {
+          path: <code dir="ltr" className="inline-block max-w-full wrap-anywhere border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs text-content-primary">
+            {location.pathname}
+          </code>,
+        })}
       </p>
       <div className="mt-6 grid grid-cols-2 justify-center gap-3 text-sm font-semibold sm:flex [&>a]:inline-flex [&>a]:min-h-touch [&>a]:items-center [&>a]:justify-center lg:[&>a]:min-h-control">
         <Link
           to="/"
           className="border primary-action px-4 py-2 transition-colors"
         >
-          Overview
+          {t('shared.notFound.overview')}
         </Link>
         <Link
           to="/execution"
           className="border border-brand-border/35 px-4 py-2 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
         >
-          Execution
+          {t('shared.notFound.execution')}
         </Link>
         <Link
           to="/liquidity"
           className="border border-brand-border/35 px-4 py-2 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
         >
-          Liquidity
+          {t('shared.notFound.liquidity')}
         </Link>
         <Link
           to="/divisions"
           className="border border-brand-border/35 px-4 py-2 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
         >
-          Divisions
+          {t('shared.notFound.divisions')}
         </Link>
       </div>
     </Panel>
@@ -244,13 +247,15 @@ export default function App() {
   return (
     <BrowserRouter>
       <Analytics />
-      <Layout>
-        <Suspense fallback={<PageFallback />}>
-          <RegistrationWallet>
-            <AppRoutes />
-          </RegistrationWallet>
-        </Suspense>
-      </Layout>
+      <LocaleProvider>
+        <Layout>
+          <Suspense fallback={<PageFallback />}>
+            <RegistrationWallet>
+              <AppRoutes />
+            </RegistrationWallet>
+          </Suspense>
+        </Layout>
+      </LocaleProvider>
     </BrowserRouter>
   )
 }

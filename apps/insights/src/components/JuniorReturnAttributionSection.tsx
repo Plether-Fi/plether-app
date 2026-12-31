@@ -1,9 +1,11 @@
+import { type Messages, useMessages } from '../i18n/liquidity'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { InsightsApiError } from '../api/client'
 import type {
   LiquidityAttributionRange,
   LiquidityAttributionResponse,
 } from '../api/liquidity'
+import { chartTextColumns } from '../utils/chartText'
 import {
   buildJuniorReturnBreakdown,
   juniorReturnPeriod,
@@ -11,6 +13,8 @@ import {
 import { StatusPill } from './StatusPill'
 import { ErrorState, LoadingState, Panel } from './ui'
 import { SlidingGroup } from './SlidingGroup'
+
+const labelFontSize = 11
 
 export interface JuniorReturnAttributionSectionProps {
   data: LiquidityAttributionResponse | undefined
@@ -22,46 +26,52 @@ export interface JuniorReturnAttributionSectionProps {
   onRetry?: () => void
 }
 
-const RANGE_OPTIONS: readonly {
+function getRangeOptions(i18n: Messages): readonly {
   id: LiquidityAttributionRange
   label: string
   days: number
   expectedHours: number
-}[] = [
-  { id: '7d', label: '7d', days: 7, expectedHours: 169 },
-  { id: '30d', label: '30d', days: 30, expectedHours: 721 },
-  { id: '90d', label: '90d', days: 90, expectedHours: 2161 },
-]
-
-function formatSigned(value: number, digits = 3): string {
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-    signDisplay: 'exceptZero',
-  }).format(value)
+}[] {
+  return [
+    { id: '7d', label: i18n.t('analytics.7d'), days: 7, expectedHours: 169 },
+    { id: '30d', label: i18n.t('analytics.30d'), days: 30, expectedHours: 721 },
+    { id: '90d', label: i18n.t('liquidity.period90d'), days: 90, expectedHours: 2161 },
+  ]
 }
 
-function formatSignedUsdg(raw: string | null): string {
-  if (raw === null) return 'Unavailable'
-  const num = Number(raw) / 1e6
-  if (!Number.isFinite(num)) return 'Unavailable'
-  const digits = num !== 0 && Math.abs(num) < 0.01 ? 6 : 2
-  return `${new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-    signDisplay: 'exceptZero',
-  }).format(num)} USDG`
+function signedOptions(digits: number): Intl.NumberFormatOptions {
+  return { minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'exceptZero' }
 }
 
-function formatSharePriceWad(raw: string): string {
-  const num = Number(raw) / 1e18
-  if (!Number.isFinite(num)) return '—'
-  return num.toFixed(6)
+function formatSigned(i18n: Messages, value: number, digits = 3): string {
+  return i18n.fmt.number(value, signedOptions(digits))
 }
 
-function formatBlockNum(raw: string | null | undefined): string {
+function formatSignedPercent(i18n: Messages, value: number, digits = 3) {
+  // Preserve the ledger's decimal rounding and zero sign. Turkish places % between the sign and digits.
+  const parts = i18n.fmt.numberParts(value, signedOptions(digits))
+  const sign = parts.find(p => p.type === 'minusSign' || p.type === 'plusSign')
+  return i18n.t('liquidity.signedRate', {
+    sign: sign?.value ?? '',
+    value: parts.filter(p => p !== sign).map(p => p.value).join(''),
+  })
+}
+
+function formatSignedUsdg(i18n: Messages, raw: string | null): string {
+  if (raw === null) return i18n.t('analytics.unit.unavailable')
+  if (!/^-?\d+$/.test(raw)) return i18n.t('analytics.unit.unavailable')
+  const amount = BigInt(raw)
+  const digits = amount !== 0n && amount > -10_000n && amount < 10_000n ? 6 : 2
+  return (amount > 0n ? '+' : '') + i18n.fmt.scaled(amount, 6, digits, true) + ' ' + i18n.assetSymbol
+}
+
+function formatSharePriceWad(i18n: Messages, raw: string): string {
+  return /^\d+$/.test(raw) ? i18n.fmt.scaled(BigInt(raw), 18, 6, true) : '—'
+}
+
+function formatBlockNum(i18n: Messages, raw: string | null | undefined): string {
   if (!raw || !/^\d+$/.test(raw)) return '—'
-  return `#${Number(raw).toLocaleString('en-US')}`
+  return `#${i18n.fmt.number(BigInt(raw))}`
 }
 
 function annualizeContributionPp(pp: number, elapsedSeconds: number): number | null {
@@ -79,6 +89,7 @@ export function JuniorReturnAttributionSection({
   error,
   onRetry,
 }: JuniorReturnAttributionSectionProps) {
+  const i18n = useMessages()
   const headingId = useId()
   const tooltipId = useId()
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -87,14 +98,18 @@ export function JuniorReturnAttributionSection({
 
   const awaitingDeploy = error instanceof InsightsApiError && error.status === 404
   const activeRange = data?.range ?? range
-  const rangeMeta = RANGE_OPTIONS.find((opt) => opt.id === activeRange) ?? RANGE_OPTIONS[0]
+  const rangeLabel = i18n.window(activeRange)
+  const rangeMeta = getRangeOptions(i18n).find((opt) => opt.id === activeRange) ?? getRangeOptions(i18n)[0]
 
   const period = juniorReturnPeriod(data)
-  const breakdown = buildJuniorReturnBreakdown(period, data?.junior.returnAttribution)
+  const breakdown = buildJuniorReturnBreakdown(period, data?.junior.returnAttribution, i18n)
   const bars = breakdown?.bars ?? null
   const hasBars = Boolean(bars)
   const selected = bars?.find((bar) => bar.id === activeId) ?? null
-  const width = Math.max(760, (bars?.length ?? 9) * 78 + 68, Math.floor(availableWidth))
+  // Keep the full label under its own bar, even when the chart needs to scroll.
+  const longestLine = Math.max(0, ...(bars ?? []).flatMap(bar => bar.lines.map(chartTextColumns)))
+  const columnWidth = Math.max(78, Math.ceil(longestLine * labelFontSize / 2))
+  const width = Math.max(760, (bars?.length ?? 9) * columnWidth + 68, Math.floor(availableWidth))
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
@@ -152,15 +167,15 @@ export function JuniorReturnAttributionSection({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-            Junior Vault NAV Accounting · {activeRange.toUpperCase()} Return Attribution
+            {i18n.t('liquidity.juniorVaultNavAccountingReturnAttribution', {
+              activeRange: i18n.window(activeRange.toUpperCase()),
+            })}
           </p>
           <h2 id={headingId} className="mt-1 text-xl font-semibold">
-            Junior Vault Return Breakdown
+            {i18n.t('liquidity.juniorVaultReturnBreakdown')}
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
-            Flow-adjusted percentage-point accounting decomposing Junior diluted share-price return
-            into protocol fees, settled PnL, Terminal NAV open-position valuation, Senior coupon,
-            and maintenance dilution.
+            {i18n.t('liquidity.flowAdjustedPercentagePointAccountingDecomposing')}
           </p>
         </div>
 
@@ -170,9 +185,9 @@ export function JuniorReturnAttributionSection({
               indicatorClassName="bg-brand-peach/20"
               className="inline-flex border border-brand-border/30 bg-surface-panel p-0.5"
               role="group"
-              aria-label="Junior return attribution window"
+              aria-label={i18n.t('liquidity.juniorReturnAttributionWindow')}
             >
-              {RANGE_OPTIONS.map((opt) => (
+              {getRangeOptions(i18n).map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
@@ -197,11 +212,11 @@ export function JuniorReturnAttributionSection({
             <>
               <StatusPill
                 tone={breakdown.returnPp >= 0 ? 'live' : 'blocked'}
-                label={`${activeRange} ${formatSigned(breakdown.returnPp, 3)}%`}
+                label={`${rangeLabel} ${formatSignedPercent(i18n, breakdown.returnPp)}`}
               />
               {breakdown.apyPercent != null ? (
                 <span className="border border-brand-border/30 bg-surface-panel px-2.5 py-0.5 text-content-secondary">
-                  {formatSigned(breakdown.apyPercent, 2)}% APY
+                  {i18n.t('liquidity.apypercentApy', { apyPercent: formatSignedPercent(i18n, breakdown.apyPercent, 2) })}
                 </span>
               ) : null}
             </>
@@ -215,8 +230,8 @@ export function JuniorReturnAttributionSection({
         </Panel>
       ) : isError && !breakdown ? (
         <ErrorState
-          title="Junior return attribution unavailable"
-          message={error?.message ?? 'Vault attribution history could not be loaded.'}
+          title={i18n.t('liquidity.juniorReturnAttributionUnavailable')}
+          message={i18n.error(error, i18n.t('liquidity.vaultAttributionHistoryCouldNotBe'))}
           onRetry={onRetry}
         />
       ) : (
@@ -227,63 +242,73 @@ export function JuniorReturnAttributionSection({
               <div className="grid gap-4 border-b border-brand-border/20 bg-app-bg/45 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4 font-mono text-xs tabular-nums">
                 <div>
                   <p className="text-2xs uppercase tracking-wider text-content-tertiary">
-                    Diluted Share Price ({activeRange})
+                    {i18n.t('liquidity.dilutedSharePrice', { activeRange: rangeLabel })}
                   </p>
                   <p className="mt-1 font-semibold text-content-primary">
-                    {formatSharePriceWad(breakdown.startDilutedSharePrice)}{' '}
+                    {formatSharePriceWad(i18n, breakdown.startDilutedSharePrice)}{' '}
                     <span className="text-content-tertiary">→</span>{' '}
-                    {formatSharePriceWad(breakdown.endDilutedSharePrice)}
+                    {formatSharePriceWad(i18n, breakdown.endDilutedSharePrice)}
                   </p>
-                  <p className="mt-0.5 text-xs text-content-tertiary">USDG / share</p>
+                  <p className="mt-0.5 text-xs text-content-tertiary">
+                    {i18n.t('liquidity.usdgShare', { assetSymbol: i18n.assetSymbol })}
+                  </p>
                 </div>
 
                 <div>
                   <p className="text-2xs uppercase tracking-wider text-content-tertiary">
-                    Gross Yield (Pre-Deductions)
+                    {i18n.t('liquidity.grossYieldPreDeductions')}
                   </p>
                   <p
                     className={`mt-1 text-sm font-bold ${
-                      (breakdown.grossPreDeductionPp ?? 0) >= 0
-                        ? 'text-positive'
-                        : 'text-brand-orange'
+                      (breakdown.grossPreDeductionPp ?? 0) >= 0 ? 'text-positive' : 'text-brand-orange'
                     }`}
                   >
                     {breakdown.grossPreDeductionPp != null
-                      ? `${formatSigned(breakdown.grossPreDeductionPp, 3)} pp`
+                      ? i18n.t('liquidity.grosspredeductionppPp', {
+                          grossPreDeductionPp: formatSigned(i18n, breakdown.grossPreDeductionPp, 3),
+                        })
                       : '—'}
                   </p>
                   <p className="mt-0.5 text-xs text-content-secondary">
-                    {formatSignedUsdg(breakdown.grossPreDeductionUsdg)}
+                    {formatSignedUsdg(i18n, breakdown.grossPreDeductionUsdg)}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-2xs uppercase tracking-wider text-content-tertiary">
-                    Coupon &amp; Dilution Deductions
+                    {i18n.t('liquidity.couponDilutionDeductions')}
                   </p>
                   <p className="mt-1 text-sm font-bold text-brand-orange">
                     {breakdown.totalDeductionsPp != null
-                      ? `${formatSigned(breakdown.totalDeductionsPp, 3)} pp`
+                      ? i18n.t('liquidity.totaldeductionsppPp', {
+                          totalDeductionsPp: formatSigned(i18n, breakdown.totalDeductionsPp, 3),
+                        })
                       : '—'}
                   </p>
                   <p className="mt-0.5 text-xs text-content-secondary">
-                    {formatSignedUsdg(breakdown.totalDeductionsUsdg)}
+                    {formatSignedUsdg(i18n, breakdown.totalDeductionsUsdg)}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-2xs uppercase tracking-wider text-content-tertiary">
-                    Audit Window &amp; Provenance
+                    {i18n.t('liquidity.auditWindowProvenance')}
                   </p>
                   <p className="mt-1 font-semibold text-content-primary">
-                    {formatBlockNum(startBlock)} → {formatBlockNum(endBlock)}
+                    {formatBlockNum(i18n, startBlock)} → {formatBlockNum(i18n, endBlock)}
                   </p>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    {String(freshHours)}/{String(expectedHours)} fresh hrs
-                    {breakdown.sourceBlockCount != null
-                      ? ` · ${breakdown.sourceBlockCount.toLocaleString('en-US')} traced blocks`
-                      : ''}
-                    {breakdown.sourceCommit ? ` · ${breakdown.sourceCommit.slice(0, 7)}` : ''}
+                    {i18n.t('liquidity.freshhoursExpectedhoursFreshHrsStateState2', {
+                      freshHours: i18n.fmt.number(freshHours),
+                      expectedHours: i18n.fmt.number(expectedHours),
+                      state:
+                        breakdown.sourceBlockCount != null
+                          ? i18n.t('liquidity.tracedBlocks', {
+                              sourceBlockCount: breakdown.sourceBlockCount,
+                            })
+                          : '',
+                      state2: breakdown.sourceCommit ? ` · ${breakdown.sourceCommit.slice(0, 7)}` : '',
+                    })}
                   </p>
                 </div>
               </div>
@@ -295,7 +320,7 @@ export function JuniorReturnAttributionSection({
                   className="overflow-x-auto overflow-y-hidden"
                   tabIndex={0}
                   role="region"
-                  aria-label="Junior return attribution waterfall; scroll horizontally to see all components"
+                  aria-label={i18n.t('liquidity.juniorReturnAttributionWaterfallScrollHorizontally')}
                 >
                   <svg
                     viewBox={`0 0 ${String(width)} 348`}
@@ -303,43 +328,36 @@ export function JuniorReturnAttributionSection({
                     height={348}
                     className="block"
                     role="group"
-                    aria-label="Junior share-price return waterfall"
+                    aria-label={i18n.t('liquidity.juniorSharePriceReturnWaterfall')}
                   >
-                    <title>Junior return contributions in percentage points</title>
+                    <title>{i18n.t('liquidity.juniorReturnContributionsInPercentagePoints')}</title>
                     <text x={left} y={16} className="fill-content-tertiary" fontSize={11}>
-                      Return contribution (percentage points · after maintenance dilution)
+                      {i18n.t('liquidity.returnContributionPercentagePointsAfterMaintenance')}
                     </text>
-                    {Array.from(
-                      { length: 6 },
-                      (_, index) => minimum + ((maximum - minimum) * index) / 5,
-                    ).map((value) => (
-                      <g key={value}>
-                        <line
-                          x1={left}
-                          x2={right}
-                          y1={y(value)}
-                          y2={y(value)}
-                          className="stroke-brand-border/15"
-                        />
-                        <text
-                          x={left - 10}
-                          y={y(value) + 4}
-                          textAnchor="end"
-                          className="fill-content-tertiary"
-                          fontSize={11}
-                          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                        >
-                          {formatSigned(value, 2)}%
-                        </text>
-                      </g>
-                    ))}
-                    <line
-                      x1={left}
-                      x2={right}
-                      y1={y(0)}
-                      y2={y(0)}
-                      className="stroke-brand-border/35"
-                    />
+                    {Array.from({ length: 6 }, (_, index) => minimum + ((maximum - minimum) * index) / 5).map(
+                      (value) => (
+                        <g key={value}>
+                          <line
+                            x1={left}
+                            x2={right}
+                            y1={y(value)}
+                            y2={y(value)}
+                            className="stroke-brand-border/15"
+                          />
+                          <text
+                            x={left - 10}
+                            y={y(value) + 4}
+                            textAnchor="end"
+                            className="fill-content-tertiary"
+                            fontSize={11}
+                            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                          >
+                            {formatSignedPercent(i18n, value, 2)}
+                          </text>
+                        </g>
+                      ),
+                    )}
+                    <line x1={left} x2={right} y1={y(0)} y2={y(0)} className="stroke-brand-border/35" />
                     {bars.map((bar, index) => {
                       const x = left + index * step + (step - barWidth) / 2
                       const barTop = y(Math.max(bar.start, bar.end))
@@ -349,7 +367,12 @@ export function JuniorReturnAttributionSection({
                           key={bar.id}
                           tabIndex={0}
                           role="button"
-                          aria-label={`${bar.label}: ${formatSigned(bar.contributionPp, 6)} percentage points; ${formatSignedUsdg(bar.amountUsdg)}. ${bar.description}`}
+                          aria-label={i18n.t('liquidity.percentagePoints', {
+                            label: bar.label,
+                            contributionPp: formatSigned(i18n, bar.contributionPp, 6),
+                            amountUsdg: formatSignedUsdg(i18n, bar.amountUsdg),
+                            description: bar.description,
+                          })}
                           aria-describedby={activeId === bar.id ? tooltipId : undefined}
                           aria-pressed={activeId === bar.id}
                           className="cursor-pointer outline-none"
@@ -431,14 +454,14 @@ export function JuniorReturnAttributionSection({
                             fontWeight={600}
                             fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                           >
-                            {formatSigned(bar.contributionPp)}%
+                            {formatSignedPercent(i18n, bar.contributionPp)}
                           </text>
                           <text
                             x={x + barWidth / 2}
                             y={302}
                             textAnchor="middle"
                             className="fill-content-secondary"
-                            fontSize={11}
+                            fontSize={labelFontSize}
                           >
                             {bar.lines.map((line, lineIndex) => (
                               <tspan
@@ -475,9 +498,11 @@ export function JuniorReturnAttributionSection({
                         {bar.label}
                       </p>
                       <p className="font-mono text-xs font-semibold tabular-nums text-content-primary">
-                        {formatSigned(bar.contributionPp, 6)} pp{' '}
-                        <span className="mx-1.5 text-content-tertiary">·</span>{' '}
-                        {formatSignedUsdg(bar.amountUsdg)}
+                        {i18n.rich('liquidity.contributionppPpValueAmountusdg', {
+                          contributionPp: formatSigned(i18n, bar.contributionPp, 6),
+                          value: <span className="mx-1.5 text-content-tertiary">·</span>,
+                          amountUsdg: formatSignedUsdg(i18n, bar.amountUsdg),
+                        })}
                       </p>
                     </div>
                     <p className="mt-1.5 text-xs leading-relaxed text-content-secondary">
@@ -491,8 +516,7 @@ export function JuniorReturnAttributionSection({
                     selected ? 'invisible' : ''
                   }`}
                 >
-                  Hover, tap, or focus any waterfall bar or ledger row below to inspect its full
-                  accounting description and exact reconciliation impact.
+                  {i18n.t('liquidity.hoverTapOrFocusAnyWaterfall')}
                 </p>
               </div>
 
@@ -500,18 +524,16 @@ export function JuniorReturnAttributionSection({
               <div className="border-t border-brand-border/20 px-5 py-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    Component Accounting Ledger
+                    {i18n.t('liquidity.componentAccountingLedger')}
                   </p>
                   <span className="font-mono text-xs text-content-tertiary">
-                    Schema v4 · Residual{' '}
-                    <strong
-                      className={
-                        breakdown.residualPp !== null ? 'text-brand-orange' : 'text-positive'
-                      }
-                    >
+                    {i18n.t('liquidity.schemaV4Residual')}
+                    <strong className={breakdown.residualPp !== null ? 'text-brand-orange' : 'text-positive'}>
                       {breakdown.residualPp !== null
-                        ? `${formatSigned(breakdown.residualPp, 6)} pp`
-                        : '0.000000 pp'}
+                        ? i18n.t('liquidity.residualppPp', {
+                            residualPp: formatSigned(i18n, breakdown.residualPp, 6),
+                          })
+                        : i18n.t('liquidity.period0000000Pp')}
                     </strong>
                   </span>
                 </div>
@@ -520,13 +542,15 @@ export function JuniorReturnAttributionSection({
                   <table className="w-full text-left font-mono text-xs tabular-nums">
                     <thead>
                       <tr className="border-b border-brand-border/20 text-2xs uppercase tracking-wider text-content-tertiary">
-                        <th className="pb-2 pr-4 font-medium">Component</th>
-                        <th className="pb-2 pr-4 font-medium">Category</th>
-                        <th className="pb-2 pr-4 text-right font-medium">Contribution</th>
-                        <th className="pb-2 pr-4 text-right font-medium">Ann. Impact</th>
-                        <th className="pb-2 pr-4 text-right font-medium">Pool USDG</th>
+                        <th className="pb-2 pr-4 font-medium">{i18n.t('analytics.component')}</th>
+                        <th className="pb-2 pr-4 font-medium">{i18n.t('liquidity.category')}</th>
+                        <th className="pb-2 pr-4 text-right font-medium">{i18n.t('analytics.contribution')}</th>
+                        <th className="pb-2 pr-4 text-right font-medium">{i18n.t('liquidity.annImpact')}</th>
+                        <th className="pb-2 pr-4 text-right font-medium">
+                          {i18n.t('liquidity.poolUsdg', { assetSymbol: i18n.assetSymbol })}
+                        </th>
                         <th className="hidden pb-2 text-right font-medium sm:table-cell">
-                          Magnitude
+                          {i18n.t('liquidity.magnitude')}
                         </th>
                       </tr>
                     </thead>
@@ -576,8 +600,14 @@ export function JuniorReturnAttributionSection({
                             </td>
                             <td className="py-2 pr-4 text-xs text-content-tertiary">
                               {isTotal
-                                ? 'Net Result'
-                                : bar.category ?? 'Reconciliation'}
+                                ? i18n.t('liquidity.netResult')
+                                : bar.category === 'income'
+                                  ? i18n.t('liquidity.protocolIncome')
+                                  : bar.category === 'trading'
+                                    ? i18n.t('liquidity.tradingTerminalNav')
+                                    : bar.category === 'deductions'
+                                      ? i18n.t('liquidity.deductions')
+                                      : i18n.t('liquidity.reconciliation')}
                             </td>
                             <td
                               className={`py-2 pr-4 text-right font-semibold ${
@@ -588,17 +618,19 @@ export function JuniorReturnAttributionSection({
                                     : 'text-content-secondary'
                               }`}
                             >
-                              {formatSigned(bar.contributionPp, 4)} pp
+                              {i18n.t('liquidity.contributionppPp', {
+                                contributionPp: formatSigned(i18n, bar.contributionPp, 4),
+                              })}
                             </td>
                             <td className="py-2 pr-4 text-right text-content-secondary">
-                              {annImpact != null ? `${formatSigned(annImpact, 2)}%` : '—'}
+                              {annImpact != null ? formatSignedPercent(i18n, annImpact, 2) : '—'}
                             </td>
                             <td className="py-2 pr-4 text-right text-content-primary">
-                              {formatSignedUsdg(bar.amountUsdg)}
+                              {formatSignedUsdg(i18n, bar.amountUsdg)}
                             </td>
                             <td className="hidden py-2 text-right sm:table-cell">
                               {isTotal ? (
-                                <span className="text-xs text-content-tertiary">Total</span>
+                                <span className="text-xs text-content-tertiary">{i18n.t('liquidity.total')}</span>
                               ) : (
                                 <div className="ml-auto h-1.5 w-24 bg-brand-border/15">
                                   <div
@@ -624,16 +656,16 @@ export function JuniorReturnAttributionSection({
                   role="alert"
                   className="border-t border-brand-border/20 bg-brand-orange/[0.05] px-5 py-3 text-xs text-brand-orange"
                 >
-                  Unexplained reconciliation difference: {formatSigned(breakdown.residualPp, 8)} pp.
-                  Shown separately as an outlined bar — never absorbed into trader PnL or
-                  open-position valuation.
+                  {i18n.t('liquidity.unexplainedReconciliationDifferencePpShownSeparately', {
+                    residualPp: formatSigned(i18n, breakdown.residualPp, 8),
+                  })}
                 </p>
               ) : null}
 
               {breakdown.notes.length > 0 ? (
                 <ul className="list-disc space-y-1 border-t border-brand-border/20 px-5 py-3 text-xs leading-relaxed text-content-tertiary">
                   {breakdown.notes.map((note) => (
-                    <li key={note} className="ml-4">
+                    <li key={note} lang="en" className="ml-4">
                       {note}
                     </li>
                   ))}
@@ -644,16 +676,26 @@ export function JuniorReturnAttributionSection({
             <div className="space-y-3 p-5 text-sm leading-relaxed text-content-secondary" role="status">
               <p>
                 {breakdown?.reason ??
-                  `Complete ${activeRange} diluted share-price history (${String(expectedHours)} consecutive hourly checkpoints) is not yet available for this deployment.`}
+                  i18n.t('liquidity.completeDilutedSharePriceHistoryConsecutive', {
+                    activeRange: rangeLabel,
+                    expectedHours: i18n.fmt.number(expectedHours),
+                  })}
               </p>
               {expectedHours > 0 && observedHours > 0 && observedHours < expectedHours ? (
                 <div className="max-w-md space-y-1.5 font-mono text-xs">
                   <div className="flex items-center justify-between text-content-tertiary tabular-nums">
                     <span>
-                      {observedDays.toFixed(1)} / {String(rangeMeta.days)} days indexed
+                      {i18n.t('liquidity.daysIndexed', {
+                        observedDays: i18n.fmt.decimal(observedDays, 1),
+                        days: i18n.fmt.number(rangeMeta.days),
+                      })}
                     </span>
                     <span>
-                      {String(observedHours)} / {String(expectedHours)} hrs ({coveragePct.toFixed(0)}%)
+                      {i18n.t('liquidity.observedhoursExpectedhoursHrsCoveragepct', {
+                        observedHours: i18n.fmt.number(observedHours),
+                        expectedHours: i18n.fmt.number(expectedHours),
+                        coveragePct: i18n.fmt.percent(coveragePct, 0),
+                      })}
                     </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden bg-app-bg">

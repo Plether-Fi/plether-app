@@ -1,15 +1,9 @@
+import { type Messages, useMessages } from '../i18n/liquidity'
 import { useMemo, useState } from 'react'
 import { InsightsApiError } from '../api/client'
-import {
-  formatPoolBpsPercent,
-  formatTakeRateBpsX100,
-  formatTurnoverX100,
-  type LiquidityEfficiencyResponse,
-  type PoolEfficiencyBucket,
-} from '../api/liquidity'
+import { type LiquidityEfficiencyResponse, type PoolEfficiencyBucket } from '../api/liquidity'
 import { chartInspection } from './chartInspection'
 import { useContainerWidth } from '../hooks/useContainerWidth'
-import { formatCompactAssets, formatSignedAssets } from '../utils/format'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
 import { SlidingGroup } from './SlidingGroup'
 
@@ -21,35 +15,73 @@ function parseAssetsNum(raw: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0
 }
 
-function formatCompactDollars(dollars: number): string {
+function formatCompactDollars(i18n: Messages, dollars: number): string {
   const abs = Math.abs(dollars)
   const sign = dollars < 0 ? '−' : ''
-  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(2)}B`
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(2)}M`
-  if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(1)}K`
-  return `${sign}${abs.toFixed(0)}`
+  if (abs >= 1_000_000_000)
+    return i18n.t('liquidity.signAbsB', { sign, abs: i18n.fmt.decimal(abs / 1_000_000_000, 2) })
+  if (abs >= 1_000_000) return i18n.t('analytics.signAbsM', { sign, abs: i18n.fmt.decimal(abs / 1_000_000, 2) })
+  if (abs >= 1_000) return i18n.t('analytics.signAbsK', { sign, abs: i18n.fmt.decimal(abs / 1_000, 1) })
+  return `${sign}${i18n.fmt.decimal(abs, 0)}`
 }
 
-function formatBucketLabel(iso: string, window: EfficiencyWindow): string {
+function formatBucketLabel(i18n: Messages, iso: string, window: EfficiencyWindow): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  const day = String(date.getUTCDate()).padStart(2, '0')
-  const mon = months[date.getUTCMonth()]
-  if (window === '7d') {
-    const hh = String(date.getUTCHours()).padStart(2, '0')
-    return `${day} ${mon} ${hh}:00`
-  }
-  return `${day} ${mon}`
+  const day = i18n.fmt.date(date, { day: '2-digit', month: 'short' })
+  if (window !== '7d') return day
+  date.setUTCMinutes(0)
+  return day + ' ' + i18n.fmt.date(date, { hour: '2-digit', minute: '2-digit' })
 }
 
-// Keep edge timestamps legible when the available plot is narrow.
-function bucketTicks(count: number, plotWidth: number) {
-  if (count < 2) return [0]
-  // Three labels of up to 12 monospace characters plus two gutters.
-  return count > 2 && plotWidth >= 240
-    ? [0, Math.floor((count - 1) / 2), count - 1]
-    : [0, count - 1]
+// Leave space for the actual localized units, including nonbreaking spaces.
+function axisGutter(max: number, label: (n: number) => string) {
+  return 12 + Math.max(...[0, max / 2, max].map((value) => Array.from(label(value)).length)) * 6.5
+}
+
+function BucketTicks({
+  buckets,
+  field,
+  window,
+  left,
+  right,
+  y,
+}: {
+  buckets: PoolEfficiencyBucket[]
+  field: 'bucketStart' | 'bucketEnd'
+  window: EfficiencyWindow
+  left: number
+  right: number
+  y: number
+}) {
+  const i18n = useMessages()
+  if (!buckets.length) return null
+  const last = buckets.length - 1
+  const indices = [0, Math.floor(last / 2), last]
+  const labels = indices.map((i) => formatBucketLabel(i18n, buckets[i][field], window))
+  const width = right - left
+  const length = Math.max(...labels.map((label) => Array.from(label).length)) * 6.5
+  const stacked = window === '7d' && width < 2 * length + 8
+  const ticks = last === 0 ? [0] : last > 1 && width >= 3 * length + 24 ? [0, 1, 2] : [0, 2]
+  return (
+    <g fill="var(--color-content-tertiary)">
+      {ticks.map((index) => {
+        const x = last === 0 ? (left + right) / 2 : left + (width * indices[index]) / last
+        const anchor = last === 0 || index === 1 ? 'middle' : index === 0 ? 'start' : 'end'
+        const date = new Date(buckets[indices[index]][field])
+        return (
+          <text key={index} x={x} y={stacked ? y - 11 : y} textAnchor={anchor}>
+            {stacked ? i18n.fmt.date(date, { day: '2-digit', month: 'short' }) : labels[index]}
+            {stacked && (
+              <tspan x={x} dy="11">
+                {i18n.fmt.date(date, { hour: '2-digit', minute: '2-digit' })}
+              </tspan>
+            )}
+          </text>
+        )
+      })}
+    </g>
+  )
 }
 
 function TurnoverVolumeChart({
@@ -61,16 +93,14 @@ function TurnoverVolumeChart({
   window: EfficiencyWindow
   avgTurnoverX100: number | null
 }) {
+  const i18n = useMessages()
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
 
   const [chartRef, W] = useContainerWidth(600)
   const chart = useMemo(() => {
     const H = 224
-    const padL = 52
-    const padR = 54
     const padT = 18
-    const padB = 28
-    const plotW = W - padL - padR
+    const padB = 33
     const plotH = H - padT - padB
 
     const volumes = buckets.map((b) => parseAssetsNum(b.volumeAssets))
@@ -80,12 +110,17 @@ function TurnoverVolumeChart({
     const maxVol = Math.max(1, ...volumes)
     const validTurnovers = turnovers.filter((v): v is number => v != null)
     const avgTurn = avgTurnoverX100 != null ? avgTurnoverX100 / 100 : null
-    const maxTurn = Math.max(
-      1,
-      ...validTurnovers,
-      avgTurn ?? 0,
-    ) * 1.12
+    const maxTurn = Math.max(1, ...validTurnovers, avgTurn ?? 0) * 1.12
 
+    const padL = Math.max(
+      40,
+      axisGutter(maxTurn, (n) => i18n.fmt.decimal(n, maxTurn >= 20 ? 0 : 1) + '×'),
+    )
+    const padR = Math.max(
+      50,
+      axisGutter(maxVol, (n) => formatCompactDollars(i18n, n)),
+    )
+    const plotW = W - padL - padR
     const count = Math.max(1, buckets.length)
     const stepX = plotW / count
     const barW = Math.max(3, Math.min(18, stepX * 0.56))
@@ -110,8 +145,25 @@ function TurnoverVolumeChart({
         : ''
     const avgY = avgTurn != null ? padT + plotH - (avgTurn / maxTurn) * plotH : null
 
-    return { W, H, padL, padR, padT, padB, plotW, plotH, barW, maxVol, maxTurn, points, linePath, areaPath, avgY, avgTurn }
-  }, [buckets, avgTurnoverX100, W])
+    return {
+      W,
+      H,
+      padL,
+      padR,
+      padT,
+      padB,
+      plotW,
+      plotH,
+      barW,
+      maxVol,
+      maxTurn,
+      points,
+      linePath,
+      areaPath,
+      avgY,
+      avgTurn,
+    }
+  }, [buckets, avgTurnoverX100, W, i18n])
 
   const activeIdx = hoveredIdx != null && hoveredIdx < buckets.length ? hoveredIdx : buckets.length - 1
   const active = buckets.at(activeIdx)
@@ -121,22 +173,29 @@ function TurnoverVolumeChart({
     <Panel className="flex flex-col p-4 sm:p-5">
       <div>
         <h3 className="text-sm font-semibold text-content-primary">
-          Pool Turnover (Vol / Pool) &amp; Volume
+          {i18n.t('liquidity.poolTurnoverVolPoolVolume')}
         </h3>
         <p className="mt-0.5 text-xs text-content-tertiary">
           {window === '7d'
-            ? '6h traded volume bars · annualized daily turnover multiple (×/day)'
-            : 'Daily traded volume bars · daily Volume / Pool TVL multiple (×/day)'}
+            ? i18n.t('liquidity.period6hTradedVolumeBarsAnnualizedDaily')
+            : i18n.t('liquidity.dailyTradedVolumeBarsDailyVolume')}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-content-tertiary">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-chart-blue" /> Turnover (×/d)
+            <span className="h-2 w-2 bg-chart-blue" />
+            {i18n.t('liquidity.turnoverD')}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-chart-accent/80" /> Volume
+            <span className="h-2 w-2 bg-chart-accent/80" />
+            {i18n.t('liquidity.volume')}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 border-t border-dashed border-chart-slate" /> Period avg
+            <span className="h-0.5 w-3 border-t border-dashed border-chart-slate" />
+            {chart.avgTurn == null
+              ? i18n.t('liquidity.periodAvg')
+              : i18n.t('liquidity.periodAverage', {
+                  average: i18n.fmt.decimal(chart.avgTurn, chart.avgTurn >= 100 ? 1 : 2),
+                })}
           </span>
         </div>
       </div>
@@ -144,21 +203,29 @@ function TurnoverVolumeChart({
       {active ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-brand-border/20 bg-app-bg/60 px-3 py-2 font-mono text-xs tabular-nums">
           <span className="whitespace-nowrap text-content-tertiary">
-            {formatBucketLabel(active.bucketStart, window)} UTC
+            {formatBucketLabel(i18n, active.bucketStart, window)} UTC
           </span>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 whitespace-nowrap">
             <span className="font-semibold text-chart-blue">
-              {formatTurnoverX100(active.annualizedTurnoverDailyX100)}/d
+              {i18n.t('liquidity.annualizedturnoverdailyx100D', {
+                annualizedTurnoverDailyX100: i18n.fmt.formatTurnoverX100(active.annualizedTurnoverDailyX100),
+              })}
             </span>
             <span className="text-chart-accent">
-              Vol {formatCompactAssets(active.volumeAssets)}
+              {i18n.t('liquidity.volVolumeassets', {
+                volumeAssets: i18n.fmt.formatCompactAssets(active.volumeAssets),
+              })}
             </span>
             <span className="text-content-secondary">
-              Pool {active.poolTvlAssets ? formatCompactAssets(active.poolTvlAssets) : '—'}
+              {i18n.t('liquidity.pool', {
+                state: active.poolTvlAssets ? i18n.fmt.formatCompactAssets(active.poolTvlAssets) : '—',
+              })}
             </span>
             {active.takeRateBpsX100 != null ? (
               <span className="text-content-secondary">
-                Take rate {formatTakeRateBpsX100(active.takeRateBpsX100)}
+                {i18n.t('liquidity.takeRate', {
+                  takeRateBpsX100: i18n.fmt.formatTakeRateBpsX100(active.takeRateBpsX100),
+                })}
               </span>
             ) : null}
           </div>
@@ -169,12 +236,19 @@ function TurnoverVolumeChart({
         <svg
           viewBox={`0 0 ${String(chart.W)} ${String(chart.H)}`}
           className="h-auto w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none font-mono text-2xs"
-          aria-label="Pool turnover multiple and traded volume over time"
+          aria-label={i18n.t('liquidity.poolTurnoverMultipleAndTradedVolume')}
           {...chartInspection({
-            count: buckets.length, index: activeIdx, width: chart.W, select: setHoveredIdx,
-            xAt: i => chart.points[i].cx,
+            count: buckets.length,
+            index: activeIdx,
+            width: chart.W,
+            select: setHoveredIdx,
+            xAt: (i) => chart.points[i].cx,
             valueText: active
-              ? `${formatBucketLabel(active.bucketStart, window)} UTC, turnover ${formatTurnoverX100(active.annualizedTurnoverDailyX100)} per day, volume ${formatCompactAssets(active.volumeAssets)}`
+              ? i18n.t('liquidity.utcTurnoverPerDayVolume', {
+                  bucketStart: formatBucketLabel(i18n, active.bucketStart, window),
+                  annualizedTurnoverDailyX100: i18n.fmt.formatTurnoverX100(active.annualizedTurnoverDailyX100),
+                  volumeAssets: i18n.fmt.formatCompactAssets(active.volumeAssets),
+                })
               : '',
           })}
         >
@@ -188,8 +262,8 @@ function TurnoverVolumeChart({
           {/* Horizontal gridlines + Y labels */}
           {[0, 0.5, 1].map((frac) => {
             const y = chart.padT + chart.plotH * (1 - frac)
-            const turnLbl = `${(chart.maxTurn * frac).toFixed(chart.maxTurn >= 20 ? 0 : 1)}×`
-            const volLbl = formatCompactDollars(chart.maxVol * frac)
+            const turnLbl = `${i18n.fmt.decimal(chart.maxTurn * frac, chart.maxTurn >= 20 ? 0 : 1)}×`
+            const volLbl = formatCompactDollars(i18n, chart.maxVol * frac)
             return (
               <g key={frac}>
                 <line
@@ -233,13 +307,6 @@ function TurnoverVolumeChart({
                 strokeWidth="1"
                 strokeDasharray="4 4"
               />
-              <text
-                x={chart.padL + 4}
-                y={Math.max(chart.padT + 10, chart.avgY - 4)}
-                fill="var(--color-chart-slate)"
-              >
-                Avg {chart.avgTurn >= 100 ? chart.avgTurn.toFixed(1) : chart.avgTurn.toFixed(2)}×
-              </text>
             </g>
           ) : null}
 
@@ -291,48 +358,30 @@ function TurnoverVolumeChart({
             </g>
           ) : null}
 
-          {/* X-axis ticks (start, mid, end) */}
-          {buckets.length > 0
-            ? bucketTicks(buckets.length, chart.plotW)
-                .map((idx) => {
-                  const pt = chart.points.at(idx)
-                  if (!pt) return null
-                  return (
-                    <text
-                      key={idx}
-                      x={idx === 0 ? chart.padL : idx === buckets.length - 1 ? chart.W - chart.padR : pt.cx}
-                      y={chart.H - 8}
-                      textAnchor={idx === 0 ? 'start' : idx === buckets.length - 1 ? 'end' : 'middle'}
-                      fill="var(--color-content-tertiary)"
-                    >
-                      {formatBucketLabel(pt.bucket.bucketStart, window)}
-                    </text>
-                  )
-                })
-            : null}
+          <BucketTicks
+            buckets={buckets}
+            field="bucketStart"
+            window={window}
+            left={chart.padL}
+            right={chart.W - chart.padR}
+            y={chart.H - 8}
+          />
         </svg>
       </div>
     </Panel>
   )
 }
 
-function OpenInterestSkewChart({
-  buckets,
-  window,
-}: {
-  buckets: PoolEfficiencyBucket[]
-  window: EfficiencyWindow
-}) {
+function OpenInterestSkewChart({ buckets, window }: { buckets: PoolEfficiencyBucket[]; window: EfficiencyWindow }) {
+  const i18n = useMessages()
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
 
   const [chartRef, W] = useContainerWidth(600)
   const chart = useMemo(() => {
     const H = 224
-    const padL = 58
     const padR = 18
     const padT = 18
-    const padB = 28
-    const plotW = W - padL - padR
+    const padB = 33
     const plotH = H - padT - padB
 
     const parsed = buckets.map((b) => {
@@ -346,14 +395,15 @@ function OpenInterestSkewChart({
       return { b, longOi, shortOi, grossOi, netSkewSigned, absSkew, poolTvl, juniorTvl }
     })
 
-    const maxY = Math.max(
-      1,
-      ...parsed.map((p) => Math.max(p.grossOi, p.poolTvl ?? 0, p.absSkew)),
-    ) * 1.12
+    const maxY = Math.max(1, ...parsed.map((p) => Math.max(p.grossOi, p.poolTvl ?? 0, p.absSkew))) * 1.12
 
+    const padL = Math.max(
+      50,
+      axisGutter(maxY, (n) => formatCompactDollars(i18n, n)),
+    )
+    const plotW = W - padL - padR
     const count = Math.max(1, parsed.length)
-    const xFor = (i: number) =>
-      count === 1 ? padL + plotW / 2 : padL + (i / (count - 1)) * plotW
+    const xFor = (i: number) => (count === 1 ? padL + plotW / 2 : padL + (i / (count - 1)) * plotW)
     const yFor = (val: number) => padT + plotH - (val / maxY) * plotH
     const baseY = padT + plotH
 
@@ -412,7 +462,7 @@ function OpenInterestSkewChart({
       juniorLinePath,
       juniorLinePts,
     }
-  }, [buckets, W])
+  }, [buckets, W, i18n])
 
   const activeIdx = hoveredIdx != null && hoveredIdx < buckets.length ? hoveredIdx : buckets.length - 1
   const active = buckets.at(activeIdx)
@@ -422,23 +472,25 @@ function OpenInterestSkewChart({
     <Panel className="flex flex-col p-4 sm:p-5">
       <div>
         <h3 className="text-sm font-semibold text-content-primary">
-          Open Interest &amp; HousePool Skew
+          {i18n.t('liquidity.openInterestHousepoolSkew')}
         </h3>
-        <p className="mt-0.5 text-xs text-content-tertiary">
-          Stacked Long + Short OI vs. HousePool TVL capacity &amp; |Net Skew| directional risk
-        </p>
+        <p className="mt-0.5 text-xs text-content-tertiary">{i18n.t('liquidity.stackedLongShortOiVsHousepool')}</p>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-content-tertiary">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-chart-blue/80" /> Long
+            <span className="h-2 w-2 bg-chart-blue/80" />
+            {i18n.t('liquidity.long')}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-chart-violet/80" /> Short
+            <span className="h-2 w-2 bg-chart-violet/80" />
+            {i18n.t('liquidity.short')}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 bg-chart-gold" /> |Net Skew|
+            <span className="h-0.5 w-3 bg-chart-gold" />
+            {i18n.t('liquidity.netSkew')}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 border-t border-dashed border-chart-accent" /> Pool TVL
+            <span className="h-0.5 w-3 border-t border-dashed border-chart-accent" />
+            {i18n.t('liquidity.poolTvl')}
           </span>
         </div>
       </div>
@@ -446,21 +498,29 @@ function OpenInterestSkewChart({
       {active ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-brand-border/20 bg-app-bg/60 px-3 py-2 font-mono text-xs tabular-nums">
           <span className="whitespace-nowrap text-content-tertiary">
-            {formatBucketLabel(active.bucketEnd, window)} UTC
+            {formatBucketLabel(i18n, active.bucketEnd, window)} UTC
           </span>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 whitespace-nowrap">
             <span className="text-chart-blue">
-              L {formatCompactAssets(active.longOiAssets).replace(' USDG', '')}
+              {i18n.t('liquidity.lLongoiassets', {
+                longOiAssets: i18n.fmt.formatCompactAssets(active.longOiAssets, ''),
+              })}
             </span>
             <span className="text-chart-violet">
-              S {formatCompactAssets(active.shortOiAssets).replace(' USDG', '')}
+              {i18n.t('liquidity.sShortoiassets', {
+                shortOiAssets: i18n.fmt.formatCompactAssets(active.shortOiAssets, ''),
+              })}
             </span>
             <span className="font-semibold text-chart-gold">
-              Skew {formatSignedAssets(active.netSkewAssets).replace(' USDG', '')}
+              {i18n.t('liquidity.skew', {
+                netSkewAssets: i18n.fmt.formatSignedAssets(active.netSkewAssets, ''),
+              })}
             </span>
             {active.grossOiToPoolBps != null ? (
               <span className="text-content-secondary">
-                OI/Pool {formatPoolBpsPercent(active.grossOiToPoolBps)}
+                {i18n.t('liquidity.oiPool', {
+                  grossOiToPoolBps: i18n.fmt.formatPoolBpsPercent(active.grossOiToPoolBps),
+                })}
               </span>
             ) : null}
           </div>
@@ -471,12 +531,20 @@ function OpenInterestSkewChart({
         <svg
           viewBox={`0 0 ${String(chart.W)} ${String(chart.H)}`}
           className="h-auto w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none font-mono text-2xs"
-          aria-label="Open interest and HousePool skew over time"
+          aria-label={i18n.t('liquidity.openInterestAndHousepoolSkewOver')}
           {...chartInspection({
-            count: buckets.length, index: activeIdx, width: chart.W, select: setHoveredIdx,
-            xAt: i => chart.pts[i].x,
+            count: buckets.length,
+            index: activeIdx,
+            width: chart.W,
+            select: setHoveredIdx,
+            xAt: (i) => chart.pts[i].x,
             valueText: active
-              ? `${formatBucketLabel(active.bucketEnd, window)} UTC, long ${formatCompactAssets(active.longOiAssets)}, short ${formatCompactAssets(active.shortOiAssets)}, skew ${formatSignedAssets(active.netSkewAssets)}`
+              ? i18n.t('liquidity.utcLongShortSkew', {
+                  bucketEnd: formatBucketLabel(i18n, active.bucketEnd, window),
+                  longOiAssets: i18n.fmt.formatCompactAssets(active.longOiAssets),
+                  shortOiAssets: i18n.fmt.formatCompactAssets(active.shortOiAssets),
+                  netSkewAssets: i18n.fmt.formatSignedAssets(active.netSkewAssets),
+                })
               : '',
           })}
         >
@@ -494,13 +562,8 @@ function OpenInterestSkewChart({
                   strokeOpacity={frac === 0 ? 0.22 : 0.1}
                   strokeWidth="1"
                 />
-                <text
-                  x={chart.padL - 8}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  fill="var(--color-content-tertiary)"
-                >
-                  {formatCompactDollars(chart.maxY * frac)}
+                <text x={chart.padL - 8} y={y + 3.5} textAnchor="end" fill="var(--color-content-tertiary)">
+                  {formatCompactDollars(i18n, chart.maxY * frac)}
                 </text>
               </g>
             )
@@ -552,7 +615,7 @@ function OpenInterestSkewChart({
                   y={Math.max(chart.padT + 10, chart.poolLinePts[0].y - 5)}
                   fill="var(--color-chart-accent)"
                 >
-                  Pool TVL
+                  {i18n.t('liquidity.poolTvl2')}
                 </text>
               ) : null}
             </g>
@@ -584,30 +647,25 @@ function OpenInterestSkewChart({
                 strokeDasharray="2 2"
               />
               <circle cx={activePt.x} cy={activePt.grossY} r="3" fill="var(--color-content-primary)" />
-              <circle cx={activePt.x} cy={activePt.skewY} r="5.5" fill="var(--color-chart-gold)" fillOpacity="0.25" />
+              <circle
+                cx={activePt.x}
+                cy={activePt.skewY}
+                r="5.5"
+                fill="var(--color-chart-gold)"
+                fillOpacity="0.25"
+              />
               <circle cx={activePt.x} cy={activePt.skewY} r="3" fill="var(--color-chart-gold)" />
             </g>
           ) : null}
 
-          {/* X-axis ticks */}
-          {buckets.length > 0
-            ? bucketTicks(buckets.length, chart.plotW)
-                .map((idx) => {
-                  const pt = chart.pts.at(idx)
-                  if (!pt) return null
-                  return (
-                    <text
-                      key={idx}
-                      x={pt.x}
-                      y={chart.H - 8}
-                      textAnchor={idx === 0 ? 'start' : idx === buckets.length - 1 ? 'end' : 'middle'}
-                      fill="var(--color-content-tertiary)"
-                    >
-                      {formatBucketLabel(pt.b.bucketEnd, window)}
-                    </text>
-                  )
-                })
-            : null}
+          <BucketTicks
+            buckets={buckets}
+            field="bucketEnd"
+            window={window}
+            left={chart.padL}
+            right={chart.W - chart.padR}
+            y={chart.H - 8}
+          />
         </svg>
       </div>
     </Panel>
@@ -622,26 +680,23 @@ export interface PoolEfficiencySectionProps {
   onRetry?: () => void
 }
 
-export function PoolEfficiencySection({
-  data,
-  isLoading,
-  isError,
-  error,
-  onRetry,
-}: PoolEfficiencySectionProps) {
+export function PoolEfficiencySection({ data, isLoading, isError, error, onRetry }: PoolEfficiencySectionProps) {
+  const i18n = useMessages()
   const [window, setWindow] = useState<EfficiencyWindow>('7d')
 
   const endpointMissing = error instanceof InsightsApiError && error.status === 404
   const summary = data?.summary ?? null
   const activeSeries = data ? (window === '7d' ? data.series7d : data.series30d) : []
   const avgTurnoverX100 =
-    window === '7d'
-      ? (summary?.turnover7dAvgDailyX100 ?? null)
-      : (summary?.turnover30dAvgDailyX100 ?? null)
+    window === '7d' ? (summary?.turnover7dAvgDailyX100 ?? null) : (summary?.turnover30dAvgDailyX100 ?? null)
 
   const netSkewSigned = summary ? BigInt(summary.currentNetSkewAssets) : 0n
   const netSkewDirection =
-    netSkewSigned > 0n ? 'Net Long' : netSkewSigned < 0n ? 'Net Short' : 'Balanced'
+    netSkewSigned > 0n
+      ? i18n.t('liquidity.netLong')
+      : netSkewSigned < 0n
+        ? i18n.t('liquidity.netShort')
+        : i18n.t('analytics.bias.balanced')
   const juniorBufferTone =
     summary?.netSkewToJuniorBps != null && summary.netSkewToJuniorBps >= 10000
       ? 'text-brand-orange'
@@ -654,31 +709,37 @@ export function PoolEfficiencySection({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="pool-efficiency-title" className="text-xl font-semibold">
-            Pool Capital Efficiency &amp; Open Interest
+            {i18n.t('liquidity.poolCapitalEfficiencyOpenInterest')}
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
-            Traded notional turnover against HousePool TVL (Senior + Junior), fee velocity, and
-            directional HousePool skew
+            {i18n.t('liquidity.tradedNotionalTurnoverAgainstHousepoolTvl')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {summary?.poolTvlAssets ? (
             <span className="font-mono text-xs text-content-secondary">
-              Pool TVL{' '}
-              <strong className="text-content-primary">
-                {formatCompactAssets(summary.poolTvlAssets)}
-              </strong>
-              {summary.seniorTvlAssets && summary.juniorTvlAssets
-                ? ` (${formatCompactAssets(summary.seniorTvlAssets).replace(' USDG', '')} Sr / ${formatCompactAssets(summary.juniorTvlAssets).replace(' USDG', '')} Jr)`
-                : ''}
+              {i18n.rich('liquidity.poolTvlStrongState', {
+                strong: (
+                  <strong className="text-content-primary">
+                    {i18n.fmt.formatCompactAssets(summary.poolTvlAssets)}
+                  </strong>
+                ),
+                state:
+                  summary.seniorTvlAssets && summary.juniorTvlAssets
+                    ? i18n.t('liquidity.srJr', {
+                        seniorTvlAssets: i18n.fmt.formatCompactAssets(summary.seniorTvlAssets, ''),
+                        juniorTvlAssets: i18n.fmt.formatCompactAssets(summary.juniorTvlAssets, ''),
+                      })
+                    : '',
+              })}
             </span>
           ) : null}
 
           <SlidingGroup
             indicatorClassName="selected-control"
             role="group"
-            aria-label="Capital efficiency chart timeframe"
+            aria-label={i18n.t('liquidity.capitalEfficiencyChartTimeframe')}
             className="inline-flex border border-brand-border/35 bg-app-bg p-0.5 font-mono text-xs"
           >
             <button
@@ -693,7 +754,7 @@ export function PoolEfficiencySection({
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
-              7D
+              {i18n.t('analytics.period7d')}
             </button>
             <button
               type="button"
@@ -707,7 +768,7 @@ export function PoolEfficiencySection({
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
-              30D
+              {i18n.t('analytics.period30d')}
             </button>
           </SlidingGroup>
         </div>
@@ -722,21 +783,21 @@ export function PoolEfficiencySection({
           role="status"
           className="border border-brand-border/30 bg-surface-panel px-4 py-3 text-xs text-content-secondary"
         >
-          Pool capital efficiency &amp; OI history (
-          <code className="font-mono">/api/insights/v1/liquidity/efficiency</code>) will populate once
-          the updated backend is deployed.
+          {i18n.rich('liquidity.poolCapitalEfficiencyOiHistoryWill', {
+            code: <code className="font-mono">{'/api/insights/v1/liquidity/efficiency'}</code>,
+          })}
         </div>
       ) : isError && !data ? (
         <ErrorState
-          title="Pool capital efficiency unavailable"
-          message={error?.message ?? 'Could not load pool efficiency telemetry.'}
+          title={i18n.t('liquidity.poolCapitalEfficiencyUnavailable')}
+          message={i18n.error(error, i18n.t('liquidity.couldNotLoadPoolEfficiencyTelemetry'))}
           onRetry={onRetry}
         />
       ) : !summary ? (
         <Panel>
           <EmptyState
-            title="No pool efficiency history yet"
-            message="Volume-to-pool turnover and open interest charts will appear once vault snapshots and trade activity are indexed."
+            title={i18n.t('liquidity.noPoolEfficiencyHistoryYet')}
+            message={i18n.t('liquidity.volumeToPoolTurnoverAndOpen')}
           />
         </Panel>
       ) : (
@@ -746,32 +807,36 @@ export function PoolEfficiencySection({
             <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
               <div className="px-4 py-3">
                 <dt className="text-xs font-semibold uppercase tracking-label text-brand-detail">
-                  24h Pool Turnover
+                  {i18n.t('liquidity.period24hPoolTurnover')}
                 </dt>
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-chart-blue">
-                  {formatTurnoverX100(summary.turnover24hX100)}
+                  {i18n.fmt.formatTurnoverX100(summary.turnover24hX100)}
                 </dd>
                 <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
-                  7d avg {formatTurnoverX100(summary.turnover7dAvgDailyX100)} · 30d{' '}
-                  {formatTurnoverX100(summary.turnover30dAvgDailyX100)}
+                  {i18n.t('liquidity.period7dAvg30d', {
+                    turnover7dAvgDailyX100: i18n.fmt.formatTurnoverX100(summary.turnover7dAvgDailyX100),
+                    turnover30dAvgDailyX100: i18n.fmt.formatTurnoverX100(summary.turnover30dAvgDailyX100),
+                  })}
                 </dd>
               </div>
 
               <div className="px-4 py-3">
                 <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
-                  Gross OI / Pool
+                  {i18n.t('liquidity.grossOiPool')}
                 </dt>
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-content-primary">
-                  {formatPoolBpsPercent(summary.grossOiToPoolBps)}
+                  {i18n.fmt.formatPoolBpsPercent(summary.grossOiToPoolBps)}
                 </dd>
                 <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
-                  {formatCompactAssets(summary.currentGrossOiAssets)} open
+                  {i18n.t('liquidity.open', {
+                    currentGrossOiAssets: i18n.fmt.formatCompactAssets(summary.currentGrossOiAssets),
+                  })}
                 </dd>
               </div>
 
               <div className="px-4 py-3">
                 <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
-                  Net Skew / Pool
+                  {i18n.t('liquidity.netSkewPool')}
                 </dt>
                 <dd
                   className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
@@ -782,37 +847,42 @@ export function PoolEfficiencySection({
                         : 'text-content-primary'
                   }`}
                 >
-                  {formatPoolBpsPercent(summary.netSkewToPoolBps)}
+                  {i18n.fmt.formatPoolBpsPercent(summary.netSkewToPoolBps)}
                 </dd>
                 <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
-                  {formatSignedAssets(summary.currentNetSkewAssets)} ({netSkewDirection})
+                  {i18n.fmt.formatSignedAssets(summary.currentNetSkewAssets)} ({netSkewDirection})
                 </dd>
               </div>
 
               <div className="px-4 py-3">
                 <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
-                  Junior Skew Buffer
+                  {i18n.t('liquidity.juniorSkewBuffer')}
                 </dt>
                 <dd className={`mt-1 font-mono text-2xl font-bold tabular-nums ${juniorBufferTone}`}>
-                  {formatPoolBpsPercent(summary.netSkewToJuniorBps)}
+                  {i18n.fmt.formatPoolBpsPercent(summary.netSkewToJuniorBps)}
                 </dd>
                 <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
-                  |Net skew| vs{' '}
-                  {summary.juniorTvlAssets ? formatCompactAssets(summary.juniorTvlAssets) : 'Junior'}
+                  {i18n.t('liquidity.netSkewVs', {
+                    state: summary.juniorTvlAssets
+                      ? i18n.fmt.formatCompactAssets(summary.juniorTvlAssets)
+                      : i18n.t('analytics.junior'),
+                  })}
                 </dd>
               </div>
 
               <div className="px-4 py-3">
                 <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
-                  7d LP Fee Velocity
+                  {i18n.t('liquidity.period7dLpFeeVelocity')}
                 </dt>
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-brand-peach">
                   {summary.annualizedFeeYield7dBps != null
-                    ? `${(summary.annualizedFeeYield7dBps / 100).toFixed(1)}%`
+                    ? i18n.fmt.percent(summary.annualizedFeeYield7dBps / 100, 1)
                     : '—'}
                 </dd>
                 <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
-                  APR · {formatTakeRateBpsX100(summary.effectiveTakeRate7dBpsX100)} take-rate
+                  {i18n.t('liquidity.aprTakeRate', {
+                    effectiveTakeRate7dBpsX100: i18n.fmt.formatTakeRateBpsX100(summary.effectiveTakeRate7dBpsX100),
+                  })}
                 </dd>
               </div>
             </dl>

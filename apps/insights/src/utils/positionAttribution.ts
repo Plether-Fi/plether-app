@@ -19,6 +19,9 @@ function readBasket(oracle?: PositionBasketSnapshot | null) {
   return amounts.reduce((sum, amount) => sum + amount, 0n) === BigInt(oracle.basketPrice) ? amounts : null
 }
 
+type CostKind = 'rounding' | 'fees' | 'vpi' | 'carry' | 'rewards' | 'spread' | 'waivers' | 'unexplained'
+type AttributionWarning = 'opening' | 'liquidation' | 'missing' | 'size' | 'mark' | 'difference'
+
 export interface AttributionFrame {
   timestamp: number
   action: string
@@ -26,24 +29,24 @@ export interface AttributionFrame {
   amounts: bigint[]
   fx: bigint
   fillImpact: bigint
-  costs: { label: string; value: bigint }[] | null
+  costs: { kind: CostKind; value: bigint }[] | null
   settlementPending: boolean
   net: bigint | null
 }
 
 export interface PositionAttribution {
   frames: AttributionFrame[]
-  warning: string | null
+  warning: AttributionWarning | null
 }
 
 export function positionAttribution(data: PositionDetailResponse): PositionAttribution {
   const { attribution, position } = data
   const frames: AttributionFrame[] = []
-  const stop = (warning: string) => ({ frames, warning })
+  const stop = (warning: AttributionWarning) => ({ frames, warning })
   const events = data.events.filter(e => e.activityType !== 'Add margin')
   if (!attribution || position.side === 'unknown' || events[0]?.action !== 'Open' ||
       data.network.settlementAssetSymbol !== 'USDG') {
-    return stop('A complete opening fill and six currency prices are required for this breakdown.')
+    return stop('opening')
   }
 
   // PLXY = cap − raw basket. A falling raw contribution benefits a long.
@@ -116,15 +119,15 @@ export function positionAttribution(data: PositionDetailResponse): PositionAttri
       ? BigInt(position.unrealizedPnlAssets)
       : direction * (size * raw / divisor - entryCost)
     const settlementDifference = settled - realized - fees - vpi - carry - rewards - spread - waivers
-    const costs = [
-      { label: 'Price difference / rounding', value: realized + unrealized - fx - fillImpact },
-      { label: 'Execution fees', value: fees },
-      { label: 'VPI', value: vpi },
-      { label: 'Carry', value: carry },
-      { label: 'Execution rewards', value: rewards },
-      { label: 'Frozen spread', value: spread },
-      { label: 'Settlement waivers', value: waivers },
-      { label: 'Unexplained settlement change', value: settlementDifference },
+    const costs: NonNullable<AttributionFrame['costs']> = [
+      { kind: 'rounding', value: realized + unrealized - fx - fillImpact },
+      { kind: 'fees', value: fees },
+      { kind: 'vpi', value: vpi },
+      { kind: 'carry', value: carry },
+      { kind: 'rewards', value: rewards },
+      { kind: 'spread', value: spread },
+      { kind: 'waivers', value: waivers },
+      { kind: 'unexplained', value: settlementDifference },
     ]
     frames.push({
       timestamp: event?.timestamp ?? oracle.timestamp,
@@ -144,13 +147,13 @@ export function positionAttribution(data: PositionDetailResponse): PositionAttri
     const event = events[i]
     const oracle = attribution.fills[event.id]?.oracle
     if (event.activityType === 'Liquidated') {
-      return stop('Replay ends before liquidation. The liquidation has no verified six-currency fill.')
+      return stop('liquidation')
     }
     if (!oracle || !event.orderId || orders.has(event.orderId) || !signed(event.sizeDelta) ||
         !unsigned(event.resultingSize) || size + BigInt(event.sizeDelta) !== BigInt(event.resultingSize) ||
         !(event.activityType === 'Open' ? BigInt(event.sizeDelta) > 0n : event.activityType === 'Close' && BigInt(event.sizeDelta) < 0n) ||
         !record(oracle, event)) {
-      return stop('A fill is missing a verified order or basket. Attribution stops before that fill.')
+      return stop('missing')
     }
     orders.add(event.orderId)
     const next = events.at(i + 1)
@@ -163,17 +166,17 @@ export function positionAttribution(data: PositionDetailResponse): PositionAttri
     }
   }
   if (size.toString() !== position.currentSize || (position.status === 'open') !== (size > 0n) ||
-      position.fillCount !== events.length) return stop('Indexed fills do not match the position size. Replay covers indexed fills only.')
+      position.fillCount !== events.length) return stop('size')
   if (position.status === 'open') {
     const mark = attribution.mark
     if (!mark || mark.timestamp < events[events.length - 1].timestamp ||
         mark.basketPrice !== data.currentMarkPrice || mark.timestamp * 1000 !== Date.parse(data.markObservedAt ?? '') ||
         !signed(position.unrealizedPnlAssets) || !record(mark, undefined, true)) {
-      return stop('No matching six-currency snapshot for the current mark. Replay ends at the last verified point.')
+      return stop('mark')
     }
   }
   if (frames.at(-1)?.net != null && realized.toString() !== position.realizedPnlAssets) {
-    return stop('Realized price P&L differs from the indexed position. This breakdown uses the order receipts.')
+    return stop('difference')
   }
   return { frames, warning: null }
 }

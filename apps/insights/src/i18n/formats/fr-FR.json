@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount} k",
+  "formats.millions": "{amount} M",
+  "formats.billions": "{amount} Md",
+  "formats.unavailable": "Indisponible",
+  "formats.justNow": "à l’instant",
+  "formats.secondsAgo": "il y a {count, number} s",
+  "formats.minutesAgo": "il y a {count, number} min",
+  "formats.hoursAgo": "il y a {count, number} h",
+  "formats.daysAgo": "il y a {count, plural, one {# jour} other {# jours}}"
+}

@@ -11,16 +11,20 @@ import {
   type MacroRecapCardPayload,
 } from './viewModel.ts'
 
+type HistoryPattern = 'sessions' | 'payrolls' | 'inflation' | 'inline'
 interface Pair { leftLabel: string; leftValue: string; rightLabel: string; rightValue: string }
 type Story = { headline: string; note?: string } & (
   | { type: 'print'; forecast: string; actual: string }
   | ({ type: 'move'; period: string; returnPct: number; path?: number[] } & (
     { surprise: string; surpriseLabel: string } | { firstPrint: string; firstPrintLabel: string; surprise?: never }
   ))
-  | { type: 'breadth'; period: string; directions: number[] }
+  | { type: 'breadth'; period: string; tokyo?: boolean; directions: number[] }
   | { type: 'reversal'; before: number; after: number }
-  | ({ type: 'schedule' | 'session' | 'reversal' | 'joint' } & Pair)
-  | { type: 'history'; matched: number; total: number; lines: [string, string]; caption: string }
+  | ({ type: 'schedule' } & Pair)
+  | ({ type: 'joint'; reactionUnavailable: boolean } & Pair)
+  | ({ type: 'session' | 'reversal'; returns: [number, number] } & Pair)
+  | { type: 'history'; matched: number; total: number; lines: [string, string]; caption: string
+      pattern: HistoryPattern; from: number; to: number; overlapCount: number }
 )
 export type MacroCardStory = Story & { text: string }
 type CardId = Story['type'] | MacroHorizon
@@ -65,27 +69,36 @@ function historyStory(snapshot: MacroEventSnapshot): Story | null {
   let rows: MacroSeriesReleaseRow[]
   let matched: number
   let lines: [string, string]
+  let pattern: HistoryPattern
   let basis = 'PLXY at 15 min'
   if (key === 'boj') {
     rows = prior.filter(row => Number.isFinite(row.context?.session?.returnPct) && Number.isFinite(row.context?.conference?.return60mPct))
     matched = rows.filter(({ context }) => (context?.session?.returnPct ?? 0) * (context?.conference?.return60mPct ?? 0) < 0).length
+    pattern = 'sessions'
     lines = ['USD moved in opposite', 'directions across sessions.']
     basis = 'PLXY · Tokyo vs presser (60 min)'
   } else if (catalyst.category === 'data_release' && surprises.length >= SAMPLE_MEDIAN_MIN) {
     rows = surprises
     matched = rows.filter(row => (row.return15mPct ?? 0) * (row.surprise.direction === 'positive' ? 1 : -1) > 0).length
-    lines = key === 'nfp' ? ['USD rose on a beat', 'or fell on a miss.'] : ['USD rose on hotter', 'or fell on cooler data.']
+    pattern = key === 'nfp' || key === 'gdp' ? 'payrolls' : 'inflation'
+    lines = pattern === 'payrolls' ? ['USD rose on a beat', 'or fell on a miss.'] : ['USD rose on hotter', 'or fell on cooler data.']
   } else {
     rows = priced.filter(row => row.surprise.direction === 'zero')
     matched = rows.filter(row => (row.return15mPct ?? 0) > 0).length
+    pattern = 'inline'
     lines = ['USD rose after an', 'in-line result.']
   }
   if (rows.length < SAMPLE_MEDIAN_MIN) return null
   const dates = rows.map(row => Date.parse(row.effectiveAt ?? row.originalScheduledAt))
-  const range = month.format(Math.min(...dates)) + ' – ' + month.format(Math.max(...dates))
+  const from = Math.min(...dates)
+  const to = Math.max(...dates)
+  const range = month.format(from) + ' – ' + month.format(to)
   const count = rows.filter(overlaps).length
   const note = count ? String(count) + (count === 1 ? ' release overlapped another event' : ' releases overlapped other events') : undefined
-  return { type: 'history', headline: titles[key], lines, matched, total: rows.length, caption: basis + ' · ' + range, note }
+  return {
+    type: 'history', headline: titles[key], lines, matched, total: rows.length, caption: basis + ' · ' + range,
+    note, pattern, from, to, overlapCount: count,
+  }
 }
 
 function surpriseFact(vm: MacroEventViewModel) {
@@ -181,6 +194,14 @@ export function macroShareOptions(
     const imageOnly = data.kind === 'macro_recap' && !snapshot.archivedMetrics
     options.push({ id, label: labels[id], imageOnly, data: {
       ...data,
+      // Preserve only the observations needed to format this snapshot in
+      // another language. Never recover a sign or a unit from publisher text.
+      facts: {
+        at, referencePeriod: event.referencePeriod,
+        ...(snapshot.companion && { companion: snapshot.companion, gdpEstimate: event.gdpEstimate, otherOverlap }),
+        actual: event.values.firstActual?.scaledInt, forecast: event.values.consensus?.scaledInt,
+        delta: vm.surprise.deltaScaledInt, direction: vm.surprise.direction,
+      },
       ...(story && text ? { story: { ...story, text } } : {}),
       canonicalUrl: imageOnly ? base.canonicalUrl : base.canonicalUrl + '?card=' + id,
     } })
@@ -244,16 +265,17 @@ export function macroShareOptions(
     first.returnPct * hour.returnPct < 0) {
     // Both values use the pre-release close. This is not a presser return.
     add('reversal', hour, { type: 'reversal', headline, note, leftLabel: 'PLXY at 15 min', rightLabel: 'PLXY at 60 min',
-      leftValue: first.returnText, rightValue: hour.returnText })
+      returns: [first.returnPct, hour.returnPct], leftValue: first.returnText, rightValue: hour.returnText })
   }
   if (session && conference) {
     add('session', base, { type: 'session', headline, note, leftLabel: 'PLXY · Tokyo', rightLabel: 'PLXY · Presser 60m',
+      returns: [session.returnPct, conference.return60mPct],
       leftValue: macroCardReturnText(session.returnPct), rightValue: macroCardReturnText(conference.return60mPct) })
   }
   if (after) {
     add('breadth', first ?? base, { type: 'breadth', headline, directions: after, period: '15 min', note })
   } else if (tokyo) {
-    add('breadth', base, { type: 'breadth', headline, directions: tokyo, period: 'Tokyo session', note })
+    add('breadth', base, { type: 'breadth', headline, directions: tokyo, tokyo: true, period: 'Tokyo session', note })
   }
   function addMove(data: MacroRecapCardPayload | null) {
     if (!data) return
@@ -284,7 +306,7 @@ export function macroShareOptions(
     add('move', base, { type: 'move', headline: title, note, surprise: fact.surprise,
       surpriseLabel: fact.surpriseLabel, returnPct: session.returnPct, period: 'Tokyo session' })
   } else addMove(first)
-  if (joint) add('joint', base, { type: 'joint', ...joint,
+  if (joint) add('joint', base, { type: 'joint', ...joint, reactionUnavailable,
     note: reactionUnavailable ? 'Released together · PLXY reaction unavailable' : 'Released together · One shared PLXY window' })
   if (fact && vm.consensusText && vm.firstActualText) {
     add('print', base, { type: 'print', headline: title, forecast: vm.consensusText, actual: vm.firstActualText })

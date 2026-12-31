@@ -1,6 +1,8 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react-swc'
+import release from './src/i18n/release.json'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -207,9 +209,52 @@ function macroDevAdapterPlugin(): Plugin {
   }
 }
 
+// A runtime flag alone still emits every eagerly globbed URL. Omit the
+// disabled catalogs before Vite resolves those imports in a static build.
+// Rehearsals use separate output directories and never modify dist.
+function publicLanguages(): Plugin {
+  let rehearsalDir: string | undefined
+  const available = Object.entries(release)
+  let enabled = available.filter(([, language]) => language.enabled).map(([tag]) => tag)
+  return {
+    name: 'insights-public-languages',
+    apply: 'build',
+    enforce: 'pre',
+    config(_config, { mode }) {
+      if (mode === 'i18n-candidate' || mode === 'i18n-rollback') {
+        enabled = mode === 'i18n-candidate' ? Object.keys(release) : []
+        rehearsalDir = 'test-results/' + mode
+        return { build: { outDir: rehearsalDir } }
+      }
+    },
+    configResolved(config) {
+      if (!config.isProduction) throw new Error('Insights static builds require NODE_ENV=production')
+      if (rehearsalDir) {
+        if (config.build.outDir !== rehearsalDir) throw new Error('Language rehearsals must stay in test-results')
+        return
+      }
+      // Cover direct Vite builds as well as npm and the Pages workflow.
+      execFileSync(process.execPath, [resolve(import.meta.dirname, 'scripts/i18n.mjs'), 'check'], { stdio: 'inherit' })
+    },
+    load(id) {
+      if (id === resolve(import.meta.dirname, 'src/i18n/release.json')) {
+        // Only the allowlist belongs in the browser. Review metadata stays in the repository.
+        return JSON.stringify(Object.fromEntries(available.map(([tag]) => [tag, { enabled: enabled.includes(tag) }])))
+      }
+      if (id === resolve(import.meta.dirname, 'src/i18n/catalogAssets.ts')) {
+        if (!enabled.length) return 'export const urls = {}'
+        const patterns = enabled.map(tag => './*/' + tag + '.json')
+        return `export const urls = import.meta.glob(${JSON.stringify(patterns)}, {
+          import: 'default', query: '?url&no-inline', eager: true,
+        })`
+      }
+    },
+  }
+}
+
 export default defineConfig({
   cacheDir: `node_modules/.vite-privy-${privyUiHash}`,
-  plugins: [react(), macroDevAdapterPlugin()],
+  plugins: [react(), macroDevAdapterPlugin(), publicLanguages()],
   server: {
     proxy: {
       '^/api/insights/v1/divisions/registrations(?:/|$)': {

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { OrderProtectionsPayload } from './execution'
 import type { LiquidityNetworkMeta } from './liquidity'
 import type { ApiErrorBody, TradeExecution } from './types'
@@ -239,7 +239,7 @@ async function fetchPositionsJson<T>(path: string, signal?: AbortSignal): Promis
     }
     const message =
       body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
-    throw new InsightsApiError(message, response.status, body?.error?.code)
+    throw new InsightsApiError(message, response.status, body?.error?.code, retryAfterSeconds(response))
   }
   const parsed = (await response.json()) as T | Envelope<T>
   if (typeof parsed === 'object' && parsed !== null && 'data' in parsed) {
@@ -450,31 +450,7 @@ export function formatPositionBpsPercent(bps: number | null | undefined, signed 
   return `${prefix}${pct.toFixed(2)}%`
 }
 
-export function classifyLiquidationBuffer(bps: number | null | undefined): {
-  text: string
-  label: string
-  tone: 'positive' | 'warning' | 'negative' | 'neutral'
-} {
-  if (bps == null || !Number.isFinite(bps)) {
-    return { text: '—', label: 'Unavailable', tone: 'neutral' }
-  }
-  const text = `${(bps / 100).toFixed(2)}%`
-  if (bps <= 50) return { text, label: 'Critical', tone: 'negative' }
-  if (bps <= 200) return { text, label: 'Tight', tone: 'warning' }
-  return { text, label: 'Safe', tone: 'positive' }
-}
-
-export function describeDirectionalBias(longShareBps: number | null | undefined): {
-  label: string
-  tone: 'positive' | 'negative' | 'neutral'
-} {
-  if (longShareBps == null || !Number.isFinite(longShareBps)) {
-    return { label: 'No exposure yet', tone: 'neutral' }
-  }
-  if (longShareBps >= 6000) return { label: 'Long biased', tone: 'positive' }
-  if (longShareBps <= 4000) return { label: 'Short biased', tone: 'negative' }
-  return { label: 'Balanced', tone: 'neutral' }
-}
+export { classifyLiquidationBuffer, describeDirectionalBias } from '../utils/positionFormat'
 
 export type FadDangerStatus =
   | 'liquidatable_now'

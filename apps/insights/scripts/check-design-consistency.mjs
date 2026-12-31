@@ -3,16 +3,17 @@ import { startVitest } from 'vitest/node'
 // Keep this in DESIGN.md order. Shared suites run once, even when they exercise
 // multiple rules. A renamed, skipped or uncollected suite cannot silently pass.
 const checks = [
-  ['Position returns', 'PositionLifecyclePage', 'positionAttribution', 'TransactionPage', 'shareCard'],
-  ['Charges and rebates', 'VpiImpact', 'AccountPage', 'ExecutionPage', 'PositionLifecyclePage', 'TransactionPage'],
+  ['Position returns', 'PositionLifecyclePage', 'positionAttribution', 'TransactionPage', 'shareCard', 'ShareCards'],
+  ['Charges and rebates', 'WalletPage', 'FeeShare', 'AnalyticsPresentation', 'VpiImpact', 'AccountPage', 'ExecutionPage', 'PositionLifecyclePage', 'TransactionPage', 'format'],
   ['Selected trade direction', 'WalletBalanceChart'],
-  ['Touch targets and timelines', 'ShareCardModal', 'IntervalTimeline', 'ExecutionVisuals', 'OraclePage', 'PoolSolvencySection', 'Desk', 'SeriesStudy'],
-  ['Observation source and time', 'Layout', 'OverviewPage', 'seriesContext', 'shareStories', 'report', 'summary', 'bea', 'fomc', 'ecb', 'boj', 'Desk', 'SeriesStudy'],
-  ['Status and navigation', 'KeepersPage', 'KeeperDetailPage', 'AccountPage', 'Layout', 'App', 'AnalyticsConsent', 'Analytics', 'interactions', 'transport'],
-  ['Volume contrast and key', 'LiquidityOpsPage', 'SeriesStudy'],
-  ['Chart modes and input', 'PositionLifecyclePage', 'WalletBalanceChart', 'LiquidityOpsPage', 'OracleFeedDetailPage', 'Desk', 'MacroPages', 'SeriesStudy'],
+  ['Touch targets and timelines', 'ShareCardModal', 'IntervalTimeline', 'OrderTimingTimeline', 'ExecutionVisuals', 'OraclePage', 'PoolSolvencySection', 'Desk', 'SeriesStudy'],
+  ['Observation source and time', 'DivisionsWalletPage', 'Layout', 'OverviewPage', 'seriesContext', 'shareStories', 'report', 'summary', 'bea', 'fomc', 'ecb', 'boj', 'Desk', 'SeriesStudy'],
+  ['Status and navigation', 'KeepersPage', 'KeeperDetailPage', 'ContractDetailPage', 'AccountPage', 'Layout', 'PageBreadcrumbBar', 'App', 'AnalyticsConsent', 'Analytics', 'interactions', 'transport', 'WeeklyResultsPage', 'LocaleProvider', 'RouteCoverage',
+    'DivisionsRegistrationPage', 'TurnstileWidget', 'RegistrationWalletStep', 'WalletProvider', 'WalletSearch', 'ReferralsPage', 'DivisionsPresentation'],
+  ['Volume contrast and key', 'LiquidityOpsPage', 'JuniorReturnAttributionSection', 'SeriesStudy'],
+  ['Chart modes and input', 'MacroPresentation', 'SandboxPresentation', 'FxSandboxPage', 'GuidedLesson', 'TreasuryPage', 'LpPositionValueChart', 'PoolPayoffCurveSection', 'PositionLifecyclePage', 'WalletBalanceChart', 'LiquidityOpsPage', 'OracleFeedDetailPage', 'Desk', 'MacroPages', 'SeriesStudy'],
   ['Dashboard hierarchy', 'DashboardHeading'],
-  ['Numeric column alignment', 'KeepersPage', 'KeeperDetailPage', 'SeriesStudy'],
+  ['Numeric column alignment', 'LeaderboardPage', 'CompetitionArchivePage', 'KeepersPage', 'KeeperDetailPage', 'SeriesStudy'],
 ]
 const suites = new Set(checks.flatMap(([, ...names]) => names))
 const filters = [...suites].map(name => '/' + name + '.test.')

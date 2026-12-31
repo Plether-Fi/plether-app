@@ -84,6 +84,7 @@
   border-left: 1px solid var(--md-rule);
 }
 .series-inspect .bea-companion { padding: 0 var(--pad) var(--space-8); }
+.bea-companion .md-link { white-space: normal; text-wrap: balance; }
 .series-step {
   justify-content: center;
   border: 1px solid var(--md-outline);
@@ -94,7 +95,7 @@
 .series-step:hover:enabled { color: var(--md-accent); background: var(--md-fill); }
 .series-step:hover:enabled .md-chevron { border-color: currentColor; }
 .series-step .md-chevron { width: var(--space-8); height: var(--space-8); margin-right: var(--space-4); }
-.series-replay { gap: var(--space-12); font-weight: 650; font-size: var(--text-base); }
+.series-replay { flex-wrap: wrap; justify-content: center; gap: var(--space-12); font-weight: 650; font-size: var(--text-base); }
 .series-replay:hover { color: var(--md-accent); }
 .series-readout {
   display: grid;
@@ -214,7 +215,11 @@
   .series-heading { gap: var(--space-12); }
   .series-heading > div:first-child { flex-basis: 100%; }
   .series-window { order: 1; width: 100%; justify-content: space-between; gap: var(--space-6); }
-  .series-window button { padding-inline: var(--space-6); }
+  .series-window button { padding-inline: var(--space-4); hyphens: auto; }
+  .series-window .md-segments { min-width: 0; }
+  .series-page :is(th, .md-note, .md-label, .md-link) { overflow-wrap: anywhere; hyphens: auto; }
+  .series-replay .md-link { min-height: auto; }
+  .series-compare tfoot .md-link { white-space: normal; }
   .series-key h2, .series-plot .series-name { font-size: var(--text-sm); }
   .series-key > div { gap: var(--space-10); }
   .series-plot { font-size: var(--text-2xs); }
@@ -230,6 +235,8 @@
   .series-basket { margin-top: 0; padding: var(--space-16) var(--pad); border-left: 0; border-top: 1px solid var(--md-rule); }
   .series-compare table thead th, .series-compare tbody th, .series-compare .md-mono, .series-compare .md-link, .series-archive table { font-size: var(--text-xs); }
   .series-compare .md-choice select { padding-left: var(--space-6); font-size: var(--text-xs); }
+  .series-compare thead .md-choice select { padding-right: var(--space-24); }
+  .series-compare thead .md-choice svg { right: var(--space-4); }
   .series-compare col:first-child { width: 31%; }
   .series-compare table :is(th, td), .series-archive table :is(th, td) { padding-inline: var(--space-2); }
   .series-compare table th:first-child, .series-archive table th:first-child { padding-left: 0; }
@@ -237,7 +244,7 @@
 }
 @container macro (width < 30rem) {
   .series-page { --pad: var(--space-12); }
-  .series-replay { gap: var(--space-8); font-size: var(--text-sm); }
+  .series-replay { gap: 0 var(--space-8); font-size: var(--text-sm); }
   .series-window:has(button:nth-of-type(4)) .md-label { display: none; }
   .series-window:has(button:nth-of-type(4)) .md-segments { width: 100%; }
   .series-archive th { white-space: normal; }

@@ -166,7 +166,7 @@ describe('Macro share stories', () => {
     expect(live(nowMs / 1000).map(card => card.id)).toEqual(['move', 'print'])
     expect(live(nowMs / 1000)[0]).toMatchObject({ imageOnly: true, data: { canonicalUrl: origin + '/macro/nfp-2026-12-04' } })
     expect(live(nowMs / 1000)[1].imageOnly).toBe(false)
-    expect(macroShareOptions({ ...vm, exportDisabledReason: 'Stale' }, snapshot, chain.name, origin)).toEqual([])
+    expect(macroShareOptions({ ...vm, exportDisabledReason: 'stale' }, snapshot, chain.name, origin)).toEqual([])
     const late = event('nfp-2026-12-04')
     late.event.values.consensus!.vintageAt = late.event.effectiveAt!
     const unclassified = options(late)

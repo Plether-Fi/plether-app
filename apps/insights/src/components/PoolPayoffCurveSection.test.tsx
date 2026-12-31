@@ -151,6 +151,19 @@ const MOCK_FAD_RISK: MarketFadRiskResponse = {
 }
 
 describe('PoolPayoffCurveSection', () => {
+  it('can mount the chart after a missing response, then hide it again', () => {
+    const unavailable = (
+      <PoolPayoffCurveSection solvency={undefined} fadRisk={undefined} isLoading={false} isError={false} />
+    )
+    const { rerender } = render(unavailable)
+    expect(screen.queryByRole('slider')).toBeNull()
+    rerender(<PoolPayoffCurveSection solvency={undefined} fadRisk={undefined} isLoading isError={false} />)
+    rerender(<PoolPayoffCurveSection solvency={MOCK_SOLVENCY} fadRisk={MOCK_FAD_RISK} isLoading={false} isError={false} />)
+    expect(screen.getByRole('slider')).toBeVisible()
+    rerender(unavailable)
+    expect(screen.queryByRole('slider')).toBeNull()
+  })
+
   it('renders interactive payoff curve, shock presets, and range selector', () => {
     render(
       <PoolPayoffCurveSection
@@ -164,6 +177,13 @@ describe('PoolPayoffCurveSection', () => {
     expect(screen.getByText('LP Payoff & Solvency Curve')).toBeInTheDocument()
     expect(screen.getAllByText('Live').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Liq / Cap Kink')).toBeInTheDocument()
+
+    const curve = screen.getByRole('slider')
+    fireEvent.keyDown(curve, { key: 'Home' })
+    expect(curve).toHaveAttribute('aria-valuenow', '0')
+    expect(curve).toHaveAttribute('aria-valuetext', expect.stringContaining('LP P&L'))
+    fireEvent.keyDown(curve, { key: 'ArrowRight' })
+    expect(curve).toHaveAttribute('aria-valuenow', '1')
 
     // Click +5% shock preset (long profits -> LP loses 5k)
     fireEvent.click(screen.getByRole('button', { name: '+5%' }))

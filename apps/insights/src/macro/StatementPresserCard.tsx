@@ -1,8 +1,6 @@
+import { useMessages } from '../i18n/macro'
 import { Panel } from '../components/ui'
-import { percent, tone } from './desk/format'
-import {
-  formatStatementPresserOutcomeLabel,
-} from './math.ts'
+import { tone } from './desk/format'
 import type {
   MacroStatementPresserOutcome,
   MacroStatementPresserReversal,
@@ -13,38 +11,44 @@ export function StatementPresserRecapCallout({ reversal, stats }: {
   reversal: MacroStatementPresserReversal
   stats?: MacroStatementPresserStats | null
 }) {
+  const i18n = useMessages()
   const legs = [
-    ['Statement · 0–15m', reversal.statementReturn15mPct],
-    ['Before press · 15–30m', reversal.prePresserDriftPct],
-    ['Press · 30–90m', reversal.presserReturnPct],
-    ['Net · 90m', reversal.totalReturn90mPct],
+    [i18n.t('macro.statement015m'), reversal.statementReturn15mPct],
+    [i18n.t('macro.beforePress1530m'), reversal.prePresserDriftPct],
+    [i18n.t('macro.press3090m'), reversal.presserReturnPct],
+    [i18n.t('macro.net90m'), reversal.totalReturn90mPct],
   ] as const
   return (
     <section className="md-presser" data-testid="statement-presser-recap">
       <div className="md-between">
-        <h2>Statement and press conference</h2>
+        <h2>{i18n.t('macro.statementAndPressConference')}</h2>
         <strong className="md-accent" data-reversal-outcome={reversal.outcome}>
-          {formatStatementPresserOutcomeLabel(reversal.outcome)}
+          {i18n.outcome(reversal.outcome)}
         </strong>
       </div>
       <dl>
         {legs.map(([label, change]) => (
           <div key={label}>
             <dt className="md-label">{label}</dt>
-            <dd className={change == null ? 'md-muted' : tone(change)}>{change == null ? '—' : percent(change, 3, true)}</dd>
+            <dd className={change == null ? 'md-muted' : tone(change)}>{change == null ? '—' : i18n.percent(change, 3, true)}</dd>
           </div>
         ))}
       </dl>
       <p className="md-note">
-        {reversal.hasInteriorGap ? 'Missing minutes exclude this release from reversal statistics. ' :
-          !reversal.complete ? 'Awaiting the +90m close. ' : ''}
-        {stats && stats.directionalStatementCount > 0 && (
-          <>Prior directional statements · {stats.directionalStatementCount} total, {stats.fullReversalCount} full
-            {' '}{stats.fullReversalCount === 1 ? 'reversal' : 'reversals'}, {stats.fadeCount} partial
-            {' '}{stats.fadeCount === 1 ? 'fade' : 'fades'}. {stats.smallSample && 'Small sample. '}</>
-        )}
-        Reversals require an opposing press conference move. The noise floor is {reversal.noiseFloorPct.toFixed(2)}%
-        {' '}({Math.round(reversal.noiseFloorPct * 100)} bps).
+        {i18n.rich('macro.reversalsRequireAnOpposingPressConference', {
+          state: reversal.hasInteriorGap ? i18n.t('macro.missingMinutesExcludeThisReleaseFrom') :
+          !reversal.complete ? i18n.t('macro.awaitingThe90mClose') : '',
+          stats: stats && stats.directionalStatementCount > 0 && (
+          <>{i18n.t('macro.priorDirectionalStatementsTotalFullreversalcountPlural', {
+            directionalStatementCount: stats.directionalStatementCount,
+            fullReversalCount: stats.fullReversalCount,
+            fadeCount: stats.fadeCount,
+            smallSample: stats.smallSample && i18n.t('macro.smallSample'),
+          })}</>
+        ),
+          pct: i18n.pct(reversal.noiseFloorPct, 2),
+          noiseFloorPct: Math.round(reversal.noiseFloorPct * 100),
+        })}
       </p>
     </section>
   )
@@ -58,7 +62,8 @@ export function StatementPresserSeriesPanel({
   stats,
   catalystShortTitle,
 }: StatementPresserSeriesPanelProps) {
-  const noiseFloorLabel = `${stats.noiseFloorPct.toFixed(2)}%`
+  const i18n = useMessages()
+  const noiseFloorLabel = i18n.pct(stats.noiseFloorPct, 2)
   const breakdown: {
     key: MacroStatementPresserOutcome
     label: string
@@ -67,37 +72,37 @@ export function StatementPresserSeriesPanel({
   }[] = [
     {
       key: 'full_reversal',
-      label: 'Full reversal',
+      label: i18n.t('macro.fullReversal'),
       count: stats.fullReversalCount,
       barClass: 'bg-brand-orange',
     },
     {
       key: 'fade',
-      label: 'Partial fade',
+      label: i18n.t('macro.partialFade'),
       count: stats.fadeCount,
       barClass: 'bg-brand-yellow',
     },
     {
       key: 'continuation',
-      label: 'Continuation',
+      label: i18n.t('macro.continuation'),
       count: stats.continuationCount,
       barClass: 'bg-positive',
     },
     {
       key: 'pre_presser_reversal',
-      label: 'Pre-presser',
+      label: i18n.t('macro.prePresser'),
       count: stats.prePresserReversalCount,
       barClass: 'bg-brand-peach/70',
     },
     {
       key: 'flat_presser',
-      label: 'Flat presser',
+      label: i18n.t('macro.flatPresser'),
       count: stats.flatPresserCount,
       barClass: 'bg-content-tertiary/55',
     },
     {
       key: 'flat_statement',
-      label: 'Flat stmt',
+      label: i18n.t('macro.flatStmt'),
       count: stats.flatStatementCount,
       barClass: 'bg-content-tertiary/30',
     },
@@ -111,63 +116,75 @@ export function StatementPresserSeriesPanel({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-border/20 px-5 py-4">
         <div>
           <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-interactive">
-            Statement vs. Press Conference History
+            {i18n.t('macro.statementVsPressConferenceHistory')}
           </p>
           <h2 className="mt-0.5 text-base font-semibold text-content-primary">
-            How often does the {catalystShortTitle} press conference reverse the statement?
+            {i18n.t('macro.howOftenDoesThePressConference', { catalystShortTitle })}
           </h2>
         </div>
         <div className="flex items-center gap-2 font-mono text-xs">
           <span className="border border-brand-border/25 bg-app-bg px-2 py-0.5 text-content-secondary">
-            n = {String(stats.eligibleCount)} complete 90m
+            {i18n.t('macro.nComplete90m', { eligibleCount: i18n.number(stats.eligibleCount) })}
           </span>
           {stats.smallSample ? (
-            <span className="font-semibold text-warning">Small sample</span>
+            <span className="font-semibold text-warning">{i18n.t('macro.smallSample2')}</span>
           ) : null}
         </div>
       </div>
 
       {stats.eligibleCount === 0 ? (
         <div className="px-5 py-6 text-center font-mono text-xs text-content-tertiary">
-          No complete 90-minute statement + press conference windows in this cohort yet.
+          {i18n.t('macro.noComplete90MinuteStatementPress')}
         </div>
       ) : (
         <div className="space-y-4 p-5">
           <dl className="grid grid-cols-1 gap-px border border-brand-border/20 bg-brand-border/20 sm:grid-cols-2">
             <div className="bg-app-bg/65 px-4 py-3">
               <dt className="font-mono text-2xs uppercase tracking-kicker text-content-tertiary">
-                Full Reversal Rate (Directional Statements)
+                {i18n.t('macro.fullReversalRateDirectionalStatements')}
               </dt>
               <dd className="mt-1 flex flex-wrap items-baseline gap-2 font-mono">
                 <span className="text-2xl font-bold tabular-nums text-interactive">
                   {stats.fullReversalPct != null
-                    ? `${stats.fullReversalPct.toFixed(0)}%`
-                    : `${String(stats.fullReversalCount)} of ${String(stats.directionalStatementCount)}`}
+                    ? i18n.pct(stats.fullReversalPct, 0)
+                    : i18n.t('macro.fullreversalcountOfDirectionalstatementcount', {
+                      fullReversalCount: i18n.number(stats.fullReversalCount),
+                      directionalStatementCount: i18n.number(stats.directionalStatementCount),
+                    })}
                 </span>
                 <span className="text-xs text-content-tertiary">
                   {stats.fullReversalPct != null
-                    ? `(${String(stats.fullReversalCount)} of ${String(stats.directionalStatementCount)} directional)`
+                    ? i18n.t('macro.ofDirectional', {
+                      fullReversalCount: i18n.number(stats.fullReversalCount),
+                      directionalStatementCount: i18n.number(stats.directionalStatementCount),
+                    })
                     : stats.directionalStatementCount === 0
-                      ? 'No directional statements'
-                      : 'Small sample — raw counts only'}
+                      ? i18n.t('macro.noDirectionalStatements')
+                      : i18n.t('macro.smallSampleRawCountsOnly')}
                 </span>
               </dd>
             </div>
 
             <div className="bg-app-bg/65 px-4 py-3">
               <dt className="font-mono text-2xs uppercase tracking-kicker text-content-tertiary">
-                Opposite Presser Move (Full Reversal + Fade)
+                {i18n.t('macro.oppositePresserMoveFullReversalFade')}
               </dt>
               <dd className="mt-1 flex flex-wrap items-baseline gap-2 font-mono">
                 <span className="text-2xl font-bold tabular-nums text-warning">
                   {stats.anyOppositePresserPct != null
-                    ? `${stats.anyOppositePresserPct.toFixed(0)}%`
-                    : `${String(oppositeCount)} of ${String(stats.directionalStatementCount)}`}
+                    ? i18n.pct(stats.anyOppositePresserPct, 0)
+                    : i18n.t('macro.oppositecountOfDirectionalstatementcount', {
+                      oppositeCount: i18n.number(oppositeCount),
+                      directionalStatementCount: i18n.number(stats.directionalStatementCount),
+                    })}
                 </span>
                 <span className="text-xs text-content-tertiary">
                   {stats.anyOppositePresserPct != null
-                    ? `(${String(oppositeCount)} of ${String(stats.directionalStatementCount)} directional)`
-                    : 'Requires ≥ 5 directional statements for %'}
+                    ? i18n.t('macro.oppositecountOfDirectionalstatementcountDirectional', {
+                      oppositeCount: i18n.number(oppositeCount),
+                      directionalStatementCount: i18n.number(stats.directionalStatementCount),
+                    })
+                    : i18n.t('macro.requires5DirectionalStatementsFor')}
                 </span>
               </dd>
             </div>
@@ -191,7 +208,7 @@ export function StatementPresserSeriesPanel({
                 <span key={item.key} className="inline-flex items-center gap-1.5 text-content-secondary">
                   <span className={`inline-block h-2 w-2 ${item.barClass}`} aria-hidden="true" />
                   <span>
-                    {item.label}: <strong className="text-content-primary">{String(item.count)}</strong>
+                    {item.label}: <strong className="text-content-primary">{i18n.number(item.count)}</strong>
                   </span>
                 </span>
               ))}
@@ -199,9 +216,7 @@ export function StatementPresserSeriesPanel({
           </div>
 
           <p className="text-xs text-content-tertiary">
-            Moves below {noiseFloorLabel} (5 bps) are treated as flat. Full reversal and partial fade
-            require the +30m → +90m press-conference leg itself to move opposite to the initial +15m
-            statement reaction.
+            {i18n.t('macro.movesBelow5BpsAreTreated', { noiseFloorLabel })}
           </p>
         </div>
       )}

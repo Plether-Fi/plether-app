@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language review · Plether Insights</title>
+<style>
+  * { box-sizing: border-box }
+  body { max-width: 1260px; margin: auto; padding: 2rem 4%; font: 16px/1.5 system-ui, sans-serif; color: #281822; background: #faf9f5 }
+  h1 { margin: .25rem 0; font: 500 clamp(2rem,4vw,3rem)/1.2 Georgia,serif }
+  header { border-top: 4px solid; padding: 1rem 0 }
+  small, label { color: #634f5c; font-weight: 600 }
+  code { font-size: .86rem; color: #006260; overflow-wrap: anywhere }
+  details { border-block: 1px solid #d6cec8; padding: .8rem 0 }
+  details + details { border-top: 0 }
+  summary { cursor: pointer; font-weight: 650 }
+  li { margin-bottom: .5rem }
+  .controls { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: 1.25rem 0 }
+  label { min-width: 0; font-size: .9rem }
+  input, select, button { display: block; min-height: 44px; margin-top: .25rem; padding: .55rem .75rem; font: 1rem system-ui; color: inherit; background: white; border: 1px solid #988a90; width: 100% }
+  button { width: auto; cursor: pointer; background: #253e3b; color: white; border: 0 }
+  button:disabled { background: #e7e2db; color: #665961; cursor: auto }
+  .grow { flex: 1 1 15rem }
+  .row { display: grid; grid-template-columns: minmax(0, .68fr) repeat(2, minmax(0, 1fr)); gap: 1rem; border-bottom: 1px solid #e0dad4; padding: 1rem .75rem; overflow-wrap: anywhere }
+  .row:nth-child(odd) { background: white }
+  .row span { white-space: pre-wrap }
+  #context { color: #5a4454; margin: 0 }
+  #count { flex: 1; align-self: center }
+  #screens { display: flex; gap: .75rem; align-items: start; overflow: auto; max-height: 70vh; margin-top: 1rem }
+  #screens a { min-width: 0; text-align: center; flex: 1; color: #006260 }
+  img { display: block; max-width: 100%; margin: .5rem auto }
+  @media(max-width: 740px) {
+    .row { grid-template-columns: minmax(0,1fr); gap: .5rem }
+    .titles { display: none }
+    .row [lang]:not([lang=en]) { border-left: 3px solid #006260; padding-left: .5rem }
+    #screens a { min-width: 85% }
+  }
+</style>
+<header>
+  <small>PLETHER INSIGHTS &nbsp; / &nbsp; <span id="tag"></span></small>
+  <h1 id="heading"></h1>
+  <p id="status"></p>
+  <small>Catalog SHA-256 &nbsp;</small> <code id="digest"></code>
+</header>
+<details>
+  <summary>Review instructions and glossary</summary>
+  <p>Read the translation in context, including short labels, errors and accessible names. Record feedback by message ID
+    and screenshot. Include the catalog digest with fluent and domain approvals. Opening this file does not record approval.</p>
+  <ul>
+    <li><b>Directional and net P&amp;L</b> · <span data-terms="analytics.tradeShort.directional archive.pnl"></span>.
+      Check the price move separately from costs and the final balance change.</li>
+    <li><b>Realized and unrealized</b> · <span data-terms="analytics.realizedPnl position.unrealizedView"></span>.
+      Keep closed amounts distinct from open mark-to-market values.</li>
+    <li><b>Trade history</b> · <span data-terms="analytics.activity.open analytics.activity.close"></span> describe events.
+      <span data-terms="analytics.open"></span> is the current status. <span data-terms="analytics.close"></span> dismisses a dialog.</li>
+    <li><b>Mark price and margin</b> · <span data-terms="analytics.mark registry.name.initialMarginBps registry.name.maintenanceMarginBps"></span>.
+      Check the basis for valuation, opening requirements and liquidation risk. A trigger does not guarantee a fill.</li>
+    <li><b>VPI</b> · <span data-terms="analytics.tradeShort.charge analytics.tradeShort.rebate"></span>.
+      Check fee waivers separately from paid rebates, gross and net signs, and the actual settlement symbol.</li>
+    <li><b>Weekly results</b> · <span data-terms="overview.leaders.weeklyReturn archive.pnl"></span>.
+      Only Arbitrum One mainnet trades count toward weekly Divisions rankings. Check the percentage return
+      against equity adjusted for external USDG deposits and withdrawals. Sepolia results are read-only.
+      In the September archive, trading balances use mock USDC and cash prizes use USDC.</li>
+    <li><b>LP tranches</b> · Senior and Junior retain their names. Check priority, loss allocation and withdrawal wording separately.</li>
+    <li><b>Forecast and actual</b> · <span data-terms="macro.forecast macro.actual"></span>.
+      Check previous, revised and missing readings, event windows, UTC, local time and Tokyo time.</li>
+    <li><b>FX Sandbox</b> · Verify decimal commas, direction of exposure, units, thresholds and risk warnings in each input mode.</li>
+    <li><b>Consent</b> · Check the 90-day limit and the choice to decline or turn off analytics.
+      For Discord linking, check stored identifiers, public leaderboard names and the separate role assignment.
+      In the old competition flow, verify indefinite retention of the private account link and optional emails.</li>
+    <li><b>Signing</b> · <span data-terms="registration.wallet.sign"></span>.
+      Check which wallet signs and why. Distinguish a one-time registration message from the free offchain
+      EIP-191 signature for a permanent referral code. Neither sends a transaction. Keep signed text and links intact.</li>
+  </ul>
+  <p>ICU braces, tags and plural branches control formatting. Check every branch.
+    Check the Orange and Plum share images against their captions, including signs, units and return bases.
+    Public link previews stay in English. Contract documentation and Macro editorial sources retain their original language.</p>
+</details>
+<details id="gallery">
+  <summary id="galleryTitle">Screenshots</summary>
+  <div class="controls">
+    <label class="grow">Route or interaction<select id="scene"></select></label>
+    <label>Width<select id="width"></select></label>
+  </div>
+  <div id="screens"></div>
+</details>
+<div class="controls">
+  <label class="grow">Search both languages and IDs<input id="search" type="search" placeholder="Search messages"></label>
+  <label>Catalog<select id="domain"><option value="">All catalogs</option></select></label>
+  <label>Wording<select id="filter"><option value="">All messages</option><option value="same">Identical in both</option></select></label>
+  <button id="clear">Reset</button>
+</div>
+<p id="context"></p>
+<div class="controls">
+  <strong id="count" aria-live="polite"></strong>
+  <button id="previous">Previous</button><button id="next">Next</button>
+</div>
+<div class="row titles"><b>Message ID</b><b>English</b><b id="target"></b></div>
+<main id="rows"></main>
+<script>
+  const { locale, name, language, messages, digest, enabled, contexts, captures } = /* REVIEW_DATA */
+  const byId = id => document.getElementById(id)
+  const search = byId('search'), domain = byId('domain'), filter = byId('filter')
+  byId('tag').textContent = locale.toUpperCase()
+  byId('heading').textContent = language + ' language review'
+  document.title = byId('heading').textContent + ' · Plether Insights'
+  byId('target').lang = locale
+  byId('target').textContent = name
+  byId('status').textContent = language + (enabled ? ' is enabled in the release configuration.' :
+    ' is disabled in public builds. Fluent and domain approval are required before launch.')
+  const terms = new Map(messages.map(([id, , text]) => [id, text.trim()]))
+  for (const sample of document.querySelectorAll('[data-terms]')) {
+    sample.lang = locale
+    sample.textContent = sample.dataset.terms.split(' ').map(id => terms.get(id)).join(' / ')
+  }
+  byId('digest').textContent = digest
+  for (const name of Object.keys(contexts).sort()) domain.add(new Option(name, name))
+  const limit = 50
+  let offset = 0
+  function render(start = 0) {
+    offset = start
+    const query = search.value.trim().normalize()
+    const term = query.toLowerCase()
+    const localTerm = query.toLocaleLowerCase(locale)
+    const matches = messages.filter(([id, en, translation]) =>
+      (!domain.value || id.startsWith(domain.value + '.')) && (!filter.value || en === translation) &&
+      (!term || id.toLowerCase().includes(term) || en.toLowerCase().includes(term) ||
+        translation.toLocaleLowerCase(locale).includes(localTerm)))
+    const end = Math.min(start + limit, matches.length)
+    byId('context').textContent = contexts[domain.value] || ''
+    byId('count').textContent = matches.length ? (start + 1) + '–' + end + ' of ' + matches.length.toLocaleString('en') : 'No matches'
+    byId('previous').disabled = start === 0
+    byId('next').disabled = end === matches.length
+    const rows = matches.slice(start, end).map(([id, en, translation]) => {
+      const row = document.createElement('article')
+      row.className = 'row'
+      for (const [value, lang] of [[id, ''], [en, 'en'], [translation, locale]]) {
+        const cell = document.createElement(lang ? 'span' : 'code')
+        if (lang) cell.lang = lang
+        cell.textContent = value
+        row.append(cell)
+      }
+      return row
+    })
+    byId('rows').replaceChildren(...rows)
+  }
+  for (const field of [search, domain, filter]) field.oninput = () => render()
+  byId('previous').onclick = () => render(offset - limit)
+  byId('next').onclick = () => render(offset + limit)
+  byId('clear').onclick = () => { search.value = domain.value = filter.value = ''; render() }
+  render()
+
+  const scene = byId('scene'), width = byId('width')
+  byId('gallery').hidden = !captures.length
+  byId('galleryTitle').textContent = 'Route and interaction screenshots · ' + captures.length + ' local captures'
+  for (const label of new Set(captures.map(shot => shot.label))) scene.add(new Option(label, label))
+  const selected = () => captures.filter(shot => shot.label === scene.value)
+  function showScreens() {
+    byId('screens').replaceChildren()
+    for (const shot of selected().filter(shot => shot.width === Number(width.value))) {
+      const link = document.createElement('a')
+      link.href = shot.file
+      link.target = '_blank'
+      link.textContent = shot.theme === 'plum' ? 'Plum' : 'Ivory'
+      const image = new Image()
+      image.src = shot.file
+      image.alt = [shot.label, shot.theme, shot.width + 'px'].join(' · ')
+      link.append(image)
+      byId('screens').append(link)
+    }
+  }
+  function showScene() {
+    const previous = width.value
+    width.replaceChildren()
+    const widths = [...new Set(selected().map(shot => shot.width))].sort((a, b) => a - b)
+    for (const size of widths) width.add(new Option(size + ' px', String(size)))
+    if (widths.includes(Number(previous))) width.value = previous
+    showScreens()
+  }
+  scene.onchange = showScene
+  width.onchange = showScreens
+  byId('gallery').ontoggle = () => { if (byId('gallery').open) showScene() }
+</script>
+</html>

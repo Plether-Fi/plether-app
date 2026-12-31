@@ -1,3 +1,5 @@
+import { useCatalog } from '../i18n'
+import messages from '../i18n/registration/en.json'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useInsightsTheme } from '../theme'
 
@@ -24,10 +26,11 @@ export function TurnstileWidget({
   onToken: (token: string | null) => void
   resetKey: number
 }) {
+  const { t } = useCatalog(messages)
   const theme = useInsightsTheme()
   const reactId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     const container = containerRef.current
@@ -40,13 +43,13 @@ export function TurnstileWidget({
     const reportScriptError = () => {
       if (disposed) return
       onToken(null)
-      setError('The spam-protection check could not load. Refresh the page and try again.')
+      setError(true)
     }
 
     const renderWidget = () => {
       const turnstile = getTurnstileApi()
       if (disposed || widgetId || !turnstile || !containerRef.current) return
-      setError(null)
+      setError(false)
       widgetId = turnstile.render(containerRef.current, {
         sitekey: siteKey,
         action: 'competition_registration',
@@ -55,7 +58,7 @@ export function TurnstileWidget({
         'expired-callback': () => { onToken(null) },
         'error-callback': () => {
           onToken(null)
-          setError('The spam-protection check could not load. Refresh the page and try again.')
+          setError(true)
         },
       }) ?? undefined
       if (!widgetId) reportScriptError()
@@ -89,7 +92,7 @@ export function TurnstileWidget({
   if (siteKey.length === 0) {
     return (
       <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">
-        Registration spam protection is not configured.
+        {t('registration.spam.unconfigured')}
       </p>
     )
   }
@@ -97,7 +100,7 @@ export function TurnstileWidget({
   return (
     <div>
       <div ref={containerRef} id={`turnstile-${reactId.replace(/:/g, '')}`} className={error ? undefined : 'min-h-16'} />
-      {error ? <p className="mt-2 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">{error}</p> : null}
+      {error ? <p className="mt-2 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">{t('registration.spam.load')}</p> : null}
     </div>
   )
 }

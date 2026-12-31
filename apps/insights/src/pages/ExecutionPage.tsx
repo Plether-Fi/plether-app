@@ -1,8 +1,8 @@
+import { type Messages, useMessages } from '../i18n/execution'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
-  formatRateBps,
   useEventCursorPagination,
   useExecutionEvents,
   useExecutionQuality,
@@ -13,6 +13,7 @@ import {
   type ProtocolTradeRecord,
   type TransactionRouteState,
 } from '../api'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { FadLiquidationWatchlistSection } from '../components/FadLiquidationWatchlistSection'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
@@ -31,7 +32,7 @@ import { VpiImpact } from '../components/VpiImpact'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
-import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 type TradeTypeFilter = 'all' | 'Open' | 'Close' | 'Liquidated'
@@ -40,10 +41,10 @@ function isEndpointNotDeployed(error: unknown): boolean {
   return error instanceof InsightsApiError && error.status === 404
 }
 
-function windowLabel(seconds: number): string {
-  if (seconds === 3600) return '1 hour'
-  if (seconds === 86400) return '24 hours'
-  return `${String(seconds)}s`
+function windowLabel(i18n: Messages, seconds: number): string {
+  if (seconds === 3600) return i18n.t('execution.period1Hour')
+  if (seconds === 86400) return i18n.t('execution.period24Hours')
+  return i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(seconds) })
 }
 
 function tradeTone(activityType: ProtocolTradeRecord['activityType']): StatusTone {
@@ -69,12 +70,14 @@ function resolveTradeNotionalAssets(row: ProtocolTradeRecord): string | null {
   return row.amountAssets ?? null
 }
 
-const EXECUTION_EVENT_TABS: readonly { id: ExecutionEventCategory; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'protections', label: 'TP/SL Protections' },
-  { id: 'failures', label: 'Order Failures' },
-  { id: 'frozen', label: 'Frozen Spreads' },
-]
+function getExecutionEventTabs(i18n: Messages): readonly { id: ExecutionEventCategory; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('analytics.all') },
+    { id: 'protections', label: i18n.t('analytics.tpSlProtections') },
+    { id: 'failures', label: i18n.t('execution.orderFailures') },
+    { id: 'frozen', label: i18n.t('execution.frozenSpreads') },
+  ]
+}
 
 export function ExecutionPage() {
   const protocol = useProtocolContext()
@@ -93,14 +96,17 @@ export function ExecutionPage() {
 
   const quality = qualityQuery.data
   const tradesData = tradesQuery.data
-  const chainId =
-    quality?.network.chainId ?? tradesData?.network.chainId ?? protocol.chainId
+  const i18n = useMessages(
+    quality?.network.settlementAssetSymbol ??
+      tradesData?.network.settlementAssetSymbol ??
+      fadRiskQuery.data?.network.settlementAssetSymbol,
+  )
+  const chainId = quality?.network.chainId ?? tradesData?.network.chainId ?? protocol.chainId
   const chain = resolvePerpsChain(chainId)
   const releaseVersion =
     quality?.network.releaseVersion ?? tradesData?.network.releaseVersion ?? protocol.releaseVersion
 
-  const awaitingDeploy =
-    isEndpointNotDeployed(qualityQuery.error) || isEndpointNotDeployed(tradesQuery.error)
+  const awaitingDeploy = isEndpointNotDeployed(qualityQuery.error) || isEndpointNotDeployed(tradesQuery.error)
 
   const cohort24h = quality?.orderReliability.find((row) => row.windowSeconds === 86400) ?? null
 
@@ -117,34 +123,33 @@ export function ExecutionPage() {
           : 'stale'
 
   const bannerLabel = awaitingDeploy
-    ? 'Awaiting Stage 2 backend deploy'
+    ? i18n.t('analytics.awaitingStage2BackendDeploy')
     : qualityQuery.isError && tradesQuery.isError
-      ? 'Execution telemetry unavailable'
+      ? i18n.t('execution.executionTelemetryUnavailable')
       : cohort24h
         ? cohort24h.expiryRateBps !== null && cohort24h.expiryRateBps > 500
-          ? 'Elevated order expirations'
-          : 'Execution pipeline healthy'
+          ? i18n.t('execution.elevatedOrderExpirations')
+          : i18n.t('execution.executionPipelineHealthy')
         : qualityQuery.isLoading
-          ? 'Loading execution telemetry'
-          : 'No execution cohorts yet'
+          ? i18n.t('execution.loadingExecutionTelemetry')
+          : i18n.t('execution.noExecutionCohortsYet')
 
   const visibleTrades =
-    tradesData?.trades.filter((row) =>
-      tradeFilter === 'all' ? true : row.activityType === tradeFilter,
-    ) ?? []
+    tradesData?.trades.filter((row) => (tradeFilter === 'all' ? true : row.activityType === tradeFilter)) ?? []
 
   const [params] = useSearchParams()
   const efficiency = useLiquidityEfficiency()
-  const executionShareCards = (['24h', '7d'] as const).flatMap(window => {
+  const executionShareCards = (['24h', '7d'] as const).flatMap((window) => {
     const data = tradingCard(quality, efficiency.data, window)
-    return data ? [{ id: window, label: window + ' summary', data }] : []
+    return data ? [{ id: window, label: i18n.t('execution.summary', { window: i18n.window(window) }), data }] : []
   })
   const shareWindow = params.get('card')
-  const selectedShare = executionShareCards.find(card => card.id === shareWindow)
+  const selectedShare = executionShareCards.find((card) => card.id === shareWindow)
 
   return (
-    <div className="space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-8">
       <DataFreshnessBanner
+        loading={qualityQuery.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={releaseVersion}
@@ -158,28 +163,32 @@ export function ExecutionPage() {
         statusLabel={bannerLabel}
         note={
           quality
-            ? `Canonical cohorts through ${formatUtc(quality.cohortEndAt)}`
-            : 'Order reliability, protections, liquidations & protocol tape'
+            ? i18n.t('execution.canonicalCohortsThrough', { cohortEndAt: i18n.fmt.formatUtc(quality.cohortEndAt) })
+            : i18n.t('execution.orderReliabilityProtectionsLiquidationsProtocolTape')
         }
       />
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <DashboardHeading
-          label="Trader Execution &amp; Market Forensics"
-          title="Order Reliability, Protections, Liquidations &amp; Trade Tape"
+          label={i18n.t('execution.traderExecutionMarketForensics')}
+          title={i18n.t('execution.orderReliabilityProtectionsLiquidationsTradeTape')}
         >
-          Protocol-wide execution telemetry beyond the main app’s price chart and trade ticket—
-          auditing canonical keeper fill/expiration cohorts, commit-to-execution latency, TP/SL
-          protection coverage, liquidation activity, and every executed fill across all Trading
-          Accounts.
+          {i18n.t('execution.protocolWideExecutionTelemetryBeyondThe')}
         </DashboardHeading>
         {executionShareCards.length > 0 ? (
-          <ShareCardModal cards={executionShareCards} initialCardId={selectedShare?.id} triggerLabel="Share summary" />
+          <ShareCardModal
+            cards={executionShareCards}
+            initialCardId={selectedShare?.id}
+            triggerLabel={i18n.t('execution.shareSummary')}
+          />
         ) : null}
       </header>
       {(shareWindow === '24h' || shareWindow === '7d') && (
-        <SharedSelection card={selectedShare} loading={qualityQuery.isLoading || efficiency.isLoading}
-          unavailable="The selected trading period is unavailable." />
+        <SharedSelection
+          card={selectedShare}
+          loading={qualityQuery.isLoading || efficiency.isLoading}
+          unavailable={i18n.t('execution.theSelectedTradingPeriodIsUnavailable')}
+        />
       )}
 
       {awaitingDeploy ? (
@@ -187,25 +196,37 @@ export function ExecutionPage() {
           role="status"
           className="border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-3 text-sm text-brand-yellow"
         >
-          <strong>Connected backend does not serve Stage 2 Execution endpoints yet (HTTP 404).</strong>{' '}
-          Deploy the updated backend containing{' '}
-          <code className="font-mono text-xs">/api/insights/v1/execution/quality</code> and{' '}
-          <code className="font-mono text-xs">/api/insights/v1/execution/trades</code> to stream
-          live execution cohorts and the protocol trade tape.
+          <strong>{i18n.t('execution.connectedBackendDoesNotServeStage')}</strong>
+          {i18n.rich('execution.deployTheUpdatedBackendContainingAnd', {
+            code: <code className="font-mono text-xs">{'/api/insights/v1/execution/quality'}</code>,
+            code2: <code className="font-mono text-xs">{'/api/insights/v1/execution/trades'}</code>,
+          })}
         </div>
       ) : null}
 
       <section aria-labelledby="execution-kpis-title">
         <h2 id="execution-kpis-title" className="sr-only">
-          Execution quality snapshot
+          {i18n.t('execution.executionQualitySnapshot')}
         </h2>
         <Panel className="p-4 sm:p-6">
           {qualityQuery.isLoading ? (
             <LoadingState rows={3} />
           ) : !quality ? (
             <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-content-tertiary">
-              <span>24h volume &amp; order reliability telemetry: <strong className="text-content-secondary">Unavailable</strong></span>
-              <span>TP/SL protections &amp; liquidations: <strong className="text-content-secondary">Unavailable</strong></span>
+              <span>
+                {i18n.rich('execution.period24hVolumeOrderReliabilityTelemetry', {
+                  strong: (
+                    <strong className="text-content-secondary">{i18n.t('analytics.unit.unavailable')}</strong>
+                  ),
+                })}
+              </span>
+              <span>
+                {i18n.rich('execution.tpSlProtectionsLiquidations', {
+                  strong: (
+                    <strong className="text-content-secondary">{i18n.t('analytics.unit.unavailable')}</strong>
+                  ),
+                })}
+              </span>
             </div>
           ) : (
             <>
@@ -214,36 +235,41 @@ export function ExecutionPage() {
                 <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                      24h Notional Volume
+                      {i18n.t('execution.period24hNotionalVolume')}
                     </p>
                     <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-                      {formatCompactAssets(quality.volume24hAssets)}
+                      {i18n.fmt.formatCompactAssets(quality.volume24hAssets)}
                     </p>
                     <p className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                       {quality.orderVolume24hAssets != null && quality.liquidationVolume24hAssets != null
-                        ? `Orders ${formatCompactAssets(quality.orderVolume24hAssets)} · Liquidations ${formatCompactAssets(quality.liquidationVolume24hAssets)}`
-                        : 'All executed fills & liquidations'}
+                        ? i18n.t('execution.ordersLiquidations', {
+                            orderVolume24hAssets: i18n.fmt.formatCompactAssets(quality.orderVolume24hAssets),
+                            liquidationVolume24hAssets: i18n.fmt.formatCompactAssets(
+                              quality.liquidationVolume24hAssets,
+                            ),
+                          })
+                        : i18n.t('execution.allExecutedFillsLiquidations')}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-xs tabular-nums text-content-tertiary">
                     <span>
                       <strong className="text-content-primary">
-                        {quality.protections.created24h.toLocaleString('en-US')}
-                      </strong>{' '}
-                      TP/SL created (24h)
+                        {i18n.fmt.number(quality.protections.created24h)}
+                      </strong>
+                      {i18n.t('execution.tpSlCreated24h')}
                     </span>
                     <span>
                       <strong className="text-content-primary">
-                        {quality.liquidations.watchedCandidates.toLocaleString('en-US')}
-                      </strong>{' '}
-                      liquidation watch
+                        {i18n.fmt.number(quality.liquidations.watchedCandidates)}
+                      </strong>
+                      {i18n.t('execution.liquidationWatch')}
                     </span>
                     {cohort24h ? (
                       <span>
                         <strong className="text-content-primary">
-                          {cohort24h.activeAccounts.toLocaleString('en-US')}
-                        </strong>{' '}
-                        active traders (24h)
+                          {i18n.fmt.number(cohort24h.activeAccounts)}
+                        </strong>
+                        {i18n.t('execution.activeTraders24h', { count: cohort24h.activeAccounts })}
                       </span>
                     ) : null}
                   </div>
@@ -252,26 +278,28 @@ export function ExecutionPage() {
                 {/* Secondary Operational Strip: Queue, TP/SL & Liquidations */}
                 <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-6 lg:grid-cols-1 lg:gap-0 lg:divide-y lg:divide-brand-border/15">
                   <div className="flex items-baseline justify-between gap-3 py-1 lg:py-2.5">
-                    <dt className="text-xs text-content-tertiary">Pending keeper queue</dt>
+                    <dt className="text-xs text-content-tertiary">{i18n.t('execution.pendingKeeperQueue')}</dt>
                     <dd className="font-mono text-sm font-semibold tabular-nums text-content-primary">
-                      {quality.pendingOrderQueue.toLocaleString('en-US')}
+                      {i18n.fmt.number(quality.pendingOrderQueue)}
                     </dd>
                   </div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1 lg:py-2.5">
-                    <dt className="text-xs text-content-tertiary">Active TP/SL protections</dt>
+                    <dt className="text-xs text-content-tertiary">{i18n.t('execution.activeTpSlProtections')}</dt>
                     <dd className="text-right font-mono tabular-nums">
                       <span className="text-sm font-semibold text-content-primary">
-                        {quality.protections.activeProtections.toLocaleString('en-US')}
+                        {i18n.fmt.number(quality.protections.activeProtections)}
                       </span>
                       <span className="ml-2 text-xs text-content-tertiary">
-                        {String(quality.protections.triggered24h)} trig ·{' '}
-                        {String(quality.protections.cancelled24h)} cancel ·{' '}
-                        {String(quality.protections.expired24h)} exp
+                        {i18n.t('execution.trigCancelExp', {
+                          triggered24h: i18n.fmt.number(quality.protections.triggered24h),
+                          cancelled24h: i18n.fmt.number(quality.protections.cancelled24h),
+                          expired24h: i18n.fmt.number(quality.protections.expired24h),
+                        })}
                       </span>
                     </dd>
                   </div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1 lg:py-2.5">
-                    <dt className="text-xs text-content-tertiary">Liquidations (24h)</dt>
+                    <dt className="text-xs text-content-tertiary">{i18n.t('execution.liquidations24h')}</dt>
                     <dd className="text-right font-mono tabular-nums">
                       <span
                         className={`text-sm font-semibold ${
@@ -280,10 +308,14 @@ export function ExecutionPage() {
                             : 'text-content-primary'
                         }`}
                       >
-                        {quality.liquidations.liquidations24h.toLocaleString('en-US')}
+                        {i18n.fmt.number(quality.liquidations.liquidations24h)}
                       </span>
                       <span className="ml-2 text-xs text-content-tertiary">
-                        Bounties {formatCompactAssets(quality.liquidations.bountiesPaid24hAssets)}
+                        {i18n.t('execution.bounties', {
+                          bountiesPaid24hAssets: i18n.fmt.formatCompactAssets(
+                            quality.liquidations.bountiesPaid24hAssets,
+                          ),
+                        })}
                       </span>
                     </dd>
                   </div>
@@ -306,11 +338,10 @@ export function ExecutionPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 id="cohorts-title" className="text-xl font-semibold">
-              Canonical order reliability &amp; latency
+              {i18n.t('execution.canonicalOrderReliabilityLatency')}
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
-              Half-open commitment windows shifted 120s before observation · Expirations count
-              canonical terminal reason 2
+              {i18n.t('execution.halfOpenCommitmentWindowsShifted120s')}
             </p>
           </div>
         </div>
@@ -319,10 +350,8 @@ export function ExecutionPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel className="space-y-3 p-5">
               <div>
-                <h3 className="text-base font-semibold">Order outcome breakdown</h3>
-                <p className="mt-0.5 text-xs text-content-tertiary">
-                  Executed vs. expired (r=2) and failed orders across 1h &amp; 24h cohorts
-                </p>
+                <h3 className="text-base font-semibold">{i18n.t('execution.orderOutcomeBreakdown')}</h3>
+                <p className="mt-0.5 text-xs text-content-tertiary">{i18n.t('execution.executedVsExpiredR2And')}</p>
               </div>
               <div className="space-y-3">
                 {quality.orderReliability.map((cohort) => (
@@ -343,55 +372,72 @@ export function ExecutionPage() {
             <LoadingState rows={2} />
           ) : qualityQuery.isError && !awaitingDeploy ? (
             <ErrorState
-              title="Order reliability unavailable"
-              message={qualityQuery.error.message}
+              title={i18n.t('execution.orderReliabilityUnavailable')}
+              message={i18n.error(qualityQuery.error)}
               onRetry={() => void qualityQuery.refetch()}
             />
           ) : quality && quality.orderReliability.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-3xl text-right text-sm">
-                <caption className="sr-only">Canonical keeper order reliability windows</caption>
+                <caption className="sr-only">{i18n.t('execution.canonicalKeeperOrderReliabilityWindows')}</caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-3 text-left">Window</th>
-                    <th scope="col" className="px-4 py-3">Committed</th>
-                    <th scope="col" className="px-4 py-3">Executed</th>
-                    <th scope="col" className="px-4 py-3">Fill rate</th>
-                    <th scope="col" className="px-4 py-3">Expired (r=2)</th>
-                    <th scope="col" className="px-4 py-3">Other failed</th>
-                    <th scope="col" className="px-4 py-3">Pending</th>
-                    <th scope="col" className="px-4 py-3">Affected accounts</th>
+                    <th scope="col" className="px-4 py-3 text-left">
+                      {i18n.t('analytics.window')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('execution.committed')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('analytics.executed')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('execution.fillRate')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('execution.expiredR2')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('execution.otherFailed')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('analytics.pending')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('execution.affectedAccounts')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {quality.orderReliability.map((cohort) => (
-                    <tr
-                      key={cohort.windowSeconds}
-                      className="border-b border-brand-border/15 last:border-0"
-                    >
-                      <td className="whitespace-nowrap px-4 py-3 text-left font-semibold">{windowLabel(cohort.windowSeconds)}</td>
-                      <td className="px-4 py-3 font-mono tabular-nums">
-                        {cohort.totalOrders.toLocaleString('en-US')}
+                    <tr key={cohort.windowSeconds} className="border-b border-brand-border/15 last:border-0">
+                      <td className="whitespace-nowrap px-4 py-3 text-left font-semibold">
+                        {windowLabel(i18n, cohort.windowSeconds)}
                       </td>
-                      <td className={`px-4 py-3 font-mono tabular-nums ${cohort.executedOrders > 0 ? 'text-positive' : 'text-content-tertiary'}`}>
-                        {cohort.executedOrders.toLocaleString('en-US')}
-                      </td>
-                      <td className="px-4 py-3 font-mono tabular-nums">
-                        {formatRateBps(cohort.fillRateBps)}
-                      </td>
-                      <td className={`px-4 py-3 font-mono tabular-nums ${cohort.expiredOrders > 0 ? 'text-negative' : 'text-content-tertiary'}`}>
-                        {cohort.expiredOrders.toLocaleString('en-US')} (
-                        {formatRateBps(cohort.expiryRateBps)})
+                      <td className="px-4 py-3 font-mono tabular-nums">{i18n.fmt.number(cohort.totalOrders)}</td>
+                      <td
+                        className={`px-4 py-3 font-mono tabular-nums ${cohort.executedOrders > 0 ? 'text-positive' : 'text-content-tertiary'}`}
+                      >
+                        {i18n.fmt.number(cohort.executedOrders)}
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums">
-                        {cohort.otherFailedOrders.toLocaleString('en-US')}
+                        {i18n.fmt.formatRateBps(cohort.fillRateBps)}
+                      </td>
+                      <td
+                        className={`px-4 py-3 font-mono tabular-nums ${cohort.expiredOrders > 0 ? 'text-negative' : 'text-content-tertiary'}`}
+                      >
+                        {i18n.fmt.number(cohort.expiredOrders)} ({i18n.fmt.formatRateBps(cohort.expiryRateBps)})
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums">
-                        {cohort.pendingOrders.toLocaleString('en-US')}
+                        {i18n.fmt.number(cohort.otherFailedOrders)}
                       </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">{i18n.fmt.number(cohort.pendingOrders)}</td>
                       <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                        {cohort.affectedAccounts}/{cohort.activeAccounts} (repeat:{' '}
-                        {cohort.repeatAffectedAccounts})
+                        {i18n.t('execution.repeat', {
+                          affectedAccounts: cohort.affectedAccounts,
+                          activeAccounts: cohort.activeAccounts,
+                          repeatAffectedAccounts: cohort.repeatAffectedAccounts,
+                        })}
                       </td>
                     </tr>
                   ))}
@@ -400,8 +446,8 @@ export function ExecutionPage() {
             </div>
           ) : (
             <EmptyState
-              title="No reliability cohorts available"
-              message="Canonical 1-hour and 24-hour order reliability metrics will appear here once /api/insights/v1/execution/quality is live."
+              title={i18n.t('execution.noReliabilityCohortsAvailable')}
+              message={i18n.t('execution.canonical1HourAnd24Hour')}
             />
           )}
         </Panel>
@@ -411,19 +457,26 @@ export function ExecutionPage() {
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <h2 id="trade-tape-title" className="text-xl font-semibold">
-              Protocol-wide trade &amp; liquidation tape
+              {i18n.t('execution.protocolWideTradeLiquidationTape')}
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
-              Directional realized PnL excludes fees, VPI and adjustments. Open a transaction to see the account change.
+              {i18n.t('analytics.directionalRealizedPnlExcludesFeesVpi')}
             </p>
           </div>
-          <SlidingGroup className="flex flex-wrap gap-1.5" role="group" data-insights-filter="trade_tape" aria-label="Filter trade tape">
-            {([
-              ['all', 'All fills'],
-              ['Open', 'Opens'],
-              ['Close', 'Closes'],
-              ['Liquidated', 'Liquidations'],
-            ] as const).map(([option, label]) => (
+          <SlidingGroup
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            data-insights-filter="trade_tape"
+            aria-label={i18n.t('execution.filterTradeTape')}
+          >
+            {(
+              [
+                ['all', i18n.t('execution.allFills')],
+                ['Open', i18n.t('analytics.opens')],
+                ['Close', i18n.t('analytics.closes')],
+                ['Liquidated', i18n.t('analytics.liquidations')],
+              ] as const
+            ).map(([option, label]) => (
               <button
                 key={option}
                 type="button"
@@ -448,27 +501,49 @@ export function ExecutionPage() {
             <LoadingState rows={5} />
           ) : tradesQuery.isError && !awaitingDeploy ? (
             <ErrorState
-              title="Trade tape unavailable"
-              message={tradesQuery.error.message}
+              title={i18n.t('execution.tradeTapeUnavailable')}
+              message={i18n.error(tradesQuery.error)}
               onRetry={() => void tradesQuery.refetch()}
             />
           ) : visibleTrades.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-5xl text-left text-sm">
-                <caption className="sr-only">Recent protocol-wide executed trades and liquidations</caption>
+                <caption className="sr-only">{i18n.t('execution.recentProtocolWideExecutedTradesAnd')}</caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-3 py-3">Time (UTC)</th>
-                    <th scope="col" className="px-3 py-3">Tx</th>
-                    <th scope="col" className="px-3 py-3">Type</th>
-                    <th scope="col" className="px-3 py-3">Side</th>
-                    <th scope="col" className="px-3 py-3">Trading Account</th>
-                    <th scope="col" className="px-3 py-3 text-right">Notional</th>
-                    <th scope="col" className="px-3 py-3 text-right">Realized PnL</th>
-                    <th scope="col" className="px-3 py-3 text-right">VPI / Spread</th>
-                    <th scope="col" className="px-3 py-3">Protections</th>
-                    <th scope="col" className="px-3 py-3 text-right">Latency</th>
-                    <th scope="col" className="px-3 py-3">Exposure</th>
+                    <th scope="col" className="px-3 py-3">
+                      {i18n.t('analytics.timeUtc')}
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      {i18n.t('analytics.tx')}
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      {i18n.t('analytics.type')}
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      {i18n.t('analytics.side')}
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      {i18n.t('analytics.tradingAccount')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 text-right">
+                      {i18n.t('execution.notional')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 text-right">
+                      {i18n.t('analytics.realizedPnl')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 text-right">
+                      {i18n.t('analytics.vpiSpread')}
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      {i18n.t('analytics.protections')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 text-right">
+                      {i18n.t('analytics.latency')}
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      {i18n.t('analytics.exposure')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -478,18 +553,17 @@ export function ExecutionPage() {
                       chainId,
                       releaseVersion,
                       from: '/execution',
-                      fromLabel: 'Back to Execution',
                     }
                     return (
                       <tr key={trade.id} className="border-b border-brand-border/15 last:border-0">
                         <td className="whitespace-nowrap px-3 py-3 text-xs text-content-secondary">
-                          {formatUtc(trade.occurredAt)}
+                          {i18n.fmt.formatUtc(trade.occurredAt)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3">
                           <TxHashLink txHash={trade.txHash} eventId={trade.id} state={txState} />
                         </td>
                         <td className="px-3 py-3">
-                          <StatusPill tone={tradeTone(trade.activityType)} label={trade.activityType} />
+                          <StatusPill tone={tradeTone(trade.activityType)} label={i18n.activity(trade.activityType)} />
                         </td>
                         <td className="px-3 py-3 font-mono text-xs uppercase">
                           {trade.side ? (
@@ -502,7 +576,7 @@ export function ExecutionPage() {
                                     : 'text-content-tertiary'
                               }
                             >
-                              {trade.side}
+                              {i18n.code(trade.side)}
                             </span>
                           ) : (
                             '—'
@@ -514,7 +588,7 @@ export function ExecutionPage() {
                         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
                           {(() => {
                             const notional = resolveTradeNotionalAssets(trade)
-                            return notional != null ? formatCompactAssets(notional) : '—'
+                            return notional != null ? i18n.fmt.formatCompactAssets(notional) : '—'
                           })()}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs">
@@ -531,15 +605,19 @@ export function ExecutionPage() {
                           )}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
-                          {trade.latencySeconds != null ? `${String(trade.latencySeconds)}s` : '—'}
+                          {trade.latencySeconds != null
+                            ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(trade.latencySeconds) })
+                            : '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3">
                           <Link
                             to={`/wallets/${trade.account.toLowerCase()}?tab=exposure`}
                             className="action-target border border-brand-border/25 px-2 py-1 text-xs font-medium text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
-                            title={`Inspect ${shortAddress(trade.account)} market exposure & position lifecycles`}
+                            title={i18n.t('execution.inspectMarketExposurePositionLifecycles', {
+                              account: shortAddress(trade.account),
+                            })}
                           >
-                            Exposure →
+                            {i18n.t('execution.exposure')}
                           </Link>
                         </td>
                       </tr>
@@ -550,11 +628,11 @@ export function ExecutionPage() {
             </div>
           ) : (
             <EmptyState
-              title="No matching fills"
+              title={i18n.t('execution.noMatchingFills')}
               message={
                 tradesData
-                  ? 'No recent executions match the selected filter.'
-                  : 'Protocol-wide fills and liquidations will appear here once /api/insights/v1/execution/trades is available.'
+                  ? i18n.t('execution.noRecentExecutionsMatchTheSelected')
+                  : i18n.t('execution.protocolWideFillsAndLiquidationsWill')
               }
             />
           )}
@@ -562,15 +640,15 @@ export function ExecutionPage() {
       </section>
 
       <OnchainEventTrace
-        title="Protections & order failure events"
-        subtitle="Protocol-wide TP/SL protection lifecycle logs, expired/failed order finalizations, and frozen-close spread settlements"
+        title={i18n.t('execution.protectionsOrderFailureEvents')}
+        subtitle={i18n.t('execution.protocolWideTpSlProtectionLifecycle')}
         events={executionEventsQuery.data?.events ?? []}
         isLoading={executionEventsQuery.isLoading}
         isError={executionEventsQuery.isError}
         awaitingDeploy={isEndpointNotDeployed(executionEventsQuery.error)}
-        errorMessage={executionEventsQuery.error?.message}
+        errorMessage={i18n.error(executionEventsQuery.error)}
         onRetry={() => void executionEventsQuery.refetch()}
-        filters={EXECUTION_EVENT_TABS}
+        filters={getExecutionEventTabs(i18n)}
         activeFilter={eventCategory}
         onFilterChange={setEventCategory}
         pageSize={executionEventPagination.pageSize}
@@ -585,11 +663,10 @@ export function ExecutionPage() {
         }}
         onFirstPage={executionEventPagination.goFirst}
         fromPath="/execution"
-        fromLabel="Back to Execution"
-        emptyTitle="No protection or failure events recorded"
-        emptyMessage="TP/SL triggers, failed order finalizations, and frozen-close spreads will stream here automatically."
-        caption="Protocol-wide TP/SL protection and order failure events"
+        emptyTitle={i18n.t('execution.noProtectionOrFailureEventsRecorded')}
+        emptyMessage={i18n.t('execution.tpSlTriggersFailedOrderFinalizations')}
+        caption={i18n.t('execution.protocolWideTpSlProtectionAnd')}
       />
-    </div>
+    </AnalyticsPage>
   )
 }

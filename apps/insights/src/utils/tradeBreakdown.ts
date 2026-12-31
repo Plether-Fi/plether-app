@@ -1,4 +1,8 @@
-export interface BreakdownLine { label: string; value: bigint }
+type BreakdownKind =
+  | 'directional' | 'fee' | 'rebate' | 'charge' | 'carry' | 'spread' | 'reward'
+  | 'feeWaived' | 'chargesWaived' | 'unpaid' | 'adjustment'
+
+export interface BreakdownLine { kind: BreakdownKind; value: bigint }
 export interface TradeBreakdown {
   fee: bigint
   vpi: bigint
@@ -8,7 +12,7 @@ export interface TradeBreakdown {
   claimChange: bigint
   adjustment: bigint
   unexplained: bigint
-  notice: string | null
+  notice: 'waiver' | 'netRebate' | null
   netRebate: bigint | null
   effectiveFee: bigint | null
   evidencePending: boolean
@@ -42,12 +46,12 @@ export function deriveTradeBreakdown(execution: unknown, type: string): TradeBre
   const expected = pnl - fee - vpi - carry - spread - reward
   const adjustment = actual - expected
   const lines: BreakdownLine[] = []
-  if (isClose) lines.push({ label: 'Directional realized P&L', value: pnl })
-  lines.push({ label: 'Protocol fee assessed', value: -fee },
-    { label: vpi < 0n ? 'Gross VPI rebate' : 'Gross VPI charge', value: -vpi },
-    { label: 'Carry', value: -carry })
-  if (spread !== 0n) lines.push({ label: 'Frozen-close spread assessed', value: -spread })
-  lines.push({ label: 'Execution reward', value: -reward })
+  if (isClose) lines.push({ kind: 'directional', value: pnl })
+  lines.push({ kind: 'fee', value: -fee },
+    { kind: vpi < 0n ? 'rebate' : 'charge', value: -vpi },
+    { kind: 'carry', value: -carry })
+  if (spread !== 0n) lines.push({ kind: 'spread', value: -spread })
+  lines.push({ kind: 'reward', value: -reward })
 
   const events = new Map<string, { assessed: bigint; recovered: bigint; waived: bigint; raw: Record<string, unknown> }>()
   for (const event of execution.settlements) {
@@ -72,31 +76,38 @@ export function deriveTradeBreakdown(execution: unknown, type: string): TradeBre
     const collectedFee = integer(charge.raw.protocolFeeCollectedAssets)
     const feeWaiver = collectedFee !== null && collectedFee >= 0n && collectedFee <= fee &&
       pnl <= 0n && vpi >= 0n && spread === 0n && fee - collectedFee === charge.waived
-    lines.push({ label: feeWaiver ? 'Fee waived' : 'Charges waived', value: charge.waived })
+    lines.push({ kind: feeWaiver ? 'feeWaived' : 'chargesWaived', value: charge.waived })
     explained += charge.waived
     if (feeWaiver) effectiveFee = collectedFee
   }
   if (complete && rebate && rebate.waived > 0n) {
-    lines.push({ label: 'Rebate not paid', value: -rebate.waived })
+    lines.push({ kind: 'unpaid', value: -rebate.waived })
     explained -= rebate.waived
   }
   // Frozen spread waivers are already included in ActionChargeSettled. Never
   // add them a second time; the gross spread/rebate lines likewise stay separate.
   const unexplained = adjustment - explained
-  if (unexplained !== 0n) lines.push({ label: 'Other settlement adjustment', value: unexplained })
+  if (unexplained !== 0n) lines.push({ kind: 'adjustment', value: unexplained })
   const netRebate = complete && rebate ? rebate.recovered : null
-  const notice = complete && charge && charge.waived > 0n ? 'Charges partly waived'
-    : vpi < 0n && fee > 0n && -vpi > fee + spread + carry ? 'Fee deducted from rebate' : null
+  const notice = complete && charge && charge.waived > 0n ? 'waiver'
+    : vpi < 0n && fee > 0n && -vpi > fee + spread + carry ? 'netRebate' : null
   return { fee, vpi, lines, actual, settlementChange: after - before, claimChange: claimAfter - claimBefore,
     adjustment, unexplained, notice, netRebate, effectiveFee, evidencePending: !complete }
 }
 
-export function formatTradeAssets(value: bigint, signed = false, exact = false): string {
+// Keep the receipt’s integer rounding and sub-cent threshold shared by
+// the English renderer and every locale. Only the UI inserts punctuation.
+export function tradeAmountParts(value: bigint, signed: boolean, exact: boolean) {
   const absolute = value < 0n ? -value : value
   const sign = value < 0n ? '−' : signed && value > 0n ? '+' : ''
-  if (!exact && absolute > 0n && absolute < 10_000n) return `${sign}<0.01 USDG`
+  const tiny = !exact && absolute > 0n && absolute < 10_000n
   const scale = exact ? 1_000_000n : 100n
-  const rounded = exact ? absolute : (absolute + 5_000n) / 10_000n
-  const whole = new Intl.NumberFormat('en-US').format(rounded / scale)
-  return `${sign}${whole}.${(rounded % scale).toString().padStart(exact ? 6 : 2, '0')} USDG`
+  const rounded = exact ? absolute : tiny ? 1n : (absolute + 5_000n) / 10_000n
+  const fraction = (rounded % scale).toString().padStart(exact ? 6 : 2, '0')
+  return { sign, tiny, whole: rounded / scale, fraction }
+}
+
+export function formatTradeAssets(value: bigint, signed = false, exact = false): string {
+  const { sign, tiny, whole, fraction } = tradeAmountParts(value, signed, exact)
+  return `${sign}${tiny ? '<' : ''}${whole.toLocaleString('en-US')}.${fraction} USDG`
 }

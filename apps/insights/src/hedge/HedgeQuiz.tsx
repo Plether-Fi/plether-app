@@ -1,5 +1,5 @@
+import { useMessages } from '../i18n/sandbox'
 import { usePanelSlide } from '../hooks/usePanelSlide'
-import { currencyName } from './format'
 import { SandboxTitle } from './LabShell'
 import { isSpendingCurrency, spendingCurrencies, type Goal, type Persistence, type Preferences, type Progress } from './preferences'
 import { indexCurrencies } from './reference'
@@ -9,23 +9,34 @@ interface IntroProps {
 }
 
 export function GuidedHeader({ advanced, goal, description }: IntroProps & { goal?: Goal; description?: string }) {
+  const i18n = useMessages()
   return (
     <SandboxTitle goal={goal} description={description}>
       <button type="button" className="lab-button lab-export" onClick={advanced}>
-        <span className="insights-label">Advanced mode</span>
-        <svg className="size-4" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m4 0h5M2 12h6m4 0h2"/><circle cx="7" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>
+        <span className="insights-label">{i18n.t('sandbox.advancedMode')}</span>
+        <svg className="size-4" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h3m4 0h5M2 12h6m4 0h2" />
+          <circle cx="7" cy="4" r="2" />
+          <circle cx="10" cy="12" r="2" />
+        </svg>
       </button>
     </SandboxTitle>
   )
 }
 
 export function StorageNote({ scope }: { scope: Persistence }) {
+  const i18n = useMessages()
   return (
     <p className="lab-note quiz-storage">
-      <svg className="size-4" viewBox="0 0 14 16" aria-hidden="true"><rect x="2" y="6" width="10" height="8" rx="1"/><path d="M4 6V4a3 3 0 0 1 6 0v2M7 9v2"/></svg>
-      {scope === 'browser' ? 'This browser remembers your quiz choices.'
-        : scope === 'tab' ? 'This browser can only save answers for this tab.'
-        : 'Storage is blocked. Answers will reset on reload.'}
+      <svg className="size-4" viewBox="0 0 14 16" aria-hidden="true">
+        <rect x="2" y="6" width="10" height="8" rx="1" />
+        <path d="M4 6V4a3 3 0 0 1 6 0v2M7 9v2" />
+      </svg>
+      {scope === 'browser'
+        ? i18n.t('sandbox.thisBrowserRemembersYourQuizChoices')
+        : scope === 'tab'
+          ? i18n.t('sandbox.thisBrowserCanOnlySaveAnswers')
+          : i18n.t('sandbox.storageIsBlockedAnswersWillReset')}
     </p>
   )
 }
@@ -65,6 +76,7 @@ interface Props extends IntroProps {
 }
 
 export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: Props) {
+  const i18n = useMessages()
   const step = !answers ? 1 : !answers.focus ? 2 : 3
   const questionPanel = usePanelSlide(step, { resize: true })
 
@@ -72,16 +84,16 @@ export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: P
     change({ view: progress?.example ? 'guided' : 'quiz', answers: progress })
   }
 
-  const question = !answers ? 'Which change would hurt you?'
-    : answers.focus ? 'How would you like to explore it?'
-    : answers.goal === 'expenses' ? 'Which currency do you spend?'
-    : 'Would you change your price?'
+  const question = !answers ? i18n.t('sandbox.whichChangeWouldHurtYou')
+    : answers.focus ? i18n.t('sandbox.howWouldYouLikeToExplore')
+    : answers.goal === 'expenses' ? i18n.t('sandbox.whichCurrencyDoYouSpend')
+    : i18n.t('sandbox.wouldYouChangeYourPrice')
 
   const situations = {
-    expenses: <Choice key="expenses" icon="expenses" label="A weaker dollar"
-      detail="I keep money in dollars and pay bills in another currency." pick={() => { next({ goal: 'expenses' }); }} />,
-    revenue: <Choice key="revenue" icon="revenue" label="A stronger dollar"
-      detail="I charge in dollars. My overseas customers pay more in their own currency." pick={() => { next({ goal: 'revenue' }); }} />,
+    expenses: <Choice key="expenses" icon="expenses" label={i18n.t('sandbox.aWeakerDollar')}
+      detail={i18n.t('sandbox.iKeepMoneyInDollarsAnd')} pick={() => { next({ goal: 'expenses' }); }} />,
+    revenue: <Choice key="revenue" icon="revenue" label={i18n.t('sandbox.aStrongerDollar')}
+      detail={i18n.t('sandbox.iChargeInDollarsMyOverseas')} pick={() => { next({ goal: 'revenue' }); }} />,
   }
   return (
     <div className="lab lab-intro">
@@ -92,54 +104,54 @@ export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: P
         </div>
         <div ref={questionPanel} className="quiz-body">
           <div className="quiz-meta">
-            <span>Question {step} of 3</span>
+            <span>{i18n.t('sandbox.questionOf3', { step })}</span>
             {answers && <button type="button" onClick={() => { next(answers.focus ? { goal: answers.goal } : null); }}>
-              <span aria-hidden="true">← </span><span className="insights-label">Back</span>
+              <span aria-hidden="true">← </span><span className="insights-label">{i18n.t('sandbox.back')}</span>
             </button>}
           </div>
           <h2 tabIndex={-1} id="hedge-question" className="quiz-heading">{question}</h2>
           {!answers ? <>
-            <p className="quiz-prompt">A hedge is a trade that can gain value when a currency moves against you.</p>
+            <p className="quiz-prompt">{i18n.t('sandbox.aHedgeIsATradeThat')}</p>
             <div className="quiz-options">
               {preferredGoal === 'revenue' ? [situations.revenue, situations.expenses] : [situations.expenses, situations.revenue]}
             </div>
           </> : answers.focus ? <>
             <p className="quiz-prompt">
-              {answers.goal === 'expenses' ? 'We’ll use ' + answers.focus + ' bills and a dollar balance.'
-                : answers.focus === 'prices' ? 'See how much of your discount a hedge could cover.'
-                : 'See how losing customers could affect your earnings.'}
+              {answers.goal === 'expenses' ? i18n.t('sandbox.weLlUseBillsAndA', { focus: answers.focus })
+                : answers.focus === 'prices' ? i18n.t('sandbox.seeHowMuchOfYourDiscount')
+                : i18n.t('sandbox.seeHowLosingCustomersCouldAffect')}
             </p>
             <div className="quiz-options">
-              <Choice icon="stress" label="Try a currency move" detail="Move a slider and compare the results with and without a hedge."
+              <Choice icon="stress" label={i18n.t('sandbox.tryACurrencyMove')} detail={i18n.t('sandbox.moveASliderAndCompareThe')}
                 pick={() => { next({ ...answers, example: 'stress' }); }} />
-              <Choice icon="history" label="Replay the past year" detail={answers.goal === 'expenses'
-                ? 'See the biggest rise in your bills over about 30 days and how often a hedge helped.'
-                : 'See the biggest rise in the price customers pay over about 30 days and how often a hedge helped.'}
+              <Choice icon="history" label={i18n.t('sandbox.replayThePastYear')} detail={answers.goal === 'expenses'
+                ? i18n.t('sandbox.seeTheBiggestRiseInYour')
+                : i18n.t('sandbox.seeTheBiggestRiseInThe')}
                 pick={() => { next({ ...answers, example: 'history' }); }} />
             </div>
           </> : answers.goal === 'expenses' ? <>
-            <p className="quiz-prompt">Pick the currency of your main bill. You can add others in Advanced mode.</p>
+            <p className="quiz-prompt">{i18n.t('sandbox.pickTheCurrencyOfYourMain')}</p>
             <div className="quiz-currencies">
               {indexCurrencies.map(code => <button key={code} type="button"
                 onClick={() => { next({ goal: 'expenses', focus: code }); }}>
-                <strong className="insights-label">{code}</strong><span>{currencyName(code)}</span>
+                <strong className="insights-label">{code}</strong><span>{i18n.currencyName(code)}</span>
               </button>)}
             </div>
-            <select className="lab-select quiz-other" value="" aria-label="More currencies" onChange={event => {
+            <select className="lab-select quiz-other" value="" aria-label={i18n.t('sandbox.moreCurrencies')} onChange={event => {
               const focus = event.target.value
               if (isSpendingCurrency(focus)) next({ goal: 'expenses', focus })
             }}>
-              <option disabled value="">More currencies</option>
+              <option disabled value="">{i18n.t('sandbox.moreCurrencies')}</option>
               {spendingCurrencies.filter(c => !indexCurrencies.some(code => c === code)).map(code => (
-                <option key={code} value={code}>{code} · {currencyName(code)}</option>
+                <option key={code} value={code}>{code} · {i18n.currencyName(code)}</option>
               ))}
             </select>
           </> : <>
-            <p className="quiz-prompt">A stronger dollar makes your product more expensive for overseas customers.</p>
+            <p className="quiz-prompt">{i18n.t('sandbox.aStrongerDollarMakesYourProduct')}</p>
             <div className="quiz-options">
-              <Choice icon="prices" label="Offer a discount" detail="I’d lower my dollar price so customers pay the same in their currency."
+              <Choice icon="prices" label={i18n.t('sandbox.offerADiscount')} detail={i18n.t('sandbox.iDLowerMyDollarPrice')}
                 pick={() => { next({ goal: 'revenue', focus: 'prices' }); }} />
-              <Choice icon="demand" label="Keep my dollar price" detail="I’d accept the risk of losing some customers."
+              <Choice icon="demand" label={i18n.t('sandbox.keepMyDollarPrice')} detail={i18n.t('sandbox.iDAcceptTheRiskOf')}
                 pick={() => { next({ goal: 'revenue', focus: 'demand' }); }} />
             </div>
           </>}

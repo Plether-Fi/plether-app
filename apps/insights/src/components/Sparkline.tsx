@@ -1,3 +1,4 @@
+import { useMessages } from '../i18n/analytics'
 export function Sparkline({
   values,
   label,
@@ -13,16 +14,17 @@ export function Sparkline({
   height?: number
   className?: string
 }) {
+  const i18n = useMessages()
   const finite = values.filter((value) => Number.isFinite(value))
   if (finite.length < 2) {
     return (
       <div
         role="img"
-        aria-label={`${label}: chart unavailable`}
+        aria-label={i18n.t('analytics.chartUnavailable', { label })}
         className={`flex items-center justify-center border border-dashed border-brand-border/25 text-xs text-content-tertiary ${className}`}
         style={{ height }}
       >
-        Unavailable
+        {i18n.t('analytics.unit.unavailable')}
       </div>
     )
   }

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { InsightsApiError } from '../api/client'
 import { resolvePerpsChain } from '../utils/chain'
+import { chooseLanguage, LocaleHarness } from '../test/locales'
 import { AccountPage } from './AccountPage'
 
 const protocolContext = vi.hoisted(() => vi.fn())
@@ -431,6 +432,25 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^Divisions\b/i }))
     expect(screen.getByText('#2')).toBeInTheDocument()
     expect(screen.getByText('promoted')).toBeInTheDocument()
+  })
+
+  it('translates historical tier IDs and movement without changing the raw standing', async () => {
+    const summary = walletSummaryQuery()
+    const week = { ...summary.data.divisionsHistory[0], tier: 'silver' }
+    walletSummaryQuery.mockReturnValue({ ...summary, data: { ...summary.data, divisionsHistory: [week] } })
+    render(
+      <LocaleHarness path={`/wallets/${testAccount}?tab=divisions`}>
+        <Routes>
+          <Route path="/wallets/:address" element={<AccountPage />} />
+        </Routes>
+      </LocaleHarness>,
+    )
+    expect(screen.getByRole('cell', { name: 'Silver' })).toBeVisible()
+    await chooseLanguage('de-DE')
+    expect(screen.getByRole('cell', { name: 'Silber' })).toBeVisible()
+    expect(screen.getByRole('cell', { name: 'Aufgestiegen' })).toBeVisible()
+    expect(screen.getByRole('cell', { name: '#2' })).toBeVisible()
+    expect(week.tier).toBe('silver')
   })
 
   it('selects the Exposure tab directly when navigated with ?tab=exposure', () => {

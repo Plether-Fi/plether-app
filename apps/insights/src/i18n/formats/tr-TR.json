@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount} bin",
+  "formats.millions": "{amount} mn",
+  "formats.billions": "{amount} mr",
+  "formats.unavailable": "Kullanılamıyor",
+  "formats.justNow": "az önce",
+  "formats.secondsAgo": "{count, number} sn önce",
+  "formats.minutesAgo": "{count, number} dk önce",
+  "formats.hoursAgo": "{count, number} sa önce",
+  "formats.daysAgo": "{count, number} gün önce"
+}

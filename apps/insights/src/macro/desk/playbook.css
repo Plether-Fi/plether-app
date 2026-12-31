@@ -29,7 +29,7 @@
 .md-release-time strong { font-weight: 550; white-space: nowrap; }
 .md-leverage summary { cursor: pointer; }
 .md-print { grid-area: 1 / 2 / 3; display: grid; grid-template-columns: repeat(3, 1fr); align-self: center; }
-.md-print > div { min-width: clamp(calc(6 * var(--space-16)), 10.5cqw, calc(9 * var(--space-16))); border-left: 1px solid var(--md-rule); padding-left: clamp(var(--space-12), 2cqw, var(--space-28)); }
+.md-print > div { min-width: clamp(calc(6 * var(--space-16)), 10.5cqw, calc(9 * var(--space-16))); border-inline-start: 1px solid var(--md-rule); padding-inline-start: clamp(var(--space-12), 2cqw, var(--space-28)); }
 .md-print dt, .md-early-risk dt, .md-checkpoint-strip dt { font-weight: 450; color: var(--md-sub); font-size: var(--text-xs); }
 .md-print dd, .md-early-risk dd:first-of-type, .md-checkpoint-strip > :not(.md-label) dd, .md-presser dd {
   font-size: clamp(var(--text-xl), 2.2cqw, var(--text-3xl));
@@ -66,6 +66,7 @@
   width: 100%;
   padding: 0 var(--space-10);
 }
+.md-outcome.md-columns > span { overflow-wrap: anywhere; }
 .md-outcome > :first-child { text-align: left; }
 button.md-outcome { min-height: var(--size-touch); font-size: var(--text-sm); font-weight: 550; }
 button.md-outcome:enabled:hover { background: var(--md-fill); }
@@ -111,14 +112,14 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
 .md-presser .md-between, .md-leverage .md-between { flex-wrap: wrap; }
 .md-presser dl { grid-template-columns: repeat(4, 1fr); gap: var(--space-10) 0; }
 .md-presser dd { font-size: var(--text-xl); }
-.md-leverage { color: var(--md-sub); font-size: var(--text-sm); padding-block: 0; }
+.md-leverage { overflow-x: auto; color: var(--md-sub); font-size: var(--text-sm); padding-block: 0; }
 .md-leverage[open] { padding-bottom: var(--space-12); }
 .md-leverage summary { min-height: var(--md-target); padding-block: var(--space-12); color: var(--md-accent); font-weight: 600; }
 .md-session-detail { padding: var(--space-16) var(--pad); }
 .md-session-detail .md-reaction { margin-top: var(--space-16); }
 .md-session-detail .md-early-risk { padding-inline: 0; margin-top: var(--space-12); }
 .md-session-detail .md-early-risk dl { max-width: calc(26 * var(--space-16)); }
-.md-session-detail .md-segments button { white-space: normal; }
+.md-session-detail .md-segments button { white-space: normal; hyphens: auto; }
 
 /* Each row is a direct replay link. The comparison button is independent. */
 .md-playbook table { width: 100%; font-size: var(--text-sm); text-align: right; white-space: nowrap; border-collapse: collapse; }
@@ -160,7 +161,7 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
   .md-table-detail { display: none; }
   .md-release-head { grid-template-columns: 1fr; gap: var(--space-6); padding-block: var(--space-16); }
   .md-print { grid-area: auto; margin-top: var(--space-6); }
-  .md-print > div:first-child { padding-left: 0; border-left: none; }
+  .md-print > div:first-child { padding-inline-start: 0; border-inline-start: none; }
   .md-release-time .md-local { display: inline; }
 }
 @container macro (width < 40rem) {
@@ -183,6 +184,7 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
   .md-plot-title .md-label { font-size: var(--text-xs); }
   .md-from .md-label { display: none; }
   .md-priors :is(th,td), .md-leverage :is(th,td) { padding-inline: var(--space-2); height: var(--size-touch); font-size: var(--text-xs); }
+  .md-leverage thead th { white-space: normal; }
   .md-priors .md-link, .md-playbook table .md-mono { font-size: var(--text-xs); }
   .md-priors tbody a { color: var(--md-accent); text-decoration: underline; text-underline-offset: var(--space-2); }
   .md-presser dl { grid-template-columns: 1fr 1fr; }
@@ -214,16 +216,24 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
 }
 @container macro (width < 24rem) {
   .md-release-nav { column-gap: var(--space-8); }
+  .md-session-detail .md-segments { width: 100%; }
+  .md-session-detail .md-segments button { flex-basis: 0; padding-inline: var(--space-4); }
   .md-release-nav .md-link { font-size: var(--text-xs); }
   .md-outcome { grid-template-columns: minmax(0, 1fr) var(--space-24) var(--size-control) calc(5 * var(--space-16)); }
   button.md-outcome { font-size: var(--text-xs); }
   .md-outcome small, .md-outcome .md-mono { font-size: var(--text-xs); }
-  .md-print > div { min-width: 0; padding-left: var(--space-8); }
+  .md-print { display: flex; flex-wrap: wrap; row-gap: var(--space-8); }
+  .md-print > div { flex: 1 1 max-content; min-width: 0; padding-inline-start: var(--space-8); }
   .md-print dd { font-size: var(--text-xl); }
   .md-release-plot .md-controls > div { flex-direction: column; align-items: flex-start; }
   .md-release-plot .md-controls select { padding-left: var(--space-6); }
   .md-release-plot .md-segments button { padding-inline: var(--space-6); }
   .md-priors .md-between h2 { font-size: var(--text-sm); }
+  .md-priors thead th, .md-priors thead button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
   .md-priors .md-segments button { padding-inline: var(--space-4); }
   .md-playbook table .md-mono, .md-playbook table :is(th, td), .md-priors .md-link { font-size: var(--text-xs); }
 }

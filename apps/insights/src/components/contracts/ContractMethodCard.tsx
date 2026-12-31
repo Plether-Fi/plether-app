@@ -1,3 +1,4 @@
+import { useMessages } from '../../i18n/contracts'
 import { useId, useMemo, useState } from 'react'
 import { parseEther, type Abi, type Address, type PublicClient } from 'viem'
 import {
@@ -10,6 +11,7 @@ import {
   formatReadableParam,
   isComplexSolidityType,
   maxUintValue,
+  revertSummary,
   scaleIntegerInput,
   stringifyAbiValue,
   type AbiFunctionDescriptor,
@@ -47,6 +49,7 @@ export interface ContractMethodCardProps {
 }
 
 function CopySnippetButton({ label, value }: { label: string; value: string }) {
+  const i18n = useMessages()
   const [copied, setCopied] = useState(false)
 
   function handleCopy() {
@@ -69,7 +72,7 @@ function CopySnippetButton({ label, value }: { label: string; value: string }) {
           : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-brand-peach'
       }`}
     >
-      {copied ? 'Copied' : label}
+      {copied ? i18n.t('contracts.copied') : label}
     </button>
   )
 }
@@ -91,50 +94,46 @@ export function ContractMethodCard({
   expanded,
   onToggleExpanded,
 }: ContractMethodCardProps) {
+  const i18n = useMessages()
   const baseId = useId()
   const [inputs, setInputs] = useState<string[]>(() => fn.inputs.map(() => ''))
   const [valueInput, setValueInput] = useState('')
   const [valueUnit, setValueUnit] = useState<'eth' | 'wei'>('eth')
-  const [valueError, setValueError] = useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({})
-  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [attempted, setAttempted] = useState(false)
   const [isRunning, setIsRunning] = useState(false)
   const [executionResult, setExecutionResult] = useState<ContractCallExecutionResult | null>(null)
   const [showRaw, setShowRaw] = useState(false)
 
-  const liveEncoded = useMemo(() => {
-    if (fn.inputs.length > 0 && inputs.every((v) => v.trim() === '')) {
-      return null
-    }
-    return encodeMethodCalldata(fn, inputs)
-  }, [fn, inputs])
+  const encoded = useMemo(() => encodeMethodCalldata(fn, inputs, i18n), [fn, inputs, i18n])
+  const submitError = attempted && !encoded.ok ? encoded.error : null
+  const fieldErrors = attempted && !encoded.ok ? encoded.fieldErrors : {}
 
   const parsedValueWei = useMemo<{ ok: true; wei: bigint } | { ok: false; error: string }>(() => {
     if (!fn.isPayable || valueInput.trim() === '') return { ok: true, wei: 0n }
     const trimmed = valueInput.trim()
     try {
       if (valueUnit === 'wei') {
-        if (!/^\d+$/.test(trimmed)) return { ok: false, error: 'Wei must be a non-negative integer' }
+        if (!/^\d+$/.test(trimmed)) return { ok: false, error: i18n.t('contracts.weiMustBeANonNegative') }
         return { ok: true, wei: BigInt(trimmed) }
       }
       const wei = parseEther(trimmed)
-      if (wei < 0n) return { ok: false, error: 'ETH value cannot be negative' }
+      if (wei < 0n) return { ok: false, error: i18n.t('contracts.ethValueCannotBeNegative') }
       return { ok: true, wei }
     } catch {
-      return { ok: false, error: `Invalid ${valueUnit.toUpperCase()} amount` }
+      return { ok: false, error: i18n.t('contracts.invalidAmount', { valueUnit: valueUnit.toUpperCase() }) }
     }
-  }, [fn.isPayable, valueInput, valueUnit])
+  }, [i18n, fn.isPayable, valueInput, valueUnit])
 
   const inlinePreview = useMemo(() => {
     if (mode !== 'read' || !fn.isZeroArg) return null
     if (executionResult?.ok) {
-      return formatInlinePreviewValue(executionResult.decoded, fn.outputs, contractsByAddress)
+      return formatInlinePreviewValue(executionResult.decoded, fn.outputs, contractsByAddress, i18n)
     }
     if (initialZeroArgResult?.status === 'success') {
-      return formatInlinePreviewValue(initialZeroArgResult.value, fn.outputs, contractsByAddress)
+      return formatInlinePreviewValue(initialZeroArgResult.value, fn.outputs, contractsByAddress, i18n)
     }
     return null
-  }, [mode, fn.isZeroArg, fn.outputs, executionResult, initialZeroArgResult, contractsByAddress])
+  }, [i18n, mode, fn.isZeroArg, fn.outputs, executionResult, initialZeroArgResult, contractsByAddress])
 
   function updateInput(index: number, next: string) {
     setInputs((prev) => {
@@ -142,31 +141,14 @@ export function ContractMethodCard({
       copy[index] = next
       return copy
     })
-    setFieldErrors((prev) => {
-      if (!(index in prev)) return prev
-      return Object.fromEntries(
-        Object.entries(prev).filter(([k]) => Number(k) !== index),
-      )
-    })
-    setSubmitError(null)
+    setAttempted(false)
   }
 
+  const valueError = attempted && encoded.ok && !parsedValueWei.ok ? parsedValueWei.error : null
+
   async function handleRun() {
-    setSubmitError(null)
-    setValueError(null)
-
-    const encoded = encodeMethodCalldata(fn, inputs)
-    if (!encoded.ok) {
-      setFieldErrors(encoded.fieldErrors)
-      setSubmitError(encoded.error)
-      return
-    }
-    setFieldErrors({})
-
-    if (mode === 'write' && !parsedValueWei.ok) {
-      setValueError(parsedValueWei.error)
-      return
-    }
+    setAttempted(true)
+    if (!encoded.ok || (mode === 'write' && !parsedValueWei.ok)) return
 
     setIsRunning(true)
     try {
@@ -190,7 +172,8 @@ export function ContractMethodCard({
   }
 
   const effectiveCalldata =
-    executionResult?.calldata ?? (liveEncoded?.ok ? liveEncoded.calldata : null)
+    executionResult?.calldata ??
+    (encoded.ok && (attempted || !inputs.length || inputs.some((v) => v.trim())) ? encoded.calldata : null)
 
   const mutabilityBadgeClass =
     fn.stateMutability === 'pure'
@@ -226,18 +209,18 @@ export function ContractMethodCard({
             </span>
             {fn.isLikelyAdmin ? (
               <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase tracking-label text-negative">
-                Admin / Config
+                {i18n.t('contracts.adminConfig')}
               </span>
             ) : null}
           </div>
           <p className="mt-0.5 truncate font-mono text-xs text-content-tertiary">
             ({fn.inputs.map((p, idx) => formatReadableParam(p, idx)).join(', ')})
-            {fn.outputs.length > 0
-              ? ` → (${fn.outputs.map((p) => p.type).join(', ')})`
-              : ' → void'}
+            {fn.outputs.length > 0 ? ` → (${fn.outputs.map((p) => p.type).join(', ')})` : i18n.t('contracts.void2')}
           </p>
           {doc?.notice ? (
-            <p className="mt-1 line-clamp-1 text-xs text-content-secondary">{doc.notice}</p>
+            <p lang="en" dir="ltr" className="mt-1 truncate text-xs text-content-secondary">
+              {doc.notice}
+            </p>
           ) : null}
         </div>
 
@@ -260,18 +243,19 @@ export function ContractMethodCard({
       </button>
 
       {expanded ? (
-        <div
-          id={`${baseId}-panel`}
-          className="space-y-4 border-t border-brand-border/20 bg-app-bg/45 px-4 py-4"
-        >
+        <div id={`${baseId}-panel`} className="space-y-4 border-t border-brand-border/20 bg-app-bg/45 px-4 py-4">
           {/* NatSpec documentation */}
           {doc && (doc.notice || doc.details) ? (
             <div className="space-y-1 border-l-2 border-brand-peach/50 bg-surface-panel/60 px-3 py-2 text-xs">
               {doc.notice ? (
-                <p className="leading-5 text-content-primary">{doc.notice}</p>
+                <p lang="en" dir="ltr" className="leading-5 text-content-primary">
+                  {doc.notice}
+                </p>
               ) : null}
               {doc.details ? (
-                <p className="leading-5 text-content-tertiary">{doc.details}</p>
+                <p lang="en" dir="ltr" className="leading-5 text-content-tertiary">
+                  {doc.details}
+                </p>
               ) : null}
             </div>
           ) : null}
@@ -293,11 +277,8 @@ export function ContractMethodCard({
                 return (
                   <div key={`${param.name ?? 'arg'}-${String(idx)}`} className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label
-                        htmlFor={inputId}
-                        className="font-mono text-xs font-semibold text-content-primary"
-                      >
-                        {param.name?.trim() ? param.name.trim() : `arg${String(idx)}`}{' '}
+                      <label htmlFor={inputId} className="font-mono text-xs font-semibold text-content-primary">
+                        {param.name?.trim() ? param.name.trim() : i18n.t('contracts.argIdx', { idx: String(idx) })}{' '}
                         <span className="font-normal text-content-tertiary">({param.type})</span>
                       </label>
 
@@ -311,9 +292,9 @@ export function ContractMethodCard({
                                 if (scaled) updateInput(idx, scaled)
                               }}
                               className="border border-brand-border/25 bg-surface-panel px-1.5 py-0.5 font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-brand-peach"
-                              title="Scale value by 10^6 (USDG decimals)"
+                              title={i18n.t('contracts.scaleValueBy106Usdg', { assetSymbol: i18n.assetSymbol })}
                             >
-                              ×1e6
+                              {i18n.t('contracts.1e6')}
                             </button>
                             <button
                               type="button"
@@ -322,9 +303,9 @@ export function ContractMethodCard({
                                 if (scaled) updateInput(idx, scaled)
                               }}
                               className="border border-brand-border/25 bg-surface-panel px-1.5 py-0.5 font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-brand-peach"
-                              title="Scale value by 10^18 (WAD)"
+                              title={i18n.t('contracts.scaleValueBy1018Wad')}
                             >
-                              ×1e18
+                              {i18n.t('contracts.1e18')}
                             </button>
                             {maxVal ? (
                               <button
@@ -333,9 +314,9 @@ export function ContractMethodCard({
                                   updateInput(idx, maxVal)
                                 }}
                                 className="border border-brand-border/25 bg-surface-panel px-1.5 py-0.5 font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-brand-peach"
-                                title={`Fill max ${param.type}`}
+                                title={i18n.t('contracts.fillMax', { type: param.type })}
                               >
-                                Max
+                                {i18n.t('analytics.max')}
                               </button>
                             ) : null}
                           </>
@@ -349,7 +330,7 @@ export function ContractMethodCard({
                               }}
                               className="border border-brand-border/25 bg-surface-panel px-1.5 py-0.5 font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-brand-peach"
                             >
-                              Zero
+                              {i18n.t('contracts.zero')}
                             </button>
                             <button
                               type="button"
@@ -358,7 +339,7 @@ export function ContractMethodCard({
                               }}
                               className="border border-brand-border/25 bg-surface-panel px-1.5 py-0.5 font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-brand-peach"
                             >
-                              This contract
+                              {i18n.t('contracts.thisContract')}
                             </button>
                           </>
                         ) : null}
@@ -370,7 +351,7 @@ export function ContractMethodCard({
                             }}
                             className="border border-brand-border/25 bg-surface-panel px-1.5 py-0.5 font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-brand-peach"
                           >
-                            Insert JSON template
+                            {i18n.t('contracts.insertJsonTemplate')}
                           </button>
                         ) : null}
                       </div>
@@ -407,7 +388,7 @@ export function ContractMethodCard({
                         onChange={(e) => {
                           updateInput(idx, e.target.value)
                         }}
-                        placeholder={buildParameterPlaceholder(param)}
+                        placeholder={buildParameterPlaceholder(param, i18n)}
                         spellCheck={false}
                         className="w-full border border-brand-border/35 bg-app-bg px-3 py-2 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                       />
@@ -419,14 +400,16 @@ export function ContractMethodCard({
                         onChange={(e) => {
                           updateInput(idx, e.target.value)
                         }}
-                        placeholder={buildParameterPlaceholder(param)}
+                        placeholder={buildParameterPlaceholder(param, i18n)}
                         spellCheck={false}
                         className="w-full border border-brand-border/35 bg-app-bg px-3 py-2 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                       />
                     )}
 
                     {paramDoc ? (
-                      <p className="text-xs leading-4 text-content-tertiary">{paramDoc}</p>
+                      <p lang="en" dir="ltr" className="text-xs leading-4 text-content-tertiary">
+                        {paramDoc}
+                      </p>
                     ) : null}
 
                     {err ? (
@@ -440,7 +423,7 @@ export function ContractMethodCard({
             </div>
           ) : (
             <p className="font-mono text-xs text-content-tertiary">
-              No input arguments required.
+              {i18n.t('contracts.noInputArgumentsRequired')}
             </p>
           )}
 
@@ -452,11 +435,11 @@ export function ContractMethodCard({
                   htmlFor={`${baseId}-msg-value`}
                   className="font-mono text-xs font-semibold text-brand-yellow"
                 >
-                  msg.value (payable)
+                  {i18n.t('contracts.msgValuePayable')}
                 </label>
                 <SlidingGroup
                   role="group"
-                  aria-label="Payment unit"
+                  aria-label={i18n.t('contracts.paymentUnit')}
                   indicatorClassName="border selected-control"
                   className="flex items-center gap-1"
                 >
@@ -467,7 +450,7 @@ export function ContractMethodCard({
                       type="button"
                       onClick={() => {
                         setValueUnit(unit)
-                        setValueError(null)
+                        setAttempted(false)
                       }}
                       className={`border px-2 py-0.5 font-mono text-2xs font-semibold uppercase ${
                         valueUnit === unit
@@ -486,9 +469,9 @@ export function ContractMethodCard({
                 value={valueInput}
                 onChange={(e) => {
                   setValueInput(e.target.value)
-                  setValueError(null)
+                  setAttempted(false)
                 }}
-                placeholder={valueUnit === 'eth' ? '0.0 (ETH)' : '0 (wei)'}
+                placeholder={valueUnit === 'eth' ? i18n.t('contracts.period00Eth') : i18n.t('contracts.period0Wei')}
                 className="w-full border border-brand-border/35 bg-app-bg px-3 py-2 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
               />
               {valueError ? (
@@ -509,18 +492,18 @@ export function ContractMethodCard({
             >
               {isRunning
                 ? mode === 'read'
-                  ? 'Querying…'
-                  : 'Simulating…'
+                  ? i18n.t('contracts.querying')
+                  : i18n.t('contracts.simulating')
                 : mode === 'read'
-                  ? 'Query (eth_call)'
-                  : 'Simulate (eth_call)'}
+                  ? i18n.t('contracts.queryEthCall')
+                  : i18n.t('contracts.simulateEthCall')}
             </button>
 
             {effectiveCalldata ? (
               <>
-                <CopySnippetButton label="Copy calldata" value={effectiveCalldata} />
+                <CopySnippetButton label={i18n.t('contracts.copyCalldata')} value={effectiveCalldata} />
                 <CopySnippetButton
-                  label={mode === 'read' ? 'Copy cast call' : 'Copy cast send'}
+                  label={mode === 'read' ? i18n.t('contracts.copyCastCall') : i18n.t('contracts.copyCastSend')}
                   value={buildCastCommand({
                     mode: mode === 'read' ? 'call' : 'send',
                     to: contractAddress,
@@ -532,7 +515,7 @@ export function ContractMethodCard({
                 />
                 {mode === 'write' ? (
                   <CopySnippetButton
-                    label="Copy Safe Tx JSON"
+                    label={i18n.t('contracts.copySafeTxJson')}
                     value={buildSafeTxJson({
                       to: contractAddress,
                       calldata: effectiveCalldata,
@@ -556,13 +539,11 @@ export function ContractMethodCard({
             <div className="border border-brand-border/20 bg-app-bg px-3 py-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-2xs font-semibold uppercase tracking-kicker text-content-tertiary">
-                  Encoded calldata ({String((effectiveCalldata.length - 2) / 2)} bytes)
+                  {i18n.t('contracts.encodedCalldataBytes', { count: (effectiveCalldata.length - 2) / 2 })}
                 </span>
-                <CopyButton value={effectiveCalldata} hoverLabel="Copy hex" />
+                <CopyButton value={effectiveCalldata} hoverLabel={i18n.t('contracts.copyHex')} />
               </div>
-              <p className="mt-1 break-all font-mono text-xs text-content-secondary">
-                {effectiveCalldata}
-              </p>
+              <p className="mt-1 break-all font-mono text-xs text-content-secondary">{effectiveCalldata}</p>
             </div>
           ) : null}
 
@@ -584,16 +565,18 @@ export function ContractMethodCard({
                   >
                     {executionResult.ok
                       ? mode === 'read'
-                        ? 'Returned'
-                        : 'Simulation succeeded (dry-run)'
-                      : 'Reverted'}
+                        ? i18n.t('contracts.returned')
+                        : i18n.t('contracts.simulationSucceededDryRun')
+                      : i18n.t('analytics.reverted')}
                   </span>
                   <span className="text-xs text-content-tertiary">
-                    {String(executionResult.elapsedMs)} ms
+                    {i18n.t('contracts.elapsedmsMs', { elapsedMs: i18n.fmt.number(executionResult.elapsedMs) })}
                   </span>
                   {executionResult.ok && executionResult.estimatedGas != null ? (
                     <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-content-secondary">
-                      Est. gas: {executionResult.estimatedGas.toLocaleString('en-US')}
+                      {i18n.t('contracts.estGas', {
+                        estimatedGas: i18n.fmt.number(executionResult.estimatedGas),
+                      })}
                     </span>
                   ) : null}
                 </div>
@@ -606,7 +589,7 @@ export function ContractMethodCard({
                     }}
                     className="text-xs font-semibold text-brand-peach hover:underline"
                   >
-                    {showRaw ? 'Hide raw' : 'Raw / JSON'}
+                    {showRaw ? i18n.t('contracts.hideRaw') : i18n.t('contracts.rawJson')}
                   </button>
                 ) : null}
               </div>
@@ -622,7 +605,7 @@ export function ContractMethodCard({
                     <div className="space-y-2 border-t border-brand-border/20 pt-2.5">
                       <div>
                         <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                          Raw return hex
+                          {i18n.t('contracts.rawReturnHex')}
                         </p>
                         <p className="mt-1 break-all font-mono text-xs text-content-secondary">
                           {executionResult.rawReturnData}
@@ -631,7 +614,7 @@ export function ContractMethodCard({
                       {executionResult.decoded !== undefined ? (
                         <div>
                           <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                            Decoded JSON
+                            {i18n.t('contracts.decodedJson')}
                           </p>
                           <pre className="mt-1 max-h-56 overflow-auto border border-brand-border/20 bg-app-bg p-2.5 font-mono text-xs text-content-primary">
                             {stringifyAbiValue(executionResult.decoded)}
@@ -644,11 +627,13 @@ export function ContractMethodCard({
               ) : (
                 <div className="space-y-1.5 font-mono text-xs">
                   <p className="font-semibold text-content-primary">
-                    {executionResult.revert.summary}
+                    {revertSummary(i18n, executionResult.revert)}
                   </p>
                   {executionResult.revert.rawData ? (
                     <div className="flex flex-wrap items-center gap-2 text-xs text-content-tertiary">
-                      <span className="break-all">Revert data: {executionResult.revert.rawData}</span>
+                      <span className="break-all">
+                        {i18n.t('contracts.revertData', { rawData: executionResult.revert.rawData })}
+                      </span>
                       <CopyButton value={executionResult.revert.rawData} />
                     </div>
                   ) : null}
@@ -658,7 +643,7 @@ export function ContractMethodCard({
           ) : mode === 'read' && fn.isZeroArg && initialZeroArgResult ? (
             <div className="space-y-2 border border-brand-border/20 bg-app-bg/70 p-4">
               <p className="font-mono text-2xs font-semibold uppercase tracking-kicker text-content-tertiary">
-                Auto-loaded on-chain state
+                {i18n.t('contracts.autoLoadedOnChainState')}
               </p>
               {initialZeroArgResult.status === 'success' ? (
                 <ContractValueView
@@ -668,7 +653,7 @@ export function ContractMethodCard({
                 />
               ) : (
                 <p className="font-mono text-xs text-brand-orange">
-                  {initialZeroArgResult.error.summary}
+                  {revertSummary(i18n, initialZeroArgResult.error)}
                 </p>
               )}
             </div>

@@ -83,6 +83,8 @@
 .fed-counts tfoot { background: var(--md-fill); }
 .fed-counts thead th { text-wrap: balance; }
 .md-playbook .fed-bands { margin-block: var(--space-12); }
+/* A translated change unit can wrap below the signed value in a narrow median column. */
+.fed-bands .md-mono small { white-space: normal; word-break: keep-all; }
 .fed-bands [scope=rowgroup] { background: var(--md-fill); color: var(--md-ink); }
 .md-playbook .fed-bands tfoot td, .fed-sources { text-align: left; color: var(--md-sub); font-size: var(--text-xs); }
 .fed-sources { margin-block: var(--space-8); }

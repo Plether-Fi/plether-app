@@ -6,7 +6,7 @@ export interface TxHashLinkProps {
   txHash: string
   /** Optional activity/event ID (`0x...:<logIndex>`) to deep-link to a specific execution log. */
   eventId?: string | null
-  state?: TransactionRouteState | { from?: string; fromLabel?: string }
+  state?: TransactionRouteState
   className?: string
 }
 
@@ -22,6 +22,7 @@ export function TxHashLink({ txHash, eventId, state, className }: TxHashLinkProp
     <Link
       to={to}
       state={state}
+      dir="ltr"
       title={txHash}
       className={[
         'inline-block whitespace-nowrap font-mono text-xs text-brand-peach transition-colors hover:underline focus-visible:underline',

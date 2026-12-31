@@ -76,7 +76,7 @@ export function health(hedge: Position, mark: Market, days: number, closeOnly: b
   const equity = hedge.margin - carry + hedge.direction * (current - hedge.entryCost)
   const required = atBps(current, closeOnly ? economics.fadMarginBps : economics.maintenanceMarginBps)
   const buffer = equity - required
-  const reason = carry > hedge.margin ? 'Uncovered carry' : buffer <= 0n ? 'Maintenance margin' : null
+  const reason = carry > hedge.margin ? 'carry' as const : buffer <= 0n ? 'maintenance' as const : null
   return { date: mark.date, days, closeOnly, carry, buffer, equity, required, reason }
 }
 export type Health = ReturnType<typeof health>

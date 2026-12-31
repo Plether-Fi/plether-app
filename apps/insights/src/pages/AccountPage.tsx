@@ -1,15 +1,16 @@
+import { useCatalog } from '../i18n'
+import results from '../i18n/results/en.json'
+import { useRegistry } from '../i18n/registry'
+import { type Messages, useMessages } from '../i18n/wallet'
 import { useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
+  REFERRAL_PAGE_SIZE,
   InsightsApiError,
   accountActivityToProtocolTrade,
   buildAffiliateLinks,
   enrichBalanceHistory,
   extractLatestVaultSharePrices,
-  formatDurationCompact,
-  formatPlxyQuantity,
-  formatSharePriceWad,
-  formatVaultShares,
   useLiquidityAttribution,
   useMarketFadRisk,
   useProtocolManifest,
@@ -26,6 +27,7 @@ import {
   type TransactionRouteState,
   type WalletEventSourceFilter,
 } from '../api'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
@@ -58,32 +60,28 @@ import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/
 import { LpPositionValueChart } from '../components/LpPositionValueChart'
 import { WalletBalanceChart } from '../components/WalletBalanceChart'
 import { WalletMetric as Metric } from '../components/WalletMetric'
+import { ReferralPagination } from '../components/ReferralPagination'
+import { historyTierId } from '../divisions/rules'
 import { CurrentBadge } from '../divisions/CurrentBadge'
-import { formatReturn } from '../divisions/engine'
 import { useDivisions, useLiveDivisions } from '../divisions/query'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain, vaultsAppUrl, withInsightsSource } from '../utils/chain'
-import {
-  formatAssets,
-  formatCompactAssets,
-  formatPrice,
-  formatUtc,
-  isWalletAddress,
-  shortAddress,
-} from '../utils/format'
+import { isWalletAddress, shortAddress } from '../utils/format'
 import '../components/wallet-activity.css'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions' | 'referrals'
 type ActivityFilter = 'all' | 'Open' | 'Close' | 'Liquidated' | 'other'
 
-const WALLET_EVENT_SOURCE_TABS: readonly { id: WalletEventSourceFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'perps', label: 'Perps' },
-  { id: 'protection', label: 'TP/SL Protections' },
-  { id: 'vault', label: 'LP Vaults' },
-]
+function getWalletEventSourceTabs(i18n: Messages): readonly { id: WalletEventSourceFilter; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('analytics.all') },
+    { id: 'perps', label: i18n.t('wallet.perps') },
+    { id: 'protection', label: i18n.t('analytics.tpSlProtections') },
+    { id: 'vault', label: i18n.t('analytics.lpVaults') },
+  ]
+}
 
 function isEndpointNotDeployed(error: unknown): boolean {
   return error instanceof InsightsApiError && error.status === 404
@@ -93,10 +91,10 @@ function activityTone(activityType: string): StatusTone {
   return activityType === 'Liquidated' ? 'blocked' : 'info'
 }
 
-function trancheLabel(tranche: 'senior' | 'junior' | 'unknown'): string {
-  if (tranche === 'senior') return 'Senior Vault'
-  if (tranche === 'junior') return 'Junior Vault'
-  return 'Vault'
+function trancheLabel(i18n: Messages, tranche: 'senior' | 'junior' | 'unknown'): string {
+  if (tranche === 'senior') return i18n.t('analytics.seniorVault')
+  if (tranche === 'junior') return i18n.t('analytics.juniorVault')
+  return i18n.t('analytics.vault')
 }
 
 function VaultShareAmount({
@@ -110,16 +108,18 @@ function VaultShareAmount({
   assetSymbol: string
   emphasizeValue?: boolean
 }) {
-  const formattedShares = formatVaultShares(rawShares)
+  const i18n = useMessages()
+  const formattedShares = i18n.fmt.formatVaultShares(rawShares)
   const hasPositiveShares = /^\d+$/.test(rawShares) && BigInt(rawShares) > 0n
   const rawAssets =
-    hasPositiveShares && sharePrice
-      ? vaultSharesToAssets(rawShares, sharePrice.sharePriceWad)
-      : null
-  const formattedAssets = rawAssets !== null ? formatAssets(rawAssets) : null
+    hasPositiveShares && sharePrice ? vaultSharesToAssets(rawShares, sharePrice.sharePriceWad) : null
+  const formattedAssets = rawAssets !== null ? i18n.fmt.formatAssets(rawAssets) : null
   const valueTooltip =
     sharePrice && formattedAssets
-      ? `Estimated at ${formatSharePriceWad(sharePrice.sharePriceWad, assetSymbol)}/share (snapshot block ${Number(sharePrice.blockNumber).toLocaleString('en-US')})`
+      ? i18n.t('wallet.estimatedAtShareSnapshotBlock', {
+          sharePriceWad: i18n.fmt.formatSharePriceWad(sharePrice.sharePriceWad, assetSymbol),
+          blockNumber: i18n.fmt.number(BigInt(sharePrice.blockNumber)),
+        })
       : undefined
 
   return (
@@ -165,9 +165,7 @@ function TradingAccountInspector({ address }: { address: string }) {
     (c) => c.address.toLowerCase() === address.toLowerCase(),
   )
   const [walletEventSource, setWalletEventSource] = useState<WalletEventSourceFilter>('all')
-  const walletEventPagination = useEventCursorPagination(
-    `${address.toLowerCase()}:${walletEventSource}`,
-  )
+  const walletEventPagination = useEventCursorPagination(`${address.toLowerCase()}:${walletEventSource}`)
   const walletEventsQuery = useWalletEvents(address, {
     source: walletEventSource,
     beforeBlock: walletEventPagination.beforeBlock,
@@ -183,6 +181,9 @@ function TradingAccountInspector({ address }: { address: string }) {
 
   const summary = summaryQuery.data
   const exposure = exposureQuery.data
+  const { t: result } = useCatalog(results)
+  const i18n = useMessages(summary?.network.settlementAssetSymbol ?? exposure?.network.settlementAssetSymbol)
+  const registry = useRegistry(i18n.assetSymbol)
   const awaitingDeploy = isEndpointNotDeployed(summaryQuery.error)
   const awaitingExposureDeploy = isEndpointNotDeployed(exposureQuery.error)
   const chainId = summary?.network.chainId ?? protocol.chainId
@@ -220,7 +221,7 @@ function TradingAccountInspector({ address }: { address: string }) {
     keepPrevious: true,
   })
   const latestSharePrices = extractLatestVaultSharePrices(attributionQuery.data)
-  const assetSymbol = summary?.network.settlementAssetSymbol ?? 'USDG'
+  const assetSymbol = i18n.assetSymbol
   const sharePriceForTranche = (tranche: 'senior' | 'junior' | 'unknown'): LatestVaultSharePrice | null => {
     if (tranche === 'senior') return latestSharePrices.senior
     if (tranche === 'junior') return latestSharePrices.junior
@@ -280,47 +281,47 @@ function TradingAccountInspector({ address }: { address: string }) {
           : 'stale'
 
   const bannerLabel = awaitingDeploy
-    ? 'Awaiting Stage 3 backend deploy'
+    ? i18n.t('wallet.awaitingStage3BackendDeploy')
     : summaryQuery.isError
-      ? 'Account summary unavailable'
+      ? i18n.t('wallet.accountSummaryUnavailable')
       : summary
         ? summary.ledgerAvailable
           ? position?.liquidatable
-            ? 'Position liquidatable'
-            : 'Live account telemetry'
-          : 'Live ledger RPC unavailable'
-        : 'Loading Trading Account'
+            ? i18n.t('wallet.positionLiquidatable')
+            : i18n.t('wallet.liveAccountTelemetry')
+          : i18n.t('wallet.liveLedgerRpcUnavailable')
+        : i18n.t('wallet.loadingTradingAccount')
 
   const [referralPage, setReferralPage] = useState(0)
   const walletReferralsQuery = useWalletReferrals(address, {
-    limit: 25,
-    offset: referralPage * 25,
+    limit: REFERRAL_PAGE_SIZE,
+    offset: referralPage * REFERRAL_PAGE_SIZE,
   })
   const walletReferrals = walletReferralsQuery.data
 
   const tabs: { id: InspectorTab; label: string; count?: number }[] = [
-    { id: 'overview', label: 'Overview' },
+    { id: 'overview', label: i18n.t('wallet.overview') },
     {
       id: 'exposure',
-      label: 'Exposure',
+      label: i18n.t('analytics.exposure'),
       count: exposure?.summary.totalPositions,
     },
-    { id: 'trades', label: 'Trades', count: summary?.activity.length },
-    { id: 'protections', label: 'Protections', count: protections.length },
+    { id: 'trades', label: i18n.t('wallet.trades'), count: summary?.activity.length },
+    { id: 'protections', label: i18n.t('analytics.protections'), count: protections.length },
     {
       id: 'lp',
-      label: 'LP Vaults',
+      label: i18n.t('analytics.lpVaults'),
       count: lpBalances.length + lpRequestStates.filter((r) => r.isActive).length,
     },
     {
       id: 'events',
-      label: 'Events',
+      label: i18n.t('analytics.events'),
       count: walletEventsQuery.data?.events.length,
     },
-    { id: 'divisions', label: 'Divisions', count: divisionsHistory.length || (awarded ? 1 : 0) },
+    { id: 'divisions', label: i18n.t('wallet.divisions'), count: divisionsHistory.length || (awarded ? 1 : 0) },
     {
       id: 'referrals',
-      label: 'Referrals',
+      label: i18n.t('wallet.referrals'),
       count: walletReferrals?.affiliate.totalReferred,
     },
   ]
@@ -341,22 +342,27 @@ function TradingAccountInspector({ address }: { address: string }) {
     if (summaryQuery.isLoading || (requestedPosition && exposureQuery.isLoading)) return <LoadingState rows={3} />
     return (
       <Panel>
-        <EmptyState pageHeading title="Open position unavailable" message="The selected position is closed or unavailable." />
+        <EmptyState
+          pageHeading
+          title={i18n.t('wallet.openPositionUnavailable')}
+          message={i18n.t('wallet.theSelectedPositionIsClosedOr')}
+        />
         {requestedPosition && /^[a-zA-Z0-9_:-]{1,100}$/.test(requestedPosition) && (
-          <Link className="action-target px-4 text-interactive underline"
-            to={`/wallets/${address}/positions/${encodeURIComponent(requestedPosition)}`}>View position lifecycle →</Link>
+          <Link
+            className="action-target px-4 text-interactive underline"
+            to={`/wallets/${address}/positions/${encodeURIComponent(requestedPosition)}`}
+          >
+            {i18n.t('wallet.viewPositionLifecycle')}
+          </Link>
         )}
       </Panel>
     )
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-6 sm:space-y-8">
       <PageBreadcrumbBar
-        items={[
-          { label: 'Markets', to: '/execution' },
-          { label: traderLabel },
-        ]}
+        items={[{ label: i18n.t('analytics.markets'), to: '/execution' }, { label: traderLabel }]}
         rightSlot={
           <WalletPerspectiveSwitcher
             address={address}
@@ -367,6 +373,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       />
 
       <DataFreshnessBanner
+        loading={summaryQuery.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={releaseVersion}
@@ -374,22 +381,23 @@ function TradingAccountInspector({ address }: { address: string }) {
         observedAt={summary?.observedAt ?? protocol.observedAt}
         tone={bannerTone}
         statusLabel={bannerLabel}
-        note="Direct Trading Account lookup · Read-only public forensics"
+        note={i18n.t('wallet.directTradingAccountLookupReadOnly')}
       />
 
       <header className="flex flex-col items-start justify-between gap-4 border border-brand-border/25 bg-surface-panel p-4 sm:flex-row sm:p-6">
         <div className="min-w-0 max-w-full">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-              Public Trading Account Inspector
+              {i18n.t('wallet.publicTradingAccountInspector')}
             </p>
             <span className="border border-brand-border/25 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-secondary">
               {chain.name}
             </span>
             {summary?.identity.isDivisionsLinked ? (
-              <StatusPill tone="live" label="Discord linked" />
+              <StatusPill tone="live" label={i18n.t('wallet.discordLinked')} />
             ) : null}
-            {walletReferrals && (walletReferrals.affiliate.codes.length > 0 || walletReferrals.affiliate.totalReferred > 0) ? (
+            {walletReferrals &&
+            (walletReferrals.affiliate.codes.length > 0 || walletReferrals.affiliate.totalReferred > 0) ? (
               <button
                 type="button"
                 onClick={() => {
@@ -401,19 +409,21 @@ function TradingAccountInspector({ address }: { address: string }) {
               >
                 <StatusPill
                   tone="live"
-                  label={`Referrer · ${String(walletReferrals.affiliate.totalReferred)} referred`}
+                  label={i18n.t('wallet.referrerReferred', {
+                    totalReferred: i18n.fmt.number(walletReferrals.affiliate.totalReferred),
+                  })}
                 />
               </button>
             ) : null}
           </div>
           <div className="mt-3 flex items-center gap-3">
             <AddressAvatar address={address} size="detail" className="shrink-0" />
-            <h1 className="break-all text-2xl font-semibold sm:text-4xl">
+            <h1 dir="ltr" className="break-all text-2xl font-semibold sm:text-4xl">
               {handle ? `@${handle.replace(/^@/, '')}` : shortAddress(address)}
             </h1>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <p className="break-all font-mono text-xs text-content-secondary sm:text-sm">
+            <p dir="ltr" className="break-all font-mono text-xs text-content-secondary sm:text-sm">
               {address}
             </p>
             <CopyButton value={address} />
@@ -421,11 +431,8 @@ function TradingAccountInspector({ address }: { address: string }) {
           </div>
           {linkedSmartWallet ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-2 border border-brand-border/25 bg-app-bg/60 px-3 py-2 font-mono text-xs">
-              <span className="text-content-tertiary">Smart Wallet (Kernel v4):</span>
-              <Link
-                to={`/wallets/${linkedSmartWallet}`}
-                className="break-all text-brand-peach hover:underline"
-              >
+              <span className="text-content-tertiary">{i18n.t('wallet.smartWalletKernelV4')}</span>
+              <Link to={`/wallets/${linkedSmartWallet}`} className="break-all text-brand-peach hover:underline">
                 {shortAddress(linkedSmartWallet)}
               </Link>
               <CopyButton value={linkedSmartWallet} />
@@ -433,19 +440,19 @@ function TradingAccountInspector({ address }: { address: string }) {
                 to={`/wallets/${linkedSmartWallet}`}
                 className="border border-brand-border/30 px-2 py-0.5 text-xs text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
               >
-                Margin ledger
+                {i18n.t('wallet.marginLedger')}
               </Link>
               <Link
                 to={`/trading-accounts/${linkedSmartWallet}`}
                 className="border border-brand-border/30 px-2 py-0.5 text-xs text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
               >
-                Kernel v4 ops
+                {i18n.t('wallet.kernelV4Ops')}
               </Link>
             </div>
           ) : null}
           {linkedOwner ? (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-xs text-content-tertiary">
-              <span>Owner Wallet:</span>
+              <span>{i18n.t('wallet.ownerWallet')}</span>
               <Link
                 to={`/wallets/${linkedOwner}`}
                 className="text-content-secondary hover:text-brand-peach hover:underline"
@@ -457,8 +464,9 @@ function TradingAccountInspector({ address }: { address: string }) {
           ) : null}
           {walletReferrals?.referredBy ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-content-tertiary">
-              <span>Referred by:</span>
+              <span>{i18n.t('wallet.referredBy')}</span>
               <Link
+                dir="auto"
                 to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
                 className="font-semibold text-brand-peach hover:underline"
               >
@@ -467,7 +475,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                     ? `@${walletReferrals.referredBy.discordUsername.replace(/^@/, '')}`
                     : shortAddress(walletReferrals.referredBy.tradingAccount))}
               </Link>
-              <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-content-secondary">
+              <span dir="ltr" className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-content-secondary">
                 {walletReferrals.referredBy.code}
               </span>
             </div>
@@ -482,7 +490,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             />
           ) : null}
           <div className="space-y-1 sm:text-right">
-            <p className="text-xs text-content-tertiary">Current Divisions badge</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('wallet.currentDivisionsBadge')}</p>
             <CurrentBadge
               tier={awarded?.tier}
               loading={publicationQuery.isLoading}
@@ -491,7 +499,9 @@ function TradingAccountInspector({ address }: { address: string }) {
           </div>
         </div>
       </header>
-      {linkedPosition && <SharedSelection card={positionOption} unavailable="The selected position is no longer open." />}
+      {linkedPosition && (
+        <SharedSelection card={positionOption} unavailable={i18n.t('wallet.theSelectedPositionIsNoLonger')} />
+      )}
 
       {pinnedContract ? (
         <div
@@ -499,15 +509,15 @@ function TradingAccountInspector({ address }: { address: string }) {
           className="flex flex-wrap items-center justify-between gap-3 border border-brand-peach/40 bg-brand-peach/10 px-4 py-3 text-sm"
         >
           <p className="text-content-primary">
-            <strong className="text-brand-peach">Pinned protocol contract:</strong>{' '}
+            <strong className="text-brand-peach">{i18n.t('wallet.pinnedProtocolContract')}</strong>{' '}
             <span className="font-mono font-semibold">{pinnedContract.name}</span> —{' '}
-            <span className="text-content-secondary">{pinnedContract.role}</span>
+            <span className="text-content-secondary">{registry.role(pinnedContract)}</span>
           </p>
           <Link
             to={`/protocol/contracts/${pinnedContract.key}`}
             className="shrink-0 border border-brand-peach bg-brand-peach px-3 py-1.5 font-mono text-xs font-semibold text-app-bg transition-colors hover:bg-brand-peach/90 hover:text-on-accent"
           >
-            Open Smart Contract Page →
+            {i18n.t('wallet.openSmartContractPage')}
           </Link>
         </div>
       ) : null}
@@ -517,21 +527,23 @@ function TradingAccountInspector({ address }: { address: string }) {
           role="status"
           className="border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-3 text-sm text-brand-yellow"
         >
-          <strong>Connected backend does not serve Stage 3 Account Summary yet (HTTP 404).</strong>{' '}
-          Visit the{' '}
-          <Link to={`/divisions/wallets/${address}`} className="text-brand-peach underline">
-            Divisions Scorecard
-          </Link>{' '}
-          for weekly competition standings, or deploy the updated backend containing{' '}
-          <code className="wrap-anywhere font-mono text-xs">/api/insights/v1/wallets/:address/summary</code> to
-          hydrate live on-chain margin health, trade receipts, TP/SL protections, and attributed LP
-          vault activity.
+          <strong>{i18n.t('wallet.connectedBackendDoesNotServeStage')}</strong>
+          {i18n.rich('wallet.visitTheForWeeklyCompetitionStandings', {
+            link: (
+              <Link to={`/divisions/wallets/${address}`} className="text-brand-peach underline">
+                {i18n.t('wallet.divisionsScorecard')}
+              </Link>
+            ),
+            code: (
+              <code className="wrap-anywhere font-mono text-xs">{'/api/insights/v1/wallets/:address/summary'}</code>
+            ),
+          })}
         </div>
       ) : null}
 
       <section aria-labelledby="account-kpis-title">
         <h2 id="account-kpis-title" className="sr-only">
-          Trading Account headline metrics
+          {i18n.t('wallet.tradingAccountHeadlineMetrics')}
         </h2>
         <Panel className="overflow-hidden">
           {summaryQuery.isLoading ? (
@@ -543,28 +555,36 @@ function TradingAccountInspector({ address }: { address: string }) {
               <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    Net Account Equity
+                    {i18n.t('wallet.netAccountEquity')}
                   </p>
                   <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-                    {ledger ? formatAssets(ledger.accountEquityAssets) : 'Unavailable'}
+                    {ledger
+                      ? i18n.fmt.formatAssets(ledger.accountEquityAssets)
+                      : i18n.t('analytics.unit.unavailable')}
                   </p>
                   <p className="mt-1 font-mono text-xs text-content-tertiary">
                     {ledger
-                      ? `Free collateral ${formatCompactAssets(ledger.freeSettlementAssets)} · Pending orders: ${String(ledger.pendingOrderCount)}`
-                      : 'Live CfdEngineAccountLens read'}
+                      ? i18n.t('wallet.freeCollateralPendingOrders', {
+                          freeSettlementAssets: i18n.fmt.formatCompactAssets(ledger.freeSettlementAssets),
+                          pendingOrderCount: i18n.fmt.number(ledger.pendingOrderCount),
+                        })
+                      : i18n.t('wallet.liveCfdengineaccountlensRead')}
                   </p>
                   {walletTokenBalance !== null ? (
                     <p className="mt-1 font-mono text-xs text-content-secondary">
-                      Wallet balance (outside Perps):{' '}
-                      <span className="font-semibold text-content-primary">
-                        {formatAssets(walletTokenBalance)}
-                      </span>
+                      {i18n.rich('wallet.walletBalanceOutsidePerps', {
+                        value: (
+                          <span className="font-semibold text-content-primary">
+                            {i18n.fmt.formatAssets(walletTokenBalance)}
+                          </span>
+                        ),
+                      })}
                     </p>
                   ) : null}
                 </div>
 
                 <div className="text-left font-mono sm:text-right">
-                  <p className="text-xs text-content-tertiary">Open Position</p>
+                  <p className="text-xs text-content-tertiary">{i18n.t('wallet.openPosition')}</p>
                   <p
                     className={`mt-1 text-xl font-bold tabular-nums ${
                       position?.liquidatable
@@ -576,16 +596,20 @@ function TradingAccountInspector({ address }: { address: string }) {
                   >
                     {ledger
                       ? position
-                        ? `${position.side.toUpperCase()} · ${formatPlxyQuantity(position.size)}`
-                        : 'Flat'
-                      : 'Unavailable'}
+                        ? `${i18n.code(position.side.toUpperCase())} · ${i18n.fmt.formatPlxyQuantity(position.size)}`
+                        : i18n.t('analytics.flat')
+                      : i18n.t('analytics.unit.unavailable')}
                   </p>
                   <p className="mt-0.5 text-xs text-content-tertiary">
                     {position
-                      ? `Entry ${formatPrice(position.entryPrice)} · Margin ${formatCompactAssets(position.marginAssets)}${position.liquidatable ? ' · LIQUIDATABLE' : ''}`
+                      ? i18n.t('wallet.entryMargin', {
+                          entryPrice: i18n.fmt.formatPrice(position.entryPrice),
+                          marginAssets: i18n.fmt.formatCompactAssets(position.marginAssets),
+                          state: position.liquidatable ? i18n.t('wallet.liquidatable') : '',
+                        })
                       : ledger
-                        ? 'No active perpetual position'
-                        : 'Position size, entry & liquidation status'}
+                        ? i18n.t('wallet.noActivePerpetualPosition')
+                        : i18n.t('wallet.positionSizeEntryLiquidationStatus')}
                   </p>
                 </div>
               </div>
@@ -593,28 +617,54 @@ function TradingAccountInspector({ address }: { address: string }) {
               <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                 <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">
-                    Directional realized PnL ({releaseVersion ?? 'current'})
+                    {i18n.t('wallet.directionalRealizedPnl', {
+                      releaseVersion: releaseVersion ?? i18n.t('wallet.current'),
+                    })}
                   </dt>
                   <dd className="mt-1 font-mono text-xl font-bold tabular-nums">
-                    {perf ? <Pnl value={perf.realizedPnlAssets} /> : <span className="text-sm font-normal text-content-tertiary">Unavailable</span>}
+                    {perf ? (
+                      <Pnl value={perf.realizedPnlAssets} />
+                    ) : (
+                      <span className="text-sm font-normal text-content-tertiary">
+                        {i18n.t('analytics.unit.unavailable')}
+                      </span>
+                    )}
                   </dd>
                   <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {perf
-                      ? `${String(perf.totalTrades)} fills (${String(perf.opensCount)} open / ${String(perf.closesCount)} close / ${String(perf.liquidationsCount)} liq)`
-                      : 'Release-scoped realized PnL'}
+                      ? i18n.t('wallet.fillsOpenCloseLiq', {
+                          totalTrades: perf.totalTrades,
+                          opensCount: perf.opensCount,
+                          closesCount: perf.closesCount,
+                          liquidationsCount: i18n.fmt.number(perf.liquidationsCount),
+                        })
+                      : i18n.t('wallet.releaseScopedRealizedPnl')}
                   </dd>
                 </div>
                 <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">
-                    Trading Volume ({releaseVersion ?? 'current'})
+                    {i18n.t('wallet.tradingVolume', { releaseVersion: releaseVersion ?? i18n.t('wallet.current') })}
                   </dt>
                   <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
-                    {perf ? formatCompactAssets(perf.volumeAssets) : <span className="text-sm font-normal text-content-tertiary">Unavailable</span>}
+                    {perf ? (
+                      i18n.fmt.formatCompactAssets(perf.volumeAssets)
+                    ) : (
+                      <span className="text-sm font-normal text-content-tertiary">
+                        {i18n.t('analytics.unit.unavailable')}
+                      </span>
+                    )}
                   </dd>
                   <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {perf
-                      ? `${String(perf.activeDays)} active day${perf.activeDays === 1 ? '' : 's'} · ${String(lpBalances.length)} attributed LP vault${lpBalances.length === 1 ? '' : 's'}${totalAttributedLpAssets && BigInt(totalAttributedLpAssets) > 0n ? ` (≈ ${formatCompactAssets(totalAttributedLpAssets)})` : ''}`
-                      : 'Notional volume & LP vault holdings'}
+                      ? i18n.t('wallet.activeDayCount', {
+                          activeDays: perf.activeDays,
+                          count: lpBalances.length,
+                          state:
+                            totalAttributedLpAssets && BigInt(totalAttributedLpAssets) > 0n
+                              ? ` (≈ ${i18n.fmt.formatCompactAssets(totalAttributedLpAssets)})`
+                              : '',
+                        })
+                      : i18n.t('wallet.notionalVolumeLpVaultHoldings')}
                   </dd>
                 </div>
               </dl>
@@ -645,38 +695,46 @@ function TradingAccountInspector({ address }: { address: string }) {
                   }
                   label={
                     walletFadRisk.dangerStatus === 'liquidatable_now'
-                      ? 'Liquidatable Now'
+                      ? i18n.t('analytics.liquidatableNow')
                       : walletFadRisk.dangerStatus === 'would_liquidate_at_fad'
-                        ? 'Would Liquidate at FAD'
+                        ? i18n.t('analytics.wouldLiquidateAtFad')
                         : walletFadRisk.dangerStatus === 'critical'
-                          ? 'FAD Critical (≤0.5%)'
-                          : 'FAD At Risk (≤1.5%)'
+                          ? i18n.t('wallet.fadCritical05')
+                          : i18n.t('wallet.fadAtRisk15')
                   }
                 />
                 <strong className="text-sm font-semibold">
                   {fadCalendar.fadWindow
-                    ? 'FAD elevated margin window is active'
+                    ? i18n.t('wallet.fadElevatedMarginWindowIsActive')
                     : fadCalendar.secondsUntilNextFad != null
-                      ? `Next FAD window starts in ${formatDurationCompact(fadCalendar.secondsUntilNextFad)}`
-                      : 'Upcoming FAD elevated margin window'}
+                      ? i18n.t('wallet.nextFadWindowStartsIn', {
+                          secondsUntilNextFad: i18n.fmt.formatDurationCompact(fadCalendar.secondsUntilNextFad),
+                        })
+                      : i18n.t('wallet.upcomingFadElevatedMarginWindow')}
                 </strong>
               </div>
               <p className="font-mono text-xs text-content-secondary">
-                Projected equity at FAD{' '}
+                {i18n.rich('wallet.projectedEquityAtFadVsRequired', {
+                  strong: (
+                    <strong className="text-content-primary">
+                      {i18n.fmt.formatCompactAssets(walletFadRisk.projectedEquityAtFadAssets)}
+                    </strong>
+                  ),
+                  fadMarginBps: i18n.fmt.percent(fadThresholds.fadMarginBps / 100, 2),
+                })}
                 <strong className="text-content-primary">
-                  {formatCompactAssets(walletFadRisk.projectedEquityAtFadAssets)}
-                </strong>{' '}
-                vs. {(fadThresholds.fadMarginBps / 100).toFixed(2)}% required{' '}
-                <strong className="text-content-primary">
-                  {formatCompactAssets(walletFadRisk.fadRequiredMarginAssets)}
+                  {i18n.fmt.formatCompactAssets(walletFadRisk.fadRequiredMarginAssets)}
                 </strong>
                 {Number(walletFadRisk.marginNeededToSurviveAssets) > 0 ? (
                   <>
                     {' '}
                     ·{' '}
                     <strong className="text-brand-orange">
-                      Add &ge; {formatCompactAssets(walletFadRisk.marginNeededToSurviveAssets)} to
-                      survive FAD
+                      {i18n.t('wallet.addToSurviveFad', {
+                        marginNeededToSurviveAssets: i18n.fmt.formatCompactAssets(
+                          walletFadRisk.marginNeededToSurviveAssets,
+                        ),
+                      })}
                     </strong>
                   </>
                 ) : null}
@@ -686,7 +744,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               to="/execution#fad-watchlist"
               className="shrink-0 font-mono text-xs font-semibold text-brand-peach hover:underline"
             >
-              View FAD Watchlist →
+              {i18n.t('wallet.viewFadWatchlist')}
             </Link>
           </div>
         </div>
@@ -694,7 +752,7 @@ function TradingAccountInspector({ address }: { address: string }) {
 
       <SlidingGroup
         role="tablist"
-        aria-label="Trading Account sections"
+        aria-label={i18n.t('wallet.tradingAccountSections')}
         className="flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-brand-border/25 pb-2"
       >
         {tabs.map((tab) => {
@@ -725,7 +783,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             >
               {tab.label}
               {tab.count !== undefined ? (
-                <span className="ml-1.5 font-mono text-xs">({tab.count})</span>
+                <span className="ml-1.5 font-mono text-xs">({i18n.fmt.number(tab.count)})</span>
               ) : null}
             </button>
           )
@@ -746,13 +804,15 @@ function TradingAccountInspector({ address }: { address: string }) {
           <section aria-labelledby="account-ledger-title" className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="account-ledger-title" className="text-xl font-semibold">
-                On-chain margin &amp; position health
+                {i18n.t('wallet.onChainMarginPositionHealth')}
               </h2>
               <Link
                 to="/protocol/contracts/cfdEngineAccountLens?tab=read"
                 className="wrap-anywhere font-mono text-xs text-content-tertiary transition-colors hover:text-brand-peach hover:underline"
               >
-                CfdEngineAccountLens.<wbr />getAccountLedgerSnapshot
+                {i18n.t('wallet.cfdengineaccountlens')}
+                <wbr />
+                {'getAccountLedgerSnapshot'}
               </Link>
             </div>
 
@@ -762,15 +822,15 @@ function TradingAccountInspector({ address }: { address: string }) {
               </Panel>
             ) : summaryQuery.isError && !awaitingDeploy ? (
               <ErrorState
-                title="Account telemetry unavailable"
-                message={summaryQuery.error.message}
+                title={i18n.t('wallet.accountTelemetryUnavailable')}
+                message={i18n.error(summaryQuery.error)}
                 onRetry={() => void summaryQuery.refetch()}
               />
             ) : ledger ? (
               <div className="grid gap-4 lg:grid-cols-2">
                 <Panel>
                   <div className="border-b border-brand-border/15 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-                    Collateral &amp; margin buckets
+                    {i18n.t('wallet.collateralMarginBuckets')}
                   </div>
                   <CollateralAllocationBar
                     freeAssets={ledger.freeSettlementAssets}
@@ -782,23 +842,23 @@ function TradingAccountInspector({ address }: { address: string }) {
                     }
                   />
                   <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0 sm:[&>div:nth-child(even)]:border-l">
-                    <Metric label="Settlement balance">
-                      {formatAssets(ledger.settlementBalanceAssets)}
+                    <Metric label={i18n.t('wallet.settlementBalance')}>
+                      {i18n.fmt.formatAssets(ledger.settlementBalanceAssets)}
                     </Metric>
-                    <Metric label="Free collateral">
-                      {formatAssets(ledger.freeSettlementAssets)}
+                    <Metric label={i18n.t('wallet.freeCollateral')}>
+                      {i18n.fmt.formatAssets(ledger.freeSettlementAssets)}
                     </Metric>
-                    <Metric label="Active position margin">
-                      {formatAssets(ledger.activePositionMarginAssets)}
+                    <Metric label={i18n.t('wallet.activePositionMargin')}>
+                      {i18n.fmt.formatAssets(ledger.activePositionMarginAssets)}
                     </Metric>
-                    <Metric label="Committed order margin">
-                      {formatAssets(ledger.committedMarginAssets)}
+                    <Metric label={i18n.t('wallet.committedOrderMargin')}>
+                      {i18n.fmt.formatAssets(ledger.committedMarginAssets)}
                     </Metric>
-                    <Metric label="Free buying power">
-                      {formatAssets(ledger.freeBuyingPowerAssets)}
+                    <Metric label={i18n.t('wallet.freeBuyingPower')}>
+                      {i18n.fmt.formatAssets(ledger.freeBuyingPowerAssets)}
                     </Metric>
-                    <Metric label="Trader claim balance">
-                      {formatAssets(ledger.traderClaimBalanceAssets)}
+                    <Metric label={i18n.t('wallet.traderClaimBalance')}>
+                      {i18n.fmt.formatAssets(ledger.traderClaimBalanceAssets)}
                     </Metric>
                   </dl>
                 </Panel>
@@ -806,14 +866,18 @@ function TradingAccountInspector({ address }: { address: string }) {
                 <Panel>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3">
                     <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-                      Open perpetual position
+                      {i18n.t('wallet.openPerpetualPosition')}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {position ? (
                         <>
                           <StatusPill
                             tone={position.liquidatable ? 'blocked' : 'info'}
-                            label={position.liquidatable ? 'Liquidatable' : `${position.side.toUpperCase()} active`}
+                            label={
+                              position.liquidatable
+                                ? i18n.t('wallet.liquidatable2')
+                                : i18n.t('wallet.active', { side: i18n.code(position.side.toUpperCase()) })
+                            }
                           />
                           <ShareCardModal
                             cards={shareCards}
@@ -822,24 +886,26 @@ function TradingAccountInspector({ address }: { address: string }) {
                           />
                         </>
                       ) : (
-                        <StatusPill tone="unknown" label="Flat" />
+                        <StatusPill tone="unknown" label={i18n.t('analytics.flat')} />
                       )}
                     </div>
                   </div>
                   {position ? (
                     <>
                       <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0 sm:[&>div:nth-child(even)]:border-l">
-                        <Metric label="Market">{position.market}</Metric>
-                        <Metric label="Size">{formatPlxyQuantity(position.size)}</Metric>
-                        <Metric label="Entry price">{formatPrice(position.entryPrice)}</Metric>
-                        <Metric label="Position margin">
-                          {formatAssets(position.marginAssets)}
+                        <Metric label={i18n.t('analytics.market')}>{position.market}</Metric>
+                        <Metric label={i18n.t('wallet.size')}>{i18n.fmt.formatPlxyQuantity(position.size)}</Metric>
+                        <Metric label={i18n.t('analytics.entryPrice')}>
+                          {i18n.fmt.formatPrice(position.entryPrice)}
                         </Metric>
-                        <Metric label="Unrealized PnL">
+                        <Metric label={i18n.t('analytics.positionMargin')}>
+                          {i18n.fmt.formatAssets(position.marginAssets)}
+                        </Metric>
+                        <Metric label={i18n.t('wallet.unrealizedPnl')}>
                           <Pnl value={position.unrealizedPnlAssets} />
                         </Metric>
-                        <Metric label="Execution bounty reserve">
-                          {formatAssets(ledger.executionBountyReserveAssets)}
+                        <Metric label={i18n.t('wallet.executionBountyReserve')}>
+                          {i18n.fmt.formatAssets(ledger.executionBountyReserveAssets)}
                         </Metric>
                       </dl>
                       <ActivePositionProtectionStrip protections={protections} />
@@ -853,8 +919,8 @@ function TradingAccountInspector({ address }: { address: string }) {
                     </>
                   ) : (
                     <EmptyState
-                      title="No open position"
-                      message="This Trading Account currently holds zero open PLXY-PERP exposure."
+                      title={i18n.t('wallet.noOpenPosition')}
+                      message={i18n.t('wallet.thisTradingAccountCurrentlyHoldsZero')}
                     />
                   )}
                 </Panel>
@@ -864,10 +930,10 @@ function TradingAccountInspector({ address }: { address: string }) {
                 <EmptyState
                   title={
                     awaitingDeploy
-                      ? 'Live margin snapshot awaiting Stage 3 backend'
-                      : 'On-chain ledger snapshot unavailable'
+                      ? i18n.t('wallet.liveMarginSnapshotAwaitingStage3')
+                      : i18n.t('wallet.onChainLedgerSnapshotUnavailable')
                   }
-                  message="We fail closed rather than manufacturing zeros when the on-chain CfdEngineAccountLens call is unavailable."
+                  message={i18n.t('wallet.weFailClosedRatherThanManufacturing')}
                 />
               </Panel>
             )}
@@ -883,9 +949,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             isLoading={exposureQuery.isLoading}
             isError={exposureQuery.isError}
             awaitingDeploy={awaitingExposureDeploy}
-            errorMessage={
-              exposureQuery.error instanceof Error ? exposureQuery.error.message : undefined
-            }
+            errorMessage={exposureQuery.error ? i18n.error(exposureQuery.error) : undefined}
             releaseVersion={releaseVersion}
             onRetry={() => void exposureQuery.refetch()}
           />
@@ -897,20 +961,27 @@ function TradingAccountInspector({ address }: { address: string }) {
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <h2 id="account-trades-title" className="text-xl font-semibold">
-                Account activity &amp; trade receipts
+                {i18n.t('wallet.accountActivityTradeReceipts')}
               </h2>
               <p className="mt-1 text-xs text-content-tertiary">
-                Directional realized PnL excludes fees, VPI and adjustments. Open a transaction to see the account change.
+                {i18n.t('analytics.directionalRealizedPnlExcludesFeesVpi')}
               </p>
             </div>
-            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" data-insights-filter="account_activity" aria-label="Filter account activity">
-              {([
-                ['all', 'All'],
-                ['Open', 'Opens'],
-                ['Close', 'Closes'],
-                ['Liquidated', 'Liquidations'],
-                ['other', 'Transfers'],
-              ] as const).map(([option, label]) => (
+            <SlidingGroup
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              data-insights-filter="account_activity"
+              aria-label={i18n.t('wallet.filterAccountActivity')}
+            >
+              {(
+                [
+                  ['all', i18n.t('analytics.all')],
+                  ['Open', i18n.t('analytics.opens')],
+                  ['Close', i18n.t('analytics.closes')],
+                  ['Liquidated', i18n.t('analytics.liquidations')],
+                  ['other', i18n.t('wallet.transfers')],
+                ] as const
+              ).map(([option, label]) => (
                 <button
                   key={option}
                   type="button"
@@ -936,18 +1007,36 @@ function TradingAccountInspector({ address }: { address: string }) {
             ) : filteredActivity.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="wallet-activity w-full sm:min-w-3xl text-left text-sm">
-                  <caption className="sr-only">Trading Account activity and receipts</caption>
+                  <caption className="sr-only">{i18n.t('wallet.tradingAccountActivityAndReceipts')}</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap px-4 py-3">Time (UTC)</th>
-                      <th scope="col" className="whitespace-nowrap px-4 py-3">Tx</th>
-                      <th scope="col" className="px-4 py-3">Type</th>
-                      <th scope="col" className="px-4 py-3">Side</th>
-                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Price</th>
-                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
-                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Realized PnL</th>
-                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">VPI / Spread</th>
-                      <th scope="col" className="px-4 py-3">Protections</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3">
+                        {i18n.t('analytics.timeUtc')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3">
+                        {i18n.t('analytics.tx')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.type')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.side')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                        {i18n.t('analytics.price')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                        {i18n.t('analytics.amount')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                        {i18n.t('analytics.realizedPnl')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                        {i18n.t('analytics.vpiSpread')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.protections')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -958,18 +1047,20 @@ function TradingAccountInspector({ address }: { address: string }) {
                         releaseVersion,
                         traderLabel,
                         from: `/wallets/${address}`,
-                        fromLabel: `Back to ${traderLabel}`,
                       }
                       return (
                         <tr key={row.id} className="border-b border-brand-border/15 last:border-0">
-                          <td data-field="time" className="px-4 py-3 text-xs text-content-secondary whitespace-nowrap">
-                            {formatUtc(row.occurredAt)}
+                          <td
+                            data-field="time"
+                            className="px-4 py-3 text-xs text-content-secondary whitespace-nowrap"
+                          >
+                            {i18n.fmt.formatUtc(row.occurredAt)}
                           </td>
                           <td data-field="tx" className="whitespace-nowrap px-4 py-3">
                             <TxHashLink txHash={row.txHash} eventId={row.id} state={txState} />
                           </td>
                           <td className="px-4 py-3">
-                            <StatusPill tone={activityTone(row.activityType)} label={row.activityType} />
+                            <StatusPill tone={activityTone(row.activityType)} label={i18n.activity(row.activityType)} />
                           </td>
                           <td className="px-4 py-3 font-mono text-xs uppercase max-sm:text-right">
                             {row.side ? (
@@ -982,25 +1073,44 @@ function TradingAccountInspector({ address }: { address: string }) {
                                       : 'text-content-tertiary'
                                 }
                               >
-                                {row.side}
+                                {i18n.code(row.side)}
                               </span>
                             ) : (
                               '—'
                             )}
                           </td>
-                          <td data-label="Price" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap max-sm:text-left">
-                            {row.price ? formatPrice(row.price) : '—'}
+                          <td
+                            data-label={i18n.t('analytics.price')}
+                            className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap max-sm:text-left"
+                          >
+                            {row.price ? i18n.fmt.formatPrice(row.price) : '—'}
                           </td>
-                          <td data-label="Amount" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap">
-                            {formatCompactAssets(row.amountAssets)}
+                          <td
+                            data-label={i18n.t('analytics.amount')}
+                            className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap"
+                          >
+                            {i18n.fmt.formatCompactAssets(row.amountAssets)}
                           </td>
-                          <td data-label="Realized PnL" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap max-sm:text-left">
+                          <td
+                            data-label={i18n.t('analytics.realizedPnl')}
+                            className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap max-sm:text-left"
+                          >
                             {row.pnlAssets != null ? <Pnl value={row.pnlAssets} /> : '—'}
                           </td>
-                          <td data-label="VPI / Spread" className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap">
-                            <VpiImpact vpiAssets={row.vpiAssets} frozenCloseSpreadAssets={row.frozenCloseSpreadAssets} />
+                          <td
+                            data-label={i18n.t('analytics.vpiSpread')}
+                            className="px-4 py-3 font-mono text-xs tabular-nums text-right whitespace-nowrap"
+                          >
+                            <VpiImpact
+                              vpiAssets={row.vpiAssets}
+                              frozenCloseSpreadAssets={row.frozenCloseSpreadAssets}
+                            />
                           </td>
-                          <td data-field="protections" data-label="Protections" className={`px-4 py-3 ${row.activityType === 'Open' ? '' : 'max-sm:hidden'}`}>
+                          <td
+                            data-field="protections"
+                            data-label={i18n.t('analytics.protections')}
+                            className={`px-4 py-3 ${row.activityType === 'Open' ? '' : 'max-sm:hidden'}`}
+                          >
                             {row.activityType === 'Open' ? (
                               <OrderProtectionsInlineChecklist protections={row.orderProtections} />
                             ) : (
@@ -1015,11 +1125,13 @@ function TradingAccountInspector({ address }: { address: string }) {
               </div>
             ) : (
               <EmptyState
-                title={summary ? 'No matching activity' : 'Trade history awaiting Stage 3 backend'}
+                title={
+                  summary ? i18n.t('wallet.noMatchingActivity') : i18n.t('wallet.tradeHistoryAwaitingStage3Backend')
+                }
                 message={
                   summary
-                    ? 'No indexed fills or transfers match the active filter for this Trading Account.'
-                    : 'Deploy /api/insights/v1/wallets/:address/summary to inspect paginated trade receipts.'
+                    ? i18n.t('wallet.noIndexedFillsOrTransfersMatch')
+                    : i18n.t('wallet.deployApiInsightsV1WalletsAddress')
                 }
               />
             )}
@@ -1031,12 +1143,13 @@ function TradingAccountInspector({ address }: { address: string }) {
         <section ref={tabPanel} role="tabpanel" aria-labelledby="account-protections-title" className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="account-protections-title" className="text-xl font-semibold">
-              TP/SL Position Protections
+              {i18n.t('wallet.tpSlPositionProtections')}
             </h2>
             {summary && summary.protections.indexedThroughBlock !== '0' ? (
               <span className="font-mono text-xs text-content-tertiary">
-                Indexed through block{' '}
-                {Number(summary.protections.indexedThroughBlock).toLocaleString('en-US')}
+                {i18n.t('wallet.indexedThroughBlock', {
+                  indexedThroughBlock: i18n.fmt.number(BigInt(summary.protections.indexedThroughBlock)),
+                })}
               </span>
             ) : null}
           </div>
@@ -1047,16 +1160,30 @@ function TradingAccountInspector({ address }: { address: string }) {
             ) : protections.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-3xl text-left text-sm">
-                  <caption className="sr-only">TP/SL protections for this Trading Account</caption>
+                  <caption className="sr-only">{i18n.t('wallet.tpSlProtectionsForThisTrading')}</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3">Protection ID</th>
-                      <th scope="col" className="px-4 py-3">Status</th>
-                      <th scope="col" className="px-4 py-3">Open Order</th>
-                      <th scope="col" className="px-4 py-3">Take Profit (TP)</th>
-                      <th scope="col" className="px-4 py-3">Stop Loss (SL)</th>
-                      <th scope="col" className="px-4 py-3">Triggered leg</th>
-                      <th scope="col" className="px-4 py-3">Updated block</th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.protectionId')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.status')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.openOrder')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.takeProfitTp')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.stopLossSl')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.triggeredLeg')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.updatedBlock')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1069,33 +1196,33 @@ function TradingAccountInspector({ address }: { address: string }) {
                         >
                           <td className="px-4 py-3 font-mono text-xs">#{p.protectionId}</td>
                           <td className="px-4 py-3">
-                            <StatusPill tone={protectionLifecycleTone(p.status)} label={p.status} />
+                            <StatusPill tone={protectionLifecycleTone(p.status)} label={i18n.code(p.status)} />
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-content-secondary">
-                            {p.parentOrderId ? `#${p.parentOrderId}` : 'Standalone'}
+                            {p.parentOrderId ? `#${p.parentOrderId}` : i18n.t('wallet.standalone')}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs tabular-nums">
                             {p.takeProfitTriggerPrice ? (
                               <span className="text-positive">
-                                ✓ {formatPrice(p.takeProfitTriggerPrice)}
+                                ✓ {i18n.fmt.formatPrice(p.takeProfitTriggerPrice)}
                               </span>
                             ) : (
-                              <span className="text-content-tertiary">○ Not set</span>
+                              <span className="text-content-tertiary">{i18n.t('wallet.notSet')}</span>
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs tabular-nums">
                             {p.stopLossTriggerPrice ? (
                               <span className="text-negative">
-                                ✓ {formatPrice(p.stopLossTriggerPrice)}
+                                ✓ {i18n.fmt.formatPrice(p.stopLossTriggerPrice)}
                               </span>
                             ) : (
-                              <span className="text-content-tertiary">○ Not set</span>
+                              <span className="text-content-tertiary">{i18n.t('wallet.notSet')}</span>
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs">
                             {p.triggeredLeg ? (
                               <span className="text-content-primary">
-                                {p.triggeredLeg}
+                                {i18n.code(p.triggeredLeg)}
                                 {p.linkedOrderId ? ` (#${p.linkedOrderId})` : ''}
                               </span>
                             ) : (
@@ -1103,7 +1230,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                            {p.updatedBlock ? Number(p.updatedBlock).toLocaleString('en-US') : '—'}
+                            {p.updatedBlock ? i18n.fmt.number(BigInt(p.updatedBlock)) : '—'}
                           </td>
                         </tr>
                       )
@@ -1113,11 +1240,15 @@ function TradingAccountInspector({ address }: { address: string }) {
               </div>
             ) : (
               <EmptyState
-                title={summary ? 'No TP/SL protections recorded' : 'Protections awaiting Stage 3 backend'}
+                title={
+                  summary
+                    ? i18n.t('wallet.noTpSlProtectionsRecorded')
+                    : i18n.t('wallet.protectionsAwaitingStage3Backend')
+                }
                 message={
                   summary
-                    ? 'This Trading Account has no indexed PositionProtectionBook orders on the current release.'
-                    : 'Deploy /api/insights/v1/wallets/:address/summary to inspect TP/SL protection states.'
+                    ? i18n.t('wallet.thisTradingAccountHasNoIndexed')
+                    : i18n.t('wallet.deployApiInsightsV1WalletsAddressSummaryTo')
                 }
               />
             )}
@@ -1130,18 +1261,17 @@ function TradingAccountInspector({ address }: { address: string }) {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 id="account-lp-title" className="text-xl font-semibold">
-                Attributed LP Vault Shares &amp; Async Requests
+                {i18n.t('wallet.attributedLpVaultSharesAsyncRequests')}
               </h2>
               <p className="mt-1 text-xs text-content-tertiary">
-                Canonical Senior &amp; Junior ERC-7540 share balances, unclaimed deposit shares, and
-                withdrawal escrow
+                {i18n.t('wallet.canonicalSeniorJuniorErc7540Share')}
               </p>
             </div>
             <a
               href={withInsightsSource(vaultsAppUrl(chainId))}
               className="text-xs font-semibold text-brand-peach hover:underline"
             >
-              Manage LP deposits on Main App ↗
+              {i18n.t('wallet.manageLpDepositsOnMainApp')}
             </a>
           </div>
 
@@ -1160,58 +1290,74 @@ function TradingAccountInspector({ address }: { address: string }) {
           <Panel>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3 text-xs">
               <span className="font-semibold uppercase tracking-wider text-content-tertiary">
-                Attributed share balances
+                {i18n.t('wallet.attributedShareBalances')}
               </span>
               {lpValuationSnapshot ? (
                 <span
-                  title={`Latest hourly vault snapshot · ${formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString())}`}
+                  title={i18n.t('wallet.latestHourlyVaultSnapshot', {
+                    toISOString: i18n.fmt.formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString()),
+                  })}
                   className="font-mono text-xs tabular-nums text-content-tertiary"
                 >
                   {lpBalances.length > 1 && totalAttributedLpAssets !== null ? (
                     <>
-                      Total{' '}
-                      <span className="font-semibold text-content-secondary">
-                        ≈ {formatAssets(totalAttributedLpAssets)}
-                      </span>{' '}
-                      ·{' '}
+                      {i18n.rich('wallet.total', {
+                        value: (
+                          <span className="font-semibold text-content-secondary">
+                            ≈ {i18n.fmt.formatAssets(totalAttributedLpAssets)}
+                          </span>
+                        ),
+                      })}
                     </>
                   ) : null}
-                  Valued at snapshot block{' '}
-                  {Number(lpValuationSnapshot.blockNumber).toLocaleString('en-US')}
+                  {i18n.t('wallet.valuedAtSnapshotBlock', {
+                    blockNumber: i18n.fmt.number(BigInt(lpValuationSnapshot.blockNumber)),
+                  })}
                 </span>
               ) : attributionQuery.isError && lpBalances.length > 0 ? (
                 <span className="font-mono text-xs text-content-tertiary">
-                  Share price unavailable
+                  {i18n.t('wallet.sharePriceUnavailable')}
                 </span>
               ) : null}
             </div>
             {lpBalances.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-2xl text-left text-sm">
-                  <caption className="sr-only">Attributed Senior and Junior vault share balances</caption>
+                  <caption className="sr-only">{i18n.t('wallet.attributedSeniorAndJuniorVaultShare')}</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3">Tranche</th>
-                      <th scope="col" className="px-4 py-3">Held shares</th>
-                      <th scope="col" className="px-4 py-3">Unclaimed deposit</th>
-                      <th scope="col" className="px-4 py-3">Withdrawal escrow</th>
-                      <th scope="col" className="px-4 py-3">Total attributed</th>
-                      <th scope="col" className="px-4 py-3">Observed block</th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.tranche')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.heldShares')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.unclaimedDeposit')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.withdrawalEscrow')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.totalAttributed')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.observedBlock')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {lpBalances.map((bal) => {
                       const price = sharePriceForTranche(bal.tranche)
                       return (
-                        <tr
-                          key={bal.vaultAddress}
-                          className="border-b border-brand-border/15 last:border-0"
-                        >
+                        <tr key={bal.vaultAddress} className="border-b border-brand-border/15 last:border-0">
                           <td className="px-4 py-3 align-top">
-                            <div className="font-semibold">{trancheLabel(bal.tranche)}</div>
+                            <div className="font-semibold">{trancheLabel(i18n, bal.tranche)}</div>
                             {price ? (
                               <div className="mt-0.5 font-mono text-xs tabular-nums text-content-tertiary">
-                                {formatSharePriceWad(price.sharePriceWad, assetSymbol)}/share
+                                {i18n.t('wallet.share', {
+                                  sharePriceWad: i18n.fmt.formatSharePriceWad(price.sharePriceWad, assetSymbol),
+                                })}
                               </div>
                             ) : null}
                           </td>
@@ -1245,7 +1391,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                             />
                           </td>
                           <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
-                            {Number(bal.observedBlock).toLocaleString('en-US')}
+                            {i18n.fmt.number(BigInt(bal.observedBlock))}
                           </td>
                         </tr>
                       )
@@ -1255,8 +1401,12 @@ function TradingAccountInspector({ address }: { address: string }) {
               </div>
             ) : (
               <EmptyState
-                title={summary ? 'No attributed LP vault shares' : 'LP balances awaiting Stage 3 backend'}
-                message="This address does not currently hold attributed Senior or Junior vault shares on the active release."
+                title={
+                  summary
+                    ? i18n.t('wallet.noAttributedLpVaultShares')
+                    : i18n.t('wallet.lpBalancesAwaitingStage3Backend')
+                }
+                message={i18n.t('wallet.thisAddressDoesNotCurrentlyHold')}
               />
             )}
           </Panel>
@@ -1264,30 +1414,48 @@ function TradingAccountInspector({ address }: { address: string }) {
           <Panel>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3 text-xs">
               <span className="font-semibold uppercase tracking-wider text-content-tertiary">
-                Async deposit &amp; redeem requests ({lpRequestStates.length} states · {lpRequestEvents.length} events)
+                {i18n.t('wallet.asyncDepositRedeemRequestsStatesEvents', {
+                  count: lpRequestStates.length,
+                  count2: lpRequestEvents.length,
+                })}
               </span>
               {lpBalances.length === 0 && lpValuationSnapshot ? (
                 <span
-                  title={`Latest hourly vault snapshot · ${formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString())}`}
+                  title={i18n.t('wallet.latestHourlyVaultSnapshot', {
+                    toISOString: i18n.fmt.formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString()),
+                  })}
                   className="font-mono text-xs tabular-nums text-content-tertiary"
                 >
-                  Valued at snapshot block{' '}
-                  {Number(lpValuationSnapshot.blockNumber).toLocaleString('en-US')}
+                  {i18n.t('wallet.valuedAtSnapshotBlock', {
+                    blockNumber: i18n.fmt.number(BigInt(lpValuationSnapshot.blockNumber)),
+                  })}
                 </span>
               ) : null}
             </div>
             {lpRequestStates.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-3xl text-left text-sm">
-                  <caption className="sr-only">Async LP deposit and redeem request states</caption>
+                  <caption className="sr-only">{i18n.t('wallet.asyncLpDepositAndRedeemRequest')}</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3">Tranche</th>
-                      <th scope="col" className="px-4 py-3">Request ID</th>
-                      <th scope="col" className="px-4 py-3">Status</th>
-                      <th scope="col" className="px-4 py-3">Pending deposit</th>
-                      <th scope="col" className="px-4 py-3">Claimable shares</th>
-                      <th scope="col" className="px-4 py-3">Pending redeem</th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.tranche')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.requestId')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.status')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.pendingDeposit')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.claimableShares')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.pendingRedeem')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1298,20 +1466,16 @@ function TradingAccountInspector({ address }: { address: string }) {
                           key={`${req.vaultAddress}-${req.requestId}`}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3 align-top font-semibold">
-                            {trancheLabel(req.tranche)}
-                          </td>
-                          <td className="px-4 py-3 align-top font-mono text-xs">
-                            #{req.requestId}
-                          </td>
+                          <td className="px-4 py-3 align-top font-semibold">{trancheLabel(i18n, req.tranche)}</td>
+                          <td className="px-4 py-3 align-top font-mono text-xs">#{req.requestId}</td>
                           <td className="px-4 py-3 align-top">
                             <StatusPill
                               tone={req.isActive ? 'live' : 'unknown'}
-                              label={req.isActive ? 'Active' : 'Settled'}
+                              label={req.isActive ? i18n.t('analytics.active') : i18n.t('analytics.settled')}
                             />
                           </td>
                           <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
-                            {formatCompactAssets(req.pendingDepositAssets)}
+                            {i18n.fmt.formatCompactAssets(req.pendingDepositAssets)}
                           </td>
                           <td className="px-4 py-3 align-top font-mono text-xs tabular-nums">
                             <VaultShareAmount
@@ -1336,14 +1500,24 @@ function TradingAccountInspector({ address }: { address: string }) {
             ) : lpRequestEvents.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-2xl text-left text-sm">
-                  <caption className="sr-only">Recent LP vault request events</caption>
+                  <caption className="sr-only">{i18n.t('wallet.recentLpVaultRequestEvents')}</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3">Time (UTC)</th>
-                      <th scope="col" className="px-4 py-3">Tx</th>
-                      <th scope="col" className="px-4 py-3">Tranche</th>
-                      <th scope="col" className="px-4 py-3">Event</th>
-                      <th scope="col" className="px-4 py-3">Request ID</th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.timeUtc')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.tx')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.tranche')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('analytics.event')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {i18n.t('wallet.requestId')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1353,15 +1527,12 @@ function TradingAccountInspector({ address }: { address: string }) {
                         className="border-b border-brand-border/15 last:border-0"
                       >
                         <td className="px-4 py-3 text-xs text-content-secondary">
-                          {formatUtc(ev.occurredAt)}
+                          {i18n.fmt.formatUtc(ev.occurredAt)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          <TxHashLink
-                            txHash={ev.txHash}
-                            state={{ from: `/wallets/${address}`, fromLabel: `Back to ${traderLabel}` }}
-                          />
+                          <TxHashLink txHash={ev.txHash} state={{ from: `/wallets/${address}`, traderLabel }} />
                         </td>
-                        <td className="px-4 py-3 font-semibold">{trancheLabel(ev.tranche)}</td>
+                        <td className="px-4 py-3 font-semibold">{trancheLabel(i18n, ev.tranche)}</td>
                         <td className="px-4 py-3 font-mono text-xs">{ev.eventName}</td>
                         <td className="px-4 py-3 font-mono text-xs">#{ev.requestId}</td>
                       </tr>
@@ -1371,8 +1542,8 @@ function TradingAccountInspector({ address }: { address: string }) {
               </div>
             ) : (
               <EmptyState
-                title="No LP request history"
-                message="No Senior or Junior async deposit/redeem requests have been indexed for this address."
+                title={i18n.t('wallet.noLpRequestHistory')}
+                message={i18n.t('wallet.noSeniorOrJuniorAsyncDeposit')}
               />
             )}
           </Panel>
@@ -1382,16 +1553,16 @@ function TradingAccountInspector({ address }: { address: string }) {
       {activeTab === 'events' ? (
         <div ref={tabPanel} role="tabpanel">
           <OnchainEventTrace
-            title="On-chain event log"
-            subtitle="Raw indexed contract logs emitted for this Trading Account across Perps, PositionProtectionBook, and LP vaults"
+            title={i18n.t('wallet.onChainEventLog')}
+            subtitle={i18n.t('wallet.rawIndexedContractLogsEmittedFor')}
             events={walletEventsQuery.data?.events ?? []}
             isLoading={walletEventsQuery.isLoading}
             isError={walletEventsQuery.isError}
             awaitingDeploy={isEndpointNotDeployed(walletEventsQuery.error)}
-            errorMessage={walletEventsQuery.error?.message}
+            errorMessage={i18n.error(walletEventsQuery.error)}
             onRetry={() => void walletEventsQuery.refetch()}
             hideAccountColumn
-            filters={WALLET_EVENT_SOURCE_TABS}
+            filters={getWalletEventSourceTabs(i18n)}
             activeFilter={walletEventSource}
             onFilterChange={setWalletEventSource}
             pageSize={walletEventPagination.pageSize}
@@ -1406,64 +1577,80 @@ function TradingAccountInspector({ address }: { address: string }) {
             }}
             onFirstPage={walletEventPagination.goFirst}
             fromPath={`/wallets/${address}?tab=events`}
-            fromLabel={`Back to ${traderLabel}`}
-            emptyTitle="No on-chain events recorded"
-            emptyMessage="No indexed Perps, TP/SL protection, or LP vault logs match this filter for this Trading Account."
-            caption="Raw on-chain contract events for this Trading Account"
+            sourceName={traderLabel}
+            emptyTitle={i18n.t('analytics.noOnChainEventsRecorded')}
+            emptyMessage={i18n.t('wallet.noIndexedPerpsTpSlProtection')}
+            caption={i18n.t('wallet.rawOnChainContractEventsFor')}
           />
         </div>
       ) : null}
 
       {activeTab === 'divisions' ? (
-        <section ref={tabPanel} role="tabpanel" aria-labelledby="account-divisions-history-title" className="space-y-4">
+        <section
+          ref={tabPanel}
+          role="tabpanel"
+          aria-labelledby="account-divisions-history-title"
+          className="space-y-4"
+        >
           <h2 id="account-divisions-history-title" className="text-xl font-semibold">
-            Published Divisions history
+            {i18n.t('wallet.publishedDivisionsHistory')}
           </h2>
 
           {divisionsHistory.length > 0 ? (
             <Panel>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-3xl text-left text-sm">
-                  <caption className="sr-only">Historical published Divisions weeks</caption>
+                <table className="w-full min-w-3xl text-start text-sm">
+                  <caption className="sr-only">{i18n.t('wallet.historicalPublishedDivisionsWeeks')}</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3">Week ending</th>
-                      <th scope="col" className="px-4 py-3">Rank</th>
-                      <th scope="col" className="px-4 py-3">Tier</th>
-                      <th scope="col" className="px-4 py-3">Movement</th>
-                      <th scope="col" className="px-4 py-3">Weekly PnL</th>
-                      <th scope="col" className="px-4 py-3">Active days</th>
-                      <th scope="col" className="px-4 py-3">Qualifying</th>
+                      <th scope="col" className="px-4 py-3 text-start">
+                        {i18n.t('wallet.weekEnding')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start">
+                        {i18n.t('wallet.rank')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start">
+                        {i18n.t('wallet.tier')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start">
+                        {i18n.t('wallet.movement')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start">
+                        {i18n.t('wallet.weeklyPnl')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start">
+                        {i18n.t('wallet.activeDays')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start">
+                        {i18n.t('wallet.qualifying')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {divisionsHistory.map((week) => (
-                      <tr
-                        key={week.weekStart}
-                        className="border-b border-brand-border/15 last:border-0"
-                      >
+                      <tr key={week.weekStart} className="border-b border-brand-border/15 last:border-0">
                         <td className="px-4 py-3 text-xs text-content-secondary">
-                          {week.weekClosesAt ? formatUtc(week.weekClosesAt) : String(week.weekStart)}
+                          {week.weekClosesAt ? i18n.fmt.formatUtc(week.weekClosesAt) : String(week.weekStart)}
                         </td>
                         <td className="px-4 py-3 font-mono tabular-nums">
-                          {week.rank !== null ? `#${String(week.rank)}` : '—'}
+                          {week.rank !== null ? `#${i18n.fmt.number(week.rank)}` : '—'}
                         </td>
                         <td className="px-4 py-3 font-semibold capitalize">
-                          {week.tier ?? '—'}
+                          {week.tier ? result('results.tier', { tier: historyTierId(week.tier) }) : '—'}
                         </td>
                         <td className="px-4 py-3 text-xs capitalize text-content-secondary">
-                          {week.movement ?? '—'}
+                          {week.movement ? i18n.t('wallet.standingChange', { movement: week.movement }) : '—'}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs">
                           {week.weeklyPnlAssets ? <Pnl value={week.weeklyPnlAssets} /> : '—'}
                         </td>
                         <td className="px-4 py-3 font-mono tabular-nums">
-                          {week.activeDays ?? '—'}
+                          {week.activeDays != null ? i18n.fmt.number(week.activeDays) : '—'}
                         </td>
                         <td className="px-4 py-3">
                           <StatusPill
                             tone={week.qualifying ? 'ready' : 'unknown'}
-                            label={week.qualifying ? 'Qualifying' : 'Non-qualifying'}
+                            label={week.qualifying ? i18n.t('wallet.qualifying') : i18n.t('wallet.nonQualifying')}
                           />
                         </td>
                       </tr>
@@ -1475,25 +1662,27 @@ function TradingAccountInspector({ address }: { address: string }) {
           ) : awarded && publication ? (
             <Panel>
               <div className="border-b border-brand-border/15 px-5 py-3 text-xs text-content-tertiary">
-                Last published week ending {formatUtc(publication.week.closesAt)} · Published{' '}
-                {formatUtc(publication.publishedAt)}
+                {i18n.t('wallet.lastPublishedWeekEndingPublished', {
+                  closesAt: i18n.fmt.formatUtc(publication.week.closesAt),
+                  publishedAt: i18n.fmt.formatUtc(publication.publishedAt),
+                })}
               </div>
               <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:max-lg:[&>div:nth-child(even)]:border-l lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-                <Metric label="Final rank">{awarded.rank ?? '—'}</Metric>
-                <Metric label="Weekly return">
-                  {formatReturn(awarded.weeklyPnlAssets, awarded.adjustedEquityAssets)}
+                <Metric label={i18n.t('wallet.finalRank')}>{awarded.rank != null ? i18n.fmt.number(awarded.rank) : '—'}</Metric>
+                <Metric label={i18n.t('wallet.weeklyReturn')}>
+                  {i18n.fmt.formatReturn(awarded.weeklyPnlAssets, awarded.adjustedEquityAssets)}
                 </Metric>
-                <Metric label="Weekly PnL">
+                <Metric label={i18n.t('wallet.weeklyPnl')}>
                   <Pnl value={awarded.weeklyPnlAssets} />
                 </Metric>
-                <Metric label="Active days">{awarded.activeDays}</Metric>
+                <Metric label={i18n.t('wallet.activeDays')}>{i18n.fmt.number(awarded.activeDays)}</Metric>
               </dl>
             </Panel>
           ) : (
             <Panel>
               <EmptyState
-                title="No published Divisions history yet"
-                message="Completed weekly Divisions standings for this Trading Account will appear here after weekly publication."
+                title={i18n.t('wallet.noPublishedDivisionsHistoryYet')}
+                message={i18n.t('wallet.completedWeeklyDivisionsStandingsForThis')}
               />
             </Panel>
           )}
@@ -1501,7 +1690,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       ) : null}
 
       {activeTab === 'referrals' ? (
-        <section role="tabpanel" aria-label="Wallet referrals" className="space-y-6">
+        <section role="tabpanel" aria-label={i18n.t('wallet.walletReferrals')} className="space-y-6">
           {walletReferralsQuery.isLoading ? (
             <Panel className="p-6">
               <LoadingState rows={4} />
@@ -1509,21 +1698,23 @@ function TradingAccountInspector({ address }: { address: string }) {
           ) : walletReferralsQuery.isError ? (
             <Panel className="p-6">
               <ErrorState
-                title="Referral data unavailable"
-                message="Could not load verified referral records for this Trading Account."
-                onRetry={() => { void walletReferralsQuery.refetch() }}
+                title={i18n.t('wallet.referralDataUnavailable')}
+                message={i18n.error(walletReferralsQuery.error, i18n.t('wallet.couldNotLoadVerifiedReferralRecords'))}
+                onRetry={() => {
+                  void walletReferralsQuery.refetch()
+                }}
               />
             </Panel>
           ) : walletReferrals ? (
             <>
               <Panel className="p-5 sm:p-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-xl font-semibold">Referred by</h2>
+                  <h2 className="text-xl font-semibold">{i18n.t('wallet.referredBy2')}</h2>
                   <Link
                     to="/referrals"
-                    className="font-mono text-xs font-semibold text-brand-peach hover:underline"
+                    className="inline-flex items-center font-mono text-xs font-semibold text-brand-peach hover:underline max-lg:min-h-touch"
                   >
-                    Open Referral Program →
+                    {i18n.t('wallet.openReferralProgram')}
                   </Link>
                 </div>
                 {walletReferrals.referredBy ? (
@@ -1546,36 +1737,36 @@ function TradingAccountInspector({ address }: { address: string }) {
                         />
                       ) : null}
                     </div>
-                    <div className="space-y-0.5 text-right font-mono text-xs text-content-secondary">
+                    <div className="space-y-0.5 text-end font-mono text-xs text-content-secondary">
                       <div>
-                        Code:{' '}
-                        <span className="font-semibold text-brand-peach">
-                          {walletReferrals.referredBy.code}
-                        </span>
+                        {i18n.t('wallet.code')}
+                        <bdi dir="ltr" className="font-semibold text-brand-peach">{walletReferrals.referredBy.code}</bdi>
                       </div>
                       <div className="text-content-tertiary">
-                        Verified {formatUtc(walletReferrals.referredBy.assignedAt)}
+                        {i18n.t('wallet.verified', {
+                          assignedAt: i18n.fmt.formatUtc(walletReferrals.referredBy.assignedAt),
+                        })}
                       </div>
                     </div>
                   </div>
                 ) : (
                   <p className="mt-3 text-sm text-content-secondary">
-                    Direct signup — no verified referrer assigned.
+                    {i18n.t('wallet.directSignupNoVerifiedReferrerAssigned')}
                   </p>
                 )}
               </Panel>
 
               <Panel className="space-y-4 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xl font-semibold">Affiliate profile &amp; referred traders</h2>
+                  <h2 className="text-xl font-semibold">{i18n.t('wallet.affiliateProfileReferredTraders')}</h2>
                   {walletReferrals.affiliate.codes.length === 0 ? (
                     <Link
                       to="/referrals"
-                      className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-xs font-semibold text-brand-peach hover:border-brand-peach hover:bg-brand-peach/20"
+                      className="inline-flex min-h-control items-center border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 max-lg:min-h-touch text-xs font-semibold text-brand-peach hover:border-brand-peach hover:bg-brand-peach/20"
                     >
                       {walletReferrals.affiliate.eligible
-                        ? 'Generate affiliate link →'
-                        : 'Silver+ unlocks referrals →'}
+                        ? i18n.t('wallet.generateAffiliateLink')
+                        : i18n.t('wallet.silverUnlocksReferrals')}
                     </Link>
                   ) : null}
                 </div>
@@ -1590,21 +1781,25 @@ function TradingAccountInspector({ address }: { address: string }) {
                           className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 bg-app-bg/60 px-4 py-2.5"
                         >
                           <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <span className="break-all font-mono text-sm font-semibold text-brand-peach">
+                            <span dir="ltr" className="break-all font-mono text-sm font-semibold text-brand-peach">
                               {code.code}
                             </span>
                             <CopyButton value={code.code} />
                             {code.source === 'partner' ? (
                               <StatusPill
                                 tone="live"
-                                label={code.partnerLabel ? `Partner · ${code.partnerLabel}` : 'Partner'}
+                                label={
+                                  code.partnerLabel
+                                    ? i18n.t('wallet.partner', { partnerLabel: code.partnerLabel })
+                                    : i18n.t('wallet.partner2')
+                                }
                               />
                             ) : null}
-                            {!code.active ? <StatusPill tone="blocked" label="Paused" /> : null}
+                            {!code.active ? <StatusPill tone="blocked" label={i18n.t('analytics.paused')} /> : null}
                           </div>
                           {code.active ? (
                             <div className="flex min-w-0 items-center gap-2 font-mono text-xs text-content-secondary">
-                              <span className="truncate" title={primaryLink.url}>{primaryLink.url}</span>
+                              <bdi dir="ltr" className="break-all">{primaryLink.url}</bdi>
                               <CopyButton value={primaryLink.url} />
                             </div>
                           ) : null}
@@ -1615,100 +1810,92 @@ function TradingAccountInspector({ address }: { address: string }) {
                 ) : null}
 
                 <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border border-brand-border/20 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                  <Metric label="Active referred traders">
+                  <Metric label={i18n.t('wallet.activeReferredTraders')}>
                     <span className="text-positive">
-                      {walletReferrals.affiliate.activeReferred.toLocaleString()}
+                      {i18n.fmt.number(walletReferrals.affiliate.activeReferred)}
                     </span>
                   </Metric>
-                  <Metric label="Total verified referrals">
-                    {walletReferrals.affiliate.totalReferred.toLocaleString()}
+                  <Metric label={i18n.t('wallet.totalVerifiedReferrals')}>
+                    {i18n.fmt.number(walletReferrals.affiliate.totalReferred)}
                   </Metric>
-                  <Metric label="Divisions ranked referees">
-                    {walletReferrals.affiliate.rankedReferred.toLocaleString()}
+                  <Metric label={i18n.t('wallet.divisionsRankedReferees')}>
+                    {i18n.fmt.number(walletReferrals.affiliate.rankedReferred)}
                   </Metric>
                 </dl>
 
                 {walletReferrals.referrals.items.length > 0 ? (
-                  <div className="overflow-x-auto border border-brand-border/20">
-                    <table className="w-full text-left text-sm">
-                      <caption className="sr-only">Verified referred traders for this account</caption>
-                      <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
-                        <tr>
-                          <th scope="col" className="px-4 py-3">Referred Trader</th>
-                          <th scope="col" className="px-4 py-3">Badge</th>
-                          <th scope="col" className="px-4 py-3">Status</th>
-                          <th scope="col" className="px-4 py-3">Code</th>
-                          <th scope="col" className="px-4 py-3 text-right">Verified</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {walletReferrals.referrals.items.map((ref) => (
-                          <tr
-                            key={`${ref.tradingAccount}-${ref.code}`}
-                            className="border-b border-brand-border/15 last:border-0 hover:bg-surface-raised/40"
-                          >
-                            <td className="px-4 py-3">
-                              <TraderIdentity
-                                address={ref.tradingAccount}
-                                discordUsername={ref.discordUsername}
-                                to={`/wallets/${ref.tradingAccount}?tab=referrals`}
-                              />
-                            </td>
-                            <td className="px-4 py-3">
-                              <CurrentBadge
-                                tier={ref.currentTier ?? undefined}
-                                loading={false}
-                                unavailable={false}
-                              />
-                            </td>
-                            <td className="px-4 py-3">
-                              <StatusPill
-                                tone={ref.hasTraded ? 'live' : 'ready'}
-                                label={ref.hasTraded ? 'Active Trader' : 'Signed Terms'}
-                              />
-                            </td>
-                            <td className="px-4 py-3 font-mono text-xs text-content-secondary">
-                              {ref.code}
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono text-xs text-content-tertiary">
-                              {formatUtc(ref.assignedAt)}
-                            </td>
+                  <div className="border border-brand-border/20">
+                    <div className="overflow-x-auto [overflow-wrap:normal]">
+                      <table className="w-full text-start text-sm">
+                        <caption className="sr-only">
+                          {i18n.t('wallet.verifiedReferredTradersForThisAccount')}
+                        </caption>
+                        <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
+                          <tr>
+                            <th scope="col" className="px-4 py-3 text-start">
+                              {i18n.t('wallet.referredTrader')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-start">
+                              {i18n.t('wallet.badge')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-start">
+                              {i18n.t('analytics.status')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-start">
+                              {i18n.t('wallet.code2')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-end">
+                              {i18n.t('analytics.verified')}
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {walletReferrals.referrals.total > 25 ? (
-                      <div className="flex items-center justify-between border-t border-brand-border/20 px-4 py-3 text-xs text-content-secondary">
-                        <span>
-                          Showing {referralPage * 25 + 1}–
-                          {Math.min((referralPage + 1) * 25, walletReferrals.referrals.total)} of{' '}
-                          {walletReferrals.referrals.total}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={referralPage === 0}
-                            onClick={() => { setReferralPage((p) => Math.max(0, p - 1)) }}
-                            className="border border-brand-border/30 px-2.5 py-1 font-semibold hover:border-brand-peach disabled:opacity-40"
-                          >
-                            Previous
-                          </button>
-                          <button
-                            type="button"
-                            disabled={(referralPage + 1) * 25 >= walletReferrals.referrals.total}
-                            onClick={() => { setReferralPage((p) => p + 1) }}
-                            className="border border-brand-border/30 px-2.5 py-1 font-semibold hover:border-brand-peach disabled:opacity-40"
-                          >
-                            Next
-                          </button>
-                        </div>
-                      </div>
-                    ) : null}
+                        </thead>
+                        <tbody>
+                          {walletReferrals.referrals.items.map((ref) => (
+                            <tr
+                              key={`${ref.tradingAccount}-${ref.code}`}
+                              className="border-b border-brand-border/15 last:border-0 hover:bg-surface-raised/40"
+                            >
+                              <td className="px-4 py-3">
+                                <TraderIdentity
+                                  address={ref.tradingAccount}
+                                  discordUsername={ref.discordUsername}
+                                  to={`/wallets/${ref.tradingAccount}?tab=referrals`}
+                                />
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3">
+                                <CurrentBadge
+                                  tier={ref.currentTier ?? undefined}
+                                  loading={false}
+                                  unavailable={false}
+                                />
+                              </td>
+                              <td className="px-4 py-3">
+                                <StatusPill
+                                  tone={ref.hasTraded ? 'live' : 'ready'}
+                                  label={ref.hasTraded ? i18n.t('wallet.activeTrader') : i18n.t('wallet.signedTerms')}
+                                />
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-content-secondary">
+                                <bdi dir="ltr">{ref.code}</bdi>
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-end font-mono text-xs text-content-tertiary">
+                                {i18n.fmt.formatUtc(ref.assignedAt)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <ReferralPagination
+                      page={referralPage}
+                      total={walletReferrals.referrals.total}
+                      onChange={setReferralPage}
+                    />
                   </div>
                 ) : (
                   <EmptyState
-                    title="No referred traders yet"
-                    message="Verified Trading Accounts onboarded through this account's referral code(s) will appear here."
+                    title={i18n.t('wallet.noReferredTradersYet')}
+                    message={i18n.t('wallet.verifiedTradingAccountsOnboardedThroughThis')}
                   />
                 )}
               </Panel>
@@ -1716,7 +1903,7 @@ function TradingAccountInspector({ address }: { address: string }) {
           ) : null}
         </section>
       ) : null}
-    </div>
+    </AnalyticsPage>
   )
 }
 
@@ -1735,6 +1922,7 @@ function CollateralAllocationBar({
   committedOrderAssets: string
   otherLockedAssets: bigint
 }) {
+  const i18n = useMessages()
   const free = parseUnsignedBigInt(freeAssets)
   const posMargin = parseUnsignedBigInt(positionMarginAssets)
   const orderMargin = parseUnsignedBigInt(committedOrderAssets)
@@ -1742,24 +1930,24 @@ function CollateralAllocationBar({
   const total = free + posMargin + orderMargin + other
 
   const buckets = [
-    { id: 'free', label: 'Free collateral', value: free, color: 'bg-chart-blue' },
-    { id: 'position', label: 'Position margin', value: posMargin, color: 'bg-chart-violet' },
-    { id: 'orders', label: 'Committed orders', value: orderMargin, color: 'bg-chart-gold' },
-    { id: 'locked', label: 'Bounty & locked', value: other, color: 'bg-chart-slate' },
+    { id: 'free', label: i18n.t('wallet.freeCollateral'), value: free, color: 'bg-chart-blue' },
+    { id: 'position', label: i18n.t('analytics.positionMargin'), value: posMargin, color: 'bg-chart-violet' },
+    { id: 'orders', label: i18n.t('wallet.committedOrders'), value: orderMargin, color: 'bg-chart-gold' },
+    { id: 'locked', label: i18n.t('wallet.bountyLocked'), value: other, color: 'bg-chart-slate' },
   ].filter((b) => b.value > 0n)
 
   const usedPct =
-    total > 0n ? ((Number(posMargin + orderMargin + other) / Number(total)) * 100).toFixed(1) : null
+    total > 0n ? i18n.fmt.decimal((Number(posMargin + orderMargin + other) / Number(total)) * 100, 1) : null
 
   return (
     <div
-      aria-label="Collateral allocation"
+      aria-label={i18n.t('wallet.collateralAllocation')}
       className="border-b border-brand-border/15 bg-app-bg/45 px-5 py-3"
     >
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="text-content-secondary">Collateral utilization</span>
+        <span className="text-content-secondary">{i18n.t('wallet.collateralUtilization')}</span>
         <span className="font-mono text-content-primary">
-          {usedPct !== null ? `${usedPct}% locked` : 'No collateral'}
+          {usedPct !== null ? i18n.t('wallet.locked', { usedPct }) : i18n.t('wallet.noCollateral')}
         </span>
       </div>
       <div className="mt-2 flex h-2 w-full overflow-hidden bg-surface-raised">
@@ -1769,7 +1957,7 @@ function CollateralAllocationBar({
               return (
                 <div
                   key={bucket.id}
-                  title={`${bucket.label}: ${formatAssets(bucket.value.toString())} (${pct.toFixed(1)}%)`}
+                  title={`${bucket.label}: ${i18n.fmt.formatAssets(bucket.value.toString())} (${i18n.fmt.percent(pct, 1)})`}
                   className={`h-full ${bucket.color}`}
                   style={{ width: `${Math.max(pct, 1).toFixed(2)}%` }}
                 />
@@ -1780,12 +1968,12 @@ function CollateralAllocationBar({
       {buckets.length > 0 ? (
         <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-content-secondary">
           {buckets.map((bucket) => {
-            const pct = total > 0n ? ((Number(bucket.value) / Number(total)) * 100).toFixed(1) : '0.0'
+            const pct = i18n.fmt.percent((Number(bucket.value) / Number(total)) * 100, 1)
             return (
               <span key={bucket.id} className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className={`inline-block h-2 w-2 ${bucket.color}`} />
                 <span>{bucket.label}</span>
-                <span className="font-mono text-content-tertiary">{pct}%</span>
+                <span className="font-mono text-content-tertiary">{pct}</span>
               </span>
             )
           })}
@@ -1812,24 +2000,36 @@ function LinkedFill({ address, id }: { address: string; id: string }) {
 // Some older wallet links predate the transaction index. Resolve the exact row
 // from the same 50-record window as the preview, without showing the account.
 function LegacyWalletFill({ address, id }: { address: string; id: string }) {
+  const i18n = useMessages()
   const summary = useWalletSummary(address)
   if (summary.isLoading) return <LoadingState rows={3} />
   const data = summary.data?.account.toLowerCase() === address.toLowerCase() && walletFill(summary.data, id)
   if (!data) return <MissingFill />
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Trade receipt</h1>
-      <SharedSelection card={{ id, data, label: 'Wallet activity' }} unavailable="Trade receipt unavailable" />
-      <p className="text-sm text-content-secondary">The transaction detail is unavailable. This receipt comes from wallet activity.</p>
+      <h1 className="text-xl font-semibold">{i18n.t('analytics.tradeReceipt')}</h1>
+      <SharedSelection
+        card={{ id, data, label: i18n.t('wallet.walletActivity') }}
+        unavailable={i18n.t('analytics.tradeReceiptUnavailable')}
+      />
+      <p className="text-sm text-content-secondary">{i18n.t('wallet.theTransactionDetailIsUnavailableThis')}</p>
     </div>
   )
 }
 
 function MissingFill() {
-  return <EmptyState pageHeading title="Trade receipt unavailable" message="No matching fill was found for this account." />
+  const i18n = useMessages()
+  return (
+    <EmptyState
+      pageHeading
+      title={i18n.t('analytics.tradeReceiptUnavailable')}
+      message={i18n.t('wallet.noMatchingFillWasFoundFor')}
+    />
+  )
 }
 
 export function AccountPage() {
+  const i18n = useMessages()
   const [params] = useSearchParams()
   const { address } = useParams()
   if (!address || !isWalletAddress(address)) {
@@ -1837,14 +2037,14 @@ export function AccountPage() {
       <div className="space-y-6">
         <PageBreadcrumbBar
           items={[
-            { label: 'Markets', to: '/execution' },
-            { label: 'Invalid address' },
+            { label: i18n.t('analytics.markets'), to: '/execution' },
+            { label: i18n.t('analytics.invalidAddress') },
           ]}
         />
         <Panel>
           <EmptyState
-            title="Invalid Trading Account address"
-            message="Enter a 42-character 0x Trading Account address in the header search bar."
+            title={i18n.t('analytics.invalidTradingAccountAddress')}
+            message={i18n.t('wallet.enterA42Character0xTrading')}
           />
         </Panel>
       </div>

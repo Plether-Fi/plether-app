@@ -1,13 +1,13 @@
+import { useMessages } from '../../i18n/macro'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMacroEventSnapshot } from '../../api/macro'
-import { estimateNames } from '../bea'
 import { median, SAMPLE_MEDIAN_MIN } from '../math'
 import {
-  adverse, estimateAtRelease, evidenceType, groupByEstimate, measureRisk, move, overlaps, type Group, type ReleasePath, type RiskSettings, type TimeWindow,
+  adverse, estimateAtRelease, groupByEstimate, measureRisk, move, overlaps, type Group, type ReleasePath, type RiskSettings, type TimeWindow,
 } from './analysis'
 import { Move } from './Controls'
-import { dateLabel, minute, pathColor, percent, symbol } from './format'
+import { pathColor, symbol } from './format'
 import { CHECKPOINTS } from './selection'
 
 function Stat({ label, children }: { label: ReactNode; children: ReactNode }) {
@@ -15,26 +15,37 @@ function Stat({ label, children }: { label: ReactNode; children: ReactNode }) {
 }
 
 function Count({ count, total }: { count: number; total: number }) {
-  return <>{count}<small> of {total}</small></>
+  const i18n = useMessages()
+  return <>{i18n.number(count)}<small>{i18n.t('macro.ofTotal', { total: i18n.number(total) })}</small></>
 }
 
-function Stats({ paths, window, group, risk }: {
+function Stats({
+  paths,
+  window,
+  group,
+  risk,
+}: {
   paths: ReleasePath[]
   window: TimeWindow
   group: Group
   risk?: RiskSettings
 }) {
+  const i18n = useMessages()
   const { start, end } = window
   const n = paths.length
-  const interval = minute(start) + ' → ' + minute(end)
-  const full = <>Pre<span className="md-extra">-release</span> → {minute(end)}</>
+  const interval = i18n.minute(start) + ' → ' + i18n.minute(end)
+  const full = i18n.t('macro.preToMinute', { minute: i18n.minute(end) })
   if (risk) {
     const { hits, worst, typical } = measureRisk(paths, risk)
     return (
       <>
-        <Stat label={'Reached ' + percent(risk.limit, 2)}><Count count={hits} total={n} /></Stat>
-        <Stat label="Median adverse">{typical == null ? <small>Small sample</small> : percent(typical)}</Stat>
-        <Stat label="Worst adverse">{percent(worst)}</Stat>
+        <Stat label={i18n.t('macro.reached', { limit: i18n.percent(risk.limit, 2) })}>
+          <Count count={hits} total={n} />
+        </Stat>
+        <Stat label={i18n.t('macro.medianAdverse2')}>
+          {typical == null ? <small>{i18n.t('macro.smallSample2')}</small> : i18n.percent(typical)}
+        </Stat>
+        <Stat label={i18n.t('macro.worstAdverse')}>{i18n.percent(worst)}</Stat>
       </>
     )
   }
@@ -43,25 +54,60 @@ function Stats({ paths, window, group, risk }: {
     const range = adverse(path, window, 'long').worst + adverse(path, window, 'short').worst
     return (
       <>
-        {end === 1 ? <Stat label="Interval">1 min</Stat> : (
-          <Stat label={start ? full : 'First minute'}><Move value={move(path, 0, start ? end : 1)} /></Stat>
+        {end === 1 ? (
+          <Stat label={i18n.t('macro.interval')}>{i18n.t('macro.period1Min')}</Stat>
+        ) : (
+          <Stat label={start ? full : i18n.t('macro.firstMinute')}>
+            <Move value={move(path, 0, start ? end : 1)} />
+          </Stat>
         )}
-        <Stat label={interval}><Move value={move(path, start, end)} /></Stat>
-        <Stat label="Close range">{percent(range)}</Stat>
+        <Stat label={interval}>
+          <Move value={move(path, start, end)} />
+        </Stat>
+        <Stat label={i18n.t('macro.closeRange')}>{i18n.percent(range)}</Stat>
       </>
     )
   }
   const moves = paths.map(p => move(p, start, end))
   const sizes = moves.map(Math.abs)
-  const statistic = n < SAMPLE_MEDIAN_MIN
-    ? <Stat label={<>Largest move<span className="md-extra"> · {interval}</span></>}><Move value={moves[sizes.indexOf(Math.max(...sizes))]} /></Stat>
-    : <Stat label={<>Median size<span className="md-extra"> · {interval}</span></>}>{percent(median(sizes) ?? 0)}</Stat>
+  const statistic =
+    n < SAMPLE_MEDIAN_MIN ? (
+      <Stat
+        label={
+          <>
+            {i18n.t('macro.largestMove')}
+            <span className="md-extra"> · {interval}</span>
+          </>
+        }
+      >
+        <Move value={moves[sizes.indexOf(Math.max(...sizes))]} />
+      </Stat>
+    ) : (
+      <Stat
+        label={
+          <>
+            {i18n.t('macro.medianSize')}
+            <span className="md-extra"> · {interval}</span>
+          </>
+        }
+      >
+        {i18n.percent(median(sizes) ?? 0)}
+      </Stat>
+    )
   if (!start) {
     return (
       <>
         {statistic}
-        <Stat label="PLXY rose"><span className="md-up"><Count count={moves.filter(v => v > 0).length} total={n} /></span></Stat>
-        <Stat label="PLXY fell"><span className="md-down"><Count count={moves.filter(v => v < 0).length} total={n} /></span></Stat>
+        <Stat label={i18n.t('macro.plxyRose')}>
+          <span className="md-up">
+            <Count count={moves.filter(v => v > 0).length} total={n} />
+          </span>
+        </Stat>
+        <Stat label={i18n.t('macro.plxyFell')}>
+          <span className="md-down">
+            <Count count={moves.filter(v => v < 0).length} total={n} />
+          </span>
+        </Stat>
       </>
     )
   }
@@ -69,7 +115,7 @@ function Stats({ paths, window, group, risk }: {
   const direction = (from: number) => (
     <>
       <Count count={paths.filter(path => move(path, from, end) * (down ? -1 : 1) > 0).length} total={n} />
-      <em className={down ? 'md-down' : 'md-up'}>{down ? 'down' : 'up'}</em>
+      <em className={down ? 'md-down' : 'md-up'}>{down ? i18n.t('macro.down4') : i18n.t('macro.up3')}</em>
     </>
   )
   return (
@@ -85,28 +131,48 @@ export function StudyStats(props: Parameters<typeof Stats>[0]) {
   return <dl className="md-stats" aria-live="polite"><Stats {...props} /></dl>
 }
 
-export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
+export function PastReleases({
+  paths,
+  window,
+  risk,
+  onReplay,
+  onHighlight,
+}: {
   paths: ReleasePath[]
   window: TimeWindow
   risk?: RiskSettings
   onReplay: (path: ReleasePath) => void
   onHighlight: (slug?: string) => void
 }) {
+  const i18n = useMessages()
   const { start, end } = window
   const years = new Set(paths.map(p => p.date.slice(0, 4)))
   const estimates = groupByEstimate(paths)
-  const basis = paths.map(p => evidenceType(p.row))
   const collisions = paths.some(p => overlaps(p.row).length)
-  const last = risk ? 'Vs ' + risk.side : start ? minute(start) + ' → ' + minute(end) : 'Max drop'
+  const last = risk
+    ? i18n.t('macro.vsSide', { side: i18n.t(`macro.side.${risk.side}`) })
+    : start
+      ? i18n.minute(start) + ' → ' + i18n.minute(end)
+      : i18n.t('macro.maxDrop')
   return (
-    <section className="md-history" aria-label="Past releases">
+    <section className="md-history" aria-label={i18n.t('macro.pastReleases2')}>
       <div className="md-between">
-        <h2>Past releases <span className="md-muted">· {paths.length}</span></h2>
-        <span className="md-label">{paths.length < SAMPLE_MEDIAN_MIN && 'Small sample · '}{years.size > 1 ? 'UTC' : paths[0].date.slice(0, 4)}</span>
+        <h2>
+          {i18n.t('macro.pastReleases3')}
+          <span className="md-muted">· {i18n.number(paths.length)}</span>
+        </h2>
+        <span className="md-label">
+          {paths.length < SAMPLE_MEDIAN_MIN && i18n.t('macro.smallSample3')}
+          {years.size > 1 ? 'UTC' : paths[0].date.slice(0, 4)}
+        </span>
       </div>
       <div className="md-row md-columns">
-        <span>Release</span><span className="md-extra">{estimates ? 'GDP stage' : 'Forecast'}</span><span>Actual</span>
-        <span>Pre → {minute(end)}</span><span className="md-accent">{last}</span><span />
+        <span>{i18n.t('macro.release2')}</span>
+        <span className="md-extra">{i18n.t(estimates ? 'macro.bea.gdpStage' : 'macro.forecast')}</span>
+        <span>{i18n.t('macro.actual')}</span>
+        <span>{i18n.t('macro.preMinute', { minute: i18n.minute(end) })}</span>
+        <span className="md-accent">{last}</span>
+        <span />
       </div>
       {paths.map((path, i) => {
         const { row } = path
@@ -115,86 +181,159 @@ export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
         const other = overlaps(row)
         const full = move(path, 0, end)
         return (
-          <button type="button" className="md-row" key={row.slug}
-            title={[row.evidenceLabel, ...other].join(' · ')}
-            onClick={() => { onReplay(path); }} onFocus={() => { onHighlight(row.slug); }} onBlur={() => { onHighlight(); }}
-            onPointerEnter={() => { onHighlight(row.slug); }} onPointerLeave={() => { onHighlight(); }}>
+          <button
+            type="button"
+            className="md-row"
+            key={row.slug}
+            title={[i18n.evidence(row), ...other].join(' · ')}
+            onClick={() => {
+              onReplay(path)
+            }}
+            onFocus={() => {
+              onHighlight(row.slug)
+            }}
+            onBlur={() => {
+              onHighlight()
+            }}
+            onPointerEnter={() => {
+              onHighlight(row.slug)
+            }}
+            onPointerLeave={() => {
+              onHighlight()
+            }}
+          >
             <span>
               {paths.length > 1 && <i className="md-dot" style={{ backgroundColor: pathColor(i) }} />}
-              <span className="sr-only">Replay </span>
-              {dateLabel(path.date, years.size > 1)}
-              <span className="sr-only">{years.size === 1 && path.date.slice(0, 4)} {symbol(row.catalyst)}</span>
+              <span className="sr-only">{i18n.t('macro.replay3')}</span>
+              {i18n.dateLabel(path.date, years.size > 1)}
+              <span className="sr-only">
+                {years.size === 1 && path.date.slice(0, 4)} {symbol(row.catalyst)}
+              </span>
               {other.length > 0 && '*'}
             </span>
             <span className="md-mono md-forecast-value md-muted">
-              <span className="sr-only">{stage ? 'GDP estimate ' : 'Forecast '}</span>{stage ? estimateNames[stage] : row.consensusText ?? <Unavailable />}
+              <span className="sr-only">{stage ? i18n.t('macro.gdpEstimate') + ' ' : i18n.t('macro.forecast2')}</span>
+              {stage ? i18n.t(`macro.scenario.${stage}`) : i18n.releaseValue(row, 'forecast') ?? <Unavailable />}
             </span>
             <span className="md-mono">
-              <span className="sr-only">Actual </span>{row.firstActualText ?? <Unavailable />}
+              <span className="sr-only">{i18n.t('macro.actual2')}</span>
+              {i18n.releaseValue(row) ?? <Unavailable />}
             </span>
-            <span className="sr-only">Pre to {minute(end)} </span>
+            <span className="sr-only">{i18n.t('macro.preTo', { minute: i18n.minute(end) })}</span>
             <Move value={full} />
             <span className="sr-only">{last} </span>
             {risk ? (
-              <span className={'md-mono ' + (loss.firstHit == null ? 'md-muted' : 'md-down')}>{percent(loss.worst)}</span>
-            ) : <Move value={start ? move(path, start, end) : -loss.worst} />}
+              <span className={'md-mono ' + (loss.firstHit == null ? 'md-muted' : 'md-down')}>{i18n.percent(loss.worst)}</span>
+            ) : (
+              <Move value={start ? move(path, start, end) : -loss.worst} />
+            )}
             <span className="md-chevron" aria-hidden="true" />
           </button>
         )
       })}
       <p className="md-note">
-        {collisions && '* Overlapping releases. '}
-        {[...new Set(basis)].map(kind => String(basis.filter(v => v === kind).length) + ' ' + kind).join(' · ')}.
-        {' '}Minute closes only. Historical index moves exclude trading costs.
+        {i18n.t('macro.minuteClosesOnlyHistoricalIndexMoves', {
+          collisions: collisions && i18n.t('macro.overlappingReleases'),
+          value: i18n.evidenceCounts(paths),
+        })}
       </p>
     </section>
   )
 }
 
 function Unavailable() {
-  return <><span aria-hidden="true">—</span><span className="sr-only">unavailable</span></>
+  const i18n = useMessages()
+  return <><span aria-hidden="true">—</span><span className="sr-only">{i18n.t('macro.unavailable2')}</span></>
 }
 
-export function Checkpoints({ path, window, presser, onEnd }: {
+export function Checkpoints({
+  path,
+  window,
+  presser,
+  onEnd,
+}: {
   path: ReleasePath
   window: TimeWindow
   presser: boolean
   onEnd: (end: number) => void
 }) {
+  const i18n = useMessages()
   const { row } = path
   const { snapshot, eventQuery } = useMacroEventSnapshot(row.slug)
-  const points = snapshot?.event.slug === row.slug && snapshot.event.activeWindowRevision === row.activeWindowRevision
-    ? snapshot.archivedMetrics?.points : undefined
+  const points =
+    snapshot?.event.slug === row.slug && snapshot.event.activeWindowRevision === row.activeWindowRevision
+      ? snapshot.archivedMetrics?.points
+      : undefined
   const other = overlaps(row)
   return (
-    <section className="md-history" aria-label="Replay checkpoints">
+    <section className="md-history" aria-label={i18n.t('macro.replayCheckpoints')}>
       <div className="md-between">
-        <h2>Replay checkpoints</h2>
-        <Link className="md-link" to={'/macro/' + row.slug}>Full replay →</Link>
+        <h2>{i18n.t('macro.replayCheckpoints')}</h2>
+        <Link className="md-link" to={'/macro/' + row.slug}>
+          {i18n.t('macro.fullReplay')}
+        </Link>
       </div>
       <div className="md-row md-columns md-check">
-        <span>Time</span><span className="md-extra">Phase</span><span>PLXY</span><span className="text-chart-blue">Long USD</span><span className="text-chart-violet">Short USD</span><span />
+        <span>{i18n.t('macro.time')}</span>
+        <span className="md-extra">{i18n.t('macro.phase')}</span>
+        <span>PLXY</span>
+        <span className="text-chart-blue">{i18n.t('macro.longUsd')}</span>
+        <span className="text-chart-violet">{i18n.t('macro.shortUsd')}</span>
+        <span />
       </div>
       {CHECKPOINTS.filter(t => t < path.returns.length).map(t => {
         const close = points?.find(p => p.offsetMinutes === t && p.priceComplete && !p.provisional)?.displayClose
         const change = t < window.start ? null : move(path, window.start, t)
         return (
-          <button key={t} type="button" className="md-row md-check" aria-pressed={t === window.end} onClick={() => { onEnd(t); }}>
-            <span>{minute(t)}</span>
-            <span className="md-extra md-muted">{t === window.start ? 'Start' : presser && t === 30 ? 'Presser' : t === 1 ? 'First close' : ''}</span>
-            <span className="md-mono">{close?.toFixed(4) ?? '—'}</span>
-            {change == null ? <><span>—</span><span>—</span></> : <><Move value={change} /><Move value={-change} /></>}
+          <button
+            key={t}
+            type="button"
+            className="md-row md-check"
+            aria-pressed={t === window.end}
+            onClick={() => {
+              onEnd(t)
+            }}
+          >
+            <span>{i18n.minute(t)}</span>
+            <span className="md-extra md-muted">
+              {t === window.start
+                ? i18n.t('macro.start')
+                : presser && t === 30
+                  ? i18n.t('macro.presser')
+                  : t === 1
+                    ? i18n.t('macro.firstClose')
+                    : ''}
+            </span>
+            <span className="md-mono">{close == null ? '—' : i18n.decimal(close, 4)}</span>
+            {change == null ? (
+              <>
+                <span>—</span>
+                <span>—</span>
+              </>
+            ) : (
+              <>
+                <Move value={change} />
+                <Move value={-change} />
+              </>
+            )}
             <span className="md-chevron" aria-hidden="true" />
           </button>
         )
       })}
       {eventQuery.isError && (
-        <p className="md-warning">Index closes unavailable. <button className="md-link" type="button" onClick={() => void eventQuery.refetch()}>Retry</button></p>
+        <p className="md-warning">
+          {i18n.t('macro.indexClosesUnavailable')}
+          <button className="md-link" type="button" onClick={() => void eventQuery.refetch()}>
+            {i18n.t('macro.retry')}
+          </button>
+        </p>
       )}
       <p className="md-note">
-        {other.length > 0 && 'Overlapping releases · ' + other.join(', ') + '. '}
-        {row.evidenceLabel}. Equal USD index exposure from {minute(window.start, 'the pre-release close')}.
-        {' '}Gross price moves exclude leverage, fills and costs.
+        {i18n.t('macro.equalUsdIndexExposureFromGross', {
+          note: other.length > 0 && i18n.t('macro.overlappingReleasesOther', { other: other.join(', ') }),
+          evidenceLabel: i18n.evidence(row),
+          minute: i18n.minute(window.start, i18n.t('macro.thePreClose')),
+        })}
       </p>
     </section>
   )

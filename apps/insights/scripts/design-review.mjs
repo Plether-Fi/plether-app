@@ -1,19 +1,24 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+import translations from '../src/i18n/translations.json' with { type: 'json' }
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     widths: { type: 'string', default: '320,390,768,1024,1440' },
     themes: { type: 'string', default: 'plum,ivory' },
+    locale: { type: 'string', default: 'en' },
     'local-api': { type: 'boolean' },
     'error-state': { type: 'boolean' },
   },
 })
 const widths = values.widths.split(',').map(Number)
 const themes = values.themes.split(',')
+const locale = values.locale
+if (!['en', ...Object.keys(translations), 'en-XA', 'ar-XB'].includes(locale)) throw new Error('Invalid review locale')
+if (locale !== 'en') process.env.VITE_INSIGHTS_I18N_PILOT = 'true'
 const routes = positionals.length ? positionals : [
   '/', '/divisions', '/results', '/methodology', '/sandbox', '/archive/september-2026/methodology', '/register', '/keepers', '/oracle',
 ]
@@ -22,7 +27,9 @@ if (widths.some(n => !Number.isInteger(n) || n < 320 || n > 4096) ||
     routes.some(path => !/^\/(?!\/)/.test(path) || path.includes('\\')) ||
     (values['local-api'] && values['error-state'])) throw new Error('Invalid review options. See the Insights frontend skill.')
 const mode = values['local-api'] ? 'api' : values['error-state'] ? 'error' : 'fixtures'
-const output = 'test-results/design/' + mode
+const output = 'test-results/design/' + mode + (locale === 'en' ? '' : '-' + locale)
+const digest = Object.hasOwn(translations, locale) && mode === 'fixtures'
+  ? (await import('./i18n.mjs')).readMessages(locale).digest : undefined
 await mkdir(output, { recursive: true })
 
 // This runs in the rendered document. Overflow inside a table or tab scroller
@@ -40,13 +47,27 @@ function inspect({ dashboard, requireKeeperRows }) {
   }
   if (!main.innerText.trim() || main.querySelector('[aria-busy="true"]')) issues.push('Empty or loading page')
   if (main.querySelectorAll('h1').length !== 1) issues.push('Expected one main heading')
-  if (main.querySelector('h1')?.innerText === 'Page not found') issues.push('Unknown route')
+  if (main.querySelector('[data-insights-not-found]')) issues.push('Unknown route')
   const visible = el => el.getClientRects().length && !el.closest('.sr-only, [aria-hidden=true]')
   for (const node of document.querySelectorAll('main :is(h1,h2,h3,p,dd,dt,button), .insights-header a')) {
     if (!visible(node) || node.closest('.truncate, .overflow-x-auto, .overflow-auto')) continue
     const box = bounds(node)
     if (box.left < -1 || box.right > innerWidth + 1 || node.scrollWidth > node.clientWidth + 2 && node.clientWidth)
       issues.push('Check clipped text — ' + node.innerText.trim().slice(0, 60))
+  }
+  // A grid can fit the viewport even when a translated label spills across
+  // its cell into an adjacent number. Check each label against its own box.
+  for (const label of main.querySelectorAll('.grid > * > span.block')) {
+    if (!visible(label) || label.children.length || label.closest('.truncate, .overflow-x-auto, .overflow-auto')) continue
+    if (label.clientWidth && label.scrollWidth > label.clientWidth + 2)
+      issues.push('Grid label overflows its column — ' + label.innerText)
+  }
+  for (const axis of main.querySelectorAll('[data-timing-axis]')) {
+    const box = bounds(axis)
+    const labels = [...axis.querySelectorAll('span')].map(bounds)
+    if (labels.some((a, i) => a.left < box.left - 1 || a.right > box.right + 1 ||
+      labels.slice(i + 1).some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)))
+      issues.push('4. Overlapping or clipped timeline labels')
   }
   // Check real computed margins too. Tailwind can silently resolve a spacing
   // utility against a different namespace when new theme keys are added.
@@ -90,8 +111,11 @@ function inspect({ dashboard, requireKeeperRows }) {
     const title = main.querySelector('h1')
     const label = title?.previousElementSibling
     const description = title?.nextElementSibling
-    const left = bounds(main).left + parseFloat(getComputedStyle(main).paddingLeft)
-    if (!label || !description || [label, title, description].some(node => Math.abs(bounds(node).left - left) > 1))
+    const rtl = document.dir === 'rtl'
+    const edge = rtl ? 'right' : 'left'
+    const inset = parseFloat(getComputedStyle(main).paddingInlineStart)
+    const start = bounds(main)[edge] + (rtl ? -inset : inset)
+    if (!label || !description || [label, title, description].some(node => Math.abs(bounds(node)[edge] - start) > 1))
       issues.push('9. Dashboard heading must start at the shell inset')
     if (!title || parseFloat(getComputedStyle(title).fontSize) !== (below('sm') ? 28 : 32))
       issues.push('9. Unexpected dashboard title size')
@@ -103,9 +127,12 @@ function inspect({ dashboard, requireKeeperRows }) {
     const tables = main.querySelectorAll('table')
     if (requireKeeperRows && (tables.length !== 2 || [...tables].some(table => !table.querySelector('tbody td'))))
       issues.push('10. Missing keeper fixture rows')
-    for (const table of tables) {
+    // List and detail each have a summary table followed by recent activity.
+    // The column order is stable across locales, the headings are translated.
+    const firstNumeric = location.pathname === '/keepers' ? [2, 4] : [1, 3]
+    for (const [index, table] of tables.entries()) {
       for (const heading of table.querySelectorAll('th[scope=col]')) {
-        const numeric = /^(Executions|Share|Latency|ETH balance|Bount|Last active|Block)/.test(heading.innerText)
+        const numeric = heading.cellIndex >= firstNumeric[index]
         const column = table.querySelectorAll('tbody td:nth-child(' + (heading.cellIndex + 1) + ')')
         const aligned = numeric ? ['right', 'end'] : ['left', 'start']
         if ([heading, ...column].some(cell => !aligned.includes(getComputedStyle(cell).textAlign)))
@@ -139,7 +166,7 @@ function inspect({ dashboard, requireKeeperRows }) {
     if (child && Math.abs(parseFloat(getComputedStyle(child).marginBlockEnd) - unit * step) > 1)
       issues.push('Unexpected vertical gap in ' + stack.className)
   }
-  for (const target of document.querySelectorAll('main :is(.primary-action, .action-target, button, [role=button], [role=slider], input[type=search]), .insights-header :is(input,button,a), nav.insights-shell a')) {
+  for (const target of document.querySelectorAll('main :is(.primary-action, .action-target, button, [role=button], [role=slider], input[type=search]), .insights-header :is(input,button,a,select), nav.insights-shell a')) {
     if (!visible(target)) continue
     const box = bounds(target)
     if (below('lg') && (box.width < 44 || box.height < 44))
@@ -156,18 +183,23 @@ function inspect({ dashboard, requireKeeperRows }) {
         issues.push('4. Undersized or clipped catalyst link — ' + link.innerText)
     }
   }
-  const controls = [...document.querySelectorAll('.insights-header :is(input,button)')].filter(visible)
-  for (const [i, control] of controls.entries()) {
-    const box = bounds(control)
-    if (i && box.left < bounds(controls[i - 1]).right) issues.push('Overlapping header controls')
+  const controls = [...document.querySelectorAll('.insights-header :is(input,button,select)')].filter(visible)
+  // The language retry banner occupies a second row. Check every pair
+  // sharing vertical space, including nonadjacent controls and RTL order.
+  const boxes = controls.map(bounds)
+  for (const [i, box] of boxes.entries()) {
+    if (boxes.slice(0, i).some(previous => box.top < previous.bottom && box.bottom > previous.top &&
+      (document.dir === 'rtl' ? box.right > previous.left : box.left < previous.right)))
+      issues.push('Overlapping header controls')
   }
   return [...new Set(issues)]
 }
 
 // Exercise the real phone hit areas in addition to the unit tests for every index.
 async function checkTimeline(page, width, updateId) {
-  const slider = page.getByRole('slider', { name: 'Oracle health 24h slices' })
-  const inspectLink = page.getByRole('link', { name: /Inspect latest update/ })
+  const slider = page.getByRole('slider', { name: locale === 'en' ? 'Oracle health 24h slices' : /.+/ })
+  const inspectLink = locale === 'en' ? page.getByRole('link', { name: /Inspect latest update/ })
+    : page.locator('main header a[href^="/oracle/updates/"]')
   if (await slider.count() !== 1 || await inspectLink.count() !== 1)
     return ['4. Missing Oracle timeline or inspect action']
   const issues = []
@@ -177,9 +209,9 @@ async function checkTimeline(page, width, updateId) {
   await slider.press('Home')
   if (await selected() !== '1') issues.push('4. Cannot reach first interval')
   if (width < 1024) {
-    await page.getByRole('button', { name: /Next interval/ }).tap({ timeout: 3000 })
+    await slider.locator('..').getByRole('button', { name: locale === 'en' ? /Next interval/ : /.+/ }).last().tap({ timeout: 3000 })
     if (await selected() !== '2') issues.push('4. Next interval tap failed')
-    await page.getByRole('button', { name: /Previous interval/ }).tap({ timeout: 3000 })
+    await slider.locator('..').getByRole('button', { name: locale === 'en' ? /Previous interval/ : /.+/ }).first().tap({ timeout: 3000 })
     if (await selected() !== '1') issues.push('4. Previous interval tap failed')
   }
   await slider.press('End')
@@ -189,25 +221,60 @@ async function checkTimeline(page, width, updateId) {
   return issues
 }
 
+// Render the original assets independently of the card renderer. Compare the
+// full lockup at both preview and download resolutions, including the gap.
+async function matchesBrandArtwork(preview, color) {
+  const mark = await readFile('public/logomark.svg', 'utf8')
+  const type = await readFile('public/logotype.svg', 'utf8')
+  const reference = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+    <rect width="1200" height="630" fill="${color}"/>
+    ${mark.replace('width="211" height="211"', 'x="60" y="48" width="54" height="54"')}
+    ${type.replace('width="297" height="77"', 'x="132" y="48" width="199" height="54"')}
+  </svg>`
+  return preview.evaluate(async (image, svg) => {
+    const original = new Image()
+    original.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    await Promise.all([image.decode(), original.decode()])
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    return [1, 2].every(scale => {
+      canvas.width = 1200 * scale
+      canvas.height = 630 * scale
+      function pixels(source) {
+        context.drawImage(source, 0, 0, canvas.width, canvas.height)
+        return context.getImageData(60 * scale, 48 * scale, 271 * scale, 54 * scale).data
+      }
+      const expected = pixels(original)
+      return pixels(image).every((value, i) => value === expected[i])
+    })
+  }, color === '#ff572d' ? reference.replaceAll('#FFF5F9', '#200b18') : reference)
+}
+
 // Oracle has two views in the standard fixtures and exercises the shared dialog.
-async function checkShareDialog(page, file) {
+async function checkShareDialog(page, file, requestedStyle) {
   const issues = []
-  const trigger = page.getByRole('button', { name: 'Share card', exact: true })
+  const trigger = locale === 'en' ? page.getByRole('button', { name: 'Share card', exact: true })
+    : page.locator('main header button[aria-haspopup="dialog"]')
   await trigger.tap({ timeout: 5000 })
   const modal = page.getByRole('dialog')
-  await modal.getByRole('tab', { name: 'Price movement' }).tap({ timeout: 5000 })
+  await modal.getByRole('tab', { name: locale === 'en' ? 'Price movement' : /.+/ }).last().tap({ timeout: 5000 })
   const preview = modal.getByRole('img')
-  const styles = modal.getByRole('group', { name: 'Card style' })
+  const styles = modal.locator('.share-card-styles')
   const choices = await styles.getByRole('button').allTextContents()
-  if (choices.join(',') !== 'Orange,Plum') issues.push('4. Expected Orange first and Plum second')
-  for (const [style, color] of [['Orange', '#ff572d'], ['Plum', '#200b18']]) {
-    const control = styles.getByRole('button', { name: style, exact: true })
-    if (style === 'Plum') await control.tap({ timeout: 5000 })
+  if (choices.length !== 2 || (locale === 'en' && choices.join(',') !== 'Orange,Plum')) issues.push('4. Expected Orange first and Plum second')
+  // The controls always list Orange first. A shared link can open in Plum.
+  const palettes = [['Orange', '#ff572d'], ['Plum', '#200b18']]
+  if (requestedStyle === 'plum') palettes.reverse()
+  const language = Object.hasOwn(translations, locale) ? locale : 'en'
+  for (const [index, [style, color]] of palettes.entries()) {
+    const control = styles.getByRole('button', { name: /.+/ }).nth(style === 'Orange' ? 0 : 1)
+    if (index > 0) await control.tap({ timeout: 5000 })
     if (await control.getAttribute('aria-pressed') !== 'true') issues.push('4. Wrong selected style for ' + style)
+    if (await preview.getAttribute('lang') !== language) issues.push('4. Wrong share image language for ' + style)
     const source = decodeURIComponent(await preview.getAttribute('src'))
     if (!source.includes(`<rect width="1200" height="630" fill="${color}"`)) issues.push('4. Wrong background for ' + style)
     await modal.locator('.overflow-y-auto').first().evaluate(panel => { panel.scrollTop = 0 })
-    await preview.evaluate(image => image.decode())
+    if (!await matchesBrandArtwork(preview, color)) issues.push('Share card differs from the original Plether artwork in ' + style)
     for (const [width, height] of [[320, 568], [375, 320], [568, 320], [880, 481]]) {
       const size = style.toLowerCase() + '-' + width + 'x' + height
       await page.setViewportSize({ width, height })
@@ -252,7 +319,10 @@ try {
       const page = await browser.newPage({ reducedMotion: 'reduce', timezoneId: 'UTC', locale: 'en-US', hasTouch: oracleFixture })
       const failures = new Set()
       page.on('pageerror', error => failures.add(error.message))
-      await page.addInitScript(value => localStorage.setItem('plether.insights.theme.v1', value), theme)
+      await page.addInitScript(({ theme, locale }) => {
+        localStorage.setItem('plether.insights.theme.v1', theme)
+        localStorage.setItem('plether.insights.locale.v1', locale)
+      }, { theme, locale })
       if (mode === 'fixtures' && url.pathname !== '/sandbox') await page.clock.setFixedTime(new Date(fixtureDate))
       await page.route('**/*', route => {
         const request = route.request()
@@ -289,7 +359,7 @@ try {
           try {
             const { live } = fixtureData('/oracle/health', url.pathname)
             issues.push(...await checkTimeline(page, width, live.latestUpdateId ?? 'latest'))
-            if (width === widths.at(-1)) issues.push(...await checkShareDialog(page, file))
+            if (width === widths.at(-1)) issues.push(...await checkShareDialog(page, file, url.searchParams.get('style')))
           } catch (error) {
             issues.push('4. Oracle interaction failed — ' + error.message)
           }
@@ -298,7 +368,8 @@ try {
         if (new URL(page.url()).pathname !== url.pathname) issues.push('Unexpected redirect to ' + new URL(page.url()).pathname)
         if (await page.locator('html').getAttribute('data-insights-theme') !== theme) issues.push('Incorrect theme')
         if (issues.length) console.error(file, issues)
-        results.push({ path, theme, width, file, issues })
+        if (await page.locator('html').getAttribute('lang') !== locale) issues.push('Incorrect language')
+        results.push({ path, theme, locale, width, file, issues, digest })
       }
       await page.close()
     }

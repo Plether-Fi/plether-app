@@ -1,31 +1,27 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useCatalog } from '../i18n'
+import messages from '../i18n/divisions/en.json'
+import results from '../i18n/results/en.json'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
-import { TierBadge } from '../divisions/Badge'
+import { TierBadge, TierRequirement } from '../divisions/Badge'
 import { CurrentBadge } from '../divisions/CurrentBadge'
 import { useDivisions, useDivisionsStats, useLiveDivisions } from '../divisions/query'
-import { TIERS, TIER_REQUIREMENTS, tradingWeek, type Tier } from '../divisions/rules'
+import { TIERS, tradingWeek, type Tier } from '../divisions/rules'
 import { useUtcNow } from '../hooks/useUtcNow'
-import { formatCountdown, formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 type LiveLeaderboardFilter = 'all' | 'qualifying' | 'discord'
 type TierFilter = 'all' | 'unranked' | Tier
 
-const TIER_FILTER_OPTIONS: { id: TierFilter; label: string }[] = [
-  { id: 'all', label: 'All tiers' },
-  ...[...TIERS].reverse().map((tier) => ({ id: tier, label: tier })),
-  { id: 'unranked', label: 'Not yet awarded' },
-]
-
-const LIVE_FILTERS: { id: LiveLeaderboardFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'qualifying', label: 'Qualifying' },
-  { id: 'discord', label: 'Discord Linked' },
-]
+const TIER_FILTER_OPTIONS: TierFilter[] = ['all', ...[...TIERS].reverse(), 'unranked']
+const LIVE_FILTERS: LiveLeaderboardFilter[] = ['all', 'qualifying', 'discord']
 
 export function LeaderboardPage() {
+  const { t, rich, fmt } = useCatalog(messages)
+  const { t: result } = useCatalog(results)
   const query = useDivisions()
   const liveQuery = useLiveDivisions()
   const statsQuery = useDivisionsStats()
@@ -52,6 +48,7 @@ export function LeaderboardPage() {
   const discontinued = liveQuery.data?.status === 'discontinued'
   const migratedTo = liveQuery.data?.migratedTo ?? 'https://insights.plether.com/divisions'
   const live = liveQuery.data?.status === 'ready' ? liveQuery.data : null
+  const version = live?.scoringRelease?.version ?? 'none'
   const earnedTiers = new Map(
     publication?.standings.map((row) => [row.address.toLowerCase(), row.tier]),
   )
@@ -85,7 +82,7 @@ export function LeaderboardPage() {
   )
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6 wrap-anywhere sm:space-y-8">
       {discontinued ? (
         <section
           role="status"
@@ -94,30 +91,27 @@ export function LeaderboardPage() {
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                Sepolia Testnet Archive
+                {t('divisions.archive.label')}
               </p>
               <h2 className="mt-1 text-xl font-semibold text-content-primary">
-                Plether Divisions has moved to Arbitrum One mainnet
+                {t('divisions.archive.heading')}
               </h2>
               <p className="mt-1.5 text-sm leading-6 text-content-secondary">
-                Live tracking, weekly publishing, and Discord linking on Arbitrum Sepolia ended
-                after the Dec 6 week. All Discord registrations and Dec 6 badges have been
-                migrated to Arbitrum One. Past Sepolia results remain available below as a
-                read-only archive.
+                {t('divisions.archive.intro')}
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-3 max-xs:flex-col [&_a]:inline-flex [&_a]:min-h-touch [&_a]:items-center [&_a]:justify-center lg:[&_a]:min-h-control">
+            <div className="flex flex-wrap gap-3 max-xs:flex-col [&_a]:inline-flex [&_a]:min-h-touch [&_a]:items-center [&_a]:justify-center lg:[&_a]:min-h-control">
               <a
                 href={migratedTo}
                 className="border primary-action px-4 py-2 text-xs font-semibold transition-colors"
               >
-                Open Mainnet Divisions ↗
+                {t('divisions.archive.open')}
               </a>
               <Link
                 to="/results"
                 className="border border-brand-border/40 px-4 py-2 text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach"
               >
-                Browse archived results →
+                {t('divisions.archive.browse')}
               </Link>
             </div>
           </div>
@@ -129,16 +123,16 @@ export function LeaderboardPage() {
           <div className="max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               {discontinued
-                ? 'Weekly Ranked Trading · Archived'
-                : `Weekly Ranked Trading${live?.scoringRelease ? ` · ${live.scoringRelease.version}` : ''}`}
+                ? t('divisions.archive.kicker')
+                : t('divisions.kicker', { version })}
             </p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
-              Plether Divisions
+              {t('divisions.title')}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
               {discontinued
-                ? 'Historical weekly standings and badges awarded on Arbitrum Sepolia remain preserved for reference. Active Divisions rankings now run on Arbitrum One.'
-                : 'Live weekly returns include every wallet with an executed trade on the contract version scored this week, whether or not it has linked Discord. Rankings are provisional until the weekly close.'}
+                ? t('divisions.archive.description')
+                : t('divisions.intro')}
             </p>
           </div>
 
@@ -148,79 +142,79 @@ export function LeaderboardPage() {
                 href={migratedTo}
                 className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
               >
-                Continue on Mainnet ↗
+                {t('divisions.archive.continue')}
               </a>
             ) : (
               <Link
                 to="/register"
                 className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
               >
-                Link Discord and wallet
+                {t('divisions.register')}
               </Link>
             )}
             <Link to="/results" className="text-brand-peach hover:underline">
-              {discontinued ? 'Archived weekly results →' : 'Last week’s results →'}
+              {discontinued ? t('divisions.archive.results') : t('divisions.results')}
             </Link>
             <Link to="/referrals" className="text-brand-peach hover:underline">
-              Referral program →
+              {t('divisions.referrals')}
             </Link>
             <Link
               to="/methodology"
               className="text-content-secondary hover:text-brand-peach hover:underline"
             >
-              How Divisions work
+              {t('divisions.rules')}
             </Link>
           </div>
         </div>
 
         <dl className={`mt-5 grid gap-4 border-t border-brand-border/20 pt-5 sm:grid-cols-2 ${discontinued ? '' : 'lg:grid-cols-4'}`}>
           <div>
-            <dt className="text-xs text-content-tertiary">Wallets registered with Discord</dt>
+            <dt className="text-xs text-content-tertiary">{t('divisions.registrations')}</dt>
             <dd aria-live="polite" className="mt-1.5 font-mono text-xl font-semibold text-brand-peach">
-              {statsQuery.data?.registeredWallets.toLocaleString() ??
-                (statsQuery.isError ? 'Unavailable' : '…')}
+              {statsQuery.data ? fmt.number(statsQuery.data.registeredWallets) :
+                (statsQuery.isError ? t('divisions.unavailable') : '…')}
             </dd>
             {statsQuery.isError ? (
               <button
                 type="button"
                 onClick={() => void statsQuery.refetch()}
-                className="mt-1 text-xs text-brand-peach underline"
-                aria-label="Retry Discord registration count"
+                className="action-target mt-1 justify-start text-xs text-brand-peach underline"
+                aria-label={t('divisions.retry')}
               >
-                Retry
+                {result('results.retry')}
               </button>
             ) : null}
           </div>
           {publication && !discontinued ? (
             <>
               <div>
-                <dt className="text-xs text-content-tertiary">Friday snapshot</dt>
+                <dt className="text-xs text-content-tertiary">{t('divisions.snapshot.friday')}</dt>
                 <dd className="mt-1.5 font-mono text-sm font-semibold text-content-primary">
-                  {formatUtc(week.closesAt)}
+                  {fmt.formatUtc(week.closesAt)}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-content-tertiary">
-                  {now < Date.parse(week.closesAt) ? 'Time to close' : 'Monday announcement'}
+                  {now < Date.parse(week.closesAt) ? t('divisions.closing') : t('divisions.announcement')}
                 </dt>
                 <dd className="mt-1.5 font-mono text-sm font-semibold text-brand-peach">
                   {now < Date.parse(week.closesAt)
-                    ? formatCountdown(week.closesAt, now)
-                    : formatUtc(week.publishesAt)}
+                    ? fmt.formatCountdown(week.closesAt, now)
+                    : fmt.formatUtc(week.publishesAt)}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-content-tertiary">Qualifying week</dt>
+                <dt className="text-xs text-content-tertiary">{t('divisions.qualifying')}</dt>
                 <dd className="mt-1.5 text-sm font-semibold text-content-primary">
-                  In profit after fees · 2+ active days
+                  {t('divisions.criteria')}
                 </dd>
               </div>
             </>
           ) : discontinued && publication ? (
             <div>
-              <dt className="text-xs text-content-tertiary">Final archived Sepolia week</dt>
+              <dt className="text-xs text-content-tertiary">{t('divisions.archive.last')}</dt>
               <dd className="mt-1.5 font-mono text-sm font-semibold text-content-primary">
-                Week ending <span className="whitespace-nowrap">{formatUtc(publication.week.closesAt)}</span>
+                {result('results.weekEnding', { date: fmt.formatUtc(publication.week.closesAt) })}
               </dd>
             </div>
           ) : null}
@@ -232,25 +226,24 @@ export function LeaderboardPage() {
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <h2 id="live-leaderboard-title" className="text-xl font-semibold">
-              Live weekly leaderboard
+              {t('divisions.live.title')}
             </h2>
             <p className="mt-1 text-xs text-content-secondary">
-              This week{live?.scoringRelease ? ` · ${live.scoringRelease.version}` : ''} · Ranked by
-              weekly return on cash-flow-adjusted account value · Provisional
+              {t('divisions.live.explain', { version })}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            <SlidingGroup className="flex flex-wrap items-center gap-1 max-sm:w-full max-sm:[&_button]:grow" role="group" aria-label="Filter leaderboard">
-              {LIVE_FILTERS.map((item) => {
-                const active = filter === item.id
+          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
+            <SlidingGroup className="flex flex-wrap items-center gap-1 max-sm:w-full max-sm:[&_button]:grow" role="group" aria-label={t('divisions.filter.label')}>
+              {LIVE_FILTERS.map((id) => {
+                const active = filter === id
                 return (
                   <button
-                    key={item.id}
+                    key={id}
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
-                      setFilter(item.id)
+                      setFilter(id)
                       setLivePage(0)
                     }}
                     className={`min-h-control min-w-touch cursor-pointer border px-2.5 py-1.5 max-lg:min-h-touch text-xs font-semibold transition-colors ${
@@ -259,15 +252,15 @@ export function LeaderboardPage() {
                         : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                     }`}
                   >
-                    {item.label}
+                    {t(`divisions.filter.${id}`)}
                   </button>
                 )
               })}
             </SlidingGroup>
 
-            <div className="flex items-center gap-1.5 max-xs:w-full">
+            <div className="flex min-w-0 items-center gap-1.5 max-xs:w-full">
               <label htmlFor="tier-filter" className="sr-only">
-                Filter by tier
+                {t('divisions.filter.tier')}
               </label>
               <select
                 id="tier-filter"
@@ -277,11 +270,12 @@ export function LeaderboardPage() {
                   setTierFilter(event.target.value as TierFilter)
                   setLivePage(0)
                 }}
-                className="min-h-control border border-brand-border/35 bg-surface-panel px-2.5 max-xs:w-full py-1.5 max-lg:min-h-touch text-xs font-semibold text-content-primary focus:border-brand-peach/70 focus:outline-none"
+                className="min-h-control max-w-full border border-brand-border/35 bg-surface-panel px-2.5 max-xs:w-full py-1.5 max-lg:min-h-touch text-xs font-semibold text-content-primary focus:border-brand-peach/70 focus:outline-none"
               >
-                {TIER_FILTER_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
+                {TIER_FILTER_OPTIONS.map((id) => (
+                  <option key={id} value={id}>
+                    {id === 'all' ? t('divisions.filter.allTiers')
+                      : id === 'unranked' ? result('results.badgePending') : result('results.tier', { tier: id })}
                   </option>
                 ))}
               </select>
@@ -289,7 +283,7 @@ export function LeaderboardPage() {
 
             <div className="w-full min-w-0 xs:w-auto xs:flex-1 sm:w-52 sm:flex-none">
               <label htmlFor="trader-search" className="sr-only">
-                Search traders
+                {t('divisions.search.label')}
               </label>
               <input
                 id="trader-search"
@@ -299,7 +293,7 @@ export function LeaderboardPage() {
                   setSearch(event.target.value)
                   setLivePage(0)
                 }}
-                placeholder="Search wallet or @handle"
+                placeholder={t('divisions.search.hint')}
                 className="min-h-control w-full border border-brand-border/35 bg-app-bg px-2 py-1.5 text-base max-lg:min-h-touch placeholder:text-xs placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:text-xs"
               />
             </div>
@@ -308,43 +302,46 @@ export function LeaderboardPage() {
 
         {liveQuery.isError ? (
           <ErrorState
-            title="Live rankings are unavailable"
-            message={liveQuery.error.message}
+            title={t('divisions.live.error')}
+            message={result('results.loadError')}
             onRetry={() => void liveQuery.refetch()}
           />
         ) : live ? (
           <>
             <div className="space-y-1 text-xs text-content-tertiary">
               <p className="font-mono">
-                Snapshot {formatUtc(live.snapshotAt ?? '')} · Block {live.snapshotBlock} ·{' '}
-                {live.walletCount} wallets
+                {t('divisions.live.snapshot', {
+                  time: fmt.formatUtc(live.snapshotAt),
+                  block: fmt.block(live.snapshotBlock),
+                  count: live.walletCount ?? 0,
+                })}
               </p>
               <p>
-                Badges are awarded on Monday after the trading week ends. Live returns do not change
-                your current badge.{' '}
-                {publication
-                  ? publication.migratedFromSepolia
-                    ? 'Starting badges carried over from Sepolia (Dec 6) ahead of the first Arbitrum One publication.'
-                    : `Last awarded for the week ending ${formatUtc(publication.week.closesAt)}.`
-                  : 'New traders await their first published weekly result.'}
+                {t('divisions.live.badges', {
+                  award: publication
+                    ? publication.migratedFromSepolia
+                      ? t('divisions.live.migrated')
+                      : t('divisions.live.awarded', { time: fmt.formatUtc(publication.week.closesAt) })
+                    : t('divisions.live.pending'),
+                })}
               </p>
             </div>
 
             <Panel>
               <div className="overflow-x-auto">
-                <table className="standings w-full text-left text-sm lg:min-w-3xl">
+                <table className="standings w-full text-start text-sm lg:min-w-3xl lg:[overflow-wrap:normal]">
                   <caption className="sr-only">
-                    Provisional weekly ranks for current-release wallets
+                    {t('divisions.live.caption')}
                   </caption>
                   <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3">Rank</th>
-                      <th scope="col" className="px-4 py-3">Current badge</th>
-                      <th scope="col" className="px-4 py-3">Wallet</th>
-                      <th scope="col" className="px-4 py-3">Discord handle</th>
-                      <th scope="col" className="px-4 py-3 text-right">Weekly return</th>
-                      <th scope="col" className="px-4 py-3 text-right">Active days</th>
-                      <th scope="col" className="px-4 py-3 text-right">Explorer</th>
+                      <th scope="col" className="px-4 py-3">{result('results.rank')}</th>
+                      <th scope="col" className="px-4 py-3">{t('divisions.live.current')}</th>
+                      <th scope="col" className="px-4 py-3">{result('results.wallet')}</th>
+                      <th scope="col" className="px-4 py-3">{result('results.handle')}</th>
+                      <th scope="col" className="px-4 py-3 text-end">{result('results.return')}</th>
+                      <th scope="col" className="px-4 py-3 text-end">{result('results.days')}</th>
+                      <th scope="col" className="px-4 py-3 text-end">{t('divisions.live.explorer')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-brand-border/15">
@@ -360,10 +357,10 @@ export function LeaderboardPage() {
                               : 'text-content-secondary'
                       return (
                         <tr key={row.address} className="hover:bg-brand-peach/[0.03]">
-                          <td data-field="rank" className="px-4 py-3 font-mono text-xs tabular-nums">
-                            {row.rank ?? '—'}
+                          <td data-field="rank" data-label={result('results.rank')} className="px-4 py-3 font-mono text-xs tabular-nums">
+                            {row.rank == null ? '—' : fmt.number(row.rank)}
                           </td>
-                          <td data-field="badge" className="px-4 py-3">
+                          <td data-field="badge" className="px-4 py-3 lg:whitespace-nowrap">
                             <CurrentBadge
                               tier={earnedTiers.get(row.address.toLowerCase())}
                               loading={query.isLoading}
@@ -376,7 +373,8 @@ export function LeaderboardPage() {
                               <Link
                                 to={`/divisions/wallets/${row.address}`}
                                 title={row.address}
-                                aria-label={`View trader ${row.address}`}
+                                dir="ltr"
+                                aria-label={result('results.viewTrader', { address: row.address })}
                                 className="whitespace-nowrap text-brand-peach hover:underline focus-visible:underline"
                               >
                                 {shortAddress(row.address)}
@@ -385,38 +383,36 @@ export function LeaderboardPage() {
                           </td>
                           <td data-field="handle" className="px-4 py-3 text-xs">
                             {row.discordUsername ? (
-                              <span className="break-all font-medium text-content-primary">
+                              <span dir="ltr" className="break-all font-medium text-content-primary">
                                 @{row.discordUsername}
                               </span>
                             ) : (
-                              <span className="text-content-tertiary" aria-label="Discord not linked">
+                              <span className="text-content-tertiary" aria-label={result('results.noDiscord')}>
                                 —
                               </span>
                             )}
                           </td>
                           <td
-                            data-field="return"
-                            className={`px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums ${returnTone}`}
+                            data-field="return" data-label={result('results.return')}
+                            className={`px-4 py-3 text-end font-mono text-xs font-semibold tabular-nums ${returnTone}`}
                           >
-                            {retBps === null
-                              ? '—'
-                              : `${retBps > 0 ? '+' : ''}${(retBps / 100).toFixed(2)}%`}
+                            {fmt.formatRoi(retBps)}
                           </td>
-                          <td data-field="days" className="px-4 py-3 text-right font-mono text-xs tabular-nums">
+                          <td data-field="days" data-label={result('results.days')} className="px-4 py-3 text-end font-mono text-xs tabular-nums">
                             <span
                               className={
                                 row.activeDays >= 2 ? 'text-positive' : 'text-content-secondary'
                               }
                             >
-                              {row.activeDays}
+                              {fmt.number(row.activeDays)}
                             </span>
                           </td>
-                          <td data-field="explorer" className="px-4 py-3 text-right text-xs font-semibold">
+                          <td data-field="explorer" className="px-4 py-3 text-end text-xs font-semibold">
                             <Link
                               to={`/wallets/${row.address}`}
                               className="text-content-secondary hover:text-brand-peach hover:underline"
                             >
-                              Account →
+                              {t('divisions.live.account')}
                             </Link>
                           </td>
                         </tr>
@@ -428,16 +424,17 @@ export function LeaderboardPage() {
 
               {!liveStandings.length ? (
                 <EmptyState
-                  title="No matching wallets"
-                  message="Try another wallet address, Discord handle, or filter."
+                  title={t('divisions.live.noMatches')}
+                  message={t('divisions.live.searchAgain')}
                 />
               ) : null}
 
               {livePageCount > 1 ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 px-4 py-3 text-xs text-content-secondary">
                   <span className="font-mono">
-                    {liveStandings.length.toLocaleString()} wallets · Page {currentLivePage + 1} of{' '}
-                    {livePageCount}
+                    {t('divisions.live.range', {
+                      count: liveStandings.length, page: currentLivePage + 1, total: livePageCount,
+                    })}
                   </span>
                   <div className="flex gap-2 [&_button]:min-h-touch lg:[&_button]:min-h-control">
                     <button
@@ -448,7 +445,7 @@ export function LeaderboardPage() {
                       }}
                       className="cursor-pointer border border-brand-border/40 px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Previous
+                      {t('divisions.live.previous')}
                     </button>
                     <button
                       type="button"
@@ -458,7 +455,7 @@ export function LeaderboardPage() {
                       }}
                       className="cursor-pointer border border-brand-border/40 px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Next
+                      {t('divisions.live.next')}
                     </button>
                   </div>
                 </div>
@@ -468,8 +465,8 @@ export function LeaderboardPage() {
         ) : (
           <Panel>
             <EmptyState
-              title="Preparing live rankings"
-              message="The backend is capturing the first complete current-week snapshot. Check back shortly."
+              title={t('divisions.live.preparing')}
+              message={t('divisions.live.wait')}
             />
           </Panel>
         )}
@@ -480,10 +477,10 @@ export function LeaderboardPage() {
         <section aria-labelledby="tiers-title">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="tiers-title" className="text-xl font-semibold">
-              Six tiers. A weekly climb.
+              {t('divisions.tiers.title')}
             </h2>
             <span className="text-xs text-content-tertiary">
-              Diamond takes at least five qualifying weeks
+              {t('divisions.tiers.diamond')}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -491,19 +488,18 @@ export function LeaderboardPage() {
               <Panel key={tier} className="p-4">
                 <TierBadge tier={tier} size="large" showLabel />
                 <p className="mt-3 text-xs leading-5 text-content-secondary">
-                  {TIER_REQUIREMENTS[tier]}
+                  <TierRequirement tier={tier} />
                 </p>
                 {tier === 'Silver' ? (
                   <p className="mt-2 font-mono text-xs font-semibold text-positive">
-                    Unlocks permanent referral link
+                    {t('divisions.tiers.referral')}
                   </p>
                 ) : null}
               </Panel>
             ))}
           </div>
           <p className="mt-3 text-xs leading-5 text-content-secondary">
-            Qualify to move up at most one tier. Two consecutive non-qualifying weeks drop you one
-            tier; inactive weeks count.
+            {t('divisions.tiers.explain')}
           </p>
         </section>
       ) : null}
@@ -512,38 +508,24 @@ export function LeaderboardPage() {
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-base font-semibold">
-              {publication ? 'Your rank, in the community' : 'Link Discord and your wallet'}
+              {publication ? t('divisions.community.title') : t('divisions.community.connect')}
             </h2>
             <p className="mt-1.5 max-w-3xl text-xs leading-5 text-content-secondary">
-              {publication ? (
-                <>
-                  Your badge appears beside your name on the leaderboard.{' '}
-                  <Link to="/register" className="text-brand-peach underline">
-                    Link Discord and your owner wallet
-                  </Link>{' '}
-                  to prepare for matching Discord roles. You can rank without linking Discord.
-                </>
-              ) : (
-                <>
-                  <Link to="/register" className="text-brand-peach underline">
-                    Link Discord and your owner wallet
-                  </Link>{' '}
-                  to prepare for future community roles. Trading activity appears above whether you
-                  link or not.
-                </>
-              )}
+              {rich(publication ? 'divisions.community.ranked' : 'divisions.community.start', {
+                link: <Link to="/register" className="text-brand-peach underline">{t('divisions.community.link')}</Link>,
+              })}
             </p>
             <p className="mt-1 text-xs text-content-tertiary">
               {publication
-                ? 'Discord role assignment is coming. Monday announcements will highlight the top three weekly returns, promotions into Gold, Platinum and Diamond, and the Diamond roster.'
-                : 'Discord role assignment is coming.'}
+                ? t('divisions.community.announcement')
+                : t('divisions.community.soon')}
             </p>
           </div>
           <Link
             to="/archive/september-2026"
-            className="inline-flex shrink-0 items-center text-xs text-content-tertiary hover:text-brand-peach hover:underline max-lg:min-h-touch"
+            className="inline-flex items-center text-balance text-xs text-content-tertiary hover:text-brand-peach hover:underline max-lg:min-h-touch"
           >
-            September competition archive →
+            {t('divisions.competition')}
           </Link>
         </div>
       </Panel>

@@ -1,9 +1,28 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 import { PageBreadcrumbBar, WalletPerspectiveSwitcher } from './PageBreadcrumbBar'
 
 describe('PageBreadcrumbBar', () => {
+  it('uses the translated navigation root and preserves subsequent links and identifiers', async () => {
+    render(
+      <MemoryRouter initialEntries={['/tx/0xabc']}>
+        <LocaleProvider initial="de-DE">
+          <PageBreadcrumbBar items={[
+            { label: 'Markets', to: '/execution' },
+            { label: 'Execution', to: '/execution' },
+            { label: '0xabc' },
+          ]} />
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    const nav = await screen.findByRole('navigation', { name: 'Navigationspfad' })
+    expect(within(nav).getByRole('link', { name: 'Märkte' })).toHaveAttribute('href', '/execution')
+    expect(within(nav).getByRole('link', { name: 'Execution' })).toHaveAttribute('href', '/execution')
+    expect(within(nav).getByText('0xabc')).toHaveAttribute('aria-current', 'page')
+  })
+
   it('renders hierarchical breadcrumbs with clickable ancestors and current page state', () => {
     render(
       <MemoryRouter>

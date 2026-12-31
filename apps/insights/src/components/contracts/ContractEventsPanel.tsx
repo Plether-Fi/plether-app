@@ -1,3 +1,4 @@
+import { useMessages } from '../../i18n/contracts'
 import { useMemo, useState } from 'react'
 import { type Abi, type Address, type PublicClient } from 'viem'
 import {
@@ -6,17 +7,10 @@ import {
   useProtocolEvents,
   type ProtocolContractRecord,
 } from '../../api'
-import { shortHash } from '../../api/protocol'
-import {
-  stringifyAbiValue,
-  type AbiEventDescriptor,
-} from '../../contracts/abiUtils'
+import { shortHash } from '../../i18n/analytics'
+import { stringifyAbiValue, type AbiEventDescriptor } from '../../contracts/abiUtils'
 import type { AbiItemDoc } from '../../contracts/registry'
-import {
-  DEFAULT_RPC_LOG_SCAN_BLOCKS,
-  scanContractLogs,
-  type RpcLogScanResult,
-} from '../../contracts/rpc'
+import { DEFAULT_RPC_LOG_SCAN_BLOCKS, scanContractLogs, type RpcLogScanResult } from '../../contracts/rpc'
 import { CopyButton } from '../ActionButtons'
 import { OnchainEventTrace } from '../OnchainEventTrace'
 import { TxHashLink } from '../TxHashLink'
@@ -40,10 +34,11 @@ export function ContractEventLogsPanel({
   selectedEventName: string
   onSelectedEventNameChange: (next: string) => void
 }) {
+  const i18n = useMessages()
   const [logSource, setLogSource] = useState<'indexed' | 'rpc'>('indexed')
   const [rpcBlockSpan, setRpcBlockSpan] = useState<number>(DEFAULT_RPC_LOG_SCAN_BLOCKS)
   const [rpcScanning, setRpcScanning] = useState(false)
-  const [rpcError, setRpcError] = useState<string | null>(null)
+  const [rpcError, setRpcError] = useState(false)
   const [rpcResult, setRpcResult] = useState<RpcLogScanResult | null>(null)
   const [expandedRpcLogId, setExpandedRpcLogId] = useState<string | null>(null)
 
@@ -57,31 +52,24 @@ export function ContractEventLogsPanel({
   })
 
   const eventFilterOptions = useMemo(() => {
-    const uniqueNames = Array.from(new Set(events.map((ev) => ev.name))).sort((a, b) =>
-      a.localeCompare(b),
-    )
+    const uniqueNames = Array.from(new Set(events.map((ev) => ev.name))).sort((a, b) => a.localeCompare(b))
     return [
-      { id: 'all', label: 'All events' },
+      { id: 'all', label: i18n.t('contracts.allEvents') },
       ...uniqueNames.map((name) => ({ id: name, label: name })),
     ]
-  }, [events])
+  }, [i18n, events])
 
   async function handleRpcScan() {
     setRpcScanning(true)
-    setRpcError(null)
+    setRpcError(false)
     try {
-      const result = await scanContractLogs(
-        publicClient,
-        contract.address as Address,
-        abi,
-        {
-          eventName: selectedEventName === 'all' ? undefined : selectedEventName,
-          blockSpan: rpcBlockSpan,
-        },
-      )
+      const result = await scanContractLogs(publicClient, contract.address as Address, abi, {
+        eventName: selectedEventName === 'all' ? undefined : selectedEventName,
+        blockSpan: rpcBlockSpan,
+      })
       setRpcResult(result)
-    } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'RPC eth_getLogs query failed')
+    } catch {
+      setRpcError(true)
     } finally {
       setRpcScanning(false)
     }
@@ -93,9 +81,13 @@ export function ContractEventLogsPanel({
       <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 bg-surface-panel px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
-            Log source
+            {i18n.t('contracts.logSource')}
           </span>
-          <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Event log source">
+          <SlidingGroup
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label={i18n.t('contracts.eventLogSource')}
+          >
             <button
               type="button"
               aria-pressed={logSource === 'indexed'}
@@ -108,7 +100,7 @@ export function ContractEventLogsPanel({
                   : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
-              Indexed Feed
+              {i18n.t('contracts.indexedFeed')}
             </button>
             <button
               type="button"
@@ -122,18 +114,15 @@ export function ContractEventLogsPanel({
                   : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
-              Live RPC Scan (eth_getLogs)
+              {i18n.t('contracts.liveRpcScanEthGetlogs')}
             </button>
           </SlidingGroup>
         </div>
 
         {events.length > 0 ? (
           <div className="flex min-w-0 items-center gap-2 max-xs:w-full">
-            <label
-              htmlFor="contract-event-name-filter"
-              className="font-mono text-xs text-content-tertiary"
-            >
-              Event
+            <label htmlFor="contract-event-name-filter" className="font-mono text-xs text-content-tertiary">
+              {i18n.t('analytics.event')}
             </label>
             <select
               id="contract-event-name-filter"
@@ -155,16 +144,15 @@ export function ContractEventLogsPanel({
 
       {logSource === 'indexed' ? (
         <OnchainEventTrace
-          title={`Indexed events for ${contract.name}`}
-          subtitle="Canonical contract logs indexed by the Insights backend. Switch to Live RPC Scan for non-indexed contracts or custom block ranges."
+          title={i18n.t('contracts.indexedEventsFor', { name: contract.name })}
+          subtitle={i18n.t('contracts.canonicalContractLogsIndexedByThe')}
           events={indexedEventsQuery.data?.events ?? []}
           isLoading={indexedEventsQuery.isLoading}
           isError={indexedEventsQuery.isError}
           awaitingDeploy={
-            indexedEventsQuery.error instanceof InsightsApiError &&
-            indexedEventsQuery.error.status === 404
+            indexedEventsQuery.error instanceof InsightsApiError && indexedEventsQuery.error.status === 404
           }
-          errorMessage={indexedEventsQuery.error?.message}
+          errorMessage={i18n.error(indexedEventsQuery.error)}
           onRetry={() => void indexedEventsQuery.refetch()}
           pageSize={pagination.pageSize}
           page={pagination.page}
@@ -176,29 +164,27 @@ export function ContractEventLogsPanel({
           }}
           onFirstPage={pagination.goFirst}
           fromPath={`/protocol/contracts/${contract.key}?tab=logs`}
-          fromLabel={`Back to ${contract.name}`}
-          emptyTitle={`No indexed logs for ${contract.name}`}
-          emptyMessage="This contract either has not emitted matching events in the indexed perps feed or is not part of the indexed feed — try Live RPC Scan above to query eth_getLogs directly."
-          caption={`Indexed on-chain events emitted by ${contract.name}`}
+          sourceName={contract.name}
+          emptyTitle={i18n.t('contracts.noIndexedLogsFor', { name: contract.name })}
+          emptyMessage={i18n.t('contracts.thisContractEitherHasNotEmitted')}
+          caption={i18n.t('contracts.indexedOnChainEventsEmittedBy', { name: contract.name })}
         />
       ) : (
         <section className="space-y-3" aria-labelledby="rpc-log-scan-title">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="rpc-log-scan-title" className="text-xl font-semibold">
-                Live RPC Log Scan
+                {i18n.t('contracts.liveRpcLogScan')}
               </h2>
               <p className="mt-0.5 text-xs text-content-tertiary">
-                Directly queries <code className="font-mono">eth_getLogs</code> on this contract
-                address and decodes logs against its ABI.
+                {i18n.rich('contracts.directlyQueriesOnThisContractAddress', {
+                  code: <code className="font-mono">{'eth_getLogs'}</code>,
+                })}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label
-                htmlFor="rpc-block-span"
-                className="font-mono text-xs text-content-tertiary"
-              >
-                Window
+              <label htmlFor="rpc-block-span" className="font-mono text-xs text-content-tertiary">
+                {i18n.t('analytics.window')}
               </label>
               <select
                 id="rpc-block-span"
@@ -210,7 +196,7 @@ export function ContractEventLogsPanel({
               >
                 {RPC_SPAN_OPTIONS.map((span) => (
                   <option key={span} value={span}>
-                    Last {span.toLocaleString('en-US')} blocks
+                    {i18n.t('contracts.lastBlocks', { span: span })}
                   </option>
                 ))}
               </select>
@@ -220,7 +206,7 @@ export function ContractEventLogsPanel({
                 onClick={() => void handleRpcScan()}
                 className="min-h-touch lg:min-h-control border primary-action px-4 py-1.5 font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {rpcScanning ? 'Scanning…' : 'Scan recent logs'}
+                {rpcScanning ? i18n.t('contracts.scanning') : i18n.t('contracts.scanRecentLogs')}
               </button>
             </div>
           </div>
@@ -228,36 +214,49 @@ export function ContractEventLogsPanel({
           <Panel>
             {rpcError ? (
               <div className="p-5 font-mono text-xs text-brand-orange" role="alert">
-                {rpcError}
+                {i18n.t('contracts.input.logs')}
               </div>
             ) : !rpcResult ? (
               <EmptyState
-                title="Ready to scan live RPC logs"
-                message={`Click "Scan recent logs" to query the last ${rpcBlockSpan.toLocaleString('en-US')} blocks on ${contract.name}.`}
+                title={i18n.t('contracts.readyToScanLiveRpcLogs')}
+                message={i18n.t('contracts.clickScanRecentLogsToQuery', {
+                  rpcBlockSpan: i18n.fmt.number(rpcBlockSpan),
+                  name: contract.name,
+                })}
               />
             ) : rpcResult.logs.length === 0 ? (
               <EmptyState
-                title="No logs in scanned range"
-                message={`Scanned blocks #${rpcResult.fromBlock.toLocaleString('en-US')} – #${rpcResult.toBlock.toLocaleString('en-US')} (0 matching logs).`}
+                title={i18n.t('contracts.noLogsInScannedRange')}
+                message={i18n.t('contracts.scannedBlocks0MatchingLogs', {
+                  fromBlock: i18n.fmt.number(rpcResult.fromBlock),
+                  toBlock: i18n.fmt.number(rpcResult.toBlock),
+                })}
               />
             ) : (
               <div>
                 <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2 font-mono text-xs text-content-tertiary">
-                  Blocks #{rpcResult.fromBlock.toLocaleString('en-US')} – #
-                  {rpcResult.toBlock.toLocaleString('en-US')} ·{' '}
-                  <strong className="text-content-primary">
-                    {rpcResult.logs.length.toLocaleString('en-US')}
-                  </strong>{' '}
-                  log{rpcResult.logs.length === 1 ? '' : 's'}
+                  {i18n.rich('contracts.logsInBlockRange', {
+                    fromBlock: i18n.fmt.number(rpcResult.fromBlock),
+                    toBlock: i18n.fmt.number(rpcResult.toBlock),
+                    strong: rpcResult.logs.length,
+                  })}
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-2xl text-left text-xs">
                     <thead className="border-b border-brand-border/25 bg-app-bg/30 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-4 py-2.5">Block / Log</th>
-                        <th scope="col" className="px-4 py-2.5">Tx</th>
-                        <th scope="col" className="px-4 py-2.5">Event</th>
-                        <th scope="col" className="px-4 py-2.5">Decoded arguments</th>
+                        <th scope="col" className="px-4 py-2.5">
+                          {i18n.t('contracts.blockLog')}
+                        </th>
+                        <th scope="col" className="px-4 py-2.5">
+                          {i18n.t('analytics.tx')}
+                        </th>
+                        <th scope="col" className="px-4 py-2.5">
+                          {i18n.t('analytics.event')}
+                        </th>
+                        <th scope="col" className="px-4 py-2.5">
+                          {i18n.t('contracts.decodedArguments')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-brand-border/15">
@@ -267,9 +266,9 @@ export function ContractEventLogsPanel({
                         return (
                           <tr key={log.id} className="align-top hover:bg-app-bg/35">
                             <td className="whitespace-nowrap px-4 py-2.5 font-mono text-content-secondary">
-                              #{log.blockNumber.toLocaleString('en-US')}
+                              #{i18n.fmt.number(log.blockNumber)}
                               <div className="text-2xs text-content-tertiary">
-                                log #{String(log.logIndex)}
+                                {i18n.t('contracts.logLogindex', { logIndex: String(log.logIndex) })}
                               </div>
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5">
@@ -277,7 +276,7 @@ export function ContractEventLogsPanel({
                                 txHash={log.txHash}
                                 state={{
                                   from: `/protocol/contracts/${contract.key}?tab=logs`,
-                                  fromLabel: `Back to ${contract.name}`,
+                                  sourceName: contract.name,
                                 }}
                               />
                             </td>
@@ -291,12 +290,12 @@ export function ContractEventLogsPanel({
                                 <span className="break-all">
                                   {argEntries.length > 0
                                     ? argEntries
-                                        .map(
-                                          ([k, v]) =>
-                                            `${k}=${typeof v === 'bigint' ? v.toString() : String(v)}`,
-                                        )
+                                        .map(([k, v]) => `${k}=${typeof v === 'bigint' ? v.toString() : String(v)}`)
                                         .join(' · ')
-                                    : `${String(log.topics.length)} topics · ${String((log.data.length - 2) / 2)}B data`}
+                                    : i18n.t('contracts.topicsBData', {
+                                        count: log.topics.length,
+                                        count2: i18n.fmt.number((log.data.length - 2) / 2),
+                                      })}
                                 </span>
                                 <button
                                   type="button"
@@ -305,7 +304,7 @@ export function ContractEventLogsPanel({
                                   }}
                                   className="shrink-0 text-2xs font-semibold text-brand-peach hover:underline"
                                 >
-                                  {isExpanded ? 'Hide' : 'Details'}
+                                  {isExpanded ? i18n.t('contracts.hide') : i18n.t('analytics.details')}
                                 </button>
                               </div>
                               {isExpanded ? (
@@ -342,6 +341,7 @@ export function ContractDeclaredEventsPanel({
   eventDocs?: Record<string, AbiItemDoc>
   onInspectEventLogs?: (eventName: string) => void
 }) {
+  const i18n = useMessages()
   const [eventRefSearch, setEventRefSearch] = useState('')
 
   const filteredEventDescriptors = useMemo(() => {
@@ -363,14 +363,15 @@ export function ContractDeclaredEventsPanel({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="event-abi-ref-title" className="text-xl font-semibold">
-            Declared ABI Events{' '}
+            {i18n.t('contracts.declaredAbiEvents')}
             <span className="ml-1 font-mono text-xs font-normal text-content-tertiary">
-              ({String(events.length)})
+              ({i18n.fmt.number(events.length)})
             </span>
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
-            Canonical event signatures, indexed topic parameters, NatSpec documentation, and
-            keccak256 <code className="font-mono">topic0</code> hashes
+            {i18n.rich('contracts.canonicalEventSignaturesIndexedTopicParameters', {
+              code: <code className="font-mono">{'topic0'}</code>,
+            })}
           </p>
         </div>
         {events.length > 4 ? (
@@ -380,8 +381,8 @@ export function ContractDeclaredEventsPanel({
             onChange={(e) => {
               setEventRefSearch(e.target.value)
             }}
-            placeholder="Filter event name or topic0…"
-            aria-label="Filter declared events"
+            placeholder={i18n.t('contracts.filterEventNameOrTopic0')}
+            aria-label={i18n.t('contracts.filterDeclaredEvents')}
             className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
           />
         ) : null}
@@ -390,11 +391,11 @@ export function ContractDeclaredEventsPanel({
       <Panel>
         {filteredEventDescriptors.length === 0 ? (
           <EmptyState
-            title="No declared events"
+            title={i18n.t('contracts.noDeclaredEvents')}
             message={
               events.length === 0
-                ? 'No events are present in the compiled ABI for this contract.'
-                : 'No events match your search filter.'
+                ? i18n.t('contracts.noEventsArePresentInThe')
+                : i18n.t('contracts.noEventsMatchYourSearchFilter')
             }
           />
         ) : (
@@ -410,17 +411,20 @@ export function ContractDeclaredEventsPanel({
                       </span>
                       {ev.anonymous ? (
                         <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 font-mono text-2xs text-brand-yellow">
-                          anonymous
+                          {i18n.t('contracts.anonymous')}
                         </span>
                       ) : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="inline-flex items-center gap-1.5 font-mono text-xs text-content-tertiary">
-                        <span>topic0:</span>
+                        <span>{i18n.t('contracts.topic02')}</span>
                         <span className="text-content-secondary" title={ev.topic0}>
-                          {shortHash(ev.topic0)}
+                          {shortHash(ev.topic0, i18n)}
                         </span>
-                        <CopyButton value={ev.topic0} ariaLabel={`Copy topic0 for ${ev.name}`} />
+                        <CopyButton
+                          value={ev.topic0}
+                          ariaLabel={i18n.t('contracts.copyTopic0For', { name: ev.name })}
+                        />
                       </div>
                       {onInspectEventLogs ? (
                         <button
@@ -430,20 +434,20 @@ export function ContractDeclaredEventsPanel({
                           }}
                           className="min-h-touch lg:min-h-control border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-surface-panel"
                         >
-                          View logs →
+                          {i18n.t('contracts.viewLogs')}
                         </button>
                       ) : null}
                     </div>
                   </div>
                   {evDoc?.notice ? (
-                    <p className="text-xs leading-5 text-content-secondary">{evDoc.notice}</p>
+                    <p lang="en" dir="ltr" className="text-xs leading-5 text-content-secondary">
+                      {evDoc.notice}
+                    </p>
                   ) : null}
                   {evDoc?.details ? (
-                    <p className="text-xs leading-5 text-content-tertiary">{evDoc.details}</p>
+                    <p lang="en" dir="ltr" className="text-xs leading-5 text-content-tertiary">{evDoc.details}</p>
                   ) : null}
-                  <p className="break-all font-mono text-xs text-content-tertiary">
-                    {ev.signature}
-                  </p>
+                  <p dir="ltr" className="break-all font-mono text-xs text-content-tertiary">{ev.signature}</p>
                   {ev.inputs.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
                       {ev.inputs.map((inp, idx) => {
@@ -452,6 +456,8 @@ export function ContractDeclaredEventsPanel({
                           <span
                             key={`${inp.name ?? 'param'}-${String(idx)}`}
                             title={paramNote}
+                            lang={paramNote ? 'en' : undefined}
+                            dir="ltr"
                             className={`inline-flex max-w-full flex-wrap items-center gap-1 wrap-anywhere border px-2 py-0.5 font-mono text-xs ${
                               inp.indexed
                                 ? 'border-brand-peach/35 bg-brand-peach/10 text-brand-peach'
@@ -459,8 +465,8 @@ export function ContractDeclaredEventsPanel({
                             }`}
                           >
                             {inp.indexed ? (
-                              <span className="text-2xs uppercase tracking-label">
-                                indexed
+                              <span lang={i18n.locale} className="text-2xs uppercase tracking-label">
+                                {i18n.t('contracts.indexed')}
                               </span>
                             ) : null}
                             <span className="text-content-tertiary">{inp.type}</span>

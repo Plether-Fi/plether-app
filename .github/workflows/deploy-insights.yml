@@ -171,6 +171,12 @@ jobs:
           VITE_ARBITRUM_SEPOLIA_RPC_URL: ${{ env.TARGET_ENV == 'sepolia' && steps.target.outputs.rpc_url || 'https://sepolia-rollup.arbitrum.io/rpc' }}
         run: npm run build
 
+      - name: Check public languages before publishing
+        working-directory: apps/insights
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run i18n:smoke
+
       - name: Configure Pages bindings
         working-directory: apps/insights
         env:
@@ -389,3 +395,16 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Check deployed Insights languages and deep links
+        working-directory: apps/insights
+        env:
+          DOMAIN: ${{ steps.target.outputs.domain }}
+        run: |
+          for attempt in 1 2 3; do
+            if npm run i18n:smoke -- --origin "https://$DOMAIN"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          exit 1

@@ -13,7 +13,8 @@ import {
   type AbiParameter,
   type Hex,
 } from 'viem'
-import { formatAssets, formatUtc, shortAddress } from '../utils/format'
+import { englishMessages, type Messages } from '../i18n/contracts'
+import { shortAddress } from '../utils/format'
 
 export type AbiErrorItem = Extract<Abi[number], { type: 'error' }>
 
@@ -217,13 +218,13 @@ export function isComplexSolidityType(param: AbiParameter): boolean {
   return param.type.includes('[') || param.type.startsWith('tuple')
 }
 
-export function buildParameterPlaceholder(param: AbiParameter): string {
+export function buildParameterPlaceholder(param: AbiParameter, i18n = englishMessages): string {
   if (isComplexSolidityType(param)) {
     return JSON.stringify(buildJsonTemplateValue(param))
   }
   if (param.type === 'address') return '0x0000000000000000000000000000000000000000'
-  if (param.type === 'bool') return 'true or false'
-  if (param.type === 'bytes32') return '0x… (64 hex chars)'
+  if (param.type === 'bool') return i18n.t('contracts.input.bool')
+  if (param.type === 'bytes32') return i18n.t('contracts.input.bytes32')
   if (param.type.startsWith('bytes')) return '0x…'
   if (param.type.startsWith('uint') || param.type.startsWith('int')) return `0 (${param.type})`
   if (param.type === 'string') return 'string'
@@ -234,21 +235,21 @@ export function buildParameterTemplate(param: AbiParameter): string {
   return JSON.stringify(buildJsonTemplateValue(param), null, 2)
 }
 
-function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
+function coerceStructuredValue(value: unknown, param: AbiParameter, i18n: Messages): unknown {
   const arrayMatch = /^(.*)\[(\d*)\]$/.exec(param.type)
   if (arrayMatch) {
     if (!Array.isArray(value)) {
-      throw new Error(`Expected JSON array for ${param.type}`)
+      throw new Error(i18n.t('contracts.input.array', { type: param.type }))
     }
     const fixedLen = arrayMatch[2] ? Number(arrayMatch[2]) : null
     if (fixedLen !== null && value.length !== fixedLen) {
-      throw new Error(`Expected exactly ${String(fixedLen)} items for ${param.type}`)
+      throw new Error(i18n.t('contracts.input.length', { count: fixedLen, type: param.type }))
     }
     const innerParam: AbiParameter = {
       ...param,
       type: arrayMatch[1],
     }
-    return value.map((item) => coerceStructuredValue(item, innerParam))
+    return value.map((item) => coerceStructuredValue(item, innerParam, i18n))
   }
 
   const components = getTupleComponents(param)
@@ -256,14 +257,14 @@ function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
     if (Array.isArray(value)) {
       if (value.length !== components.length) {
         throw new Error(
-          `Expected ${String(components.length)} tuple elements, got ${String(value.length)}`,
+          i18n.t('contracts.input.count', { count: components.length, actual: value.length }),
         )
       }
       const result: Record<string, unknown> = {}
       components.forEach((comp, idx) => {
         const trimmedName = comp.name?.trim()
         const key = trimmedName && trimmedName.length > 0 ? trimmedName : String(idx)
-        result[key] = coerceStructuredValue(value[idx], comp)
+        result[key] = coerceStructuredValue(value[idx], comp, i18n)
       })
       return result
     }
@@ -274,13 +275,13 @@ function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
         const trimmedName = comp.name?.trim()
         const key = trimmedName && trimmedName.length > 0 ? trimmedName : `field${String(idx)}`
         if (!(key in record)) {
-          throw new Error(`Missing tuple field "${key}" (${comp.type})`)
+          throw new Error(i18n.t('contracts.input.field', { key, type: comp.type }))
         }
-        result[key] = coerceStructuredValue(record[key], comp)
+        result[key] = coerceStructuredValue(record[key], comp, i18n)
       })
       return result
     }
-    throw new Error('Expected JSON object or array for tuple')
+    throw new Error(i18n.t('contracts.input.tuple'))
   }
 
   if (param.type === 'bool') {
@@ -291,12 +292,12 @@ function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
       if (lowered === 'true' || lowered === '1') return true
       if (lowered === 'false' || lowered === '0') return false
     }
-    throw new Error('Expected boolean (true or false)')
+    throw new Error(i18n.t('contracts.input.boolean'))
   }
 
   if (param.type === 'address') {
     if (typeof value !== 'string' || !isAddress(value.trim(), { strict: false })) {
-      throw new Error('Expected valid 20-byte 0x address')
+      throw new Error(i18n.t('contracts.input.address'))
     }
     return getAddress(value.trim())
   }
@@ -312,25 +313,25 @@ function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
       parsed = BigInt(value)
     } else if (typeof value === 'string') {
       const trimmed = value.trim().replaceAll('_', '')
-      if (!trimmed) throw new Error(`Value required for ${param.type}`)
+      if (!trimmed) throw new Error(i18n.t('contracts.input.value', { type: param.type }))
       if (!/^-?(?:0x[0-9a-fA-F]+|\d+)$/.test(trimmed)) {
-        throw new Error(`Expected integer for ${param.type}`)
+        throw new Error(i18n.t('contracts.input.integer', { type: param.type }))
       }
       parsed = BigInt(trimmed)
     } else {
-      throw new Error(`Expected integer for ${param.type}`)
+      throw new Error(i18n.t('contracts.input.integer', { type: param.type }))
     }
 
     if (isUnsigned) {
       const max = (1n << bits) - 1n
       if (parsed < 0n || parsed > max) {
-        throw new Error(`Out of range for ${param.type}`)
+        throw new Error(i18n.t('contracts.input.range', { type: param.type }))
       }
     } else {
       const min = -(1n << (bits - 1n))
       const max = (1n << (bits - 1n)) - 1n
       if (parsed < min || parsed > max) {
-        throw new Error(`Out of range for ${param.type}`)
+        throw new Error(i18n.t('contracts.input.range', { type: param.type }))
       }
     }
     return parsed
@@ -339,18 +340,18 @@ function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
   const bytesMatch = /^bytes(\d*)$/.exec(param.type)
   if (bytesMatch) {
     if (typeof value !== 'string') {
-      throw new Error(`Expected 0x hex string for ${param.type}`)
+      throw new Error(i18n.t('contracts.input.hex', { type: param.type }))
     }
     const trimmed = value.trim()
     if (!isHex(trimmed) || (trimmed.length - 2) % 2 !== 0) {
-      throw new Error(`Expected even-length 0x hex string for ${param.type}`)
+      throw new Error(i18n.t('contracts.input.even', { type: param.type }))
     }
     if (bytesMatch[1]) {
       const expectedBytes = Number(bytesMatch[1])
       const actualBytes = (trimmed.length - 2) / 2
       if (actualBytes !== expectedBytes) {
         throw new Error(
-          `Expected ${String(expectedBytes)} bytes (${String(expectedBytes * 2)} hex chars) for ${param.type}`,
+          i18n.t('contracts.input.bytes', { count: expectedBytes, chars: expectedBytes * 2, type: param.type }),
         )
       }
     }
@@ -359,7 +360,7 @@ function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
 
   if (param.type === 'string') {
     if (typeof value !== 'string') {
-      throw new Error('Expected string value')
+      throw new Error(i18n.t('contracts.input.string'))
     }
     return value
   }
@@ -367,22 +368,22 @@ function coerceStructuredValue(value: unknown, param: AbiParameter): unknown {
   return value
 }
 
-export function parseSolidityInput(raw: string, param: AbiParameter): unknown {
+export function parseSolidityInput(raw: string, param: AbiParameter, i18n = englishMessages): unknown {
   if (isComplexSolidityType(param)) {
     const trimmed = raw.trim()
     if (!trimmed) {
-      throw new Error(`JSON value required for ${param.type}`)
+      throw new Error(i18n.t('contracts.input.json', { type: param.type }))
     }
     let parsed: unknown
     try {
       parsed = JSON.parse(trimmed)
     } catch (err) {
       throw new Error(
-        `Invalid JSON for ${param.type}: ${err instanceof Error ? err.message : 'parse error'}`,
+        i18n.t('contracts.input.invalidJson', { type: param.type }),
         { cause: err },
       )
     }
-    return coerceStructuredValue(parsed, param)
+    return coerceStructuredValue(parsed, param, i18n)
   }
 
   if (param.type === 'string') {
@@ -391,9 +392,9 @@ export function parseSolidityInput(raw: string, param: AbiParameter): unknown {
 
   const trimmed = raw.trim()
   if (trimmed === '') {
-    throw new Error(`Required (${param.type})`)
+    throw new Error(i18n.t('contracts.input.required', { type: param.type }))
   }
-  return coerceStructuredValue(trimmed, param)
+  return coerceStructuredValue(trimmed, param, i18n)
 }
 
 export type EncodeCalldataResult =
@@ -403,6 +404,7 @@ export type EncodeCalldataResult =
 export function encodeMethodCalldata(
   fn: AbiFunctionDescriptor,
   rawInputs: readonly string[],
+  i18n = englishMessages,
 ): EncodeCalldataResult {
   const args: unknown[] = []
   const fieldErrors: Record<number, string> = {}
@@ -410,14 +412,14 @@ export function encodeMethodCalldata(
   fn.inputs.forEach((param, index) => {
     const raw = rawInputs[index] ?? ''
     try {
-      args.push(parseSolidityInput(raw, param))
+      args.push(parseSolidityInput(raw, param, i18n))
     } catch (err) {
-      fieldErrors[index] = err instanceof Error ? err.message : 'Invalid input'
+      fieldErrors[index] = err instanceof Error ? err.message : i18n.t('contracts.input.invalid')
     }
   })
 
   if (Object.keys(fieldErrors).length > 0) {
-    const firstError = Object.values(fieldErrors)[0] ?? 'Invalid arguments'
+    const firstError = Object.values(fieldErrors)[0] ?? i18n.t('contracts.input.arguments')
     return { ok: false, error: firstError, fieldErrors }
   }
 
@@ -428,10 +430,10 @@ export function encodeMethodCalldata(
       args,
     })
     return { ok: true, calldata, args }
-  } catch (err) {
+  } catch {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Could not encode calldata',
+      error: i18n.t('contracts.input.encode'),
       fieldErrors: {},
     }
   }
@@ -468,6 +470,7 @@ export function humanHintForSolidityValue(
   name: string | undefined,
   type: string,
   value: unknown,
+  i18n = englishMessages,
 ): string | null {
   if (typeof value !== 'bigint') return null
   if (!type.startsWith('uint') && !type.startsWith('int')) return null
@@ -480,11 +483,11 @@ export function humanHintForSolidityValue(
     lower.endsWith('assetsatoms') ||
     lower.endsWith('assetatoms')
   ) {
-    if (value >= 0n) return formatAssets(value.toString())
+    if (value >= 0n) return i18n.fmt.formatAssets(value.toString())
   }
 
   if (lower.endsWith('bps') && value >= 0n && value <= 100_000n) {
-    return `${(Number(value) / 100).toFixed(2)}%`
+    return i18n.fmt.formatRateBps(Number(value))
   }
 
   if (lower.endsWith('wad') && value >= -(10n ** 26n) && value <= 10n ** 26n) {
@@ -492,7 +495,7 @@ export function humanHintForSolidityValue(
     const abs = negative ? -value : value
     const whole = abs / 10n ** 18n
     const frac = ((abs % 10n ** 18n) / 10n ** 14n).toString().padStart(4, '0')
-    return `${negative ? '-' : ''}${whole.toString()}.${frac} (1e18)`
+    return i18n.fmt.fixed({ whole, fraction: frac, sign: negative ? '-' : '' }, 'decimal') + ' (1e18)'
   }
 
   if (
@@ -504,7 +507,7 @@ export function humanHintForSolidityValue(
     value >= 1_700_000_000n &&
     value <= 2_100_000_000n
   ) {
-    return formatUtc(new Date(Number(value) * 1000).toISOString())
+    return i18n.fmt.formatUtc(new Date(Number(value) * 1000).toISOString())
   }
 
   return null
@@ -518,16 +521,30 @@ export interface DecodedRevertInfo {
   summary: string
 }
 
-const PANIC_CODES: Record<string, string> = {
-  '1': 'Assertion failed (0x01)',
-  '17': 'Arithmetic overflow or underflow (0x11)',
-  '18': 'Division or modulo by zero (0x12)',
-  '33': 'Enum conversion out of range (0x21)',
-  '34': 'Invalid storage byte array encoding (0x22)',
-  '49': 'Pop on empty array (0x31)',
-  '50': 'Array index out of bounds (0x32)',
-  '65': 'Out of memory allocation (0x41)',
-  '81': 'Zero-initialized function pointer call (0x51)',
+const panicCodes = {
+  '1': 'contracts.panic.1',
+  '17': 'contracts.panic.17',
+  '18': 'contracts.panic.18',
+  '33': 'contracts.panic.33',
+  '34': 'contracts.panic.34',
+  '49': 'contracts.panic.49',
+  '50': 'contracts.panic.50',
+  '65': 'contracts.panic.65',
+  '81': 'contracts.panic.81',
+} as const
+
+function panicSummary(i18n: Messages, code: string) {
+  return Object.hasOwn(panicCodes, code)
+    ? i18n.t(panicCodes[code as keyof typeof panicCodes])
+    : `Solidity Panic(${code})`
+}
+
+export function revertSummary(i18n: Messages, error: DecodedRevertInfo) {
+  if (error.name === 'Panic' && error.args?.[0] != null) return panicSummary(i18n, formatPanicCode(error.args[0]))
+  if (!error.rawData) return i18n.t('analytics.error.rpc')
+  if (error.name === 'Revert') return i18n.t('contracts.input.selector', { selector: error.rawData.slice(0, 10) })
+  // Decoded Solidity error names and revert strings are contract diagnostics.
+  return error.summary
 }
 
 function extractRevertHex(error: unknown): Hex | undefined {
@@ -588,7 +605,7 @@ export function decodeRevertError(error: unknown, abis: readonly Abi[]): Decoded
             signature: 'Panic(uint256)',
             args,
             rawData,
-            summary: PANIC_CODES[code] ?? `Solidity Panic(${code})`,
+            summary: panicSummary(englishMessages, code),
           }
         }
         const formattedArgs =
@@ -627,7 +644,7 @@ export function decodeRevertError(error: unknown, abis: readonly Abi[]): Decoded
           signature: 'Panic(uint256)',
           args,
           rawData,
-          summary: PANIC_CODES[code] ?? `Solidity Panic(${code})`,
+          summary: panicSummary(englishMessages, code),
         }
       }
     } catch {
@@ -695,12 +712,13 @@ export function formatInlinePreviewValue(
   value: unknown,
   outputs: readonly AbiParameter[],
   contractsByAddress: ReadonlyMap<string, { name: string }>,
+  i18n = englishMessages,
 ): string | null {
   if (outputs.length !== 1) return null
   const out = outputs[0]
   if (typeof value === 'boolean') return value ? 'true' : 'false'
   if (typeof value === 'bigint') {
-    const hint = humanHintForSolidityValue(out.name, out.type, value)
+    const hint = humanHintForSolidityValue(out.name, out.type, value, i18n)
     return hint ? `${value.toString()} (${hint})` : value.toString()
   }
   if (typeof value === 'string') {

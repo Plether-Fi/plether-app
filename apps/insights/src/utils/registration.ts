@@ -1,24 +1,42 @@
-import { InsightsApiError } from '../api'
+import { InsightsApiError } from '../api/client'
+import { english, type Translate } from '../i18n'
+import messages from '../i18n/registration/en.json'
+import { walletRequestRejected, WalletChangedError } from '../wallet/errors'
 
-const ERROR_MESSAGES: Record<string, string> = {
-  REGISTRATION_BUSY: 'Registration is busy. Please try again shortly.',
-  REGISTRATION_TIMEOUT: 'Registration took too long. We are checking your session before you retry.',
-  CLOSED_REGISTRATION: 'Registration is closed for this competition.',
-  EXPIRED_SESSION: 'Your registration session expired. Complete the spam check again to restart.',
-  EXPIRED_CHALLENGE: 'This verification challenge expired. Restart the current step and try again.',
-  X_EMAIL_UNVERIFIED: 'Your X account does not provide a confirmed email address.',
-  X_ACCOUNT_TOO_NEW: 'This X account is too new to enter this competition.',
-  X_FOLLOW_REQUIRED: 'We could not confirm that you follow @plether_fi. Follow the account on X, then try verification again.',
-  DUPLICATE_REGISTRATION: 'One of these verified identities is already registered for this competition.',
-  TRADING_ACCOUNT_EXISTS: 'Wallet verification changed. Verify the wallet again.',
-  INVALID_SIGNATURE: 'The wallet signature could not be verified. Try signing a fresh challenge.',
-  RATE_LIMITED: 'Too many attempts. Wait a moment before trying again.',
-  PROVIDER_UNAVAILABLE: 'A verification provider is temporarily unavailable. Please try again shortly.',
-  INVALID_REQUEST: 'This registration request is no longer valid. Refresh the page and try again.',
+type RegistrationErrorId = Extract<keyof typeof messages, `registration.error.${string}`>
+type RegistrationTranslator = Translate<keyof typeof messages>
+export interface RegistrationFailure {
+  id: RegistrationErrorId
+  retryAfterSeconds?: number | null
 }
 
-export function registrationErrorCodeMessage(code: string): string {
-  return ERROR_MESSAGES[code] ?? 'X verification could not be completed. Please try again.'
+const errors = new Map<string, RegistrationErrorId>([
+  ['CLOSED_REGISTRATION', 'registration.error.closed'],
+  ['CONSENT_MISMATCH', 'registration.error.consent'],
+  ['CSRF_FAILED', 'registration.error.invalid'],
+  ['DUPLICATE_REGISTRATION', 'registration.error.duplicate'],
+  ['EXPIRED_CHALLENGE', 'registration.error.challenge'],
+  ['EXPIRED_SESSION', 'registration.error.expired'],
+  ['INTERNAL_ERROR', 'registration.error.unavailable'],
+  ['INVALID_REQUEST', 'registration.error.invalid'],
+  ['INVALID_SIGNATURE', 'registration.error.invalidSignature'],
+  ['ORIGIN_REJECTED', 'registration.error.invalid'],
+  ['PROVIDER_UNAVAILABLE', 'registration.error.provider'],
+  ['RATE_LIMITED', 'registration.error.rate'],
+  ['REGISTRATION_BUSY', 'registration.error.busy'],
+  ['REGISTRATION_INCOMPLETE', 'registration.error.incomplete'],
+  ['REGISTRATION_NETWORK_ERROR', 'registration.error.network'],
+  ['REGISTRATION_NOT_FOUND', 'registration.error.expired'],
+  ['REGISTRATION_TIMEOUT', 'registration.error.timeout'],
+  ['TRADING_ACCOUNT_EXISTS', 'registration.error.account'],
+  ['TURNSTILE_FAILED', 'registration.error.spam'],
+  ['X_ACCOUNT_TOO_NEW', 'registration.error.xAge'],
+  ['X_EMAIL_UNVERIFIED', 'registration.error.xEmail'],
+  ['X_FOLLOW_REQUIRED', 'registration.error.xFollow'],
+])
+
+export function registrationErrorCodeMessage(code: string, t: RegistrationTranslator = english.bind(messages).t) {
+  return registrationErrorMessage(t, { id: errors.get(code) ?? 'registration.error.x' })
 }
 
 const ALLOWED_X_CALLBACK_URLS = new Set([
@@ -66,24 +84,33 @@ export function safeXAuthorizationUrl(value: string): string {
   return url.toString()
 }
 
-export function registrationErrorMessage(error: unknown): string {
+// Store a safe description of the failure. Translate it at render time so
+// switching languages never has to repeat a challenge or a failed request.
+export function registrationFailure(error: unknown): RegistrationFailure {
   if (error instanceof InsightsApiError) {
-    const base = error.code ? ERROR_MESSAGES[error.code] : undefined
-    if (base && error.retryAfterSeconds !== null) {
-      return `${base} Try again in ${String(error.retryAfterSeconds)} seconds.`
-    }
-    return base ?? error.message
+    const { status, code, retryAfterSeconds } = error
+    const id = errors.get(code ?? '') ?? (status === 429 ? 'registration.error.rate'
+      : status === 401 ? 'registration.error.expired'
+        : status === 0 ? 'registration.error.network'
+          : status >= 500 ? 'registration.error.unavailable' : 'registration.error.unknown')
+    return { id, retryAfterSeconds }
   }
+  if (error instanceof WalletChangedError) return { id: 'registration.error.changed' }
+  return { id: walletRequestRejected(error) ? 'registration.error.rejected' : 'registration.error.unknown' }
+}
 
-  if (error instanceof Error) {
-    const normalized = `${error.name} ${error.message}`.toLowerCase()
-    if (normalized.includes('user rejected') || normalized.includes('rejected the request')) {
-      return 'The request was rejected in your wallet. Try again when you are ready.'
-    }
-    return error.message
+export function registrationErrorMessage(t: RegistrationTranslator, { id, retryAfterSeconds }: RegistrationFailure) {
+  const message = t(id)
+  const seconds = retryAfterSeconds != null && retryAfterSeconds > 0 ? retryAfterSeconds : 0
+  switch (id) {
+    case 'registration.error.busy':
+    case 'registration.error.provider':
+    case 'registration.error.rate':
+    case 'registration.error.unavailable':
+      return t('registration.error.retry', { message, seconds })
+    default:
+      return seconds ? t('registration.error.retry', { message, seconds }) : message
   }
-
-  return 'Something went wrong. Please try again.'
 }
 
 export function registrationNeedsRecovery(error: unknown): boolean {

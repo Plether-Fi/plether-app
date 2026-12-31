@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { explorerAddressUrl, explorerTxUrl, resolvePerpsChain } from '../utils/chain'
 
@@ -33,12 +34,13 @@ export function ArbiscanButton({
   label,
   className,
 }: ArbiscanButtonProps) {
+  const { t } = useI18n()
   const chain = resolvePerpsChain(chainId)
   const href =
     kind === 'tx'
       ? explorerTxUrl(value, chainId)
       : explorerAddressUrl(value, chainId)
-  const ariaLabel = label ?? `View ${value} on ${chain.explorerName}`
+  const ariaLabel = label ?? t('shared.viewExplorer', { value, explorer: chain.explorerName })
 
   return (
     <span className={[WRAPPER_CLASS, className].filter(Boolean).join(' ')}>
@@ -91,11 +93,14 @@ export interface CopyButtonProps {
  */
 export function CopyButton({
   value,
-  hoverLabel = 'Copy',
-  copiedLabel = 'Copied',
+  hoverLabel: customHover,
+  copiedLabel: customCopied,
   ariaLabel,
   className,
 }: CopyButtonProps) {
+  const { t } = useI18n()
+  const hoverLabel = customHover ?? t('shared.copy')
+  const copiedLabel = customCopied ?? t('shared.copied')
   const [copied, setCopied] = useState(false)
   const [copySequence, setCopySequence] = useState(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

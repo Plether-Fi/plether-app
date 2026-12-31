@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { LiquidityNetworkMeta } from './liquidity'
 import type { ApiErrorBody } from './types'
 
@@ -142,7 +142,7 @@ async function fetchTradingAccountsJson<T>(path: string, signal?: AbortSignal): 
     }
     const message =
       body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
-    throw new InsightsApiError(message, response.status, body?.error?.code)
+    throw new InsightsApiError(message, response.status, body?.error?.code, retryAfterSeconds(response))
   }
   const parsed = (await response.json()) as T | Envelope<T>
   if (typeof parsed === 'object' && parsed !== null && 'data' in parsed) {

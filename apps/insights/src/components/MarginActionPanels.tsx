@@ -1,15 +1,14 @@
-import type { ReactNode } from 'react'
+import { type Messages, useMessages } from '../i18n/transaction'
+import { ReceiptDetailRow as DetailRow } from './ReceiptDetailRow'
 import { Link } from 'react-router-dom'
 import {
-  formatDurationCompact,
-  formatPlxyQuantity,
   positionPath,
   type AddMarginContext,
   type ExpiredOrderCleanupContext,
   type FundingActionContext,
   type ProtocolTradeRecord,
 } from '../api'
-import { formatAssets, formatPrice, formatSignedAssets, formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { AddressAvatar } from './AddressAvatar'
 import { StatusPill } from './StatusPill'
 import { ExactUsdgAmount } from './TradeBreakdown'
@@ -24,10 +23,10 @@ function signedBigInt(value: string | null | undefined): bigint | null {
   return value != null && /^-?\d+$/.test(value) ? BigInt(value) : null
 }
 
-function formatLeverageX100(x100: number | null | undefined): string {
+function formatLeverageX100(i18n: Messages, x100: number | null | undefined): string {
   if (x100 == null || !Number.isFinite(x100) || x100 <= 0) return '—'
   const val = x100 / 100
-  return `${val.toFixed(val >= 100 ? 1 : 2)}×`
+  return `${i18n.fmt.decimal(val, val >= 100 ? 1 : 2)}×`
 }
 
 function bufferTone(bps: number | null | undefined): string {
@@ -35,20 +34,12 @@ function bufferTone(bps: number | null | undefined): string {
   return bps > 0 ? 'text-positive' : 'text-negative'
 }
 
-function formatBufferBps(bps: number | null | undefined, signed = false): string {
+function formatBufferBps(i18n: Messages, bps: number | null | undefined, signed = false): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
-  const sign = signed && bps > 0 ? '+' : ''
-  const pct = (bps / 100).toFixed(2)
-  return `${sign}${pct}% (${sign}${String(bps)} bps)`
-}
-
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-brand-border/15 py-2.5 last:border-0">
-      <dt className="text-content-secondary">{label}</dt>
-      <dd className="min-w-0 text-right tabular-nums [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  )
+  return i18n.t('transaction.bufferPctBps', {
+    pct: i18n.fmt.percent(bps / 100, 2, signed),
+    bps: i18n.fmt.number(bps, { signDisplay: signed ? 'exceptZero' : 'auto' }),
+  })
 }
 
 /**
@@ -57,6 +48,7 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
  * misleading "Executed Exposure" or "Execution Price: Unavailable".
  */
 export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord }) {
+  const i18n = useMessages()
   const lower = event.activityType.toLowerCase()
   const action = event.marginAction ?? null
 
@@ -68,27 +60,33 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
         <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-              Margin Collateral Added
+              {i18n.t('transaction.marginCollateralAdded')}
             </p>
             <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-              {addedRaw ? formatSignedAssets(addedRaw) : 'Unavailable'}
+              {addedRaw ? i18n.fmt.formatSignedAssets(addedRaw) : i18n.t('analytics.unit.unavailable')}
             </p>
             <p className="mt-1 font-mono text-xs text-content-tertiary">
               {ctx
-                ? `Active position margin: ${formatAssets(ctx.marginBeforeAssets)} → ${formatAssets(ctx.marginAfterAssets)}`
-                : 'Transferred from free balance to locked position margin'}
+                ? i18n.t('transaction.activePositionMargin', {
+                    marginBeforeAssets: i18n.fmt.formatAssets(ctx.marginBeforeAssets),
+                    marginAfterAssets: i18n.fmt.formatAssets(ctx.marginAfterAssets),
+                  })
+                : i18n.t('transaction.transferredFromFreeBalanceToLocked')}
             </p>
           </div>
           {ctx ? (
             <div className="text-left font-mono sm:text-right">
-              <p className="text-xs text-content-tertiary">Effective Leverage</p>
+              <p className="text-xs text-content-tertiary">{i18n.t('transaction.effectiveLeverage')}</p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-content-primary">
-                <span>{formatLeverageX100(ctx.leverageBeforeX100)}</span>
+                <span>{formatLeverageX100(i18n, ctx.leverageBeforeX100)}</span>
                 <span className="mx-2 text-base text-content-tertiary">→</span>
-                <span className="text-neutral-info">{formatLeverageX100(ctx.leverageAfterX100)}</span>
+                <span className="text-neutral-info">{formatLeverageX100(i18n, ctx.leverageAfterX100)}</span>
               </p>
               <p className="mt-0.5 text-xs text-content-tertiary">
-                {ctx.side.toUpperCase()} · {formatAssets(ctx.entryNotionalAssets)} notional
+                {i18n.t('transaction.notional', {
+                  side: i18n.code(ctx.side.toUpperCase()),
+                  entryNotionalAssets: i18n.fmt.formatAssets(ctx.entryNotionalAssets),
+                })}
               </p>
             </div>
           ) : null}
@@ -96,13 +94,13 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
 
         <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
           <div className="px-4 py-3 sm:px-6">
-            <dt className="text-xs text-content-tertiary">Liquidation Price Shift</dt>
+            <dt className="text-xs text-content-tertiary">{i18n.t('transaction.liquidationPriceShift')}</dt>
             <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
               {ctx?.liquidationPriceBefore && ctx.liquidationPriceAfter ? (
                 <>
-                  <span>{formatPrice(ctx.liquidationPriceBefore)}</span>
+                  <span>{i18n.fmt.formatPrice(ctx.liquidationPriceBefore)}</span>
                   <span className="mx-2 text-sm text-content-tertiary">→</span>
-                  <span className="text-neutral-info">{formatPrice(ctx.liquidationPriceAfter)}</span>
+                  <span className="text-neutral-info">{i18n.fmt.formatPrice(ctx.liquidationPriceAfter)}</span>
                 </>
               ) : (
                 '—'
@@ -110,22 +108,30 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
             </dd>
             <p className="mt-0.5 font-mono text-xs text-content-tertiary">
               {ctx?.entryPrice
-                ? `Entry mark ${formatPrice(ctx.entryPrice)} · ${formatPlxyQuantity(ctx.positionSize)}`
-                : 'Estimated maintenance threshold'}
+                ? i18n.t('transaction.entryMark', {
+                    entryPrice: i18n.fmt.formatPrice(ctx.entryPrice),
+                    positionSize: i18n.fmt.formatPlxyQuantity(ctx.positionSize),
+                  })
+                : i18n.t('transaction.estimatedMaintenanceThreshold')}
             </p>
           </div>
 
           <div className="px-4 py-3 sm:px-6">
-            <dt className="text-xs text-content-tertiary">Safety Buffer Gained</dt>
-            <dd className={`mt-1 font-mono text-xl font-bold tabular-nums ${bufferTone(ctx?.liquidationBufferGainedBps)}`}>
+            <dt className="text-xs text-content-tertiary">{i18n.t('transaction.safetyBufferGained')}</dt>
+            <dd
+              className={`mt-1 font-mono text-xl font-bold tabular-nums ${bufferTone(ctx?.liquidationBufferGainedBps)}`}
+            >
               {ctx?.liquidationBufferGainedBps != null
-                ? formatBufferBps(ctx.liquidationBufferGainedBps, true)
+                ? formatBufferBps(i18n, ctx.liquidationBufferGainedBps, true)
                 : '—'}
             </dd>
             <p className="mt-0.5 font-mono text-xs text-content-tertiary">
               {ctx?.liquidationBufferBeforeBps != null && ctx.liquidationBufferAfterBps != null
-                ? `Distance from entry: ${formatBufferBps(ctx.liquidationBufferBeforeBps)} → ${formatBufferBps(ctx.liquidationBufferAfterBps)}`
-                : 'Additional liquidation headroom added'}
+                ? i18n.t('transaction.distanceFromEntry', {
+                    liquidationBufferBeforeBps: formatBufferBps(i18n, ctx.liquidationBufferBeforeBps),
+                    liquidationBufferAfterBps: formatBufferBps(i18n, ctx.liquidationBufferAfterBps),
+                  })
+                : i18n.t('transaction.additionalLiquidationHeadroomAdded')}
             </p>
           </div>
         </dl>
@@ -140,18 +146,19 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
     const signedDisplay =
       amountRaw != null && /^\d+$/.test(amountRaw)
         ? isDeposit
-          ? `+${formatAssets(amountRaw)}`
-          : `-${formatAssets(amountRaw)}`
-        : formatAssets(amountRaw)
-    const isSponsoredPayer =
-      ctx?.payer != null && ctx.payer.toLowerCase() !== event.account.toLowerCase()
+          ? `+${i18n.fmt.formatAssets(amountRaw)}`
+          : `-${i18n.fmt.formatAssets(amountRaw)}`
+        : i18n.fmt.formatAssets(amountRaw)
+    const isSponsoredPayer = ctx?.payer != null && ctx.payer.toLowerCase() !== event.account.toLowerCase()
 
     return (
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-              {isDeposit ? 'Clearinghouse Deposit' : 'Clearinghouse Withdrawal'}
+              {isDeposit
+                ? i18n.t('transaction.clearinghouseDeposit')
+                : i18n.t('transaction.clearinghouseWithdrawal2')}
             </p>
             <p
               className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
@@ -163,21 +170,23 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
             <p className="mt-1 font-mono text-xs text-content-tertiary">
               {isDeposit
                 ? isSponsoredPayer
-                  ? `Credited via DepositFor from ${shortAddress(ctx.payer ?? '')}`
-                  : 'Credited to Trading Account free margin balance'
-                : 'Transferred from MarginClearinghouse to wallet'}
+                  ? i18n.t('transaction.creditedViaDepositforFrom', { payer: shortAddress(ctx.payer ?? '') })
+                  : i18n.t('transaction.creditedToTradingAccountFreeMargin')
+                : i18n.t('transaction.transferredFromMarginclearinghouseToWallet')}
             </p>
           </div>
 
           <div className="text-left font-mono sm:text-right">
-            <p className="text-xs text-content-tertiary">Net Deposits Through Tx</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.netDepositsThroughTx')}</p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-content-primary">
-              {ctx ? formatSignedAssets(ctx.netDepositsThroughTxAssets) : '—'}
+              {ctx ? i18n.fmt.formatSignedAssets(ctx.netDepositsThroughTxAssets) : '—'}
             </p>
             <p className="mt-0.5 text-xs text-content-tertiary">
               {ctx
-                ? `${String(ctx.fundingTxCount)} cumulative funding ${ctx.fundingTxCount === 1 ? 'event' : 'events'}`
-                : 'USDG settlement collateral'}
+                ? i18n.t('transaction.fundingHistory', {
+                    fundingTxCount: ctx.fundingTxCount,
+                  })
+                : i18n.t('transaction.usdgSettlementCollateral', { assetSymbol: i18n.assetSymbol })}
             </p>
           </div>
         </div>
@@ -185,21 +194,27 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
         {ctx ? (
           <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
             <div className="px-4 py-3 sm:px-6">
-              <dt className="text-xs text-content-tertiary">Cumulative Deposits</dt>
+              <dt className="text-xs text-content-tertiary">{i18n.t('transaction.cumulativeDeposits')}</dt>
               <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
-                {formatAssets(ctx.totalDepositsThroughTxAssets)}
+                {i18n.fmt.formatAssets(ctx.totalDepositsThroughTxAssets)}
               </dd>
               <p className="mt-0.5 font-mono text-xs text-content-tertiary">
-                Total USDG deposited up to block #{Number(event.blockNumber).toLocaleString('en-US')}
+                {i18n.t('transaction.totalUsdgDepositedUpToBlock', {
+                  assetSymbol: i18n.assetSymbol,
+                  blockNumber: i18n.fmt.number(BigInt(event.blockNumber)),
+                })}
               </p>
             </div>
             <div className="px-4 py-3 sm:px-6">
-              <dt className="text-xs text-content-tertiary">Cumulative Withdrawals</dt>
+              <dt className="text-xs text-content-tertiary">{i18n.t('transaction.cumulativeWithdrawals')}</dt>
               <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
-                {formatAssets(ctx.totalWithdrawalsThroughTxAssets)}
+                {i18n.fmt.formatAssets(ctx.totalWithdrawalsThroughTxAssets)}
               </dd>
               <p className="mt-0.5 font-mono text-xs text-content-tertiary">
-                Total USDG withdrawn up to block #{Number(event.blockNumber).toLocaleString('en-US')}
+                {i18n.t('transaction.totalUsdgWithdrawnUpToBlock', {
+                  assetSymbol: i18n.assetSymbol,
+                  blockNumber: i18n.fmt.number(BigInt(event.blockNumber)),
+                })}
               </p>
             </div>
           </dl>
@@ -219,25 +234,25 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
       <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-            Expired Order Collateral Refund
+            {i18n.t('transaction.expiredOrderCollateralRefund')}
           </p>
           <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-            {refundedRaw ? formatAssets(refundedRaw) : 'Refunded'}
+            {refundedRaw ? i18n.fmt.formatAssets(refundedRaw) : i18n.t('transaction.refunded')}
           </p>
           <p className="mt-1 font-mono text-xs text-content-tertiary">
-            {oid ? `Order #${oid} expired before execution — reserved collateral unlocked` : 'Reserved order collateral returned to free balance'}
+            {oid
+              ? i18n.t('transaction.orderExpiredBeforeExecutionReservedCollateral', { oid })
+              : i18n.t('transaction.reservedOrderCollateralReturnedToFree')}
           </p>
         </div>
 
         <div className="text-left font-mono sm:text-right">
-          <p className="text-xs text-content-tertiary">Commit → Cleanup Elapsed</p>
+          <p className="text-xs text-content-tertiary">{i18n.t('transaction.commitCleanupElapsed')}</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-brand-yellow">
-            {ctx?.commitToCleanupSeconds != null
-              ? formatDurationCompact(ctx.commitToCleanupSeconds)
-              : '—'}
+            {ctx?.commitToCleanupSeconds != null ? i18n.fmt.formatDurationCompact(ctx.commitToCleanupSeconds) : '—'}
           </p>
           <p className="mt-0.5 text-xs text-content-tertiary">
-            {ctx?.failedConstraint ?? ctx?.failureReason ?? 'Order TTL window elapsed'}
+            {ctx?.failedConstraint ?? ctx?.failureReason ?? i18n.t('transaction.orderTtlWindowElapsed')}
           </p>
         </div>
       </div>
@@ -252,6 +267,7 @@ export function MarginActionBreakdownPanel({
   event: ProtocolTradeRecord
   positionHref: string
 }) {
+  const i18n = useMessages()
   const lower = event.activityType.toLowerCase()
   const action = event.marginAction ?? null
 
@@ -269,54 +285,53 @@ export function MarginActionBreakdownPanel({
       <div className="grid gap-6 lg:grid-cols-12">
         <Panel className="p-5 sm:p-6 lg:col-span-7">
           <h2 className="text-base font-semibold text-content-primary">
-            Margin top-up &amp; risk reduction
+            {i18n.t('transaction.marginTopUpRiskReduction')}
           </h2>
           <p className="mt-1 text-xs leading-5 text-content-secondary">
-            Exact 6-decimal USDG collateral added to the active position and resulting leverage and
-            liquidation price improvement.
+            {i18n.t('transaction.exact6DecimalUsdgCollateralAdded', { assetSymbol: i18n.assetSymbol })}
           </p>
           <dl className="mt-5 text-sm">
-            <DetailRow label="Collateral added">
+            <DetailRow label={i18n.t('transaction.collateralAdded')}>
               {addedBig !== null ? (
                 <ExactUsdgAmount value={addedBig} signed tone="total" />
               ) : (
-                'Unavailable'
+                i18n.t('analytics.unit.unavailable')
               )}
             </DetailRow>
             {beforeBig !== null ? (
-              <DetailRow label="Position margin before">
+              <DetailRow label={i18n.t('transaction.positionMarginBefore')}>
                 <ExactUsdgAmount value={beforeBig} />
               </DetailRow>
             ) : null}
             {afterBig !== null ? (
-              <DetailRow label="Position margin after">
+              <DetailRow label={i18n.t('transaction.positionMarginAfter')}>
                 <ExactUsdgAmount value={afterBig} />
               </DetailRow>
             ) : null}
             {ctx ? (
-              <DetailRow label="Leverage change">
+              <DetailRow label={i18n.t('transaction.leverageChange')}>
                 <span className="font-mono">
-                  {formatLeverageX100(ctx.leverageBeforeX100)} →{' '}
+                  {formatLeverageX100(i18n, ctx.leverageBeforeX100)} →{' '}
                   <span className="font-semibold text-neutral-info">
-                    {formatLeverageX100(ctx.leverageAfterX100)}
+                    {formatLeverageX100(i18n, ctx.leverageAfterX100)}
                   </span>
                 </span>
               </DetailRow>
             ) : null}
             {ctx?.liquidationPriceBefore && ctx.liquidationPriceAfter ? (
-              <DetailRow label="Est. liquidation price">
+              <DetailRow label={i18n.t('transaction.estLiquidationPrice')}>
                 <span className="font-mono">
-                  {formatPrice(ctx.liquidationPriceBefore)} →{' '}
+                  {i18n.fmt.formatPrice(ctx.liquidationPriceBefore)} →{' '}
                   <span className="font-semibold text-neutral-info">
-                    {formatPrice(ctx.liquidationPriceAfter)}
+                    {i18n.fmt.formatPrice(ctx.liquidationPriceAfter)}
                   </span>
                 </span>
               </DetailRow>
             ) : null}
             {ctx?.liquidationBufferGainedBps != null ? (
-              <DetailRow label="Liquidation buffer gained">
+              <DetailRow label={i18n.t('transaction.liquidationBufferGained')}>
                 <span className={`font-mono font-semibold ${bufferTone(ctx.liquidationBufferGainedBps)}`}>
-                  {formatBufferBps(ctx.liquidationBufferGainedBps, true)}
+                  {formatBufferBps(i18n, ctx.liquidationBufferGainedBps, true)}
                 </span>
               </DetailRow>
             ) : null}
@@ -324,11 +339,11 @@ export function MarginActionBreakdownPanel({
         </Panel>
 
         <Panel className="p-5 sm:p-6 lg:col-span-5">
-          <h2 className="text-base font-semibold text-content-primary">Linked position</h2>
+          <h2 className="text-base font-semibold text-content-primary">{i18n.t('transaction.linkedPosition')}</h2>
           <dl className="mt-3 text-sm">
-            <DetailRow label="Action">Add margin</DetailRow>
-            <DetailRow label="Market">PLXY-PERP</DetailRow>
-            <DetailRow label="Position side">
+            <DetailRow label={i18n.t('analytics.action')}>{i18n.t('analytics.addMargin')}</DetailRow>
+            <DetailRow label={i18n.t('analytics.market')}>{'PLXY-PERP'}</DetailRow>
+            <DetailRow label={i18n.t('analytics.positionSide')}>
               <span
                 className={`font-mono font-semibold uppercase ${
                   (ctx?.side ?? event.side) === 'long'
@@ -338,45 +353,44 @@ export function MarginActionBreakdownPanel({
                       : 'text-content-primary'
                 }`}
               >
-                {(ctx?.side ?? event.side ?? '—').toUpperCase()}
+                {i18n.code((ctx?.side ?? event.side ?? '—').toUpperCase())}
               </span>
             </DetailRow>
             {ctx ? (
               <>
-                <DetailRow label="Position size">
-                  <span className="font-mono">{formatPlxyQuantity(ctx.positionSize)}</span>
+                <DetailRow label={i18n.t('transaction.positionSize')}>
+                  <span className="font-mono">{i18n.fmt.formatPlxyQuantity(ctx.positionSize)}</span>
                 </DetailRow>
-                <DetailRow label="Entry price">
-                  <span className="font-mono">{formatPrice(ctx.entryPrice)}</span>
+                <DetailRow label={i18n.t('analytics.entryPrice')}>
+                  <span className="font-mono">{i18n.fmt.formatPrice(ctx.entryPrice)}</span>
                 </DetailRow>
                 {notionalBig !== null ? (
-                  <DetailRow label="Position notional">
+                  <DetailRow label={i18n.t('transaction.positionNotional')}>
                     <ExactUsdgAmount value={notionalBig} />
                   </DetailRow>
                 ) : null}
-                <DetailRow label="Origin open tx">
+                <DetailRow label={i18n.t('transaction.originOpenTx')}>
                   <Link
                     to={`/tx/${ctx.openTxHash.toLowerCase()}`}
                     className="font-mono text-brand-peach hover:underline"
                   >
-                    {ctx.openOrderId ? `Order #${ctx.openOrderId}` : shortAddress(ctx.openTxHash)}
+                    {ctx.openOrderId
+                      ? i18n.t('transaction.orderOpenorderid', { openOrderId: ctx.openOrderId })
+                      : shortAddress(ctx.openTxHash)}
                   </Link>
                 </DetailRow>
               </>
             ) : null}
           </dl>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 pt-3">
-            <Link
-              to={linkedPositionHref}
-              className="text-sm font-semibold text-brand-peach hover:underline"
-            >
-              View full position lifecycle →
+            <Link to={linkedPositionHref} className="text-sm font-semibold text-brand-peach hover:underline">
+              {i18n.t('transaction.viewFullPositionLifecycle')}
             </Link>
             <Link
               to={`/wallets/${event.account.toLowerCase()}`}
               className="text-xs font-semibold text-content-secondary hover:text-content-primary hover:underline"
             >
-              Inspect Trading Account →
+              {i18n.t('transaction.inspectTradingAccount')}
             </Link>
           </div>
         </Panel>
@@ -396,37 +410,34 @@ export function MarginActionBreakdownPanel({
       <div className="grid gap-6 lg:grid-cols-12">
         <Panel className="p-5 sm:p-6 lg:col-span-7">
           <h2 className="text-base font-semibold text-content-primary">
-            Clearinghouse balance movement
+            {i18n.t('transaction.clearinghouseBalanceMovement')}
           </h2>
           <p className="mt-1 text-xs leading-5 text-content-secondary">
-            Exact 6-decimal USDG settlement transfer in MarginClearinghouse and cumulative account
-            funding through this block.
+            {i18n.t('transaction.exact6DecimalUsdgSettlementTransfer', { assetSymbol: i18n.assetSymbol })}
           </p>
           <dl className="mt-5 text-sm">
-            <DetailRow label={isDeposit ? 'Deposit amount' : 'Withdrawal amount'}>
+            <DetailRow
+              label={isDeposit ? i18n.t('transaction.depositAmount') : i18n.t('transaction.withdrawalAmount')}
+            >
               {amountBig !== null ? (
-                <ExactUsdgAmount
-                  value={isDeposit ? amountBig : -amountBig}
-                  signed
-                  tone="total"
-                />
+                <ExactUsdgAmount value={isDeposit ? amountBig : -amountBig} signed tone="total" />
               ) : (
-                'Unavailable'
+                i18n.t('analytics.unit.unavailable')
               )}
             </DetailRow>
-            <DetailRow label="Settlement asset">{ctx?.asset ?? 'USDG'}</DetailRow>
+            <DetailRow label={i18n.t('transaction.settlementAsset2')}>{ctx?.asset ?? i18n.assetSymbol}</DetailRow>
             {depBig !== null ? (
-              <DetailRow label="Cumulative deposits through tx">
+              <DetailRow label={i18n.t('transaction.cumulativeDepositsThroughTx')}>
                 <ExactUsdgAmount value={depBig} />
               </DetailRow>
             ) : null}
             {wdrBig !== null ? (
-              <DetailRow label="Cumulative withdrawals through tx">
+              <DetailRow label={i18n.t('transaction.cumulativeWithdrawalsThroughTx')}>
                 <ExactUsdgAmount value={wdrBig} />
               </DetailRow>
             ) : null}
             {netBig !== null ? (
-              <DetailRow label="Net deposits through tx">
+              <DetailRow label={i18n.t('transaction.netDepositsThroughTx2')}>
                 <ExactUsdgAmount value={netBig} signed />
               </DetailRow>
             ) : null}
@@ -434,15 +445,15 @@ export function MarginActionBreakdownPanel({
         </Panel>
 
         <Panel className="p-5 sm:p-6 lg:col-span-5">
-          <h2 className="text-base font-semibold text-content-primary">Transfer details</h2>
+          <h2 className="text-base font-semibold text-content-primary">{i18n.t('transaction.transferDetails')}</h2>
           <dl className="mt-3 text-sm">
-            <DetailRow label="Direction">
+            <DetailRow label={i18n.t('transaction.direction')}>
               <StatusPill
                 tone="info"
-                label={isDeposit ? 'Deposit' : 'Withdraw'}
+                label={isDeposit ? i18n.t('transaction.deposit') : i18n.t('transaction.withdraw')}
               />
             </DetailRow>
-            <DetailRow label="Trading Account">
+            <DetailRow label={i18n.t('analytics.tradingAccount')}>
               <Link
                 to={`/wallets/${event.account.toLowerCase()}`}
                 className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
@@ -452,7 +463,7 @@ export function MarginActionBreakdownPanel({
               </Link>
             </DetailRow>
             {ctx?.payer ? (
-              <DetailRow label={isDeposit ? 'Source / Payer' : 'Initiator'}>
+              <DetailRow label={isDeposit ? i18n.t('transaction.sourcePayer') : i18n.t('transaction.initiator')}>
                 <Link
                   to={`/wallets/${ctx.payer.toLowerCase()}`}
                   className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
@@ -460,14 +471,14 @@ export function MarginActionBreakdownPanel({
                   <AddressAvatar address={ctx.payer} size="compact" />
                   {shortAddress(ctx.payer)}
                   {ctx.payer.toLowerCase() === event.account.toLowerCase() ? (
-                    <span className="text-xs text-content-tertiary">(self)</span>
+                    <span className="text-xs text-content-tertiary">{i18n.t('transaction.self')}</span>
                   ) : null}
                 </Link>
               </DetailRow>
             ) : null}
             {ctx ? (
-              <DetailRow label="Account funding count">
-                <span className="font-mono">{ctx.fundingTxCount.toLocaleString('en-US')}</span>
+              <DetailRow label={i18n.t('transaction.accountFundingCount')}>
+                <span className="font-mono">{i18n.fmt.number(ctx.fundingTxCount)}</span>
               </DetailRow>
             ) : null}
           </dl>
@@ -476,7 +487,7 @@ export function MarginActionBreakdownPanel({
               to={`/wallets/${event.account.toLowerCase()}`}
               className="text-sm font-semibold text-brand-peach hover:underline"
             >
-              Inspect full Trading Account →
+              {i18n.t('transaction.inspectFullTradingAccount')}
             </Link>
           </div>
         </Panel>
@@ -493,59 +504,56 @@ export function MarginActionBreakdownPanel({
     <div className="grid gap-6 lg:grid-cols-12">
       <Panel className="p-5 sm:p-6 lg:col-span-7">
         <h2 className="text-base font-semibold text-content-primary">
-          Expired order cleanup &amp; refund
+          {i18n.t('transaction.expiredOrderCleanupRefund')}
         </h2>
         <p className="mt-1 text-xs leading-5 text-content-secondary">
-          Permissionless cleanup releases collateral and execution bounty locked when an order
-          expires without filling.
+          {i18n.t('transaction.permissionlessCleanupReleasesCollateralAndExecution')}
         </p>
         <dl className="mt-5 text-sm">
-          <DetailRow label="Order ID">
+          <DetailRow label={i18n.t('transaction.orderId')}>
             <span className="font-mono font-semibold text-content-primary">
-              {ctx?.orderId ?? event.orderId ? `#${ctx?.orderId ?? event.orderId ?? ''}` : '—'}
+              {(ctx?.orderId ?? event.orderId) ? `#${ctx?.orderId ?? event.orderId ?? ''}` : '—'}
             </span>
           </DetailRow>
-          <DetailRow label="Collateral refunded">
+          <DetailRow label={i18n.t('transaction.collateralRefunded')}>
             {refundedBig !== null ? <ExactUsdgAmount value={refundedBig} signed /> : '—'}
           </DetailRow>
-          <DetailRow label="Outcome">
-            <StatusPill tone="degraded" label={ctx?.terminalStatus ?? 'Expired'} />
+          <DetailRow label={i18n.t('analytics.outcome')}>
+            <StatusPill tone="degraded" label={ctx?.terminalStatus ?? i18n.t('analytics.expired')} />
           </DetailRow>
           {ctx?.failedConstraint || ctx?.failureReason ? (
-            <DetailRow label="Reason">
-              <span className="font-mono text-brand-yellow">
-                {ctx.failedConstraint ?? ctx.failureReason}
-              </span>
+            <DetailRow label={i18n.t('transaction.reason')}>
+              <span className="font-mono text-brand-yellow">{ctx.failedConstraint ?? ctx.failureReason}</span>
             </DetailRow>
           ) : null}
           {ctx?.commitToCleanupSeconds != null ? (
-            <DetailRow label="Commit → cleanup elapsed">
-              <span className="font-mono">
-                {formatDurationCompact(ctx.commitToCleanupSeconds)}
-              </span>
+            <DetailRow label={i18n.t('transaction.commitCleanupElapsed2')}>
+              <span className="font-mono">{i18n.fmt.formatDurationCompact(ctx.commitToCleanupSeconds)}</span>
             </DetailRow>
           ) : null}
         </dl>
       </Panel>
 
       <Panel className="p-5 sm:p-6 lg:col-span-5">
-        <h2 className="text-base font-semibold text-content-primary">Order lifecycle links</h2>
+        <h2 className="text-base font-semibold text-content-primary">
+          {i18n.t('transaction.orderLifecycleLinks')}
+        </h2>
         <dl className="mt-3 text-sm">
-          <DetailRow label="Commit tx">
+          <DetailRow label={i18n.t('transaction.commitTx2')}>
             {ctx?.commitTxHash ? <TxHashLink txHash={ctx.commitTxHash} /> : '—'}
           </DetailRow>
           {ctx?.commitAt ? (
-            <DetailRow label="Committed at">
-              <span className="font-mono text-xs">{formatUtc(ctx.commitAt)}</span>
+            <DetailRow label={i18n.t('transaction.committedAt')}>
+              <span className="font-mono text-xs">{i18n.fmt.formatUtc(ctx.commitAt)}</span>
             </DetailRow>
           ) : null}
           {ctx?.terminalTxHash ? (
-            <DetailRow label="Terminal tx">
+            <DetailRow label={i18n.t('transaction.terminalTx')}>
               <TxHashLink txHash={ctx.terminalTxHash} />
             </DetailRow>
           ) : null}
           {ctx?.cleanupActor ? (
-            <DetailRow label="Cleanup actor">
+            <DetailRow label={i18n.t('transaction.cleanupActor')}>
               <Link
                 to={`/keepers/${ctx.cleanupActor.toLowerCase()}`}
                 className="font-mono text-brand-peach hover:underline"

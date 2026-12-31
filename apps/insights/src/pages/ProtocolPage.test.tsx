@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { InsightsApiError, type ProtocolManifestResponse } from '../api'
+import { chooseLanguage, LocaleHarness } from '../test/locales'
 import { resolvePerpsChain } from '../utils/chain'
 import { ProtocolPage } from './ProtocolPage'
 
@@ -283,6 +284,18 @@ function show() {
 }
 
 describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () => {
+  it('matches Turkish role text without changing how contract identifiers are searched', async () => {
+    render(<LocaleHarness path="/protocol"><ProtocolPage /></LocaleHarness>)
+    await chooseLanguage('tr-TR')
+    const search = screen.getByRole('searchbox', { name: /Sözleşmeleri/ })
+    for (const value of ['işlem ve', 'UZLAŞMA İŞLEVLERİNİN', 'EMERGENCYPAUSECOORDINATOR', '0x736EAD']) {
+      fireEvent.change(search, { target: { value } })
+      const contracts = screen.getByRole('table', { name: /Doğrulanmış zincir üstü/ })
+      expect(within(contracts).getByText('EmergencyPauseCoordinator')).toBeVisible()
+      expect(within(contracts).queryByText('HousePool')).toBeNull()
+    }
+  })
+
   it('renders verified contract count, live safety controls, parameter drift, and provenance', () => {
     show()
 

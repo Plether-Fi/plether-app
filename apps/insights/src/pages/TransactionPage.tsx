@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useI18n, type Translate } from '../i18n'
+import { useMessages } from '../i18n/transaction'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   TX_INDEXING_WAIT_TIMEOUT_MS,
   extractLogIndex,
-  formatDurationCompact,
-  formatPlxyQuantity,
   isTransactionNotFoundError,
   matchPositionForTrade,
   positionPath,
@@ -14,6 +14,7 @@ import {
   type ProtocolTradeRecord,
   type TransactionRouteState,
 } from '../api'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
@@ -47,18 +48,11 @@ import { TransactionTracePanel } from '../components/TransactionTracePanel'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
-import {
-  formatAssets,
-  formatCompactAssets,
-  formatPrice,
-  formatSignedAssets,
-  formatUtc,
-  isTxHash,
-  shortAddress,
-} from '../utils/format'
+import { isTxHash, shortAddress } from '../utils/format'
 import { fillCard, selectTransactionEvent } from '../share/receipts'
 import { networkInfo } from '../share/format'
 import { deriveTradeBreakdown } from '../utils/tradeBreakdown'
+import { ReceiptDetailRow as DetailRow } from '../components/ReceiptDetailRow'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 function unsigned(value: string | null | undefined): bigint | null {
@@ -66,15 +60,19 @@ function unsigned(value: string | null | undefined): bigint | null {
 }
 
 function ExactPlxy({ value }: { value: bigint | null }) {
-  if (value === null) return <>Unavailable</>
+  const i18n = useMessages()
+  if (value === null) return <>{i18n.t('analytics.unit.unavailable')}</>
   const scale = 10n ** 18n
-  const whole = new Intl.NumberFormat('en-US').format(value / scale)
-  const frac = (value % scale).toString().padStart(18, '0').replace(/0{1,12}$/, '')
+  const frac = (value % scale)
+    .toString()
+    .padStart(18, '0')
+    .replace(/0{1,12}$/, '')
   const head = frac.slice(0, 2)
-  const tail = frac.slice(2)
+  const primary = i18n.fmt.fixed({ whole: value / scale, fraction: head, sign: '' }, 'decimal', true)
+  const tail = i18n.fmt.number(BigInt(frac.slice(2)), { useGrouping: false, minimumIntegerDigits: frac.length - 2 })
   return (
     <span className="whitespace-nowrap font-mono tabular-nums text-content-primary">
-      <span>{whole}.{head}</span>
+      <span>{primary}</span>
       {tail ? <span className="text-xs text-content-tertiary">{tail}</span> : null}
       <span className="text-xs font-normal text-content-tertiary"> PLXY</span>
     </span>
@@ -88,20 +86,39 @@ function activityTone(activityType: string): StatusTone {
   return 'info'
 }
 
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2 border-b border-brand-border/15 py-2.5 last:border-0 sm:gap-4">
-      <dt className="text-content-secondary">{label}</dt>
-      <dd className="text-right tabular-nums wrap-anywhere">{children}</dd>
-    </div>
-  )
-}
-
 function resolveEventOrderId(ev: ProtocolTradeRecord): string | null {
   return ev.orderId ?? ev.execution?.orderId ?? null
 }
 
+// Router state contains the original route and, optionally, a handle or contract name.
+function transactionOrigin(t: Translate, state: TransactionRouteState | null) {
+  const from = state?.from ?? '/execution'
+  const [, page, id] = from.split('?')[0].split('/')
+  switch (page) {
+    case '':
+      return { to: from, label: t('shell.pillar.overview') }
+    case 'wallets':
+      return { to: from, label: state?.traderLabel ?? state?.sourceName ?? shortAddress(id) }
+    case 'keepers':
+      return {
+        to: from,
+        label: id ? t('shell.title.keeper', { address: shortAddress(id) }) : t('shell.tab.keepers'),
+      }
+    case 'trading-accounts':
+      return { to: from, label: id ? shortAddress(id) : t('shell.tab.accounts') }
+    case 'sponsored':
+      return { to: from, label: t('shell.tab.sponsored') }
+    case 'liquidity':
+      return { to: from, label: t('shell.pillar.liquidity') }
+    case 'protocol':
+      return { to: from, label: state?.sourceName ?? t('shell.compact.protocol') }
+    default:
+      return null
+  }
+}
+
 export function TransactionPage() {
+  const { t } = useI18n()
   const { txHash = '' } = useParams()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -113,8 +130,7 @@ export function TransactionPage() {
   const logParam = searchParams.get('log')
 
   const rawState = location.state as TransactionRouteState | null
-  const routeState =
-    rawState?.trade?.txHash.toLowerCase() === normalizedHash ? rawState : null
+  const routeState = !rawState?.trade || rawState.trade.txHash.toLowerCase() === normalizedHash ? rawState : null
 
   const [waitState, setWaitState] = useState<{
     txHash: string
@@ -134,6 +150,7 @@ export function TransactionPage() {
     pollWhileNotFound: validHash && !routeState?.trade && !waitTimedOut,
   })
   const txData = txQuery.data
+  const i18n = useMessages(txData?.network.settlementAssetSymbol)
   const events: ProtocolTradeRecord[] = txData?.events.length
     ? txData.events
     : routeState?.trade
@@ -201,14 +218,14 @@ export function TransactionPage() {
       <div className="space-y-4">
         <PageBreadcrumbBar
           items={[
-            { label: 'Markets', to: '/execution' },
-            { label: 'Transaction' },
+            { label: i18n.t('analytics.markets'), to: '/execution' },
+            { label: i18n.t('analytics.transaction') },
           ]}
         />
         <ErrorState
           pageHeading
-          title="Invalid transaction hash"
-          message="Enter a complete 0x-prefixed 66-character Arbitrum transaction hash."
+          title={i18n.t('transaction.invalidTransactionHash')}
+          message={i18n.t('transaction.enterAComplete0xPrefixed66')}
         />
       </div>
     )
@@ -223,14 +240,11 @@ export function TransactionPage() {
   const occurredAt = txData?.occurredAt ?? selectedEvent?.occurredAt ?? null
   const executorAddress = txData?.executorAddress ?? null
 
-  const backTarget = routeState?.from ?? '/execution'
-  const backLabel = (routeState?.fromLabel ?? 'Execution').replace(/^Back to\s+/i, '')
+  const origin = transactionOrigin(t, routeState)
   const txCrumbs = [
-    { label: 'Markets', to: '/execution' },
-    ...(backTarget !== '/execution'
-      ? [{ label: backLabel, to: backTarget }]
-      : [{ label: 'Execution', to: '/execution' }]),
-    { label: `Tx ${shortAddress(normalizedHash)}` },
+    { label: i18n.t('analytics.markets'), to: '/execution' },
+    origin ?? { label: i18n.t('analytics.execution'), to: '/execution' },
+    { label: i18n.t('transaction.txNormalizedhash', { normalizedHash: shortAddress(normalizedHash) }) },
   ]
   const claimedExternalKeys = new Set<string>([
     arbiscanLinkKey('tx', normalizedHash, chainId),
@@ -269,24 +283,25 @@ export function TransactionPage() {
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-peach/30 border-t-brand-peach" />
                 </div>
                 <h1 className="text-2xl text-content-primary sm:text-3xl">
-                  Waiting for transaction to be indexed
+                  {i18n.t('transaction.waitingForTransactionToBeIndexed')}
                 </h1>
                 <p className="mx-auto mt-2 max-w-md text-sm text-content-secondary">
-                  Transaction{' '}
-                  <span className="font-mono text-content-primary">
-                    {shortAddress(normalizedHash)}
-                  </span>{' '}
-                  is not in the indexed Plether Perps history on {chain.name} yet. This page will
-                  load automatically as soon as it is indexed.
+                  {i18n.rich('transaction.transactionIsNotInTheIndexed', {
+                    value: <span className="font-mono text-content-primary">{shortAddress(normalizedHash)}</span>,
+                    name: chain.name,
+                  })}
                 </p>
                 <div className="mt-4 inline-flex items-center gap-2 font-mono text-xs text-content-tertiary">
-                  <span
-                    className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-peach"
-                    aria-hidden="true"
-                  />
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-peach" aria-hidden="true" />
                   <span>
-                    Checking automatically
-                    {waitElapsedSeconds > 0 ? ` · ${String(waitElapsedSeconds)}s` : ''}
+                    {i18n.t('transaction.checkingAutomatically', {
+                      state:
+                        waitElapsedSeconds > 0
+                          ? i18n.t('transaction.waitelapsedsecondsS', {
+                              waitElapsedSeconds: i18n.fmt.number(waitElapsedSeconds),
+                            })
+                          : '',
+                    })}
                   </span>
                 </div>
               </div>
@@ -295,19 +310,20 @@ export function TransactionPage() {
             <Panel className="p-6">
               <div className="px-5 py-14 text-center">
                 <h1 className="text-2xl text-content-primary sm:text-3xl">
-                  No Plether Perps execution indexed for this transaction
+                  {i18n.t('transaction.noPletherPerpsExecutionIndexedFor')}
                 </h1>
                 <p className="mx-auto mt-2 max-w-md text-sm text-content-secondary">
-                  Transaction {shortAddress(normalizedHash)} was not found in the indexed Plether
-                  Perps history on {chain.name}. It may belong to another contract or still be
-                  indexing.
+                  {i18n.t('transaction.transactionWasNotFoundInThe', {
+                    normalizedHash: shortAddress(normalizedHash),
+                    name: chain.name,
+                  })}
                 </p>
                 <button
                   type="button"
                   onClick={handleRestartIndexingWait}
                   className="mt-5 border border-brand-border/40 bg-surface-raised px-4 py-2 text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach"
                 >
-                  Keep waiting
+                  {i18n.t('transaction.keepWaiting')}
                 </button>
               </div>
             </Panel>
@@ -315,8 +331,8 @@ export function TransactionPage() {
         ) : (
           <ErrorState
             pageHeading
-            title="Unable to load transaction receipt"
-            message={txQuery.error.message}
+            title={i18n.t('transaction.unableToLoadTransactionReceipt')}
+            message={i18n.error(txQuery.error)}
             onRetry={() => {
               void txQuery.refetch()
             }}
@@ -330,7 +346,11 @@ export function TransactionPage() {
     return (
       <div className="space-y-4">
         <PageBreadcrumbBar items={txCrumbs} />
-        <EmptyState pageHeading title="Trade receipt unavailable" message="This transaction has no matching fill at the requested log." />
+        <EmptyState
+          pageHeading
+          title={i18n.t('analytics.tradeReceiptUnavailable')}
+          message={i18n.t('transaction.thisTransactionHasNoMatchingFill')}
+        />
       </div>
     )
   }
@@ -341,8 +361,8 @@ export function TransactionPage() {
           <PageBreadcrumbBar items={txCrumbs} />
           <EmptyState
             pageHeading
-            title="No execution events"
-            message="This transaction does not contain any decoded Perps trade events."
+            title={i18n.t('transaction.noExecutionEvents')}
+            message={i18n.t('transaction.thisTransactionDoesNotContainAny')}
           />
         </div>
       )
@@ -351,22 +371,22 @@ export function TransactionPage() {
     const firstProtectedOrder = finalizedOrders.find((order) => order.orderProtections != null)
     const kindLabel =
       txData?.txKind === 'batch_finalization'
-        ? `Batch Finalization (${String(finalizedOrders.length)} orders)`
+        ? i18n.t('transaction.batchFinalizationOrders', { count: finalizedOrders.length })
         : txData?.txKind === 'order_finalization'
-          ? 'Order Finalization'
+          ? i18n.t('transaction.orderFinalization')
           : txData?.txKind === 'order_commit'
             ? committedOrders.length > 1
-              ? `Order Commits (${String(committedOrders.length)} orders)`
-              : 'Order Commit'
+              ? i18n.t('transaction.orderCommitsOrders', { count: committedOrders.length })
+              : i18n.t('transaction.orderCommit')
             : txData?.txKind === 'lp_settlement'
-              ? 'LP Epoch Settlement'
+              ? i18n.t('transaction.lpEpochSettlement')
               : txData?.txKind === 'lp_vault_tx'
-                ? 'LP Vault Activity'
+                ? i18n.t('transaction.lpVaultActivity')
                 : txData?.txKind === 'protection_tx'
-                  ? 'TP/SL Protection'
+                  ? i18n.t('transaction.tpSlProtection')
                   : txData?.txKind === 'sponsored_tx'
-                    ? 'Sponsored UserOperation'
-                    : 'Protocol Transaction'
+                    ? i18n.t('transaction.sponsoredUseroperation')
+                    : i18n.t('transaction.protocolTransaction')
 
     const hasAllFailedOrders =
       finalizedOrders.length > 0 &&
@@ -391,7 +411,7 @@ export function TransactionPage() {
                 : 'unknown'
 
     return (
-      <div className="space-y-6">
+      <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-6">
         <PageBreadcrumbBar items={txCrumbs} />
 
         <DataFreshnessBanner
@@ -400,9 +420,9 @@ export function TransactionPage() {
           networkName={chain.name}
           isTestnet={chain.isTestnet}
           releaseVersion={releaseVersion}
-          blockNumber={blockNumber ? Number(blockNumber) : null}
+          blockNumber={blockNumber}
           observedAt={occurredAt}
-          note={`Transaction ${shortAddress(normalizedHash)}`}
+          note={i18n.t('transaction.transaction', { normalizedHash: shortAddress(normalizedHash) })}
         />
 
         <Panel className="space-y-4 p-4 sm:p-6">
@@ -413,12 +433,12 @@ export function TransactionPage() {
             <h1 className="break-all font-mono text-base font-semibold text-content-primary xl:text-xl">
               {normalizedHash}
             </h1>
-            <CopyButton value={normalizedHash} ariaLabel={`Copy ${normalizedHash}`} />
+            <CopyButton value={normalizedHash} ariaLabel={i18n.t('transaction.copy', { normalizedHash })} />
             <ArbiscanButton kind="tx" value={normalizedHash} chainId={chainId} />
           </div>
           <div className="grid gap-4 border-t border-brand-border/20 pt-4 text-xs sm:grid-cols-3">
             <div>
-              <span className="text-content-tertiary">Executor / Keeper</span>
+              <span className="text-content-tertiary">{i18n.t('transaction.executorKeeper')}</span>
               <div className="mt-1 font-mono text-sm">
                 {executorAddress ? (
                   <Link
@@ -434,15 +454,15 @@ export function TransactionPage() {
               </div>
             </div>
             <div>
-              <span className="text-content-tertiary">Block</span>
+              <span className="text-content-tertiary">{i18n.t('analytics.block2')}</span>
               <div className="mt-1 font-mono text-sm text-content-primary">
-                {blockNumber ? `#${Number(blockNumber).toLocaleString('en-US')}` : '—'}
+                {blockNumber ? `#${i18n.fmt.number(BigInt(blockNumber))}` : '—'}
               </div>
             </div>
             <div>
-              <span className="text-content-tertiary">Timestamp (UTC)</span>
+              <span className="text-content-tertiary">{i18n.t('transaction.timestampUtc')}</span>
               <div className="mt-1 font-mono text-sm text-content-primary">
-                {occurredAt ? formatUtc(occurredAt) : '—'}
+                {occurredAt ? i18n.fmt.formatUtc(occurredAt) : '—'}
               </div>
             </div>
           </div>
@@ -495,7 +515,7 @@ export function TransactionPage() {
           chainId={chainId}
           excludeExternalKeys={claimedExternalKeys}
         />
-      </div>
+      </AnalyticsPage>
     )
   }
 
@@ -521,26 +541,26 @@ export function TransactionPage() {
   const quantityDelta = unsigned(selectedEvent.sizeDelta)
   const liquidationNotional =
     unsigned(liquidation?.position.liquidationNotionalAssets) ??
-    (isLiquidation &&
-    quantityDelta !== null &&
-    selectedEvent.price != null &&
-    /^\d+$/.test(selectedEvent.price)
+    (isLiquidation && quantityDelta !== null && selectedEvent.price != null && /^\d+$/.test(selectedEvent.price)
       ? (quantityDelta * BigInt(selectedEvent.price)) / 10n ** 20n
       : null)
   const effectiveNotional = notional != null && notional > 0n ? notional : liquidationNotional
   const effectivePnlAssets =
-    selectedEvent.pnlAssets ?? (isClose ? receipt?.realizedPnlAssets : null) ?? liquidation?.settlement.directionalPnlAssets ?? null
+    selectedEvent.pnlAssets ??
+    (isClose ? receipt?.realizedPnlAssets : null) ??
+    liquidation?.settlement.directionalPnlAssets ??
+    null
   const positionStatus = isLiquidation
-    ? 'Liquidated (Flat)'
+    ? i18n.t('transaction.liquidatedFlat')
     : remaining === null
-      ? 'Unavailable'
+      ? i18n.t('analytics.unit.unavailable')
       : isClose
         ? remaining === 0n
-          ? 'Fully closed'
-          : 'Partially closed'
+          ? i18n.t('transaction.fullyClosed')
+          : i18n.t('transaction.partiallyClosed')
         : remaining > 0n
-          ? 'Open'
-          : 'Unavailable'
+          ? i18n.t('analytics.open')
+          : i18n.t('analytics.unit.unavailable')
 
   const effectiveOrderId =
     resolveEventOrderId(selectedEvent) ??
@@ -573,9 +593,7 @@ export function TransactionPage() {
   const liquidationBadDebt = unsigned(liquidation?.settlement.badDebtAssets)
   const liquidationEntryLev =
     liquidation?.position.entryLeverageX100 != null && liquidation.position.entryLeverageX100 > 0
-      ? `${(liquidation.position.entryLeverageX100 / 100).toFixed(
-          liquidation.position.entryLeverageX100 >= 10000 ? 1 : 2,
-        )}×`
+      ? `${i18n.fmt.decimal(liquidation.position.entryLeverageX100 / 100, liquidation.position.entryLeverageX100 >= 10000 ? 1 : 2)}×`
       : null
 
   const bannerTone: StatusTone = validReceipt
@@ -588,18 +606,18 @@ export function TransactionPage() {
           ? 'degraded'
           : 'live'
   const bannerLabel = validReceipt
-    ? 'Verified execution receipt'
+    ? i18n.t('transaction.verifiedExecutionReceipt')
     : isLiquidation
-      ? 'On-chain liquidation'
+      ? i18n.t('transaction.onChainLiquidation')
       : lowerActivityType === 'add margin'
-        ? 'Position margin top-up'
+        ? i18n.t('transaction.positionMarginTopUp')
         : lowerActivityType === 'deposit'
-          ? 'Clearinghouse deposit'
+          ? i18n.t('analytics.clearinghouseDeposit')
           : lowerActivityType === 'withdraw'
-            ? 'Clearinghouse withdrawal'
+            ? i18n.t('transaction.clearinghouseWithdrawal')
             : lowerActivityType === 'cleaned up expired order'
-              ? 'Expired order cleanup'
-              : 'Indexed transaction'
+              ? i18n.t('transaction.expiredOrderCleanup')
+              : i18n.t('transaction.indexedTransaction')
 
   const matchedPosition = matchPositionForTrade(exposureQuery.data, {
     id: selectedEvent.id,
@@ -618,12 +636,12 @@ export function TransactionPage() {
   const shareReceipt = fillCard(selectedEvent, selectedEvent.account, shareNetwork)
 
   return (
-    <div ref={receiptTopRef} className="space-y-6">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} ref={receiptTopRef} className="space-y-6">
       <PageBreadcrumbBar
         items={txCrumbs}
         rightSlot={
           <BreadcrumbActionLink to={positionHref}>
-            {matchedPosition ? 'Position lifecycle →' : 'Market exposure →'}
+            {matchedPosition ? i18n.t('transaction.positionLifecycle') : i18n.t('transaction.marketExposure')}
           </BreadcrumbActionLink>
         }
       />
@@ -636,7 +654,7 @@ export function TransactionPage() {
         releaseVersion={releaseVersion}
         blockNumber={blockNumber}
         observedAt={occurredAt}
-        note={`Transaction ${shortAddress(normalizedHash)}`}
+        note={i18n.t('transaction.transaction', { normalizedHash: shortAddress(normalizedHash) })}
       />
 
       <Panel className="p-4 sm:p-6">
@@ -644,11 +662,11 @@ export function TransactionPage() {
           <div className="min-w-0 max-w-full space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                Transaction Breakdown
+                {i18n.t('transaction.transactionBreakdown')}
               </p>
               <StatusPill
                 tone={activityTone(selectedEvent.activityType)}
-                label={selectedEvent.activityType}
+                label={i18n.activity(selectedEvent.activityType)}
               />
               {selectedEvent.side ? (
                 <span
@@ -660,7 +678,7 @@ export function TransactionPage() {
                         : 'text-content-tertiary'
                   }`}
                 >
-                  {selectedEvent.side} · PLXY-PERP
+                  {i18n.t('transaction.plxyPerp', { side: i18n.code(selectedEvent.side) })}
                 </span>
               ) : null}
             </div>
@@ -668,20 +686,24 @@ export function TransactionPage() {
               <h1 className="break-all font-mono text-base font-semibold text-content-primary xl:text-xl">
                 {normalizedHash}
               </h1>
-              <CopyButton value={normalizedHash} ariaLabel={`Copy ${normalizedHash}`} />
+              <CopyButton value={normalizedHash} ariaLabel={i18n.t('transaction.copy', { normalizedHash })} />
               <ArbiscanButton kind="tx" value={normalizedHash} chainId={chainId} />
             </div>
           </div>
           <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
             <div className="flex items-center gap-2">
               {shareReceipt && (
-                <ShareCardModal cards={[{ id: 'fill-' + selectedEvent.id, label: 'Trade receipt', data: shareReceipt }]} />
+                <ShareCardModal
+                  cards={[
+                    { id: 'fill-' + selectedEvent.id, label: i18n.t('analytics.tradeReceipt'), data: shareReceipt },
+                  ]}
+                />
               )}
             </div>
             <div className="text-left sm:text-right">
-              <p className="text-xs text-content-tertiary">Executed at</p>
+              <p className="text-xs text-content-tertiary">{i18n.t('transaction.executedAt')}</p>
               <p className="mt-0.5 font-mono text-sm text-content-primary">
-                {formatUtc(selectedEvent.occurredAt)}
+                {i18n.fmt.formatUtc(selectedEvent.occurredAt)}
               </p>
             </div>
           </div>
@@ -689,7 +711,7 @@ export function TransactionPage() {
 
         <div className="mt-5 grid gap-3 border-t border-brand-border/20 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <span className="text-content-tertiary">Trading Account</span>
+            <span className="text-content-tertiary">{i18n.t('analytics.tradingAccount')}</span>
             <div className="mt-1">
               <TraderIdentity
                 address={selectedEvent.account}
@@ -700,22 +722,22 @@ export function TransactionPage() {
             </div>
           </div>
           <div>
-            <span className="text-content-tertiary">Block</span>
+            <span className="text-content-tertiary">{i18n.t('analytics.block2')}</span>
             <div className="mt-1 font-mono text-sm text-content-primary">
-              {Number(selectedEvent.blockNumber).toLocaleString('en-US')}
+              {i18n.fmt.number(BigInt(selectedEvent.blockNumber))}
             </div>
           </div>
           <div>
             <span className="text-content-tertiary">
               {isLiquidation
                 ? liquidation?.timing.positionOpenTxHash
-                  ? 'Origin Position'
-                  : 'Execution Mode'
+                  ? i18n.t('transaction.originPosition')
+                  : i18n.t('transaction.executionMode')
                 : addMarginAction
-                  ? 'Origin Position'
+                  ? i18n.t('transaction.originPosition')
                   : lowerActivityType === 'deposit' || lowerActivityType === 'withdraw'
-                    ? 'Settlement Asset'
-                    : 'Order ID'}
+                    ? i18n.t('transaction.settlementAsset')
+                    : i18n.t('transaction.orderId')}
             </span>
             <div className="mt-1 font-mono text-sm text-content-primary">
               {isLiquidation ? (
@@ -726,13 +748,18 @@ export function TransactionPage() {
                     title={liquidation.timing.positionOpenTxHash}
                   >
                     {liquidation.timing.positionOpenOrderId
-                      ? `Opened #${liquidation.timing.positionOpenOrderId}`
+                      ? i18n.t('transaction.opened', {
+                          positionOpenOrderId: liquidation.timing.positionOpenOrderId,
+                        })
                       : shortAddress(liquidation.timing.positionOpenTxHash)}
                   </Link>
                 ) : liquidation?.batch?.isBatch ? (
-                  `Batch (${String(liquidation.batch.liquidatedCount)}/${String(liquidation.batch.totalItems)})`
+                  i18n.t('transaction.batch', {
+                    liquidatedCount: i18n.fmt.number(liquidation.batch.liquidatedCount),
+                    totalItems: i18n.fmt.number(liquidation.batch.totalItems),
+                  })
                 ) : (
-                  'Permissionless'
+                  i18n.t('analytics.permissionless')
                 )
               ) : addMarginAction ? (
                 <Link
@@ -741,18 +768,18 @@ export function TransactionPage() {
                   title={addMarginAction.openTxHash}
                 >
                   {addMarginAction.openOrderId
-                    ? `Opened #${addMarginAction.openOrderId}`
+                    ? i18n.t('transaction.openedOpenorderid', { openOrderId: addMarginAction.openOrderId })
                     : shortAddress(addMarginAction.openTxHash)}
                 </Link>
               ) : lowerActivityType === 'deposit' || lowerActivityType === 'withdraw' ? (
-                'USDG'
+                i18n.assetSymbol
               ) : (
-                selectedEvent.orderId ?? (validReceipt ? walletActivity.execution?.orderId : '—')
+                (selectedEvent.orderId ?? (validReceipt ? walletActivity.execution?.orderId : '—'))
               )}
             </div>
           </div>
           <div>
-            <span className="text-content-tertiary">Executor / Keeper</span>
+            <span className="text-content-tertiary">{i18n.t('transaction.executorKeeper')}</span>
             <div className="mt-1 font-mono text-sm">
               {executorAddress ? (
                 <Link
@@ -771,11 +798,16 @@ export function TransactionPage() {
       </Panel>
 
       {events.length > 1 ? (
-        <section aria-label="Events in transaction" className="space-y-2">
+        <section aria-label={i18n.t('transaction.eventsInTransaction')} className="space-y-2">
           <p className="text-xs font-medium text-content-secondary">
-            Events in this transaction ({events.length})
+            {i18n.t('transaction.eventsInThisTransaction', { count: events.length })}
           </p>
-          <SlidingGroup role="group" data-insights-filter="transaction_event" aria-label="Choose an event" className="flex flex-wrap gap-2">
+          <SlidingGroup
+            role="group"
+            data-insights-filter="transaction_event"
+            aria-label={i18n.t('transaction.chooseAnEvent')}
+            className="flex flex-wrap gap-2"
+          >
             {events.map((ev, index) => {
               const evLog = extractLogIndex(ev.id)
               const active = ev.id === selectedEvent.id
@@ -795,9 +827,9 @@ export function TransactionPage() {
                       : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
-                  #{index + 1} {ev.activityType}
-                  {ev.side ? ` · ${ev.side.toUpperCase()}` : ''}
-                  {evLog ? ` (log ${evLog})` : ''}
+                  #{index + 1} {i18n.activity(ev.activityType)}
+                  {ev.side ? ` · ${i18n.code(ev.side.toUpperCase())}` : ''}
+                  {evLog ? i18n.t('transaction.logEvlog', { evLog }) : ''}
                 </button>
               )
             })}
@@ -809,158 +841,200 @@ export function TransactionPage() {
       {isMarginOrFunding ? (
         <MarginActionHeroPanel event={selectedEvent} />
       ) : (
-      <Panel className="overflow-hidden">
-        <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-              {isLiquidation ? 'Liquidated Exposure' : 'Executed Exposure'}
-            </p>
-            <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-              {effectiveNotional !== null
-                ? formatAssets(effectiveNotional.toString())
-                : 'Unavailable'}
-            </p>
-            <p className="mt-1 font-mono text-xs text-content-tertiary">
-              {isLiquidation
-                ? [
-                    liquidation?.timing.oracleToLiquidationSeconds != null
-                      ? `Oracle → liquidate: ${String(liquidation.timing.oracleToLiquidationSeconds)}s${
-                          liquidation.timing.liquidationStalenessLimitSeconds != null
-                            ? ` / ${String(liquidation.timing.liquidationStalenessLimitSeconds)}s cap`
-                            : ''
-                        }`
-                      : null,
-                    liquidation?.timing.holdDurationSeconds != null
-                      ? `Held ${formatDurationCompact(liquidation.timing.holdDurationSeconds)}`
-                      : null,
-                    liquidationTotalCharge !== null
-                      ? `Penalty: ${formatCompactAssets(liquidationTotalCharge.toString())}`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || 'Permissionless on-chain liquidation'
-                : selectedEvent.latencySeconds != null
-                  ? `Commit → fill: ${String(selectedEvent.latencySeconds)}s${
-                      matchedFinalizedOrder?.latencyPercentile != null
-                        ? ` (P${String(matchedFinalizedOrder.latencyPercentile)})`
-                        : ''
-                    }`
-                  : 'Settled in USDG'}
-            </p>
+        <Panel className="overflow-hidden">
+          <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
+                {isLiquidation ? i18n.t('transaction.liquidatedExposure') : i18n.t('transaction.executedExposure')}
+              </p>
+              <p className="mt-1 wrap-anywhere font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
+                {effectiveNotional !== null
+                  ? i18n.fmt.formatAssets(effectiveNotional.toString())
+                  : i18n.t('analytics.unit.unavailable')}
+              </p>
+              <p className="mt-1 font-mono text-xs text-content-tertiary">
+                {isLiquidation
+                  ? [
+                      liquidation?.timing.oracleToLiquidationSeconds != null
+                        ? i18n.t('transaction.oracleLiquidateS', {
+                            oracleToLiquidationSeconds: i18n.fmt.number(liquidation.timing.oracleToLiquidationSeconds),
+                            state:
+                              liquidation.timing.liquidationStalenessLimitSeconds != null
+                                ? i18n.t('transaction.sCap', {
+                                    liquidationStalenessLimitSeconds: i18n.fmt.number(
+                                      liquidation.timing.liquidationStalenessLimitSeconds,
+                                    ),
+                                  })
+                                : '',
+                          })
+                        : null,
+                      liquidation?.timing.holdDurationSeconds != null
+                        ? i18n.t('transaction.held', {
+                            holdDurationSeconds: i18n.fmt.formatDurationCompact(
+                              liquidation.timing.holdDurationSeconds,
+                            ),
+                          })
+                        : null,
+                      liquidationTotalCharge !== null
+                        ? i18n.t('transaction.penalty', {
+                            liquidationTotalCharge: i18n.fmt.formatCompactAssets(liquidationTotalCharge.toString()),
+                          })
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || i18n.t('transaction.permissionlessOnChainLiquidation')
+                  : selectedEvent.latencySeconds != null
+                    ? i18n.t('transaction.commitFillS', {
+                        latencySeconds: i18n.fmt.number(selectedEvent.latencySeconds),
+                        state:
+                          matchedFinalizedOrder?.latencyPercentile != null
+                            ? i18n.t('transaction.pLatencypercentile', {
+                                latencyPercentile: i18n.fmt.number(matchedFinalizedOrder.latencyPercentile),
+                              })
+                            : '',
+                      })
+                    : i18n.t('transaction.settledInUsdg', { assetSymbol: i18n.assetSymbol })}
+              </p>
+            </div>
+
+            <div className="text-left font-mono sm:text-right">
+              <p className="text-xs text-content-tertiary">
+                {isLiquidation ? i18n.t('analytics.liquidationPrice') : i18n.t('analytics.executionPrice')}
+              </p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-content-primary">
+                {selectedEvent.price ? (
+                  <OraclePriceLink updateId={selectedOracleUpdateId}>
+                    {i18n.fmt.formatPrice(selectedEvent.price)}
+                  </OraclePriceLink>
+                ) : (
+                  i18n.t('analytics.unit.unavailable')
+                )}
+              </p>
+              <p className="mt-0.5 text-xs text-content-tertiary">
+                {isLiquidation && liquidation?.position.entryPrice
+                  ? i18n.t('transaction.entry', {
+                      entryPrice: i18n.fmt.formatPrice(liquidation.position.entryPrice),
+                      state:
+                        liquidation.position.priceMoveBps != null
+                          ? i18n.t('transaction.signPricemovebpsBps', {
+                              sign: liquidation.position.priceMoveBps > 0 ? '+' : '',
+                              priceMoveBps: i18n.fmt.decimal(liquidation.position.priceMoveBps, 1),
+                            })
+                          : '',
+                    })
+                  : selectedEvent.oracleFrozen
+                    ? i18n.t('transaction.executedWithFrozenOracleMark')
+                    : i18n.t('transaction.finalVerifiedPlxyMark')}
+              </p>
+            </div>
           </div>
 
-          <div className="text-left font-mono sm:text-right">
-            <p className="text-xs text-content-tertiary">
-              {isLiquidation ? 'Liquidation Price' : 'Execution Price'}
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-content-primary">
-              {selectedEvent.price ? (
-                <OraclePriceLink updateId={selectedOracleUpdateId}>
-                  {formatPrice(selectedEvent.price)}
-                </OraclePriceLink>
-              ) : (
-                'Unavailable'
-              )}
-            </p>
-            <p className="mt-0.5 text-xs text-content-tertiary">
-              {isLiquidation && liquidation?.position.entryPrice
-                ? `Entry ${formatPrice(liquidation.position.entryPrice)}${
-                    liquidation.position.priceMoveBps != null
-                      ? ` (${liquidation.position.priceMoveBps > 0 ? '+' : ''}${liquidation.position.priceMoveBps.toFixed(1)} bps)`
-                      : ''
-                  }`
-                : selectedEvent.oracleFrozen
-                  ? 'Executed with frozen oracle mark'
-                  : 'Final verified PLXY mark'}
-            </p>
-          </div>
-        </div>
+          <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <div className="px-4 py-3 sm:px-6">
+              <dt className="text-xs text-content-tertiary">
+                {isClose
+                  ? i18n.t('transaction.quantityClosed')
+                  : isOpen
+                    ? i18n.t('transaction.quantityAdded')
+                    : isLiquidation
+                      ? i18n.t('transaction.quantityLiquidated')
+                      : i18n.t('transaction.quantity')}
+              </dt>
+              <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
+                {quantityDelta !== null
+                  ? i18n.fmt.formatPlxyQuantity(selectedEvent.sizeDelta)
+                  : i18n.t('analytics.unit.unavailable')}
+              </dd>
+              <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
+                {selectedEvent.side
+                  ? i18n.t('transaction.exposure', {
+                      side: i18n.code(selectedEvent.side.toUpperCase()),
+                      state: liquidationEntryLev ? i18n.t('transaction.entryLev', { liquidationEntryLev }) : '',
+                    })
+                  : i18n.t('transaction.positionSizeDelta')}
+              </dd>
+            </div>
 
-        <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-          <div className="px-4 py-3 sm:px-6">
-            <dt className="text-xs text-content-tertiary">
-              {isClose
-                ? 'Quantity closed'
-                : isOpen
-                  ? 'Quantity added'
-                  : isLiquidation
-                    ? 'Quantity liquidated'
-                    : 'Quantity'}
-            </dt>
-            <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
-              {quantityDelta !== null ? formatPlxyQuantity(selectedEvent.sizeDelta) : 'Unavailable'}
-            </dd>
-            <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
-              {selectedEvent.side
-                ? `${selectedEvent.side.toUpperCase()} exposure${
-                    liquidationEntryLev ? ` · ${liquidationEntryLev} entry lev` : ''
-                  }`
-                : 'Position size delta'}
-            </dd>
-          </div>
-
-          <div className="px-4 py-3 sm:px-6">
-            {effectivePnlAssets != null ? (
-              <>
-                <dt className="text-xs text-content-tertiary">Directional realized PnL</dt>
-                <dd
-                  className={`mt-1 font-mono text-xl font-bold tabular-nums ${
-                    effectivePnlAssets.startsWith('-')
-                      ? 'text-negative'
-                      : effectivePnlAssets === '0'
-                        ? 'text-content-primary'
-                        : 'text-positive'
-                  }`}
-                >
-                  {formatSignedAssets(effectivePnlAssets)}
-                </dd>
-                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
-                  {isLiquidation
-                    ? [
-                        liquidationTotalCharge !== null
-                          ? `Penalty: ${formatCompactAssets(liquidationTotalCharge.toString())}`
-                          : selectedEvent.keeperBountyAssets
-                            ? `Keeper bounty: ${formatCompactAssets(selectedEvent.keeperBountyAssets)}`
+            <div className="px-4 py-3 sm:px-6">
+              {effectivePnlAssets != null ? (
+                <>
+                  <dt className="text-xs text-content-tertiary">{i18n.t('analytics.directionalRealizedPnl')}</dt>
+                  <dd
+                    className={`mt-1 font-mono text-xl font-bold tabular-nums ${
+                      effectivePnlAssets.startsWith('-')
+                        ? 'text-negative'
+                        : effectivePnlAssets === '0'
+                          ? 'text-content-primary'
+                          : 'text-positive'
+                    }`}
+                  >
+                    {i18n.fmt.formatSignedAssets(effectivePnlAssets)}
+                  </dd>
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
+                    {isLiquidation
+                      ? [
+                          liquidationTotalCharge !== null
+                            ? i18n.t('transaction.penalty', {
+                                liquidationTotalCharge: i18n.fmt.formatCompactAssets(
+                                  liquidationTotalCharge.toString(),
+                                ),
+                              })
+                            : selectedEvent.keeperBountyAssets
+                              ? i18n.t('transaction.keeperBounty', {
+                                  keeperBountyAssets: i18n.fmt.formatCompactAssets(
+                                    selectedEvent.keeperBountyAssets,
+                                  ),
+                                })
+                              : null,
+                          liquidationReturnedFree !== null
+                            ? i18n.t('transaction.returned', {
+                                liquidationReturnedFree: i18n.fmt.formatCompactAssets(
+                                  liquidationReturnedFree.toString(),
+                                ),
+                              })
                             : null,
-                        liquidationReturnedFree !== null
-                          ? `Returned: ${formatCompactAssets(liquidationReturnedFree.toString())}`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || 'Before carry & liquidation penalty'
-                    : 'Before fees, VPI & adjustments'}
-                </dd>
-              </>
-            ) : (
-              <>
-                <dt className="text-xs text-content-tertiary">
-                  {isLiquidation ? 'Position after liquidation' : 'Position after fill'}
-                </dt>
-                <dd
-                  className={`mt-1 font-mono text-xl font-bold ${
-                    positionStatus === 'Open'
-                      ? 'text-neutral-info'
-                      : isLiquidation
-                        ? 'text-brand-orange'
-                        : 'text-content-primary'
-                  }`}
-                >
-                  {positionStatus}
-                </dd>
-                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
-                  {isLiquidation && liquidationReturnedFree !== null
-                    ? `Returned to free balance: ${formatAssets(liquidationReturnedFree.toString())}`
-                    : isLiquidation && selectedEvent.keeperBountyAssets
-                      ? `Keeper bounty: ${formatCompactAssets(selectedEvent.keeperBountyAssets)}`
-                      : margin !== null
-                        ? `Margin: ${formatAssets(margin.toString())}`
-                        : 'Post-execution position state'}
-                </dd>
-              </>
-            )}
-          </div>
-        </dl>
-      </Panel>
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || i18n.t('transaction.beforeCarryLiquidationPenalty')
+                      : i18n.t('transaction.beforeFeesVpiAdjustments')}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt className="text-xs text-content-tertiary">
+                    {isLiquidation
+                      ? i18n.t('transaction.positionAfterLiquidation')
+                      : i18n.t('transaction.positionAfterFill')}
+                  </dt>
+                  <dd
+                    className={`mt-1 font-mono text-xl font-bold ${
+                      !isClose && !isLiquidation && remaining != null && remaining > 0n
+                        ? 'text-neutral-info'
+                        : isLiquidation
+                          ? 'text-brand-orange'
+                          : 'text-content-primary'
+                    }`}
+                  >
+                    {positionStatus}
+                  </dd>
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
+                    {isLiquidation && liquidationReturnedFree !== null
+                      ? i18n.t('transaction.returnedToFreeBalance', {
+                          liquidationReturnedFree: i18n.fmt.formatAssets(liquidationReturnedFree.toString()),
+                        })
+                      : isLiquidation && selectedEvent.keeperBountyAssets
+                        ? i18n.t('transaction.keeperBounty', {
+                            keeperBountyAssets: i18n.fmt.formatCompactAssets(selectedEvent.keeperBountyAssets),
+                          })
+                        : margin !== null
+                          ? i18n.t('transaction.margin', { margin: i18n.fmt.formatAssets(margin.toString()) })
+                          : i18n.t('transaction.postExecutionPositionState')}
+                  </dd>
+                </>
+              )}
+            </div>
+          </dl>
+        </Panel>
       )}
 
       {isLiquidation && liquidation ? (
@@ -1005,258 +1079,297 @@ export function TransactionPage() {
       {isMarginOrFunding ? (
         <MarginActionBreakdownPanel event={selectedEvent} positionHref={positionHref} />
       ) : (
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Panel className="p-4 sm:p-6 lg:col-span-7">
-          <h2 className="text-base font-semibold text-content-primary">
-            {isLiquidation
-              ? 'Liquidation fee share & account settlement'
-              : 'Execution result & account change'}
-          </h2>
-          <p className="mt-1 text-xs leading-5 text-content-secondary">
-            {isLiquidation
-              ? 'Exact 6-decimal USDG penalty split across keeper, HousePool LPs, and protocol treasury, plus collateral settlement reconciliation.'
-              : 'Full 6-decimal USDG reconciliation for this single execution. Other opens, increases, and closes appear on their own transaction events.'}
-          </p>
-          <div className="mt-5">
-            {isOpen || isClose ? (
-              <TradeBreakdownDetails item={walletActivity} />
-            ) : isLiquidation && liquidation ? (
-              <LiquidationBreakdownDetails liquidation={liquidation} />
-            ) : (
-              <dl className="text-sm">
-                <DetailRow label="Event type">{selectedEvent.activityType}</DetailRow>
-                <DetailRow label="Amount">{formatCompactAssets(selectedEvent.amountAssets)}</DetailRow>
-                <DetailRow label="Realized PnL">
-                  {selectedEvent.pnlAssets != null ? (
-                    <Pnl value={selectedEvent.pnlAssets} />
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Panel className="p-4 sm:p-6 lg:col-span-7">
+            <h2 className="text-base font-semibold text-content-primary">
+              {isLiquidation
+                ? i18n.t('transaction.liquidationFeeShareAccountSettlement')
+                : i18n.t('transaction.executionResultAccountChange')}
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-content-secondary">
+              {isLiquidation
+                ? i18n.t('transaction.exact6DecimalUsdgPenaltySplit', { assetSymbol: i18n.assetSymbol })
+                : i18n.t('transaction.full6DecimalUsdgReconciliationFor', { assetSymbol: i18n.assetSymbol })}
+            </p>
+            <div className="mt-5">
+              {isOpen || isClose ? (
+                <TradeBreakdownDetails item={walletActivity} />
+              ) : isLiquidation && liquidation ? (
+                <LiquidationBreakdownDetails liquidation={liquidation} />
+              ) : (
+                <dl className="text-sm">
+                  <DetailRow label={i18n.t('transaction.eventType')}>
+                    {i18n.activity(selectedEvent.activityType)}
+                  </DetailRow>
+                  <DetailRow label={i18n.t('analytics.amount')}>
+                    {i18n.fmt.formatCompactAssets(selectedEvent.amountAssets)}
+                  </DetailRow>
+                  <DetailRow label={i18n.t('analytics.realizedPnl')}>
+                    {selectedEvent.pnlAssets != null ? <Pnl value={selectedEvent.pnlAssets} /> : '—'}
+                  </DetailRow>
+                  {selectedEvent.keeperBountyAssets ? (
+                    <DetailRow label={i18n.t('analytics.liquidationKeeperBounty')}>
+                      {i18n.fmt.formatCompactAssets(selectedEvent.keeperBountyAssets)}
+                    </DetailRow>
+                  ) : null}
+                </dl>
+              )}
+            </div>
+          </Panel>
+
+          <div className="min-w-0 space-y-6 lg:col-span-5">
+            <Panel className="p-4 sm:p-6">
+              <h2 className="text-base font-semibold text-content-primary">
+                {i18n.t('transaction.executionDetails')}
+              </h2>
+              <dl className="mt-3 text-sm">
+                <DetailRow label={i18n.t('analytics.action')}>
+                  {isClose
+                    ? i18n.t('analytics.activity.close')
+                    : isOpen
+                      ? i18n.t('transaction.openIncrease')
+                      : isLiquidation
+                        ? i18n.t('transaction.forcedLiquidation')
+                        : i18n.activity(selectedEvent.activityType)}
+                </DetailRow>
+                <DetailRow label={i18n.t('analytics.market')}>{'PLXY-PERP'}</DetailRow>
+                <DetailRow label={i18n.t('analytics.positionSide')}>
+                  {selectedEvent.side ? i18n.code(selectedEvent.side.toUpperCase()) : i18n.t('analytics.unit.unavailable')}
+                </DetailRow>
+                {isLiquidation ? (
+                  <>
+                    <DetailRow label={i18n.t('transaction.executionPath')}>
+                      {liquidation?.batch?.isBatch
+                        ? i18n.t('transaction.permissionlessBatchOf', {
+                            batchIndex: i18n.fmt.number((liquidation.batch.batchIndex ?? 0) + 1),
+                            totalItems: i18n.fmt.number(liquidation.batch.totalItems),
+                          })
+                        : i18n.t('transaction.permissionlessKeeper')}
+                    </DetailRow>
+                    {liquidation?.timing.positionOpenTxHash ? (
+                      <DetailRow label={i18n.t('transaction.originOpenTx')}>
+                        <Link
+                          to={`/tx/${liquidation.timing.positionOpenTxHash.toLowerCase()}`}
+                          className="font-mono text-brand-peach hover:underline"
+                        >
+                          {liquidation.timing.positionOpenOrderId
+                            ? i18n.t('analytics.orderPositionopenorderid', {
+                                positionOpenOrderId: liquidation.timing.positionOpenOrderId,
+                              })
+                            : shortAddress(liquidation.timing.positionOpenTxHash)}
+                        </Link>
+                      </DetailRow>
+                    ) : null}
+                  </>
+                ) : (
+                  <DetailRow label={i18n.t('transaction.orderId')}>
+                    <span className="font-mono">
+                      {selectedEvent.orderId ??
+                        (validReceipt ? walletActivity.execution?.orderId : i18n.t('analytics.unit.unavailable'))}
+                    </span>
+                  </DetailRow>
+                )}
+                {isLiquidation && liquidation?.position.entryPrice ? (
+                  <DetailRow label={i18n.t('transaction.entryPlxyPrice')}>
+                    <span className="font-mono">
+                      {i18n.fmt.formatPrice(liquidation.position.entryPrice)}
+                      {liquidation.position.priceMoveBps != null ? (
+                        <span
+                          className={`ml-1.5 text-xs ${
+                            liquidation.position.priceMoveBps < 0
+                              ? 'text-negative'
+                              : liquidation.position.priceMoveBps > 0
+                                ? 'text-positive'
+                                : 'text-content-primary'
+                          }`}
+                        >
+                          {i18n.t('transaction.signPricemovebpsBps2', {
+                            sign: liquidation.position.priceMoveBps > 0 ? '+' : '',
+                            priceMoveBps: i18n.fmt.decimal(liquidation.position.priceMoveBps, 1),
+                          })}
+                        </span>
+                      ) : null}
+                    </span>
+                  </DetailRow>
+                ) : null}
+                <DetailRow
+                  label={
+                    isLiquidation
+                      ? i18n.t('transaction.liquidationPlxyPrice')
+                      : i18n.t('transaction.finalPlxyPrice')
+                  }
+                >
+                  {selectedEvent.price ? (
+                    <OraclePriceLink updateId={selectedOracleUpdateId} className="font-mono">
+                      {i18n.fmt.formatPrice(selectedEvent.price)}
+                    </OraclePriceLink>
                   ) : (
-                    '—'
+                    <span className="font-mono">—</span>
                   )}
                 </DetailRow>
-                {selectedEvent.keeperBountyAssets ? (
-                  <DetailRow label="Liquidation keeper bounty">
-                    {formatCompactAssets(selectedEvent.keeperBountyAssets)}
+                <DetailRow
+                  label={
+                    isClose
+                      ? i18n.t('transaction.quantityClosed')
+                      : isLiquidation
+                        ? i18n.t('transaction.quantityLiquidated')
+                        : i18n.t('transaction.quantityAdded')
+                  }
+                >
+                  <ExactPlxy value={quantityDelta} />
+                </DetailRow>
+                <DetailRow
+                  label={
+                    isLiquidation
+                      ? i18n.t('transaction.liquidatedExposure2')
+                      : i18n.t('transaction.executedExposure2')
+                  }
+                >
+                  {effectiveNotional === null ? (
+                    i18n.t('analytics.unit.unavailable')
+                  ) : (
+                    <ExactUsdgAmount value={effectiveNotional} />
+                  )}
+                </DetailRow>
+                {isLiquidation && liquidationTotalCharge !== null ? (
+                  <DetailRow label={i18n.t('transaction.totalLiquidationCharge')}>
+                    <span className="inline-flex flex-wrap items-baseline justify-end gap-1.5">
+                      <ExactUsdgAmount value={liquidationTotalCharge} />
+                      {liquidation?.feeShare.effectiveChargeBps != null ? (
+                        <span className="font-mono text-xs text-content-tertiary">
+                          {i18n.t('transaction.effectivechargebpsBps', {
+                            effectiveChargeBps: i18n.fmt.decimal(liquidation.feeShare.effectiveChargeBps, 2),
+                          })}
+                        </span>
+                      ) : null}
+                    </span>
+                  </DetailRow>
+                ) : null}
+                {isLiquidation && liquidationKeeperBounty !== null ? (
+                  <DetailRow label={i18n.t('analytics.keeperBounty2')}>
+                    <ExactUsdgAmount value={liquidationKeeperBounty} />
+                  </DetailRow>
+                ) : null}
+                {isLiquidation && liquidationLpFee !== null ? (
+                  <DetailRow label={i18n.t('transaction.housepoolLpFeeShare')}>
+                    <ExactUsdgAmount value={liquidationLpFee} />
+                  </DetailRow>
+                ) : null}
+                {isLiquidation && liquidationProtoFee !== null ? (
+                  <DetailRow label={i18n.t('transaction.protocolTreasuryShare')}>
+                    <ExactUsdgAmount value={liquidationProtoFee} />
+                  </DetailRow>
+                ) : null}
+                {isLiquidation && liquidationCarry !== null ? (
+                  <DetailRow label={i18n.t('analytics.accruedCarryRealized')}>
+                    <ExactUsdgAmount value={liquidationCarry} />
+                  </DetailRow>
+                ) : null}
+                {isLiquidation && liquidation?.timing.oracleToLiquidationSeconds != null ? (
+                  <DetailRow label={i18n.t('transaction.oracleLiquidateLag')}>
+                    <span className="font-mono">
+                      {i18n.t('transaction.oracletoliquidationsecondsSState', {
+                        oracleToLiquidationSeconds: i18n.fmt.number(liquidation.timing.oracleToLiquidationSeconds),
+                        state:
+                          liquidation.timing.liquidationStalenessLimitSeconds != null
+                            ? i18n.t('transaction.sCap', {
+                                liquidationStalenessLimitSeconds: i18n.fmt.number(
+                                  liquidation.timing.liquidationStalenessLimitSeconds,
+                                ),
+                              })
+                            : '',
+                      })}
+                    </span>
+                  </DetailRow>
+                ) : null}
+                {isLiquidation && liquidation?.timing.holdDurationSeconds != null ? (
+                  <DetailRow label={i18n.t('transaction.positionHoldDuration')}>
+                    <span className="font-mono">
+                      {i18n.fmt.formatDurationCompact(liquidation.timing.holdDurationSeconds)}
+                    </span>
+                  </DetailRow>
+                ) : null}
+                {!isLiquidation && selectedEvent.latencySeconds != null ? (
+                  <DetailRow label={i18n.t('transaction.executionLatency')}>
+                    {i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(selectedEvent.latencySeconds) })}
                   </DetailRow>
                 ) : null}
               </dl>
-            )}
-          </div>
-        </Panel>
+            </Panel>
 
-        <div className="space-y-6 lg:col-span-5">
-          <Panel className="p-4 sm:p-6">
-            <h2 className="text-base font-semibold text-content-primary">Execution details</h2>
-            <dl className="mt-3 text-sm">
-              <DetailRow label="Action">
-                {isClose
-                  ? 'Close'
-                  : isOpen
-                    ? 'Open / increase'
-                    : isLiquidation
-                      ? 'Forced liquidation'
-                      : selectedEvent.activityType}
-              </DetailRow>
-              <DetailRow label="Market">PLXY-PERP</DetailRow>
-              <DetailRow label="Position side">
-                {selectedEvent.side?.toUpperCase() ?? 'Unavailable'}
-              </DetailRow>
-              {isLiquidation ? (
-                <>
-                  <DetailRow label="Execution path">
-                    {liquidation?.batch?.isBatch
-                      ? `Permissionless batch (#${String((liquidation.batch.batchIndex ?? 0) + 1)} of ${String(liquidation.batch.totalItems)})`
-                      : 'Permissionless (keeper)'}
-                  </DetailRow>
-                  {liquidation?.timing.positionOpenTxHash ? (
-                    <DetailRow label="Origin open tx">
-                      <Link
-                        to={`/tx/${liquidation.timing.positionOpenTxHash.toLowerCase()}`}
-                        className="font-mono text-brand-peach hover:underline"
-                      >
-                        {liquidation.timing.positionOpenOrderId
-                          ? `Order #${liquidation.timing.positionOpenOrderId}`
-                          : shortAddress(liquidation.timing.positionOpenTxHash)}
-                      </Link>
+            <Panel className="p-4 sm:p-6">
+              <h2 className="text-base font-semibold text-content-primary">
+                {i18n.t('transaction.positionAfterExecution')}
+              </h2>
+              <dl className="mt-3 text-sm">
+                <DetailRow label={i18n.t('analytics.status')}>{positionStatus}</DetailRow>
+                {isLiquidation ? (
+                  <>
+                    <DetailRow label={i18n.t('transaction.postLiquidationSize')}>
+                      <ExactPlxy value={0n} />
                     </DetailRow>
-                  ) : null}
-                </>
-              ) : (
-                <DetailRow label="Order ID">
-                  <span className="font-mono">
-                    {selectedEvent.orderId ?? (validReceipt ? walletActivity.execution?.orderId : 'Unavailable')}
-                  </span>
-                </DetailRow>
-              )}
-              {isLiquidation && liquidation?.position.entryPrice ? (
-                <DetailRow label="Entry PLXY price">
-                  <span className="font-mono">
-                    {formatPrice(liquidation.position.entryPrice)}
-                    {liquidation.position.priceMoveBps != null ? (
-                      <span
-                        className={`ml-1.5 text-xs ${
-                          liquidation.position.priceMoveBps < 0
-                            ? 'text-negative'
-                            : liquidation.position.priceMoveBps > 0 ? 'text-positive' : 'text-content-primary'
-                        }`}
-                      >
-                        ({liquidation.position.priceMoveBps > 0 ? '+' : ''}
-                        {liquidation.position.priceMoveBps.toFixed(1)} bps)
-                      </span>
+                    <DetailRow label={i18n.t('transaction.postLiquidationMargin')}>
+                      <ExactUsdgAmount value={0n} />
+                    </DetailRow>
+                    {liquidationReturnedFree !== null ? (
+                      <DetailRow label={i18n.t('transaction.returnedToFreeBalance2')}>
+                        <ExactUsdgAmount value={liquidationReturnedFree} signed />
+                      </DetailRow>
                     ) : null}
-                  </span>
-                </DetailRow>
-              ) : null}
-              <DetailRow label={isLiquidation ? 'Liquidation PLXY price' : 'Final PLXY price'}>
-                {selectedEvent.price ? (
-                  <OraclePriceLink updateId={selectedOracleUpdateId} className="font-mono">
-                    {formatPrice(selectedEvent.price)}
-                  </OraclePriceLink>
-                ) : (
-                  <span className="font-mono">—</span>
-                )}
-              </DetailRow>
-              <DetailRow
-                label={
-                  isClose
-                    ? 'Quantity closed'
-                    : isLiquidation
-                      ? 'Quantity liquidated'
-                      : 'Quantity added'
-                }
-              >
-                <ExactPlxy value={quantityDelta} />
-              </DetailRow>
-              <DetailRow label={isLiquidation ? 'Liquidated exposure' : 'Executed exposure'}>
-                {effectiveNotional === null ? (
-                  'Unavailable'
-                ) : (
-                  <ExactUsdgAmount value={effectiveNotional} />
-                )}
-              </DetailRow>
-              {isLiquidation && liquidationTotalCharge !== null ? (
-                <DetailRow label="Total liquidation charge">
-                  <span className="inline-flex flex-wrap items-baseline justify-end gap-1.5">
-                    <ExactUsdgAmount value={liquidationTotalCharge} />
-                    {liquidation?.feeShare.effectiveChargeBps != null ? (
-                      <span className="font-mono text-xs text-content-tertiary">
-                        ({liquidation.feeShare.effectiveChargeBps.toFixed(2)} bps)
-                      </span>
+                    {liquidationBadDebt !== null ? (
+                      <DetailRow label={i18n.t('transaction.housepoolBadDebt')}>
+                        {liquidationBadDebt === 0n ? (
+                          <span className="font-mono text-content-primary">
+                            {i18n.t('transaction.none000Usdg', { assetSymbol: i18n.assetSymbol })}
+                          </span>
+                        ) : (
+                          <ExactUsdgAmount value={-liquidationBadDebt} signed tone="total" />
+                        )}
+                      </DetailRow>
                     ) : null}
-                  </span>
-                </DetailRow>
-              ) : null}
-              {isLiquidation && liquidationKeeperBounty !== null ? (
-                <DetailRow label="Keeper bounty">
-                  <ExactUsdgAmount value={liquidationKeeperBounty} />
-                </DetailRow>
-              ) : null}
-              {isLiquidation && liquidationLpFee !== null ? (
-                <DetailRow label="HousePool LP fee share">
-                  <ExactUsdgAmount value={liquidationLpFee} />
-                </DetailRow>
-              ) : null}
-              {isLiquidation && liquidationProtoFee !== null ? (
-                <DetailRow label="Protocol treasury share">
-                  <ExactUsdgAmount value={liquidationProtoFee} />
-                </DetailRow>
-              ) : null}
-              {isLiquidation && liquidationCarry !== null ? (
-                <DetailRow label="Accrued carry realized">
-                  <ExactUsdgAmount value={liquidationCarry} />
-                </DetailRow>
-              ) : null}
-              {isLiquidation && liquidation?.timing.oracleToLiquidationSeconds != null ? (
-                <DetailRow label="Oracle → liquidate lag">
-                  <span className="font-mono">
-                    {String(liquidation.timing.oracleToLiquidationSeconds)}s
-                    {liquidation.timing.liquidationStalenessLimitSeconds != null
-                      ? ` / ${String(liquidation.timing.liquidationStalenessLimitSeconds)}s cap`
-                      : ''}
-                  </span>
-                </DetailRow>
-              ) : null}
-              {isLiquidation && liquidation?.timing.holdDurationSeconds != null ? (
-                <DetailRow label="Position hold duration">
-                  <span className="font-mono">
-                    {formatDurationCompact(liquidation.timing.holdDurationSeconds)}
-                  </span>
-                </DetailRow>
-              ) : null}
-              {!isLiquidation && selectedEvent.latencySeconds != null ? (
-                <DetailRow label="Execution latency">
-                  {`${String(selectedEvent.latencySeconds)}s`}
-                </DetailRow>
-              ) : null}
-            </dl>
-          </Panel>
-
-          <Panel className="p-4 sm:p-6">
-            <h2 className="text-base font-semibold text-content-primary">
-              Position after execution
-            </h2>
-            <dl className="mt-3 text-sm">
-              <DetailRow label="Status">{positionStatus}</DetailRow>
-              {isLiquidation ? (
-                <>
-                  <DetailRow label="Post-liquidation size">
-                    <ExactPlxy value={0n} />
-                  </DetailRow>
-                  <DetailRow label="Post-liquidation margin">
-                    <ExactUsdgAmount value={0n} />
-                  </DetailRow>
-                  {liquidationReturnedFree !== null ? (
-                    <DetailRow label="Returned to free balance">
-                      <ExactUsdgAmount value={liquidationReturnedFree} signed />
+                  </>
+                ) : remaining !== null && remaining > 0n ? (
+                  <>
+                    <DetailRow label={i18n.t('transaction.positionQuantity')}>
+                      <ExactPlxy value={remaining} />
                     </DetailRow>
-                  ) : null}
-                  {liquidationBadDebt !== null ? (
-                    <DetailRow label="HousePool bad debt">
-                      {liquidationBadDebt === 0n ? (
-                        <span className="font-mono text-content-primary">None (0.00 USDG)</span>
-                      ) : (
-                        <ExactUsdgAmount value={-liquidationBadDebt} signed tone="total" />
-                      )}
+                    <DetailRow label={i18n.t('analytics.positionMargin')}>
+                      {margin === null ? i18n.t('analytics.unit.unavailable') : <ExactUsdgAmount value={margin} />}
                     </DetailRow>
-                  ) : null}
-                </>
-              ) : remaining !== null && remaining > 0n ? (
-                <>
-                  <DetailRow label="Position quantity">
-                    <ExactPlxy value={remaining} />
-                  </DetailRow>
-                  <DetailRow label="Position margin">
-                    {margin === null ? 'Unavailable' : <ExactUsdgAmount value={margin} />}
-                  </DetailRow>
-                </>
-              ) : null}
-            </dl>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 pt-3">
-              <div className="space-y-0.5">
-                <Link
-                  to={positionHref}
-                  className="inline-block text-sm font-semibold text-brand-peach hover:underline"
-                >
-                  {matchedPosition ? 'View full position lifecycle →' : 'View wallet market exposure →'}
-                </Link>
-                {matchedPosition ? (
-                  <p className="font-mono text-xs text-content-tertiary">
-                    {matchedPosition.side.toUpperCase()} · {matchedPosition.status} ·{' '}
-                    {String(matchedPosition.fillCount)}{' '}
-                    {matchedPosition.fillCount === 1 ? 'fill' : 'fills'} · held{' '}
-                    {formatDurationCompact(matchedPosition.durationSeconds)}
-                  </p>
+                  </>
                 ) : null}
+              </dl>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 pt-3">
+                <div className="space-y-0.5">
+                  <Link
+                    to={positionHref}
+                    className="inline-block text-sm font-semibold text-brand-peach hover:underline"
+                  >
+                    {matchedPosition
+                      ? i18n.t('transaction.viewFullPositionLifecycle')
+                      : i18n.t('transaction.viewWalletMarketExposure')}
+                  </Link>
+                  {matchedPosition ? (
+                    <p className="font-mono text-xs text-content-tertiary">
+                      {i18n.t('transaction.positionFills', {
+                        side: i18n.code(matchedPosition.side.toUpperCase()),
+                        status: i18n.code(matchedPosition.status),
+                        fillCount: matchedPosition.fillCount,
+                        durationSeconds: i18n.fmt.formatDurationCompact(matchedPosition.durationSeconds),
+                      })}
+                    </p>
+                  ) : null}
+                </div>
+                <Link
+                  to={`/wallets/${selectedEvent.account}`}
+                  className="text-xs font-semibold text-content-secondary hover:text-content-primary hover:underline"
+                >
+                  {i18n.t('transaction.inspectFullTradingAccount')}
+                </Link>
               </div>
-              <Link
-                to={`/wallets/${selectedEvent.account}`}
-                className="text-xs font-semibold text-content-secondary hover:text-content-primary hover:underline"
-              >
-                Inspect full Trading Account →
-              </Link>
-            </div>
-          </Panel>
+            </Panel>
+          </div>
         </div>
-      </div>
       )}
 
       {sponsoredOperation ? <SponsoredOperationPanel op={sponsoredOperation} /> : null}
@@ -1276,25 +1389,38 @@ export function TransactionPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 id="tx-liq-batch-title" className="text-xl font-semibold text-content-primary">
-                Liquidation batch manifest ({String(liquidationBatch.totalItems)} accounts evaluated)
+                {i18n.t('transaction.liquidationBatchManifestAccountsEvaluated', {
+                  totalItems: liquidationBatch.totalItems,
+                })}
               </h2>
               <p className="mt-0.5 text-xs text-content-tertiary">
-                OrderRouter permissionless executeLiquidationBatch results across evaluated accounts
+                {i18n.t('transaction.orderrouterPermissionlessExecuteliquidationbatchResultsAcrossEvaluated')}
               </p>
             </div>
             <StatusPill
               tone={liquidationBatch.failedCount > 0 ? 'degraded' : 'ready'}
-              label={`${String(liquidationBatch.liquidatedCount)}/${String(liquidationBatch.totalItems)} liquidated`}
+              label={i18n.t('transaction.liquidated', {
+                liquidatedCount: i18n.fmt.number(liquidationBatch.liquidatedCount),
+                totalItems: i18n.fmt.number(liquidationBatch.totalItems),
+              })}
             />
           </div>
           <Panel className="overflow-x-auto">
             <table className="w-full min-w-xl text-left text-xs">
               <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                 <tr>
-                  <th scope="col" className="px-4 py-3">Index</th>
-                  <th scope="col" className="px-4 py-3">Account</th>
-                  <th scope="col" className="px-4 py-3">Outcome</th>
-                  <th scope="col" className="px-4 py-3 text-right">Keeper Bounty</th>
+                  <th scope="col" className="px-4 py-3">
+                    {i18n.t('transaction.index')}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {i18n.t('analytics.account')}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {i18n.t('analytics.outcome')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right">
+                    {i18n.t('analytics.keeperBounty')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-border/15">
@@ -1306,7 +1432,7 @@ export function TransactionPage() {
                       className={isCurrent ? 'bg-brand-peach/10' : 'hover:bg-app-bg/35'}
                     >
                       <td className="px-4 py-2.5 font-mono text-content-secondary">
-                        #{String(item.index + 1)}
+                        #{i18n.fmt.number(item.index + 1)}
                       </td>
                       <td className="px-4 py-2.5 font-mono">
                         <Link
@@ -1325,11 +1451,11 @@ export function TransactionPage() {
                                 ? 'degraded'
                                 : 'unknown'
                           }
-                          label={item.result}
+                          label={i18n.code(item.result)}
                         />
                       </td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums text-content-primary">
-                        {formatAssets(item.keeperBountyAssets)}
+                        {i18n.fmt.formatAssets(item.keeperBountyAssets)}
                       </td>
                     </tr>
                   )
@@ -1372,6 +1498,6 @@ export function TransactionPage() {
         chainId={chainId}
         excludeExternalKeys={claimedExternalKeys}
       />
-    </div>
+    </AnalyticsPage>
   )
 }

@@ -1,10 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OverviewPage } from './OverviewPage'
 import { ARBITRUM_ONE_CHAIN_ID } from '../utils/chain'
 import { account, input } from '../test/divisions'
 import { publishWeek } from '../divisions/engine'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 
 const statusQuery = vi.hoisted(() => vi.fn())
 const overviewQuery = vi.hoisted(() => vi.fn())
@@ -93,7 +95,68 @@ function show() {
   )
 }
 
+async function showGerman(client?: QueryClient) {
+  render(
+    <MemoryRouter>
+      <LocaleProvider initial="de-DE">
+        {client ? <QueryClientProvider client={client}><OverviewPage /></QueryClientProvider> : <OverviewPage />}
+      </LocaleProvider>
+    </MemoryRouter>,
+  )
+  return within(await screen.findByRole('region', { name: 'Protokoll in Echtzeit' }))
+}
+
 describe('OverviewPage (Executive Protocol Command Center)', () => {
+  it('localizes a cached mark, plural rules, chart labels and activity cells without changing trade links', async () => {
+    const txHash = `0x${'d'.repeat(64)}`
+    oracleQuery.mockReturnValue({
+      data: {
+        overallStatus: 'stale', regime: 'Unknown', live: { basketPrice: '94743619', ageSeconds: 52937 },
+        summary24h: { admittedUpdates: 1234, admissionRateBps: 9905 }, components: [],
+      },
+    })
+    marketExposureQuery.mockReturnValue({
+      data: { summary: { openPositionCount: 1, longOpenInterestAssets: '3000000', shortOpenInterestAssets: '1000000' } },
+    })
+    tradesQuery.mockReturnValue({
+      data: {
+        trades: [{
+          id: `${txHash}:14`, txHash, account: account(1).address, activityType: 'Close', side: 'short',
+          amountAssets: '1234500000', pnlAssets: '-1', occurredAt: '2026-11-26T21:58:00Z',
+        }],
+      },
+    })
+    const bar = await showGerman()
+    expect(bar.getByText('Veraltet')).toBeVisible()
+    expect(bar.getByText('PLXY-Markpreis')).toBeVisible()
+    expect(bar.getByText('1,05256')).toBeVisible()
+    expect(bar.getByText('14 Std. 42 Min. alt')).toBeVisible()
+    expect(screen.getByText('1 offene Position')).toBeVisible()
+    const split = screen.getByRole('img', { name: /Open Interest nach Richtung: Long 75,0\s%, Short 25,0\s%/ })
+    expect(split.firstElementChild).toHaveStyle({ width: '75.00%' })
+    const trades = within(screen.getByRole('table', { name: 'Zuletzt ausgeführte PLXY-PERP-Trades' }))
+    expect(trades.getByRole('link', { name: '0xdddd…dddd' })).toHaveAttribute('href', `/tx/${txHash}?log=14`)
+    expect(trades.getByText('Schließung')).toBeVisible()
+    expect(trades.getByText('1,23 Tsd. USDG')).toHaveAttribute('data-label', 'Betrag')
+    expect(trades.getByText('-0,000001 USDG').closest('td')).toHaveAttribute('data-label', 'GuV')
+    expect(screen.getByText('+14,50 %')).toHaveAttribute('data-label', 'Wochenrendite')
+  })
+
+  it('translates Macro replay metadata from stable source fields and keeps the event slug', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['insights', 'macro', 'manifest'], {
+      fetchedAtMs: Date.parse('2026-12-15T00:00:00Z'), serverClockOffsetMs: 0,
+      manifest: { features: { enabled: true }, events: [{
+        slug: 'cpi-2026-12-10', catalyst: 'cpi', referencePeriod: '2026-11', schedulingStatus: 'scheduled',
+        effectiveAt: '2026-12-10T13:30:00Z', activeWindowRevision: 1, return15mPct: 0.125,
+      }] },
+    })
+    await showGerman(client)
+    expect(screen.getByText('US-Verbraucherpreisindex (CPI) · November 2026')).toBeVisible()
+    expect(screen.getByText(/13:30 UTC · \+15 Min\. \+0,13 %/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Wiedergabe →' })).toHaveAttribute('href', '/macro/cpi-2026-12-10')
+  })
+
   it('renders live command bar, deep links, and Divisions leaders without row copy buttons', () => {
     show()
     expect(screen.getByRole('heading', { name: /Plether Insights/i })).toBeInTheDocument()
