@@ -1,18 +1,20 @@
+import { shortHash } from '../i18n/analytics'
+import {
+  parameterImpactHint,
+  resolveParameterRange,
+  deriveProtocolHealthBanner,
+  deriveProtocolStateSummary,
+} from '../i18n/protocol/presentation'
+import { useRegistry } from '../i18n/registry'
+import { type Messages, useMessages } from '../i18n/protocol'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   PROTOCOL_CORE_GITHUB_REPO,
-  deriveProtocolHealthBanner,
-  deriveProtocolStateSummary,
-  formatDurationCompact,
-  formatPoolBpsPercent,
-  parameterImpactHint,
   protocolCommitGitHubUrl,
   protocolContractGitHubUrl,
   protocolTreeGitHubUrl,
-  resolveParameterRange,
-  shortHash,
   useLiquiditySolvency,
   useEventCursorPagination,
   useProtocolEvents,
@@ -24,6 +26,7 @@ import {
   type ProtocolParameterRecord,
   type ProtocolParameterStatus,
 } from '../api'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
@@ -37,41 +40,41 @@ import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
-import {
-  formatAssets,
-  formatCompactAssets,
-  formatPrice,
-  formatUtc,
-  shortAddress,
-} from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 type ParamFilter = 'all' | ProtocolParameterCategory
 type ContractFilter = 'all' | ProtocolContractCategory
 
-const PARAM_TABS: { id: ParamFilter; label: string }[] = [
-  { id: 'all', label: 'All parameters' },
-  { id: 'trader', label: 'Trader & Margin' },
-  { id: 'liquidation', label: 'Liquidations' },
-  { id: 'lp', label: 'LP Vaults' },
-  { id: 'oracle', label: 'Oracle & Timing' },
-]
+function getParamTabs(i18n: Messages): { id: ParamFilter; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('protocol.allParameters') },
+    { id: 'trader', label: i18n.t('protocol.traderMargin') },
+    { id: 'liquidation', label: i18n.t('protocol.liquidations') },
+    { id: 'lp', label: i18n.t('analytics.lpVaults') },
+    { id: 'oracle', label: i18n.t('protocol.oracleTiming') },
+  ]
+}
 
-const CONTRACT_TABS: { id: ContractFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'core', label: 'Core' },
-  { id: 'orders', label: 'Orders' },
-  { id: 'liquidity', label: 'Liquidity' },
-  { id: 'oracle', label: 'Oracle & Lenses' },
-  { id: 'safety', label: 'Safety & Admin' },
-]
+function getContractTabs(i18n: Messages): { id: ContractFilter; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('analytics.all') },
+    { id: 'core', label: i18n.t('analytics.core') },
+    { id: 'orders', label: i18n.t('analytics.orders') },
+    { id: 'liquidity', label: i18n.t('analytics.liquidity') },
+    { id: 'oracle', label: i18n.t('analytics.oracleLenses') },
+    { id: 'safety', label: i18n.t('analytics.safetyAdmin') },
+  ]
+}
 
-const CONTRACT_CATEGORY_LABEL: Record<ProtocolContractCategory, string> = {
-  core: 'Core',
-  orders: 'Orders',
-  liquidity: 'Liquidity',
-  oracle: 'Oracle & Lenses',
-  safety: 'Safety & Admin',
+function getContractCategoryLabel(i18n: Messages): Record<ProtocolContractCategory, string> {
+  return {
+    core: i18n.t('analytics.core'),
+    orders: i18n.t('analytics.orders'),
+    liquidity: i18n.t('analytics.liquidity'),
+    oracle: i18n.t('analytics.oracleLenses'),
+    safety: i18n.t('analytics.safetyAdmin'),
+  }
 }
 
 const TVL_BUCKET_COLORS: Record<string, string> = {
@@ -81,34 +84,34 @@ const TVL_BUCKET_COLORS: Record<string, string> = {
   other_contracts: 'var(--color-chart-violet)',
 }
 
-function formatTvlShareBps(bps: number | null | undefined): string {
+function formatTvlShareBps(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '0.00%'
-  return `${(bps / 100).toFixed(2)}%`
+  return i18n.fmt.percent(bps / 100, 2)
 }
 
-function formatTvlAssetDisplay(raw: string | null | undefined): string {
+function formatTvlAssetDisplay(i18n: Messages, raw: string | null | undefined): string {
   if (!raw || !/^\d+$/.test(raw)) return '—'
   const val = BigInt(raw)
-  return val >= 10_000_000_000_000n ? formatCompactAssets(raw) : formatAssets(raw)
+  return val >= 10_000_000_000_000n ? i18n.fmt.formatCompactAssets(raw) : i18n.fmt.formatAssets(raw)
 }
 
-function paramStatusPill(status: ProtocolParameterStatus): { tone: StatusTone; label: string } {
+function paramStatusPill(i18n: Messages, status: ProtocolParameterStatus): { tone: StatusTone; label: string } {
   switch (status) {
     case 'match':
-      return { tone: 'live', label: 'Match' }
+      return { tone: 'live', label: i18n.t('analytics.match') }
     case 'drifted':
-      return { tone: 'degraded', label: 'Drifted' }
+      return { tone: 'degraded', label: i18n.t('analytics.drifted') }
     case 'live_only':
-      return { tone: 'unknown', label: 'On-chain' }
+      return { tone: 'unknown', label: i18n.t('analytics.onChain') }
     case 'unavailable':
-      return { tone: 'stale', label: 'Unavailable' }
+      return { tone: 'stale', label: i18n.t('analytics.unit.unavailable') }
   }
 }
 
-function contractVerifyPill(verified: boolean | null): { tone: StatusTone; label: string } {
-  if (verified === true) return { tone: 'live', label: 'Verified' }
-  if (verified === false) return { tone: 'blocked', label: 'Mismatch' }
-  return { tone: 'unknown', label: 'Unchecked' }
+function contractVerifyPill(i18n: Messages, verified: boolean | null): { tone: StatusTone; label: string } {
+  if (verified === true) return { tone: 'live', label: i18n.t('analytics.verified') }
+  if (verified === false) return { tone: 'blocked', label: i18n.t('analytics.mismatch') }
+  return { tone: 'unknown', label: i18n.t('analytics.unchecked') }
 }
 
 function SafetyControlTile({
@@ -165,26 +168,30 @@ function CopyableValue({
 }
 
 function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
-  const badge = paramStatusPill(param.status)
-  const hint = parameterImpactHint(param)
-  const { oldValue, newValue: liveFormatted } = protocolComparison(param.manifestDefault, param.liveValue, param.unit)
+  const i18n = useMessages()
+  const registry = useRegistry(i18n.assetSymbol)
+  const badge = paramStatusPill(i18n, param.status)
+  const hint = parameterImpactHint(param, i18n)
+  const { oldValue, newValue: liveFormatted } = protocolComparison(
+    param.manifestDefault,
+    param.liveValue,
+    param.unit,
+    i18n,
+  )
   const manifestFormatted = param.manifestDefault == null ? null : oldValue
-  const range = resolveParameterRange(param)
+  const range = resolveParameterRange(param, i18n)
   const isDrifted = param.status === 'drifted'
-  const showDefaultTick =
-    isDrifted && range.defaultPercent != null && range.livePercent != null
-  const dotClass =
-    isDrifted
-      ? 'border-brand-yellow bg-brand-yellow'
-      : param.status === 'match'
-        ? 'border-positive bg-positive'
-        : 'border-brand-peach bg-brand-peach'
-  const fillClass =
-    isDrifted
-      ? 'bg-brand-yellow/45'
-      : param.status === 'match'
-        ? 'bg-positive/35'
-        : 'bg-brand-peach/35'
+  const showDefaultTick = isDrifted && range.defaultPercent != null && range.livePercent != null
+  const dotClass = isDrifted
+    ? 'border-brand-yellow bg-brand-yellow'
+    : param.status === 'match'
+      ? 'border-positive bg-positive'
+      : 'border-brand-peach bg-brand-peach'
+  const fillClass = isDrifted
+    ? 'bg-brand-yellow/45'
+    : param.status === 'match'
+      ? 'bg-positive/35'
+      : 'bg-brand-peach/35'
 
   return (
     <tr
@@ -194,21 +201,17 @@ function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
     >
       <td className="px-4 py-3 align-top">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-content-primary">{param.label}</span>
+          <span className="font-semibold text-content-primary">{registry.name(param)}</span>
           <Link
             to={`/protocol/contracts/${encodeURIComponent(param.contract)}`}
             className="action-target border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs text-content-tertiary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
-            title={`Inspect ${param.contract} contract page`}
+            title={i18n.t('protocol.inspectContractPage', { contract: param.contract })}
           >
             {param.contract}
           </Link>
-          {hint ? (
-            <span className="font-mono text-xs text-brand-peach">{hint}</span>
-          ) : null}
+          {hint ? <span className="font-mono text-xs text-brand-peach">{hint}</span> : null}
         </div>
-        <p className="mt-1 max-w-xl text-xs leading-5 text-content-secondary">
-          {param.description}
-        </p>
+        <p className="mt-1 max-w-xl text-xs leading-5 text-content-secondary">{registry.description(param)}</p>
       </td>
       <td className="w-72 min-w-60 px-4 py-3 align-top">
         <div className="space-y-2">
@@ -226,17 +229,17 @@ function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
             </span>
             {isDrifted && manifestFormatted ? (
               <span className="font-mono text-xs tabular-nums text-content-tertiary">
-                default {manifestFormatted}
+                {i18n.t('protocol.default', { manifestFormatted })}
               </span>
             ) : param.manifestDefault == null ? (
-              <span className="font-mono text-xs text-content-tertiary">on-chain</span>
+              <span className="font-mono text-xs text-content-tertiary">{i18n.t('protocol.onChain')}</span>
             ) : null}
           </div>
 
           <div
             className="relative flex h-3 items-center"
             role="meter"
-            aria-label={`${param.label} range`}
+            aria-label={i18n.t('protocol.range', { label: registry.name(param) })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={range.livePercent != null ? Math.round(range.livePercent) : undefined}
@@ -253,14 +256,14 @@ function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
               <span
                 className="absolute top-0.5 h-2 w-0.5 -translate-x-1/2 bg-content-secondary"
                 style={{ left: `${String(range.defaultPercent)}%` }}
-                title={`Manifest default: ${manifestFormatted ?? ''}`}
+                title={i18n.t('protocol.manifestDefault', { manifestFormatted: manifestFormatted ?? '' })}
               />
             ) : null}
             {range.livePercent != null ? (
               <span
                 className={`absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border shadow-sm ${dotClass}`}
                 style={{ left: `${String(range.livePercent)}%` }}
-                title={`Live on-chain: ${liveFormatted}`}
+                title={i18n.t('protocol.liveOnChain', { liveFormatted })}
               />
             ) : null}
           </div>
@@ -304,11 +307,16 @@ function ContractRow({
   settlementTokenIsMock: boolean | null
   showArbiscan: boolean
 }) {
-  const badge = contractVerifyPill(contract.verified)
+  const i18n = useMessages()
+  const registry = useRegistry(i18n.assetSymbol)
+  const badge = contractVerifyPill(i18n, contract.verified)
   const github = protocolContractGitHubUrl(contract, sourceCommit, { settlementTokenIsMock })
   const hashTitle = contract.actualCodeHash
-    ? `Expected: ${contract.expectedCodeHash}\nOn-chain: ${contract.actualCodeHash}`
-    : `Expected: ${contract.expectedCodeHash}`
+    ? i18n.t('protocol.expectedOnChain', {
+        expectedCodeHash: contract.expectedCodeHash,
+        actualCodeHash: contract.actualCodeHash,
+      })
+    : i18n.t('protocol.expected', { expectedCodeHash: contract.expectedCodeHash })
 
   return (
     <tr
@@ -328,14 +336,14 @@ function ContractRow({
                 {contract.name}
               </Link>
               <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-content-tertiary">
-                {CONTRACT_CATEGORY_LABEL[contract.category]}
+                {getContractCategoryLabel(i18n)[contract.category]}
               </span>
               <Link
                 to={`/protocol/contracts/${contract.key}`}
                 className="action-target gap-1 border border-brand-peach/35 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
-                aria-label={`Inspect ${contract.name} methods, state, and events`}
+                aria-label={i18n.t('protocol.inspectMethodsStateAndEvents', { name: contract.name })}
               >
-                <span>Inspect →</span>
+                <span>{i18n.t('analytics.inspect')}</span>
               </Link>
               {github ? (
                 <a
@@ -343,17 +351,19 @@ function ContractRow({
                   target="_blank"
                   rel="noreferrer"
                   className="action-target gap-1 border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs font-medium text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
-                  title={`View ${github.path} in ${PROTOCOL_CORE_GITHUB_REPO}@${github.ref.slice(0, 8)}`}
-                  aria-label={`View ${contract.name} source on GitHub`}
+                  title={i18n.t('analytics.viewIn', {
+                    path: github.path,
+                    protocolCoreGithubRepo: PROTOCOL_CORE_GITHUB_REPO,
+                    ref: github.ref.slice(0, 8),
+                  })}
+                  aria-label={i18n.t('protocol.viewSourceOnGithub', { name: contract.name })}
                 >
                   <GitHubIcon />
-                  <span>GitHub ↗</span>
+                  <span>{i18n.t('protocol.github')}</span>
                 </a>
               ) : null}
             </div>
-            <p className="mt-0.5 max-w-md text-xs leading-5 text-content-secondary">
-              {contract.role}
-            </p>
+            <p className="mt-0.5 max-w-md text-xs leading-5 text-content-secondary">{registry.role(contract)}</p>
           </div>
         </div>
       </td>
@@ -365,7 +375,7 @@ function ContractRow({
               kind="address"
               value={contract.address}
               chainId={chainId}
-              label={`Inspect ${contract.name} on Arbiscan`}
+              label={i18n.t('protocol.inspectOnArbiscan', { name: contract.name })}
             />
           ) : null}
         </div>
@@ -379,7 +389,7 @@ function ContractRow({
                 : 'text-content-tertiary'
             }
           >
-            {formatAssets(contract.usdgBalanceAssets)}
+            {i18n.fmt.formatAssets(contract.usdgBalanceAssets)}
           </span>
         ) : (
           <span className="text-content-tertiary">—</span>
@@ -387,10 +397,10 @@ function ContractRow({
       </td>
       <td className="whitespace-nowrap px-4 py-3 align-top font-mono text-xs text-content-secondary">
         <div title={hashTitle}>
-          <CopyableValue value={contract.expectedCodeHash} display={shortHash(contract.expectedCodeHash)} />
+          <CopyableValue value={contract.expectedCodeHash} display={shortHash(contract.expectedCodeHash, i18n)} />
           {contract.verified === false && contract.actualCodeHash ? (
             <p className="mt-1 text-xs text-brand-orange">
-              Live: {shortHash(contract.actualCodeHash)}
+              {i18n.t('protocol.live', { actualCodeHash: shortHash(contract.actualCodeHash, i18n) })}
             </p>
           ) : null}
         </div>
@@ -402,13 +412,15 @@ function ContractRow({
   )
 }
 
-const PROTOCOL_EVENT_TABS: readonly { id: ProtocolEventCategory; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'orders', label: 'Orders' },
-  { id: 'positions', label: 'Positions' },
-  { id: 'settlement', label: 'Settlement' },
-  { id: 'failures', label: 'Failures' },
-]
+function getProtocolEventTabs(i18n: Messages): readonly { id: ProtocolEventCategory; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('analytics.all') },
+    { id: 'orders', label: i18n.t('analytics.orders') },
+    { id: 'positions', label: i18n.t('protocol.positions') },
+    { id: 'settlement', label: i18n.t('protocol.settlement') },
+    { id: 'failures', label: i18n.t('protocol.failures') },
+  ]
+}
 
 export function ProtocolPage() {
   const ctx = useProtocolContext()
@@ -442,6 +454,8 @@ export function ProtocolPage() {
   })
 
   const data = manifestQuery.data
+  const i18n = useMessages(data?.network.settlementAssetSymbol)
+  const registry = useRegistry(i18n.assetSymbol)
   const chain = resolvePerpsChain(data?.network.chainId ?? ctx.chain.chainId)
   const sourceCommitUrl = protocolCommitGitHubUrl(data?.release.sourceCommit)
   const sourceCommitShort = sourceCommitUrl && data?.release.sourceCommit
@@ -463,18 +477,22 @@ export function ProtocolPage() {
 
   const filteredContracts = useMemo(() => {
     if (!data) return []
-    const needle = contractSearch.trim().toLowerCase()
+    // Turkish İ/i and I/ı apply to translated prose. Manifest identifiers keep ASCII casing.
+    const query = contractSearch.trim().normalize()
+    const needle = query.toLowerCase()
+    const roleNeedle = query.toLocaleLowerCase(i18n.locale)
     return data.contracts.filter((contract) => {
       if (contractFilter !== 'all' && contract.category !== contractFilter) return false
       if (!needle) return true
       return (
-        contract.name.toLowerCase().includes(needle)
-        || contract.key.toLowerCase().includes(needle)
-        || contract.role.toLowerCase().includes(needle)
-        || contract.address.toLowerCase().includes(needle)
+        contract.name.toLowerCase().includes(needle) ||
+        contract.key.toLowerCase().includes(needle) ||
+        contract.role.toLowerCase().includes(needle) ||
+        registry.role(contract).toLocaleLowerCase(i18n.locale).includes(roleNeedle) ||
+        contract.address.toLowerCase().includes(needle)
       )
     })
-  }, [data, contractFilter, contractSearch])
+  }, [data, contractFilter, contractSearch, registry, i18n.locale])
 
   const pauseCoordinator = data?.contracts.find((c) => c.key === 'emergencyPauseCoordinator')
 
@@ -503,26 +521,26 @@ export function ProtocolPage() {
   const seenRegistryRows = new Set<string>()
 
   const banner = data
-    ? deriveProtocolHealthBanner(data)
+    ? deriveProtocolHealthBanner(data, i18n)
     : manifestQuery.isLoading
       ? {
           tone: 'unknown' as StatusTone,
-          label: 'Verifying protocol manifest…',
-          note: 'Reading live on-chain bytecode hashes and risk parameters',
+          label: i18n.t('protocol.verifyingProtocolManifest'),
+          note: i18n.t('protocol.readingLiveOnChainBytecodeHashes'),
         }
       : isEndpointMissing
         ? {
             tone: 'unknown' as StatusTone,
-            label: 'Awaiting Stage 4 backend deploy',
-            note: 'Connected backend does not serve /api/insights/v1/protocol/manifest yet',
+            label: i18n.t('protocol.awaitingStage4BackendDeploy'),
+            note: i18n.t('protocol.connectedBackendDoesNotServeApi'),
           }
         : {
             tone: 'blocked' as StatusTone,
-            label: 'Protocol manifest unavailable',
-            note: 'Could not verify on-chain protocol contracts or parameters',
+            label: i18n.t('analytics.protocolManifestUnavailable'),
+            note: i18n.t('protocol.couldNotVerifyOnChainProtocol'),
           }
 
-  const stateSummary = data ? deriveProtocolStateSummary(data.safety) : null
+  const stateSummary = data ? deriveProtocolStateSummary(data.safety, i18n) : null
 
   const verifiedPillTone: StatusTone = !data?.rpcAvailable
     ? 'unknown'
@@ -540,21 +558,23 @@ export function ProtocolPage() {
         ? 'unknown'
         : 'live'
 
-  const liveOnlyCount = data
-    ? data.parameters.filter((p) => p.status === 'live_only').length
-    : 0
+  const liveOnlyCount = data ? data.parameters.filter((p) => p.status === 'live_only').length : 0
 
-  const protocolShareCards = protocolCards(data).map(param => ({
-    id: 'protocol-param-' + (param.parameterKey ?? param.parameterName), label: param.parameterName, data: param,
+  const protocolShareCards = protocolCards(data).map((param) => ({
+    id: 'protocol-param-' + (param.parameterKey ?? param.parameterName),
+    label: registry.name({ key: param.parameterKey ?? '', label: param.parameterName }),
+    data: param,
   }))
   const requestedParam = searchParams.get('param')
   const requestedBlock = searchParams.get('block')
-  const selectedShare = protocolShareCards.find(card =>
-    card.data.parameterKey === requestedParam && card.data.blockNumber === requestedBlock)
+  const selectedShare = protocolShareCards.find(
+    (card) => card.data.parameterKey === requestedParam && card.data.blockNumber === requestedBlock,
+  )
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-6 sm:space-y-8">
       <DataFreshnessBanner
+        loading={manifestQuery.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={data?.network.releaseVersion ?? ctx.releaseVersion}
@@ -567,50 +587,54 @@ export function ProtocolPage() {
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <DashboardHeading
-          label="Protocol Mechanics &amp; Verification"
-          title="Contracts, Parameters &amp; Safety Controls"
+          label={i18n.t('protocol.protocolMechanicsVerification')}
+          title={i18n.t('protocol.contractsParametersSafetyControls')}
         >
-          Live on-chain bytecode hash verification against the pinned Core release manifest,
-          real-time risk parameters compared to release defaults, and emergency pause controls.
+          {i18n.t('protocol.liveOnChainBytecodeHashVerification')}
         </DashboardHeading>
 
         <div className="flex flex-wrap items-end gap-3">
           {protocolShareCards.length > 0 ? (
-            <ShareCardModal cards={protocolShareCards} initialCardId={selectedShare?.id} triggerLabel="Share param card" />
+            <ShareCardModal
+              cards={protocolShareCards}
+              initialCardId={selectedShare?.id}
+              triggerLabel={i18n.t('protocol.shareParamCard')}
+            />
           ) : null}
           {data?.settlementToken ? (
-          <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-4 py-2.5 text-xs">
-            <p className="text-content-tertiary">Canonical settlement asset</p>
-            <div className="mt-1 flex flex-wrap items-center gap-2 font-mono">
-              <Link
-                to="/protocol/contracts/settlementToken"
-                className="font-semibold text-content-primary transition-colors hover:text-brand-peach hover:underline"
-              >
-                {data.settlementToken.symbol ?? 'USDG'}
-              </Link>
-              <span className="text-content-tertiary">
-                ({data.settlementToken.decimals ?? 6} decimals
-                {data.settlementToken.isMock ? ' · testnet mock' : ''})
-              </span>
-              <CopyableValue
-                value={data.settlementToken.address}
-                display={shortAddress(data.settlementToken.address)}
-              />
-              {showSettlementTokenArbiscan ? (
-                <ArbiscanButton
-                  kind="address"
+            <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-4 py-2.5 text-xs">
+              <p className="text-content-tertiary">{i18n.t('protocol.canonicalSettlementAsset')}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 font-mono">
+                <Link
+                  to="/protocol/contracts/settlementToken"
+                  className="font-semibold text-content-primary transition-colors hover:text-brand-peach hover:underline"
+                >
+                  {data.settlementToken.symbol ?? i18n.assetSymbol}
+                </Link>
+                <span className="text-content-tertiary">
+                  {i18n.t('protocol.decimals', {
+                    decimals: data.settlementToken.decimals ?? 6,
+                    state: data.settlementToken.isMock ? i18n.t('protocol.testnetMock') : '',
+                  })}
+                </span>
+                <CopyableValue
                   value={data.settlementToken.address}
-                  chainId={chain.chainId}
+                  display={shortAddress(data.settlementToken.address)}
                 />
-              ) : null}
+                {showSettlementTokenArbiscan ? (
+                  <ArbiscanButton kind="address" value={data.settlementToken.address} chainId={chain.chainId} />
+                ) : null}
+              </div>
             </div>
-          </div>
           ) : null}
         </div>
       </header>
       {requestedParam && (
-        <SharedSelection card={selectedShare} loading={manifestQuery.isLoading}
-          unavailable="The requested parameter was verified at another block or is unavailable. The dashboard below shows current values." />
+        <SharedSelection
+          card={selectedShare}
+          loading={manifestQuery.isLoading}
+          unavailable={i18n.t('protocol.theRequestedParameterWasVerifiedAt')}
+        />
       )}
 
       {/* Compact Verification Verdict Ribbon — promotes Total Protocol TVL above the fold */}
@@ -628,10 +652,15 @@ export function ProtocolPage() {
                 tone={verifiedPillTone}
                 label={
                   data?.rpcAvailable
-                    ? `${String(data.verification.verifiedCount)} / ${String(data.verification.totalContracts)} bytecode verified`
+                    ? i18n.t('protocol.bytecodeVerified', {
+                        verifiedCount: i18n.fmt.number(data.verification.verifiedCount),
+                        totalContracts: i18n.fmt.number(data.verification.totalContracts),
+                      })
                     : data
-                      ? `${String(data.verification.totalContracts)} pinned · RPC unreachable`
-                      : 'Bytecode unchecked'
+                      ? i18n.t('protocol.pinnedRpcUnreachable', {
+                          totalContracts: i18n.fmt.number(data.verification.totalContracts),
+                        })
+                      : i18n.t('protocol.bytecodeUnchecked')
                 }
               />
               {stateSummary && data?.safety.available ? (
@@ -652,8 +681,10 @@ export function ProtocolPage() {
                 tone={driftPillTone}
                 label={
                   data?.rpcAvailable
-                    ? `${String(data.verification.driftedParameters)} drifted`
-                    : 'Params unavailable'
+                    ? i18n.t('protocol.drifted', {
+                        driftedParameters: i18n.fmt.number(data.verification.driftedParameters),
+                      })
+                    : i18n.t('protocol.paramsUnavailable')
                 }
               />
               {data?.release.version ? (
@@ -666,16 +697,19 @@ export function ProtocolPage() {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-content-tertiary">
                 {data.rpcAvailable ? (
                   <span>
-                    {String(data.verification.matchedParameters)} matched · {String(liveOnlyCount)}{' '}
-                    on-chain only
+                    {i18n.t('protocol.matchedOnChainOnly', {
+                      matchedParameters: i18n.fmt.number(data.verification.matchedParameters),
+                      liveOnlyCount: i18n.fmt.number(liveOnlyCount),
+                    })}
                   </span>
                 ) : null}
                 <span>
-                  Deploy block{' '}
-                  {data.release.deploymentBlock
-                    ? Number(data.release.deploymentBlock).toLocaleString('en-US')
-                    : '—'}
-                  {data.release.sourceCommit ? ` · ${data.release.sourceCommit.slice(0, 8)}` : ''}
+                  {i18n.t('protocol.deployBlock', {
+                    state: data.release.deploymentBlock
+                      ? i18n.fmt.number(BigInt(data.release.deploymentBlock))
+                      : '—',
+                    state2: data.release.sourceCommit ? ` · ${data.release.sourceCommit.slice(0, 8)}` : '',
+                  })}
                 </span>
               </div>
             ) : null}
@@ -689,12 +723,12 @@ export function ProtocolPage() {
         </Panel>
       ) : isEndpointMissing ? (
         <Panel className="p-6">
-          <h2 className="text-xl font-semibold">Stage 4 backend deployment pending</h2>
+          <h2 className="text-xl font-semibold">{i18n.t('protocol.stage4BackendDeploymentPending')}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
-            Connected backend does not serve <code className="font-mono text-xs">/api/insights/v1/protocol/manifest</code> yet.
-            Once the Stage 4 backend release is deployed to {chain.name}, this page will display live
-            on-chain bytecode verification for all 30 pinned contracts, economic parameter drift
-            checks, and emergency pause controls without synthetic fallbacks.
+            {i18n.rich('protocol.connectedBackendDoesNotServeYet', {
+              code: <code className="font-mono text-xs">{'/api/insights/v1/protocol/manifest'}</code>,
+              name: chain.name,
+            })}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-4 text-sm font-semibold">
             <button
@@ -702,17 +736,17 @@ export function ProtocolPage() {
               onClick={() => void manifestQuery.refetch()}
               className="min-h-touch lg:min-h-control border border-brand-border/40 px-4 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
             >
-              Recheck endpoint
+              {i18n.t('analytics.recheckEndpoint')}
             </button>
-            <Link to="/" className="text-brand-peach hover:underline">
-              ← Back to Overview
+            <Link to="/" className="action-target text-brand-peach hover:underline">
+              {i18n.t('analytics.backToOverview')}
             </Link>
           </div>
         </Panel>
       ) : manifestQuery.isError || !data ? (
         <ErrorState
-          title="Protocol manifest unavailable"
-          message="Could not fetch the verified contract registry and live on-chain parameters. Please try again in a moment."
+          title={i18n.t('analytics.protocolManifestUnavailable')}
+          message={i18n.error(manifestQuery.error, i18n.t('protocol.couldNotFetchTheVerifiedContract'))}
           onRetry={() => void manifestQuery.refetch()}
         />
       ) : (
@@ -722,13 +756,13 @@ export function ProtocolPage() {
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div>
                   <h2 id="protocol-tvl-title" className="text-xl font-semibold">
-                    Total Protocol TVL (Contracts &amp; Kernel v4 User Margin)
+                    {i18n.t('protocol.totalProtocolTvlContractsKernelV4')}
                   </h2>
                   <p className="mt-1 text-xs text-content-tertiary">
-                    Atomic on-chain <code className="font-mono">USDG.balanceOf</code> sum at block{' '}
-                    {Number(data.tvl.verifiedAtBlock).toLocaleString('en-US')} across all pinned
-                    protocol contracts and ZeroDev Kernel v4 trading accounts — strictly disjoint
-                    with zero double counting
+                    {i18n.rich('protocol.atomicOnChainSumAtBlock', {
+                      code: <code className="font-mono">{i18n.assetSymbol}.balanceOf</code>,
+                      verifiedAtBlock: i18n.fmt.number(BigInt(data.tvl.verifiedAtBlock)),
+                    })}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -742,17 +776,17 @@ export function ProtocolPage() {
                     }
                     label={
                       !data.tvl.available
-                        ? 'TVL unavailable'
+                        ? i18n.t('protocol.tvlUnavailable')
                         : data.tvl.isComplete
-                          ? 'Complete on-chain sum'
-                          : 'Partial snapshot'
+                          ? i18n.t('protocol.completeOnChainSum')
+                          : i18n.t('protocol.partialSnapshot')
                     }
                   />
                   <Link
                     to="/trading-accounts"
                     className="font-mono text-xs font-semibold text-brand-peach hover:underline"
                   >
-                    Kernel v4 accounts →
+                    {i18n.t('protocol.kernelV4Accounts')}
                   </Link>
                 </div>
               </div>
@@ -762,46 +796,49 @@ export function ProtocolPage() {
                   <div className="flex flex-wrap items-end justify-between gap-4 border-b border-brand-border/20 pb-5">
                     <div className="min-w-0">
                       <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                        Total Value Locked (All Contracts + Kernel v4 Margin)
+                        {i18n.t('protocol.totalValueLockedAllContractsKernel')}
                       </p>
                       <p className="mt-1 break-words font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-                        {formatAssets(data.tvl.totalTvlAssets)}
+                        {i18n.fmt.formatAssets(data.tvl.totalTvlAssets)}
                       </p>
                     </div>
 
                     <div className="grid w-full grid-cols-1 gap-3 font-mono text-xs sm:w-auto sm:grid-cols-3">
                       <div className="border border-brand-border/20 bg-app-bg px-4 py-2.5">
-                        <div className="text-xs text-content-tertiary">Protocol contracts</div>
+                        <div className="text-xs text-content-tertiary">{i18n.t('protocol.protocolContracts')}</div>
                         <div className="mt-0.5 font-semibold tabular-nums text-content-primary">
-                          {formatTvlAssetDisplay(data.tvl.protocolContractsTvlAssets)}
+                          {formatTvlAssetDisplay(i18n, data.tvl.protocolContractsTvlAssets)}
                         </div>
                         <div className="mt-0.5 text-2xs text-content-tertiary">
-                          {String(data.tvl.contractsWithBalance ?? 0)} funded /{' '}
-                          {String(data.tvl.contractsTracked ?? data.contracts.length)} pinned
+                          {i18n.t('protocol.fundedPinned', {
+                            contractsWithBalance: i18n.fmt.number(data.tvl.contractsWithBalance ?? 0),
+                            contractsTracked: i18n.fmt.number(data.tvl.contractsTracked ?? data.contracts.length),
+                          })}
                         </div>
                       </div>
                       <div className="border border-brand-border/20 bg-app-bg px-4 py-2.5">
                         <div className="text-xs text-content-tertiary">
-                          Kernel v4 smart wallets
+                          {i18n.t('protocol.kernelV4SmartWallets')}
                         </div>
                         <div className="mt-0.5 font-semibold tabular-nums text-chart-blue">
-                          {formatTvlAssetDisplay(data.tvl.kernelTradingAccountsAssets)}
+                          {formatTvlAssetDisplay(i18n, data.tvl.kernelTradingAccountsAssets)}
                         </div>
                         <div className="mt-0.5 text-2xs text-content-tertiary">
                           {data.tvl.kernelAccountsAvailable
-                            ? `${String(data.tvl.kernelAccountsFunded ?? 0)} funded / ${String(data.tvl.kernelAccountsTracked ?? 0)} tracked`
-                            : 'Account ledger unavailable'}
+                            ? i18n.t('protocol.fundedTracked', {
+                                kernelAccountsFunded: i18n.fmt.number(data.tvl.kernelAccountsFunded ?? 0),
+                                kernelAccountsTracked: i18n.fmt.number(data.tvl.kernelAccountsTracked ?? 0),
+                              })
+                            : i18n.t('protocol.accountLedgerUnavailable')}
                         </div>
                       </div>
                       <div className="border border-brand-border/20 bg-app-bg px-4 py-2.5">
-                        <div className="text-xs text-content-tertiary">
-                          Combined user margin
-                        </div>
+                        <div className="text-xs text-content-tertiary">{i18n.t('protocol.combinedUserMargin')}</div>
                         <div className="mt-0.5 font-semibold tabular-nums text-brand-peach">
-                          {formatTvlAssetDisplay(data.tvl.totalTraderMarginAssets)}
+                          {formatTvlAssetDisplay(i18n, data.tvl.totalTraderMarginAssets)}
                         </div>
                         <div className="mt-0.5 text-2xs text-content-tertiary">
-                          Clearinghouse + Kernel v4
+                          {i18n.t('protocol.clearinghouseKernelV4')}
                         </div>
                       </div>
                     </div>
@@ -812,7 +849,7 @@ export function ProtocolPage() {
                       <div
                         className="flex h-3 w-full overflow-hidden bg-app-bg ring-1 ring-inset ring-brand-border/25"
                         role="img"
-                        aria-label="Protocol TVL distribution across LP pools, Margin Clearinghouse, Kernel v4 trading accounts, and other contracts"
+                        aria-label={i18n.t('protocol.protocolTvlDistributionAcrossLpPools')}
                       >
                         {data.tvl.buckets.map((bucket) => {
                           const sharePct =
@@ -826,7 +863,7 @@ export function ProtocolPage() {
                                 width: `${sharePct.toFixed(2)}%`,
                                 backgroundColor: color,
                               }}
-                              title={`${bucket.label}: ${formatAssets(bucket.assets)} (${formatTvlShareBps(bucket.shareBps)})`}
+                              title={`${registry.bucket(bucket)}: ${i18n.fmt.formatAssets(bucket.assets)} (${formatTvlShareBps(i18n, bucket.shareBps)})`}
                               className="h-full border-r border-surface-panel/70 last:border-r-0"
                             />
                           )
@@ -850,19 +887,19 @@ export function ProtocolPage() {
                                       style={{ backgroundColor: color }}
                                       aria-hidden="true"
                                     />
-                                    <span className="truncate text-xs font-semibold text-content-primary">
-                                      {bucket.label}
+                                    <span className="min-w-0 wrap-anywhere text-xs font-semibold text-content-primary">
+                                      {registry.bucket(bucket)}
                                     </span>
                                   </div>
                                   <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-content-secondary">
-                                    {formatTvlShareBps(bucket.shareBps)}
+                                    {formatTvlShareBps(i18n, bucket.shareBps)}
                                   </span>
                                 </div>
                                 <div className="mt-2 break-words font-mono text-base font-bold tabular-nums text-content-primary">
-                                  {formatTvlAssetDisplay(bucket.assets)}
+                                  {formatTvlAssetDisplay(i18n, bucket.assets)}
                                 </div>
                                 <p className="mt-1 text-xs leading-4 text-content-tertiary">
-                                  {bucket.detail}
+                                  {registry.detail(bucket)}
                                 </p>
                               </div>
 
@@ -870,52 +907,64 @@ export function ProtocolPage() {
                                 <div className="mt-2.5 space-y-0.5 border-t border-brand-border/15 pt-2 font-mono text-2xs tabular-nums text-content-tertiary">
                                   <div
                                     className="flex items-center justify-between gap-2"
-                                    title="Settled Senior & Junior LP liquidity held in HousePool (USDG.balanceOf)"
+                                    title={i18n.t('protocol.settledSeniorJuniorLpLiquidityHeld', {
+                                      assetSymbol: i18n.assetSymbol,
+                                    })}
                                   >
                                     <Link
                                       to="/protocol/contracts/housePool"
                                       className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
-                                      HousePool (settled)
+                                      {i18n.t('protocol.housepoolSettled')}
                                     </Link>
                                     <span className="text-right text-content-secondary">
-                                      {formatTvlAssetDisplay(data.tvl?.housePoolAssets)}
+                                      {formatTvlAssetDisplay(i18n, data.tvl?.housePoolAssets)}
                                     </span>
                                   </div>
                                   <div
                                     className="flex items-center justify-between gap-2"
-                                    title="Pending deposits & claimable redemptions held directly in Senior Vault (USDG.balanceOf)"
+                                    title={i18n.t('protocol.pendingDepositsClaimableRedemptionsHeldDirectly', {
+                                      assetSymbol: i18n.assetSymbol,
+                                    })}
                                   >
                                     <Link
                                       to="/protocol/contracts/seniorVault"
                                       className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
-                                      Senior Vault (escrow)
+                                      {i18n.t('protocol.seniorVaultEscrow')}
                                     </Link>
                                     <span className="text-right text-content-secondary">
-                                      {formatTvlAssetDisplay(data.tvl?.seniorVaultAssets)}
+                                      {formatTvlAssetDisplay(i18n, data.tvl?.seniorVaultAssets)}
                                     </span>
                                   </div>
                                   <div
                                     className="flex items-center justify-between gap-2"
-                                    title="Pending deposits & claimable redemptions held directly in Junior Vault (USDG.balanceOf)"
+                                    title={i18n.t(
+                                      'protocol.pendingDepositsClaimableRedemptionsHeldDirectlyInJunior',
+                                      { assetSymbol: i18n.assetSymbol },
+                                    )}
                                   >
                                     <Link
                                       to="/protocol/contracts/juniorVault"
                                       className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
-                                      Junior Vault (escrow)
+                                      {i18n.t('protocol.juniorVaultEscrow')}
                                     </Link>
                                     <span className="text-right text-content-secondary">
-                                      {formatTvlAssetDisplay(data.tvl?.juniorVaultAssets)}
+                                      {formatTvlAssetDisplay(i18n, data.tvl?.juniorVaultAssets)}
                                     </span>
                                   </div>
                                 </div>
                               ) : (
                                 <div className="mt-2.5 border-t border-brand-border/15 pt-2 font-mono text-2xs text-content-tertiary">
                                   {bucket.key === 'kernel_v4_accounts'
-                                    ? `${String(bucket.addressCount)} funded wallet${bucket.addressCount === 1 ? '' : 's'} of ${String(data.tvl?.kernelAccountsTracked ?? 0)} tracked`
-                                    : `${String(bucket.addressCount)} funded contract${bucket.addressCount === 1 ? '' : 's'}`}
+                                    ? i18n.t('protocol.fundedWallets', {
+                                        addressCount: bucket.addressCount,
+                                        kernelAccountsTracked: i18n.fmt.number(data.tvl?.kernelAccountsTracked ?? 0),
+                                      })
+                                    : i18n.t('protocol.fundedContracts', {
+                                        addressCount: bucket.addressCount,
+                                      })}
                                 </div>
                               )}
                             </div>
@@ -929,10 +978,13 @@ export function ProtocolPage() {
                     <div className="min-w-0 space-y-2.5">
                       <div className="flex items-baseline justify-between gap-2">
                         <h3 className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                          Funded Protocol Contracts
+                          {i18n.t('protocol.fundedProtocolContracts')}
                         </h3>
                         <span className="font-mono text-xs text-content-tertiary">
-                          {String(data.tvl.contractHoldings?.length ?? 0)} holding USDG
+                          {i18n.t('protocol.holdingUsdg', {
+                            assetSymbol: i18n.assetSymbol,
+                            count: i18n.fmt.number(data.tvl.contractHoldings?.length ?? 0),
+                          })}
                         </span>
                       </div>
                       {data.tvl.contractHoldings && data.tvl.contractHoldings.length > 0 ? (
@@ -957,10 +1009,10 @@ export function ProtocolPage() {
                               </div>
                               <div className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums">
                                 <span className="font-semibold text-content-primary">
-                                  {formatAssets(holding.assets)}
+                                  {i18n.fmt.formatAssets(holding.assets)}
                                 </span>
                                 <span className="w-14 text-right text-xs text-content-tertiary">
-                                  {formatTvlShareBps(holding.shareBps)}
+                                  {formatTvlShareBps(i18n, holding.shareBps)}
                                 </span>
                               </div>
                             </li>
@@ -968,7 +1020,9 @@ export function ProtocolPage() {
                         </ul>
                       ) : (
                         <div className="border border-brand-border/20 bg-app-bg px-4 py-4 text-xs text-content-tertiary">
-                          No pinned protocol contracts currently hold non-zero USDG balances.
+                          {i18n.t('protocol.noPinnedProtocolContractsCurrentlyHold', {
+                            assetSymbol: i18n.assetSymbol,
+                          })}
                         </div>
                       )}
                     </div>
@@ -976,11 +1030,13 @@ export function ProtocolPage() {
                     <div className="min-w-0 space-y-2.5">
                       <div className="flex items-baseline justify-between gap-2">
                         <h3 className="text-xs font-semibold uppercase tracking-kicker text-chart-blue">
-                          Top Funded Kernel v4 Trading Accounts
+                          {i18n.t('protocol.topFundedKernelV4TradingAccounts')}
                         </h3>
                         <span className="font-mono text-xs text-content-tertiary">
-                          {String(data.tvl.kernelAccountsFunded ?? 0)} funded /{' '}
-                          {String(data.tvl.kernelAccountsTracked ?? 0)} tracked
+                          {i18n.t('protocol.fundedTracked', {
+                            kernelAccountsFunded: i18n.fmt.number(data.tvl.kernelAccountsFunded ?? 0),
+                            kernelAccountsTracked: i18n.fmt.number(data.tvl.kernelAccountsTracked ?? 0),
+                          })}
                         </span>
                       </div>
                       {data.tvl.topKernelAccounts && data.tvl.topKernelAccounts.length > 0 ? (
@@ -1002,15 +1058,15 @@ export function ProtocolPage() {
                                   to={`/wallets/${acct.address}`}
                                   className="font-mono text-xs text-content-tertiary hover:text-content-primary hover:underline"
                                 >
-                                  wallet
+                                  {i18n.t('protocol.wallet')}
                                 </Link>
                               </div>
                               <div className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums">
                                 <span className="font-semibold text-content-primary">
-                                  {formatAssets(acct.assets)}
+                                  {i18n.fmt.formatAssets(acct.assets)}
                                 </span>
                                 <span className="w-14 text-right text-xs text-content-tertiary">
-                                  {formatTvlShareBps(acct.shareBps)}
+                                  {formatTvlShareBps(i18n, acct.shareBps)}
                                 </span>
                               </div>
                             </li>
@@ -1019,8 +1075,10 @@ export function ProtocolPage() {
                       ) : (
                         <div className="border border-brand-border/20 bg-app-bg px-4 py-4 text-xs text-content-tertiary">
                           {data.tvl.kernelAccountsAvailable
-                            ? 'All tracked Kernel v4 trading accounts currently hold 0.00 USDG outside MarginClearinghouse.'
-                            : 'Kernel v4 trading account ledger is currently unavailable.'}
+                            ? i18n.t('protocol.allTrackedKernelV4TradingAccounts', {
+                                assetSymbol: i18n.assetSymbol,
+                              })
+                            : i18n.t('protocol.kernelV4TradingAccountLedgerIs')}
                         </div>
                       )}
                     </div>
@@ -1029,8 +1087,8 @@ export function ProtocolPage() {
               ) : (
                 <Panel className="p-5">
                   <EmptyState
-                    title="Protocol TVL reads unavailable"
-                    message="Live on-chain USDG balance reads across protocol contracts and Kernel v4 trading accounts could not reach RPC."
+                    title={i18n.t('protocol.protocolTvlReadsUnavailable')}
+                    message={i18n.t('protocol.liveOnChainUsdgBalanceReads', { assetSymbol: i18n.assetSymbol })}
                   />
                 </Panel>
               )}
@@ -1041,11 +1099,12 @@ export function ProtocolPage() {
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
                 <h2 id="safety-controls-title" className="text-xl font-semibold">
-                  Safety &amp; emergency pause controls
+                  {i18n.t('protocol.safetyEmergencyPauseControls')}
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
-                  Direct on-chain reads from PerpsPublicLens, HousePool, and CfdEngine at block{' '}
-                  {Number(data.verifiedAtBlock).toLocaleString('en-US')}
+                  {i18n.t('protocol.directOnChainReadsFromPerpspubliclens', {
+                    verifiedAtBlock: i18n.fmt.number(BigInt(data.verifiedAtBlock)),
+                  })}
                 </p>
               </div>
               {pauseCoordinator ? (
@@ -1054,7 +1113,7 @@ export function ProtocolPage() {
                     to="/protocol/contracts/emergencyPauseCoordinator"
                     className="transition-colors hover:text-brand-peach hover:underline"
                   >
-                    EmergencyPauseCoordinator
+                    {'EmergencyPauseCoordinator'}
                   </Link>
                   <CopyableValue
                     value={pauseCoordinator.address}
@@ -1074,8 +1133,8 @@ export function ProtocolPage() {
             <Panel className="p-4 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <SafetyControlTile
-                  label="Perpetuals trading"
-                  source="PerpsPublicLens.getProtocolStatus()"
+                  label={i18n.t('protocol.perpetualsTrading')}
+                  source={'PerpsPublicLens.getProtocolStatus()'}
                   sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.tradingActive === true
@@ -1086,23 +1145,23 @@ export function ProtocolPage() {
                   }
                   statusLabel={
                     data.safety.tradingActive === true
-                      ? 'Active'
+                      ? i18n.t('analytics.active')
                       : data.safety.tradingActive === false
-                        ? 'Paused'
-                        : 'Unavailable'
+                        ? i18n.t('analytics.paused')
+                        : i18n.t('analytics.unit.unavailable')
                   }
                   detail={
                     data.safety.tradingActive === true
-                      ? 'Order commits, fills, and position modifications are enabled.'
+                      ? i18n.t('protocol.orderCommitsFillsAndPositionModifications')
                       : data.safety.tradingActive === false
-                        ? 'New order execution is currently halted on-chain.'
-                        : 'Live trading flag could not be read from RPC.'
+                        ? i18n.t('protocol.newOrderExecutionIsCurrentlyHalted')
+                        : i18n.t('protocol.liveTradingFlagCouldNotBe')
                   }
                 />
 
                 <SafetyControlTile
-                  label="LP withdrawals"
-                  source="PerpsPublicLens.getProtocolStatus()"
+                  label={i18n.t('protocol.lpWithdrawals')}
+                  source={'PerpsPublicLens.getProtocolStatus()'}
                   sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.withdrawalLive === true
@@ -1113,23 +1172,23 @@ export function ProtocolPage() {
                   }
                   statusLabel={
                     data.safety.withdrawalLive === true
-                      ? 'Live'
+                      ? i18n.t('analytics.live')
                       : data.safety.withdrawalLive === false
-                        ? 'Halted'
-                        : 'Unavailable'
+                        ? i18n.t('protocol.halted')
+                        : i18n.t('analytics.unit.unavailable')
                   }
                   detail={
                     data.safety.withdrawalLive === true
-                      ? 'Senior and Junior vault redemptions and claims are operational.'
+                      ? i18n.t('protocol.seniorAndJuniorVaultRedemptionsAnd')
                       : data.safety.withdrawalLive === false
-                        ? 'LP withdrawal claims are currently restricted on-chain.'
-                        : 'Live withdrawal flag could not be read from RPC.'
+                        ? i18n.t('protocol.lpWithdrawalClaimsAreCurrentlyRestricted')
+                        : i18n.t('protocol.liveWithdrawalFlagCouldNotBe')
                   }
                 />
 
                 <SafetyControlTile
-                  label="LP epoch settlement"
-                  source="PerpsPublicLens.getProtocolStatus()"
+                  label={i18n.t('protocol.lpEpochSettlement')}
+                  source={'PerpsPublicLens.getProtocolStatus()'}
                   sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.lpEpochSettlementPaused === false
@@ -1140,23 +1199,23 @@ export function ProtocolPage() {
                   }
                   statusLabel={
                     data.safety.lpEpochSettlementPaused === false
-                      ? 'Active'
+                      ? i18n.t('analytics.active')
                       : data.safety.lpEpochSettlementPaused === true
-                        ? 'Paused'
-                        : 'Unavailable'
+                        ? i18n.t('analytics.paused')
+                        : i18n.t('analytics.unit.unavailable')
                   }
                   detail={
                     data.safety.lpEpochSettlementPaused === false
-                      ? 'Hourly permissionless epoch settlement is running normally.'
+                      ? i18n.t('protocol.hourlyPermissionlessEpochSettlementIsRunning')
                       : data.safety.lpEpochSettlementPaused === true
-                        ? 'LP epoch settlement is explicitly paused by emergency controls.'
-                        : 'LP settlement pause status unavailable.'
+                        ? i18n.t('protocol.lpEpochSettlementIsExplicitlyPaused')
+                        : i18n.t('protocol.lpSettlementPauseStatusUnavailable')
                   }
                 />
 
                 <SafetyControlTile
-                  label="Pyth PLXY oracle feed"
-                  source="PerpsPublicLens.getProtocolStatus()"
+                  label={i18n.t('protocol.pythPlxyOracleFeed')}
+                  source={'PerpsPublicLens.getProtocolStatus()'}
                   sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.oracleFrozen === false
@@ -1167,33 +1226,33 @@ export function ProtocolPage() {
                   }
                   statusLabel={
                     data.safety.oracleFrozen === false
-                      ? 'Live'
+                      ? i18n.t('analytics.live')
                       : data.safety.oracleFrozen === true
-                        ? 'Frozen'
-                        : 'Unavailable'
+                        ? i18n.t('analytics.frozen')
+                        : i18n.t('analytics.unit.unavailable')
                   }
                   detail={
                     data.safety.lastMarkPrice ? (
                       <>
-                        Last on-chain mark:{' '}
+                        {i18n.t('protocol.lastOnChainMark')}
                         <OraclePriceLink
                           updateId={data.safety.lastMarkOracleUpdateId}
                           allowLatestFallback
                           className="font-mono font-semibold"
                         >
-                          {formatPrice(data.safety.lastMarkPrice)}
+                          {i18n.fmt.formatPrice(data.safety.lastMarkPrice)}
                         </OraclePriceLink>
-                        {data.safety.lastMarkTime ? ` · ${formatUtc(data.safety.lastMarkTime)}` : ''}
+                        {data.safety.lastMarkTime ? ` · ${i18n.fmt.formatUtc(data.safety.lastMarkTime)}` : ''}
                       </>
                     ) : (
-                      'Oracle mark telemetry unavailable from RPC.'
+                      i18n.t('protocol.oracleMarkTelemetryUnavailableFromRpc')
                     )
                   }
                 />
 
                 <SafetyControlTile
-                  label="HousePool circuit breaker"
-                  source="HousePool.paused()"
+                  label={i18n.t('protocol.housepoolCircuitBreaker')}
+                  source={'HousePool.paused()'}
                   sourceTo="/protocol/contracts/housePool?tab=read"
                   tone={
                     data.safety.housePoolPaused === false
@@ -1204,23 +1263,23 @@ export function ProtocolPage() {
                   }
                   statusLabel={
                     data.safety.housePoolPaused === false
-                      ? 'Operational'
+                      ? i18n.t('protocol.operational')
                       : data.safety.housePoolPaused === true
-                        ? 'Paused'
-                        : 'Unavailable'
+                        ? i18n.t('analytics.paused')
+                        : i18n.t('analytics.unit.unavailable')
                   }
                   detail={
                     data.safety.housePoolPaused === false
-                      ? 'Counterparty vault accounting is unpaused.'
+                      ? i18n.t('protocol.counterpartyVaultAccountingIsUnpaused')
                       : data.safety.housePoolPaused === true
-                        ? 'HousePool is paused; vault state transitions are halted.'
-                        : 'HousePool pause flag unavailable from RPC.'
+                        ? i18n.t('protocol.housepoolIsPausedVaultStateTransitions')
+                        : i18n.t('protocol.housepoolPauseFlagUnavailableFromRpc')
                   }
                 />
 
                 <SafetyControlTile
-                  label="Engine mode & FX window"
-                  source="CfdEngine.degradedMode() · fadWindow"
+                  label={i18n.t('protocol.engineModeFxWindow')}
+                  source={i18n.t('protocol.cfdengineDegradedmodeFadwindow')}
                   sourceTo="/protocol/contracts/cfdEngine?tab=read"
                   tone={
                     data.safety.degradedMode === true
@@ -1233,21 +1292,21 @@ export function ProtocolPage() {
                   }
                   statusLabel={
                     data.safety.degradedMode === true
-                      ? 'Degraded'
+                      ? i18n.t('analytics.degraded')
                       : data.safety.fadWindow === true
-                        ? 'FAD window'
+                        ? i18n.t('protocol.fadWindow')
                         : data.safety.degradedMode === false
-                          ? 'Normal'
-                          : 'Unavailable'
+                          ? i18n.t('protocol.normal')
+                          : i18n.t('analytics.unit.unavailable')
                   }
                   detail={
                     data.safety.degradedMode === true
-                      ? 'Engine degraded mode is active; risk-reducing actions prioritized.'
+                      ? i18n.t('protocol.engineDegradedModeIsActiveRisk')
                       : data.safety.fadWindow === true
-                        ? 'Weekend FX closure active — elevated FAD margin applies.'
+                        ? i18n.t('protocol.weekendFxClosureActiveElevatedFad')
                         : data.safety.degradedMode === false
-                          ? 'Standard FX trading window; engine operating in normal mode.'
-                          : 'Engine mode could not be read from RPC.'
+                          ? i18n.t('protocol.standardFxTradingWindowEngineOperating')
+                          : i18n.t('protocol.engineModeCouldNotBeRead')
                   }
                 />
               </div>
@@ -1259,7 +1318,7 @@ export function ProtocolPage() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-semibold text-content-primary">
-                        Solvency &amp; Custody Health
+                        {i18n.t('protocol.solvencyCustodyHealth')}
                       </h3>
                       <StatusPill
                         tone={
@@ -1274,79 +1333,84 @@ export function ProtocolPage() {
                         }
                         label={
                           solvency.custodyAudit?.custodyBalanced === false
-                            ? 'Custody Deficit'
+                            ? i18n.t('protocol.custodyDeficit')
                             : solvency.solvency.degradedMode === true
-                              ? 'Degraded Mode'
-                              : 'Custody & Solvency Verified'
+                              ? i18n.t('analytics.degradedMode')
+                              : i18n.t('protocol.custodySolvencyVerified')
                         }
                       />
                       {solvency.policy.pendingPoolConfigTimelockActive ? (
                         <StatusPill
                           tone="degraded"
-                          label={`72h Config Timelock · ${formatDurationCompact(solvency.policy.secondsUntilPoolConfigActivation)}`}
+                          label={i18n.t('protocol.period72hConfigTimelock', {
+                            secondsUntilPoolConfigActivation: i18n.fmt.formatDurationCompact(
+                              solvency.policy.secondsUntilPoolConfigActivation,
+                            ),
+                          })}
                         />
                       ) : null}
                     </div>
                     <p className="text-xs text-content-tertiary">
-                      Live HousePool solvency coverage, free withdrawal liquidity, and
-                      SettlementMonitorLens custody parity
+                      {i18n.t('protocol.liveHousepoolSolvencyCoverageFreeWithdrawal')}
                     </p>
                   </div>
                   <Link
                     to="/liquidity#solvency"
                     className="font-mono text-xs font-semibold text-brand-peach hover:underline"
                   >
-                    Full solvency &amp; waterfall audit →
+                    {i18n.t('protocol.fullSolvencyWaterfallAudit')}
                   </Link>
                 </div>
 
                 <dl className="mt-4 grid gap-4 border-t border-brand-border/15 pt-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-brand-border/15">
                   <div className="lg:pr-4">
                     <dt className="font-mono text-xs text-content-tertiary">
-                      Solvency Coverage
+                      {i18n.t('analytics.solvencyCoverage')}
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-positive">
                       {solvency.solvency.maxDirectionalLiabilityAssets === '0'
-                        ? '∞ (No Open Liab.)'
+                        ? i18n.t('protocol.noOpenLiab')
                         : solvency.solvency.solvencyCoverageBps != null
-                          ? `${(solvency.solvency.solvencyCoverageBps / 10_000).toFixed(2)}× (${formatPoolBpsPercent(solvency.solvency.solvencyCoverageBps, 0)})`
+                          ? `${i18n.fmt.decimal(solvency.solvency.solvencyCoverageBps / 10_000, 2)}× (${i18n.fmt.formatPoolBpsPercent(solvency.solvency.solvencyCoverageBps, 0)})`
                           : '—'}
                     </dd>
                   </div>
                   <div className="lg:px-4">
                     <dt className="font-mono text-xs text-content-tertiary">
-                      Free Settlement Cash
+                      {i18n.t('protocol.freeSettlementCash')}
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-                      {formatCompactAssets(solvency.solvency.freeSettlementAssets)}{' '}
+                      {i18n.fmt.formatCompactAssets(solvency.solvency.freeSettlementAssets)}{' '}
                       <span className="text-xs font-normal text-content-tertiary">
-                        ({formatPoolBpsPercent(solvency.solvency.freeLiquidityShareBps, 1)})
+                        ({i18n.fmt.formatPoolBpsPercent(solvency.solvency.freeLiquidityShareBps, 1)})
                       </span>
                     </dd>
                   </div>
                   <div className="lg:px-4">
                     <dt className="font-mono text-xs text-content-tertiary">
-                      Terminal Deficit / Senior
+                      {i18n.t('protocol.terminalDeficitSenior')}
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-                      {formatCompactAssets(solvency.solvency.terminalDeficitAssets)} ·{' '}
-                      <span
-                        className={
-                          solvency.solvency.seniorImpaired ? 'text-brand-orange' : 'text-positive'
-                        }
-                      >
-                        {solvency.solvency.seniorImpaired ? 'Impaired' : 'Unimpaired'}
+                      {i18n.fmt.formatCompactAssets(solvency.solvency.terminalDeficitAssets)} ·{' '}
+                      <span className={solvency.solvency.seniorImpaired ? 'text-brand-orange' : 'text-positive'}>
+                        {solvency.solvency.seniorImpaired
+                          ? i18n.t('protocol.impaired')
+                          : i18n.t('protocol.unimpaired')}
                       </span>
                     </dd>
                   </div>
                   <div className="lg:pl-4">
                     <dt className="font-mono text-xs text-content-tertiary">
-                      Pool Config Timelock
+                      {i18n.t('analytics.poolConfigTimelock')}
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
                       {solvency.policy.pendingPoolConfigTimelockActive
-                        ? `Activates in ${formatDurationCompact(solvency.policy.secondsUntilPoolConfigActivation)}`
-                        : 'No pending change'}
+                        ? i18n.t('protocol.activatesIn', {
+                            secondsUntilPoolConfigActivation: i18n.fmt.formatDurationCompact(
+                              solvency.policy.secondsUntilPoolConfigActivation,
+                            ),
+                          })
+                        : i18n.t('analytics.noPendingChange')}
                     </dd>
                   </div>
                 </dl>
@@ -1358,11 +1422,12 @@ export function ProtocolPage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="parameters-title" className="text-xl font-semibold">
-                  Live economic &amp; risk parameters
+                  {i18n.t('protocol.liveEconomicRiskParameters')}
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
-                  Every parameter read directly from on-chain contracts and compared against Core{' '}
-                  {data.network.releaseVersion} manifest defaults
+                  {i18n.t('protocol.everyParameterReadDirectlyFromOn', {
+                    releaseVersion: data.network.releaseVersion,
+                  })}
                 </p>
               </div>
               {data.verification.driftedParameters > 0 ? (
@@ -1376,14 +1441,22 @@ export function ProtocolPage() {
                   }`}
                 >
                   {driftOnly
-                    ? `Showing drifted only (${String(data.verification.driftedParameters)})`
-                    : `Filter drifted (${String(data.verification.driftedParameters)})`}
+                    ? i18n.t('protocol.showingDriftedOnly', {
+                        driftedParameters: i18n.fmt.number(data.verification.driftedParameters),
+                      })
+                    : i18n.t('protocol.filterDrifted', {
+                        driftedParameters: i18n.fmt.number(data.verification.driftedParameters),
+                      })}
                 </button>
               ) : null}
             </div>
 
-            <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Parameter categories">
-              {PARAM_TABS.map((tab) => {
+            <SlidingGroup
+              className="flex flex-wrap gap-1.5"
+              role="tablist"
+              aria-label={i18n.t('protocol.parameterCategories')}
+            >
+              {getParamTabs(i18n).map((tab) => {
                 const count =
                   tab.id === 'all'
                     ? data.parameters.length
@@ -1403,7 +1476,7 @@ export function ProtocolPage() {
                     }`}
                   >
                     {tab.label}{' '}
-                    <span className="ml-1 font-mono">{count}</span>
+                    <span className="ml-1 font-mono">{i18n.fmt.number(count)}</span>
                   </button>
                 )
               })}
@@ -1414,13 +1487,19 @@ export function ProtocolPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-2xl text-left text-sm">
                     <caption className="sr-only">
-                      Live on-chain economic parameters compared to release manifest defaults
+                      {i18n.t('protocol.liveOnChainEconomicParametersCompared')}
                     </caption>
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
-                        <th scope="col" className="px-4 py-3">Parameter &amp; trader / LP impact</th>
-                        <th scope="col" className="px-4 py-3">Live value &amp; range</th>
-                        <th scope="col" className="px-4 py-3 text-right">Status</th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('protocol.parameterTraderLpImpact')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('protocol.liveValueRange')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('analytics.status')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1432,8 +1511,8 @@ export function ProtocolPage() {
                 </div>
               ) : (
                 <EmptyState
-                  title="No matching parameters"
-                  message="No parameters match the current category or drift filter."
+                  title={i18n.t('protocol.noMatchingParameters')}
+                  message={i18n.t('protocol.noParametersMatchTheCurrentCategory')}
                 />
               )}
             </Panel>
@@ -1443,12 +1522,15 @@ export function ProtocolPage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="contracts-title" className="text-xl font-semibold">
-                  Verified contract registry
+                  {i18n.t('protocol.verifiedContractRegistry')}
                 </h2>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-content-tertiary">
                   <span>
-                    All {String(data.contracts.length)} pinned contracts hashed on-chain via{' '}
-                    <code className="font-mono">eth_getCode</code> + <code className="font-mono">keccak256</code>
+                    {i18n.rich('protocol.allPinnedContractsHashedOnChain', {
+                      count: data.contracts.length,
+                      code: <code className="font-mono">{'eth_getCode'}</code>,
+                    })}
+                    <code className="font-mono">{'keccak256'}</code>
                   </span>
                   <span aria-hidden="true">·</span>
                   <a
@@ -1456,7 +1538,9 @@ export function ProtocolPage() {
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 font-mono text-brand-peach hover:underline"
-                    title={`Browse verified Solidity source in ${PROTOCOL_CORE_GITHUB_REPO}`}
+                    title={i18n.t('protocol.browseVerifiedSoliditySourceIn', {
+                      protocolCoreGithubRepo: PROTOCOL_CORE_GITHUB_REPO,
+                    })}
                   >
                     <GitHubIcon />
                     <span>
@@ -1467,13 +1551,20 @@ export function ProtocolPage() {
                 </p>
               </div>
               <p className="font-mono text-xs text-content-tertiary">
-                Showing {filteredContracts.length} of {data.contracts.length}
+                {i18n.t('analytics.showingOf', {
+                  count: filteredContracts.length,
+                  count2: data.contracts.length,
+                })}
               </p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Contract categories">
-                {CONTRACT_TABS.map((tab) => {
+              <SlidingGroup
+                className="flex flex-wrap gap-1.5"
+                role="tablist"
+                aria-label={i18n.t('protocol.contractCategories')}
+              >
+                {getContractTabs(i18n).map((tab) => {
                   const count =
                     tab.id === 'all'
                       ? data.contracts.length
@@ -1493,7 +1584,7 @@ export function ProtocolPage() {
                       }`}
                     >
                       {tab.label}{' '}
-                      <span className="ml-1 font-mono">{count}</span>
+                      <span className="ml-1 font-mono">{i18n.fmt.number(count)}</span>
                     </button>
                   )
                 })}
@@ -1501,14 +1592,16 @@ export function ProtocolPage() {
 
               <div className="w-full sm:w-72">
                 <label htmlFor="protocol-contract-search" className="sr-only">
-                  Filter contracts by name, role, or address
+                  {i18n.t('protocol.filterContractsByNameRoleOr')}
                 </label>
                 <input
                   id="protocol-contract-search"
                   type="search"
                   value={contractSearch}
-                  onChange={(e) => { setContractSearch(e.target.value) }}
-                  placeholder="Filter name, role, or 0x…"
+                  onChange={(e) => {
+                    setContractSearch(e.target.value)
+                  }}
+                  placeholder={i18n.t('protocol.filterNameRoleOr0x')}
                   className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                 />
               </div>
@@ -1518,16 +1611,24 @@ export function ProtocolPage() {
               {filteredContracts.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-3xl text-left text-sm">
-                    <caption className="sr-only">
-                      Verified on-chain protocol contracts and runtime bytecode hashes
-                    </caption>
+                    <caption className="sr-only">{i18n.t('protocol.verifiedOnChainProtocolContractsAnd')}</caption>
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
-                        <th scope="col" className="px-4 py-3">Contract &amp; role</th>
-                        <th scope="col" className="px-4 py-3">Address</th>
-                        <th scope="col" className="px-4 py-3 text-right">USDG balance</th>
-                        <th scope="col" className="px-4 py-3">Pinned code hash</th>
-                        <th scope="col" className="px-4 py-3 text-right">Bytecode</th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('protocol.contractRole')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('protocol.address')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('protocol.usdgBalance', { assetSymbol: i18n.assetSymbol })}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('protocol.pinnedCodeHash')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('protocol.bytecode')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1551,8 +1652,8 @@ export function ProtocolPage() {
                 </div>
               ) : (
                 <EmptyState
-                  title="No contracts match filter"
-                  message="Try clearing the search query or switching contract categories."
+                  title={i18n.t('protocol.noContractsMatchFilter')}
+                  message={i18n.t('protocol.tryClearingTheSearchQueryOr')}
                 />
               )}
             </Panel>
@@ -1560,12 +1661,12 @@ export function ProtocolPage() {
 
           <section aria-labelledby="provenance-title" className="space-y-3">
             <h2 id="provenance-title" className="text-xl font-semibold">
-              Release history &amp; cryptographic provenance
+              {i18n.t('protocol.releaseHistoryCryptographicProvenance')}
             </h2>
             <div className="grid items-start gap-4 lg:grid-cols-2">
               <Panel className="p-5 sm:p-6">
                 <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                  Core Upgrade Timeline
+                  {i18n.t('protocol.coreUpgradeTimeline')}
                 </p>
                 <ol className="mt-4 space-y-4">
                   {[...data.releaseHistory].reverse().map((rel) => {
@@ -1579,20 +1680,22 @@ export function ProtocolPage() {
                       >
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-sm font-semibold text-content-primary">
-                            Core {rel.version}
+                            {i18n.t('protocol.core', { version: rel.version })}
                           </span>
                           <StatusPill
                             tone={isActive ? 'live' : 'unknown'}
-                            label={isActive ? 'Active' : 'Superseded'}
+                            label={isActive ? i18n.t('analytics.active') : i18n.t('protocol.superseded')}
                           />
                           <span className="font-mono text-xs text-content-tertiary">
-                            {rel.date}
+                            {i18n.fmt.calendarDay(rel.date)}
                             {rel.deploymentBlock
-                              ? ` · Block ${Number(rel.deploymentBlock).toLocaleString('en-US')}`
+                              ? i18n.t('protocol.block', {
+                                  deploymentBlock: i18n.fmt.number(BigInt(rel.deploymentBlock)),
+                                })
                               : ''}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-xs leading-5 text-content-secondary">
+                        <p lang="en" dir="ltr" className="mt-1.5 text-xs leading-5 text-content-secondary">
                           {rel.summary}
                         </p>
                       </li>
@@ -1603,38 +1706,38 @@ export function ProtocolPage() {
 
               <Panel className="p-5 sm:p-6">
                 <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                  Active Release Provenance
+                  {i18n.t('protocol.activeReleaseProvenance')}
                 </p>
                 <dl className="mt-4 divide-y divide-brand-border/15 text-xs">
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Release &amp; phase</dt>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-content-secondary">{i18n.t('protocol.releasePhase')}</dt>
                     <dd className="font-mono font-semibold text-content-primary">
-                      {data.release.version ?? '—'} · {data.release.phase ?? '—'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Schema / order interface</dt>
-                    <dd className="font-mono text-content-primary">
-                      Schema v{data.release.schemaVersion ?? '—'} · Order V
-                      {data.release.orderInterfaceVersion ?? '—'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Deployment block</dt>
-                    <dd className="font-mono text-content-primary">
-                      {data.release.deploymentBlock
-                        ? Number(data.release.deploymentBlock).toLocaleString('en-US')
-                        : '—'}
+                      {data.release.version ?? '—'} · {data.release.phase ? i18n.code(data.release.phase) : '—'}
                     </dd>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-                    <dt className="text-content-secondary">Source commit</dt>
+                    <dt className="text-content-secondary">{i18n.t('protocol.schemaOrderInterface')}</dt>
+                    <dd className="font-mono text-content-primary">
+                      {i18n.t('protocol.schemaVOrderV', {
+                        schemaVersion: data.release.schemaVersion ?? '—',
+                        orderInterfaceVersion: data.release.orderInterfaceVersion ?? '—',
+                      })}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-content-secondary">{i18n.t('protocol.deploymentBlock')}</dt>
+                    <dd className="font-mono text-content-primary">
+                      {data.release.deploymentBlock ? i18n.fmt.number(BigInt(data.release.deploymentBlock)) : '—'}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-content-secondary">{i18n.t('protocol.sourceCommit')}</dt>
                     <dd>
                       {data.release.sourceCommit ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <CopyableValue
                             value={data.release.sourceCommit}
-                            display={shortHash(data.release.sourceCommit)}
+                            display={shortHash(data.release.sourceCommit, i18n)}
                           />
                           {sourceCommitUrl ? (
                             <a
@@ -1642,52 +1745,58 @@ export function ProtocolPage() {
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-brand-peach hover:underline"
-                              title={`Inspect commit ${data.release.sourceCommit} on GitHub`}
+                              title={i18n.t('protocol.inspectCommitOnGithub', {
+                                sourceCommit: data.release.sourceCommit,
+                              })}
                             >
                               <GitHubIcon />
-                              <span>GitHub ↗</span>
+                              <span>{i18n.t('protocol.github')}</span>
                             </a>
                           ) : null}
                         </div>
                       ) : (
-                        <span className="font-mono text-content-tertiary">Unavailable</span>
+                        <span className="font-mono text-content-tertiary">
+                          {i18n.t('analytics.unit.unavailable')}
+                        </span>
                       )}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Compiler (Forge)</dt>
-                    <dd className="font-mono text-content-primary">
-                      {data.release.forgeVersion ?? '—'}
-                    </dd>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-content-secondary">{i18n.t('protocol.compilerForge')}</dt>
+                    <dd className="font-mono text-content-primary">{data.release.forgeVersion ?? '—'}</dd>
                   </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Manifest SHA-256</dt>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-content-secondary">{i18n.t('protocol.manifestSha256')}</dt>
                     <dd>
                       {data.release.manifestSha256 ? (
                         <CopyableValue
                           value={data.release.manifestSha256}
-                          display={shortHash(data.release.manifestSha256)}
+                          display={shortHash(data.release.manifestSha256, i18n)}
                         />
                       ) : (
-                        <span className="font-mono text-content-tertiary">Unavailable</span>
+                        <span className="font-mono text-content-tertiary">
+                          {i18n.t('analytics.unit.unavailable')}
+                        </span>
                       )}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Bundle SHA-256</dt>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-content-secondary">{i18n.t('protocol.bundleSha256')}</dt>
                     <dd>
                       {data.release.bundleSha256 ? (
                         <CopyableValue
                           value={data.release.bundleSha256}
-                          display={shortHash(data.release.bundleSha256)}
+                          display={shortHash(data.release.bundleSha256, i18n)}
                         />
                       ) : (
-                        <span className="font-mono text-content-tertiary">Unavailable</span>
+                        <span className="font-mono text-content-tertiary">
+                          {i18n.t('analytics.unit.unavailable')}
+                        </span>
                       )}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Pyth contract</dt>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-content-secondary">{i18n.t('protocol.pythContract')}</dt>
                     <dd>
                       {data.release.pythAddress ? (
                         <div className="inline-flex items-center gap-1.5">
@@ -1704,7 +1813,9 @@ export function ProtocolPage() {
                           ) : null}
                         </div>
                       ) : (
-                        <span className="font-mono text-content-tertiary">Unavailable</span>
+                        <span className="font-mono text-content-tertiary">
+                          {i18n.t('analytics.unit.unavailable')}
+                        </span>
                       )}
                     </dd>
                   </div>
@@ -1714,18 +1825,17 @@ export function ProtocolPage() {
           </section>
 
           <OnchainEventTrace
-            title="Live on-chain protocol events"
-            subtitle="Canonical contract logs across OrderRouter, CfdEngine, MarginClearinghouse, and OrderLifecycleBook"
+            title={i18n.t('protocol.liveOnChainProtocolEvents')}
+            subtitle={i18n.t('protocol.canonicalContractLogsAcrossOrderrouterCfdengine')}
             events={protocolEventsQuery.data?.events ?? []}
             isLoading={protocolEventsQuery.isLoading}
             isError={protocolEventsQuery.isError}
             awaitingDeploy={
-              protocolEventsQuery.error instanceof InsightsApiError &&
-              protocolEventsQuery.error.status === 404
+              protocolEventsQuery.error instanceof InsightsApiError && protocolEventsQuery.error.status === 404
             }
-            errorMessage={protocolEventsQuery.error?.message}
+            errorMessage={i18n.error(protocolEventsQuery.error)}
             onRetry={() => void protocolEventsQuery.refetch()}
-            filters={PROTOCOL_EVENT_TABS}
+            filters={getProtocolEventTabs(i18n)}
             activeFilter={eventFilter}
             onFilterChange={setEventFilter}
             pageSize={eventPagination.pageSize}
@@ -1738,11 +1848,10 @@ export function ProtocolPage() {
             }}
             onFirstPage={eventPagination.goFirst}
             fromPath="/protocol"
-            fromLabel="Back to Protocol"
-            caption="Live on-chain protocol contract events"
+            caption={i18n.t('protocol.liveOnChainProtocolContractEvents')}
           />
         </>
       )}
-    </div>
+    </AnalyticsPage>
   )
 }

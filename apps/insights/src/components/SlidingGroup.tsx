@@ -5,7 +5,7 @@ interface SlidingGroupProps extends HTMLAttributes<HTMLElement> {
   indicatorClassName?: string
 }
 
-const selected = '[aria-selected="true"], [aria-pressed="true"], [aria-current="page"]'
+const selected = '[aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [aria-current="location"]'
 
 // Measure in the group's scrollable coordinate system, including fractional
 // widths. Wrapped filters can change both rows and columns when labels resize.

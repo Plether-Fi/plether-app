@@ -76,6 +76,11 @@ export interface WalletChallenge {
   expiresAt: string
 }
 
+type EligibilityReason =
+  | string // Original organizer note
+  | { code: 'score_pending' | 'below_threshold' | 'under_review' | 'ineligible' }
+  | { code: 'active_days'; activeDays: number; minimumDays: number }
+
 export interface Standing {
   snapshotAt?: string | null
   rank: number | null
@@ -93,7 +98,7 @@ export interface Standing {
   prizeAmountAssets: AssetsUnits | null
   eligible: boolean
   eligibilityStatus: string
-  eligibilityReasons: string[]
+  eligibilityReasons: EligibilityReason[]
 }
 
 export interface WalletPosition {

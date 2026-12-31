@@ -1,14 +1,11 @@
+import { formatInfraReason, infraHealthLabel, ecsTaskSummary, deriveInfraBanner } from '../i18n/infra/presentation'
 import { describe, expect, it } from 'vitest'
 import { InsightsApiError } from './client'
 import {
-  deriveInfraBanner,
-  ecsTaskSummary,
   formatAgeDuration,
   formatBytes,
-  formatInfraReason,
   formatLatencyMs,
   formatUptimeSeconds,
-  infraHealthLabel,
   infraHealthTone,
   type InfraStatusResponse,
 } from './infra'

@@ -1,15 +1,11 @@
+import { deriveSponsoredBanner, altoFundingPill } from '../i18n/sponsored/presentation'
+import { shortHash } from '../i18n/analytics'
+import { type Messages, useMessages } from '../i18n/sponsored'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
-  altoFundingPill,
   budgetGaugeTone,
-  deriveSponsoredBanner,
-  formatBpsPercent,
-  formatDurationSeconds,
-  formatSponsoredEthWei,
-  formatRunwayHours,
-  shortHash,
   useSponsoredOperations,
   useSponsoredStatus,
   type SponsoredBudgetGauge,
@@ -24,14 +20,16 @@ import { TxHashLink } from '../components/TxHashLink'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
-import { formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
-const OP_FILTER_TABS: { id: SponsoredOpStatusFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'succeeded', label: 'Succeeded' },
-  { id: 'reverted', label: 'Reverted' },
-]
+function getOpFilterTabs(i18n: Messages): { id: SponsoredOpStatusFilter; label: string }[] {
+  return [
+    { id: 'all', label: i18n.t('analytics.all') },
+    { id: 'succeeded', label: i18n.t('analytics.succeeded') },
+    { id: 'reverted', label: i18n.t('analytics.reverted') },
+  ]
+}
 
 function barFillClass(tone: StatusTone): string {
   if (tone === 'blocked') return 'bg-brand-orange'
@@ -49,6 +47,7 @@ function BudgetGaugeBar({
   gauge: SponsoredBudgetGauge
   subtitle?: string
 }) {
+  const i18n = useMessages()
   const tone = budgetGaugeTone(gauge.utilizationBps)
   const pct = gauge.utilizationBps != null ? Math.min(100, gauge.utilizationBps / 100) : 0
 
@@ -60,9 +59,11 @@ function BudgetGaugeBar({
           {subtitle ? <p className="mt-0.5 text-xs text-content-tertiary">{subtitle}</p> : null}
         </div>
         <div className="text-right font-mono text-xs tabular-nums">
-          <span className="font-semibold text-content-primary">{formatSponsoredEthWei(gauge.usedWei, 4)}</span>
-          <span className="text-content-tertiary"> / {formatSponsoredEthWei(gauge.capWei, 4)}</span>
-          <span className="ml-2 text-brand-peach">{formatBpsPercent(gauge.utilizationBps)}</span>
+          <span className="font-semibold text-content-primary">
+            {i18n.fmt.formatSponsoredEthWei(gauge.usedWei, 4)}
+          </span>
+          <span className="text-content-tertiary"> / {i18n.fmt.formatSponsoredEthWei(gauge.capWei, 4)}</span>
+          <span className="ml-2 text-brand-peach">{i18n.fmt.formatBpsPercent(gauge.utilizationBps)}</span>
         </div>
       </div>
       <div
@@ -83,33 +84,35 @@ function BudgetGaugeBar({
 }
 
 function CohortRow({ label, metrics }: { label: string; metrics: SponsoredWindowMetrics }) {
+  const i18n = useMessages()
   return (
     <tr className="border-b border-brand-border/15 last:border-0">
       <td className="px-3 py-2.5 font-mono text-xs font-semibold text-content-primary">{label}</td>
       <td className="px-3 py-2.5 font-mono text-xs tabular-nums text-content-primary">
-        {metrics.totalOps.toLocaleString('en-US')}
+        {i18n.fmt.number(metrics.totalOps)}
       </td>
       <td className="px-3 py-2.5 font-mono text-xs tabular-nums">
-        <span className="text-positive">{metrics.succeededOps.toLocaleString('en-US')}</span>
+        <span className="text-positive">{i18n.fmt.number(metrics.succeededOps)}</span>
         <span className="text-content-tertiary"> / </span>
         <span className={metrics.revertedOps > 0 ? 'text-brand-orange' : 'text-content-tertiary'}>
-          {metrics.revertedOps.toLocaleString('en-US')}
+          {i18n.fmt.number(metrics.revertedOps)}
         </span>
       </td>
       <td className="px-3 py-2.5 font-mono text-xs font-semibold tabular-nums text-content-primary">
-        {formatBpsPercent(metrics.successRateBps)}
+        {i18n.fmt.formatBpsPercent(metrics.successRateBps)}
       </td>
       <td className="px-3 py-2.5 font-mono text-xs tabular-nums text-content-secondary">
-        {formatSponsoredEthWei(metrics.gasSpentWei, 5)}
+        {i18n.fmt.formatSponsoredEthWei(metrics.gasSpentWei, 5)}
       </td>
       <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-content-secondary">
-        {formatBpsPercent(metrics.gasEfficiencyBps)}
+        {i18n.fmt.formatBpsPercent(metrics.gasEfficiencyBps)}
       </td>
     </tr>
   )
 }
 
 export function SponsoredPage() {
+  const i18n = useMessages()
   const ctx = useProtocolContext()
   const [searchParams, setSearchParams] = useSearchParams()
   const rawOpParam = searchParams.get('op')?.trim() ?? ''
@@ -127,80 +130,100 @@ export function SponsoredPage() {
     && statusQuery.error.status === 404
 
   const banner = data
-    ? deriveSponsoredBanner(data)
+    ? deriveSponsoredBanner(data, i18n)
     : statusQuery.isLoading
       ? {
           tone: 'unknown' as StatusTone,
-          label: 'Checking sponsorship health…',
-          note: 'Reading Paymaster EntryPoint deposit, AA reconciler lag, and Alto bundler status',
+          label: i18n.t('sponsored.checkingSponsorshipHealth'),
+          note: i18n.t('sponsored.readingPaymasterEntrypointDepositAaReconciler'),
         }
       : isEndpointMissing
         ? {
             tone: 'unknown' as StatusTone,
-            label: 'Awaiting Stage 5 backend deploy',
-            note: 'Connected backend does not serve /api/insights/v1/sponsored/* yet',
+            label: i18n.t('sponsored.awaitingStage5BackendDeploy'),
+            note: i18n.t('sponsored.connectedBackendDoesNotServeApi'),
           }
         : {
             tone: 'blocked' as StatusTone,
-            label: 'Sponsorship telemetry unavailable',
-            note: 'Could not read ERC-4337 paymaster or bundler status',
+            label: i18n.t('sponsored.sponsorshipTelemetryUnavailable'),
+            note: i18n.t('sponsored.couldNotReadErc4337Paymaster'),
           }
 
   const gateCard = (() => {
-    if (!data) return { label: undefined, tone: 'unknown' as StatusTone, detail: 'Paymaster & issuance kill-switch' }
-    if (!data.configured) return { label: 'Not configured', tone: 'unknown' as StatusTone, detail: 'No active AA sponsorship stack' }
+    if (!data)
+      return {
+        label: undefined,
+        tone: 'unknown' as StatusTone,
+        detail: i18n.t('sponsored.paymasterIssuanceKillSwitch'),
+      }
+    if (!data.configured)
+      return {
+        label: i18n.t('analytics.notConfigured'),
+        tone: 'unknown' as StatusTone,
+        detail: i18n.t('sponsored.noActiveAaSponsorshipStack'),
+      }
     if (data.gate.status === 'issuing') {
       return {
-        label: data.gate.rolloutMode === 'canary' ? 'Issuing (Canary)' : 'Issuing',
+        label: data.gate.rolloutMode === 'canary' ? i18n.t('sponsored.issuingCanary') : i18n.t('sponsored.issuing'),
         tone: 'live' as StatusTone,
-        detail: `Rollout: ${data.gate.rolloutMode} · On-chain paymaster unpaused`,
+        detail: i18n.t('sponsored.rolloutOnChainPaymasterUnpaused', {
+          rolloutMode: i18n.code(data.gate.rolloutMode),
+        }),
       }
     }
     if (data.gate.status === 'paused') {
       return {
-        label: 'Paused',
+        label: i18n.t('analytics.paused'),
         tone: 'blocked' as StatusTone,
         detail: data.gate.paymasterOnchainPaused
-          ? 'Paymaster contract paused on-chain'
-          : data.gate.pausedReason ?? 'Issuance kill-switch engaged',
+          ? i18n.t('sponsored.paymasterContractPausedOnChain')
+          : (data.gate.pausedReason ?? i18n.t('sponsored.issuanceKillSwitchEngaged')),
       }
     }
     if (data.gate.status === 'degraded') {
       return {
-        label: 'Degraded',
+        label: i18n.t('analytics.degraded'),
         tone: 'degraded' as StatusTone,
-        detail: !data.reconciler.fresh ? 'Reconciler lag exceeds safe window' : 'Bundler or control check degraded',
+        detail: !data.reconciler.fresh
+          ? i18n.t('sponsored.reconcilerLagExceedsSafeWindow')
+          : i18n.t('sponsored.bundlerOrControlCheckDegraded'),
       }
     }
     return {
-      label: 'Disabled',
+      label: i18n.t('sponsored.disabled'),
       tone: 'unknown' as StatusTone,
-      detail: 'Sponsorship feature flag turned off',
+      detail: i18n.t('sponsored.sponsorshipFeatureFlagTurnedOff'),
     }
   })()
 
   const altoBadge = data
-    ? altoFundingPill(data.paymaster.altoFundingState, data.paymaster.altoFundingReason)
-    : { tone: 'unknown' as StatusTone, label: 'Unverified' }
+    ? altoFundingPill(data.paymaster.altoFundingState, data.paymaster.altoFundingReason, i18n)
+    : { tone: 'unknown' as StatusTone, label: i18n.t('analytics.unverified') }
 
   const funnel = data?.execution.funnel24h
   const funnelTotal = funnel
     ? funnel.reserved + funnel.signed + funnel.submitted + funnel.settled + funnel.expired + funnel.cancelled
     : 0
 
-  const funnelSegments = funnel && funnelTotal > 0
-    ? [
-        { key: 'settled', label: 'Settled', count: funnel.settled, color: 'bg-positive' },
-        {
-          key: 'inflight',
-          label: 'In-flight',
-          count: funnel.reserved + funnel.signed + funnel.submitted,
-          color: 'bg-brand-peach',
-        },
-        { key: 'expired', label: 'Expired', count: funnel.expired, color: 'bg-brand-yellow' },
-        { key: 'cancelled', label: 'Cancelled', count: funnel.cancelled, color: 'bg-brand-orange' },
-      ].filter((s) => s.count > 0)
-    : []
+  const funnelSegments =
+    funnel && funnelTotal > 0
+      ? [
+          { key: 'settled', label: i18n.t('analytics.settled'), count: funnel.settled, color: 'bg-positive' },
+          {
+            key: 'inflight',
+            label: i18n.t('sponsored.inFlight'),
+            count: funnel.reserved + funnel.signed + funnel.submitted,
+            color: 'bg-brand-peach',
+          },
+          { key: 'expired', label: i18n.t('analytics.expired'), count: funnel.expired, color: 'bg-brand-yellow' },
+          {
+            key: 'cancelled',
+            label: i18n.t('analytics.cancelled'),
+            count: funnel.cancelled,
+            color: 'bg-brand-orange',
+          },
+        ].filter((s) => s.count > 0)
+      : []
 
   const operations = opsQuery.data?.operations ?? []
   const controlEvents = opsQuery.data?.controlEvents ?? []
@@ -208,6 +231,7 @@ export function SponsoredPage() {
   return (
     <div className="space-y-6 sm:space-y-8">
       <DataFreshnessBanner
+        loading={statusQuery.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={data?.network.releaseVersion ?? ctx.releaseVersion}
@@ -220,30 +244,26 @@ export function SponsoredPage() {
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <DashboardHeading
-          label="ERC-4337 Gasless Operations"
-          title="Sponsored Transactions &amp; Paymaster Health"
+          label={i18n.t('sponsored.erc4337GaslessOperations')}
+          title={i18n.t('sponsored.sponsoredTransactionsPaymasterHealth')}
         >
-          Live monitoring for every dependency keeping gasless trading operational: EntryPoint
-          ETH deposit &amp; runway, issuance kill-switch, global budget caps, AA reconciler lag,
-          Alto bundler readiness, and finalized UserOperations.
+          {i18n.t('sponsored.liveMonitoringForEveryDependencyKeeping')}
         </DashboardHeading>
 
         {data?.configured && data.paymasterAddress && data.entryPointAddress ? (
           <div className="border border-brand-border/30 bg-surface-panel px-4 py-2.5 text-xs">
-            <div className="flex items-center justify-between gap-2 xs:gap-4">
-              <span className="text-content-tertiary">Paymaster</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 xs:gap-4">
+              <span className="text-content-tertiary">{i18n.t('sponsored.paymaster')}</span>
               <span className="inline-flex items-center gap-1.5 font-mono whitespace-nowrap text-content-primary">
                 <span title={data.paymasterAddress}>{shortAddress(data.paymasterAddress)}</span>
                 <CopyButton value={data.paymasterAddress} />
-                <ArbiscanButton
-                  kind="address"
-                  value={data.paymasterAddress}
-                  chainId={chain.chainId}
-                />
+                <ArbiscanButton kind="address" value={data.paymasterAddress} chainId={chain.chainId} />
               </span>
             </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 xs:gap-4">
-              <span className="text-content-tertiary">EntryPoint v{data.entryPointVersion ?? '0.9'}</span>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 xs:gap-4">
+              <span className="text-content-tertiary">
+                {i18n.t('analytics.entrypointV', { entryPointVersion: data.entryPointVersion ?? '0.9' })}
+              </span>
               <span className="inline-flex items-center gap-1.5 font-mono whitespace-nowrap text-content-secondary">
                 <span title={data.entryPointAddress}>{shortAddress(data.entryPointAddress)}</span>
                 <CopyButton value={data.entryPointAddress} />
@@ -267,7 +287,12 @@ export function SponsoredPage() {
           <LoadingState rows={3} />
         ) : !data?.configured ? (
           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
-            <span>Sponsorship gate: <strong className="text-content-secondary">{gateCard.label ?? 'Unavailable'}</strong></span>
+            <span>
+              {i18n.t('sponsored.sponsorshipGate')}
+              <strong className="text-content-secondary">
+                {gateCard.label ?? i18n.t('analytics.unit.unavailable')}
+              </strong>
+            </span>
             <span>{gateCard.detail}</span>
           </div>
         ) : (
@@ -277,7 +302,7 @@ export function SponsoredPage() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    Paymaster EntryPoint Deposit
+                    {i18n.t('sponsored.paymasterEntrypointDeposit')}
                   </p>
                   <p
                     className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
@@ -289,14 +314,14 @@ export function SponsoredPage() {
                     }`}
                   >
                     {data.paymaster.entryPointDepositWei != null
-                      ? formatSponsoredEthWei(data.paymaster.entryPointDepositWei, 4)
-                      : 'Unavailable'}
+                      ? i18n.fmt.formatSponsoredEthWei(data.paymaster.entryPointDepositWei, 4)
+                      : i18n.t('analytics.unit.unavailable')}
                   </p>
                 </div>
                 <div className="text-left font-mono sm:text-right">
-                  <p className="text-xs text-content-tertiary">Estimated Runway</p>
+                  <p className="text-xs text-content-tertiary">{i18n.t('sponsored.estimatedRunway')}</p>
                   <p className="mt-0.5 text-xl font-bold tabular-nums text-content-primary">
-                    {formatRunwayHours(data.paymaster.estimatedRunwayHours)}
+                    {i18n.fmt.formatRunwayHours(data.paymaster.estimatedRunwayHours)}
                   </p>
                 </div>
               </div>
@@ -318,13 +343,23 @@ export function SponsoredPage() {
                         <span
                           className="absolute inset-y-0 w-0.5 bg-brand-orange"
                           style={{ left: `${String(floorPct)}%` }}
-                          title={`Minimum floor: ${formatSponsoredEthWei(data.paymaster.minDepositWei, 3)}`}
+                          title={i18n.t('sponsored.minimumFloor', {
+                            minDepositWei: i18n.fmt.formatSponsoredEthWei(data.paymaster.minDepositWei, 3),
+                          })}
                         />
                       ) : null}
                     </div>
                     <div className="flex flex-wrap justify-between gap-2 font-mono text-xs tabular-nums text-content-tertiary">
-                      <span>Floor: {formatSponsoredEthWei(data.paymaster.minDepositWei, 3)}</span>
-                      <span>24h burn: {formatSponsoredEthWei(data.paymaster.burn24hWei, 4)}</span>
+                      <span>
+                        {i18n.t('sponsored.floor', {
+                          minDepositWei: i18n.fmt.formatSponsoredEthWei(data.paymaster.minDepositWei, 3),
+                        })}
+                      </span>
+                      <span>
+                        {i18n.t('sponsored.period24hBurn', {
+                          burn24hWei: i18n.fmt.formatSponsoredEthWei(data.paymaster.burn24hWei, 4),
+                        })}
+                      </span>
                     </div>
                   </div>
                 )
@@ -334,7 +369,7 @@ export function SponsoredPage() {
             {/* Right: 24h UserOp Success + Gate / Alto / Reconciler Strip */}
             <div className="space-y-3 lg:col-span-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-xs text-content-tertiary">24h UserOp Success</span>
+                <span className="text-xs text-content-tertiary">{i18n.t('sponsored.period24hUseropSuccess')}</span>
                 <span
                   className={`font-mono text-2xl font-bold tabular-nums ${
                     data.execution.window24h.successRateBps != null
@@ -347,27 +382,38 @@ export function SponsoredPage() {
                   }`}
                 >
                   {data.execution.window24h.totalOps > 0
-                    ? formatBpsPercent(data.execution.window24h.successRateBps)
+                    ? i18n.fmt.formatBpsPercent(data.execution.window24h.successRateBps)
                     : '—'}
                 </span>
               </div>
               <p className="font-mono text-xs tabular-nums text-content-tertiary">
                 {data.execution.window24h.totalOps > 0
-                  ? `${data.execution.window24h.succeededOps.toLocaleString('en-US')} ok · ${data.execution.window24h.revertedOps.toLocaleString('en-US')} reverted · p50 ${formatDurationSeconds(data.execution.latencyP50Seconds)}`
-                  : 'No finalized sponsored UserOps in last 24h'}
+                  ? i18n.t('sponsored.okRevertedP50', {
+                      succeededOps: i18n.fmt.number(data.execution.window24h.succeededOps),
+                      revertedOps: i18n.fmt.number(data.execution.window24h.revertedOps),
+                      latencyP50Seconds: i18n.fmt.formatDurationSeconds(data.execution.latencyP50Seconds),
+                    })
+                  : i18n.t('sponsored.noFinalizedSponsoredUseropsInLast')}
               </p>
               <div className="flex flex-wrap items-center gap-2 border-t border-brand-border/15 pt-3 font-mono text-xs">
-                <StatusPill tone={gateCard.tone} label={`Gate: ${gateCard.label ?? 'Unknown'}`} />
+                <StatusPill
+                  tone={gateCard.tone}
+                  label={i18n.t('sponsored.gate', { label: gateCard.label ?? i18n.t('analytics.unknown') })}
+                />
                 <StatusPill
                   tone={data.bundler.reachable && data.bundler.entryPointSupported ? 'live' : 'blocked'}
-                  label={data.bundler.reachable ? 'Alto OK' : 'Alto Down'}
+                  label={data.bundler.reachable ? i18n.t('sponsored.altoOk') : i18n.t('sponsored.altoDown')}
                 />
                 <StatusPill
                   tone={data.reconciler.fresh ? 'live' : 'degraded'}
                   label={
                     data.reconciler.fresh
-                      ? `Reconciler ${formatDurationSeconds(data.reconciler.lagSeconds)} lag`
-                      : `Stale (${formatDurationSeconds(data.reconciler.lagSeconds)})`
+                      ? i18n.t('sponsored.reconcilerLag', {
+                          lagSeconds: i18n.fmt.formatDurationSeconds(data.reconciler.lagSeconds),
+                        })
+                      : i18n.t('sponsored.stale', {
+                          lagSeconds: i18n.fmt.formatDurationSeconds(data.reconciler.lagSeconds),
+                        })
                   }
                 />
               </div>
@@ -382,13 +428,12 @@ export function SponsoredPage() {
         </Panel>
       ) : isEndpointMissing ? (
         <Panel className="p-6">
-          <h2 className="text-xl font-semibold">Stage 5 backend deployment pending</h2>
+          <h2 className="text-xl font-semibold">{i18n.t('sponsored.stage5BackendDeploymentPending')}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
-            Connected backend does not serve{' '}
-            <code className="font-mono text-xs">/api/insights/v1/sponsored/status</code> yet. Once
-            Stage 5 is deployed to {chain.name}, this page will surface live Paymaster EntryPoint
-            deposits, budget utilization, AA reconciler lag, Alto bundler readiness, close-assistance
-            health, and recent sponsored UserOperations.
+            {i18n.rich('sponsored.connectedBackendDoesNotServeYet', {
+              code: <code className="font-mono text-xs">{'/api/insights/v1/sponsored/status'}</code>,
+              name: chain.name,
+            })}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-4 text-sm font-semibold">
             <button
@@ -396,28 +441,29 @@ export function SponsoredPage() {
               onClick={() => { void statusQuery.refetch() }}
               className="min-h-touch lg:min-h-control border border-brand-border/40 px-4 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
             >
-              Recheck endpoint
+              {i18n.t('analytics.recheckEndpoint')}
             </button>
-            <Link to="/" className="text-brand-peach hover:underline">
-              ← Back to Overview
+            <Link to="/" className="action-target text-brand-peach hover:underline">
+              {i18n.t('analytics.backToOverview')}
             </Link>
           </div>
         </Panel>
       ) : statusQuery.isError || !data ? (
         <ErrorState
-          title="Sponsored telemetry unavailable"
-          message="Could not fetch ERC-4337 sponsorship status. Please try again in a moment."
-          onRetry={() => { void statusQuery.refetch() }}
+          title={i18n.t('sponsored.sponsoredTelemetryUnavailable')}
+          message={i18n.error(statusQuery.error, i18n.t('sponsored.couldNotFetchErc4337Sponsorship'))}
+          onRetry={() => {
+            void statusQuery.refetch()
+          }}
         />
       ) : !data.configured ? (
         <Panel className="p-6">
-          <h2 className="text-xl font-semibold">Sponsorship backend not configured</h2>
+          <h2 className="text-xl font-semibold">{i18n.t('sponsored.sponsorshipBackendNotConfigured')}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
-            This backend deployment does not currently have Kernel v4 (EntryPoint v0.9) paymaster
-            sponsorship configured. Telemetry fails closed without synthetic placeholders.
+            {i18n.t('sponsored.thisBackendDeploymentDoesNotCurrently')}
           </p>
           <Link to="/protocol" className="mt-4 inline-block text-sm font-semibold text-brand-peach hover:underline">
-            Inspect verified protocol contracts →
+            {i18n.t('sponsored.inspectVerifiedProtocolContracts')}
           </Link>
         </Panel>
       ) : (
@@ -428,10 +474,10 @@ export function SponsoredPage() {
                 <div className="flex items-start justify-between gap-3 max-xs:flex-col max-xs:gap-2 [&>span]:shrink-0">
                   <div>
                     <h2 id="paymaster-budgets-title" className="text-base font-semibold">
-                      Paymaster deposit &amp; ETH runway
+                      {i18n.t('sponsored.paymasterDepositEthRunway')}
                     </h2>
                     <p className="mt-0.5 text-xs text-content-tertiary">
-                      On-chain EntryPoint balance vs. safety floor and 24h gas burn
+                      {i18n.t('sponsored.onChainEntrypointBalanceVsSafety')}
                     </p>
                   </div>
                   <StatusPill
@@ -444,35 +490,37 @@ export function SponsoredPage() {
                     }
                     label={
                       data.paymaster.depositHealthy === true
-                        ? 'Funded'
+                        ? i18n.t('analytics.funded')
                         : data.paymaster.depositHealthy === false
-                          ? 'Low deposit'
-                          : 'Unchecked'
+                          ? i18n.t('sponsored.lowDeposit')
+                          : i18n.t('analytics.unchecked')
                     }
                   />
                 </div>
 
                 <dl className="mt-4 divide-y divide-brand-border/15 text-xs">
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Free headroom (deposit − reserved)</dt>
+                    <dt className="text-content-secondary">{i18n.t('sponsored.freeHeadroomDepositReserved')}</dt>
                     <dd className="font-mono font-semibold tabular-nums text-content-primary">
-                      {formatSponsoredEthWei(data.paymaster.freeHeadroomWei, 5)}
+                      {i18n.fmt.formatSponsoredEthWei(data.paymaster.freeHeadroomWei, 5)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Reconciler blocks behind</dt>
+                    <dt className="text-content-secondary">{i18n.t('sponsored.reconcilerBlocksBehind')}</dt>
                     <dd className="font-mono tabular-nums text-content-primary">
                       {data.reconciler.blocksBehind != null
-                        ? `${data.reconciler.blocksBehind.toLocaleString('en-US')} blocks`
+                        ? i18n.t('sponsored.blocks', {
+                            blocksBehind: data.reconciler.blocksBehind,
+                          })
                         : '—'}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Rollout gate policy</dt>
+                    <dt className="text-content-secondary">{i18n.t('sponsored.rolloutGatePolicy')}</dt>
                     <dd className="font-mono text-content-secondary">{gateCard.detail}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-content-secondary">Alto executor ETH funding</dt>
+                    <dt className="text-content-secondary">{i18n.t('sponsored.altoExecutorEthFunding')}</dt>
                     <dd>
                       <StatusPill tone={altoBadge.tone} label={altoBadge.label} />
                     </dd>
@@ -484,9 +532,9 @@ export function SponsoredPage() {
             <Panel className="p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3 max-xs:flex-col max-xs:gap-2 [&>span]:shrink-0">
                 <div>
-                  <h2 className="text-base font-semibold">Global budget utilization</h2>
+                  <h2 className="text-base font-semibold">{i18n.t('sponsored.globalBudgetUtilization')}</h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    Hard caps preventing runaway gas drain or leaked reservations
+                    {i18n.t('sponsored.hardCapsPreventingRunawayGasDrain')}
                   </p>
                 </div>
                 {data.execution.activeUnfinalizedCount > 0 ? (
@@ -498,36 +546,51 @@ export function SponsoredPage() {
                         ? 'degraded'
                         : 'unknown'
                     }
-                    label={`${String(data.execution.activeUnfinalizedCount)} active`}
+                    label={i18n.t('sponsored.active', {
+                      activeUnfinalizedCount: i18n.fmt.number(data.execution.activeUnfinalizedCount),
+                    })}
                   />
                 ) : (
-                  <StatusPill tone="live" label="0 stuck" />
+                  <StatusPill tone="live" label={i18n.t('sponsored.period0Stuck')} />
                 )}
               </div>
 
               {data.budgets ? (
                 <div className="mt-4 space-y-3">
                   <BudgetGaugeBar
-                    label="Global outstanding reserved"
+                    label={i18n.t('sponsored.globalOutstandingReserved')}
                     gauge={data.budgets.globalOutstanding}
                     subtitle={
                       data.execution.activeUnfinalizedCount > 0
-                        ? `${String(data.execution.activeUnfinalizedCount)} unfinalized · oldest ${formatDurationSeconds(data.execution.oldestUnfinalizedAgeSeconds)}`
-                        : 'No active unfinalized reservations'
+                        ? i18n.t('sponsored.unfinalizedOldest', {
+                            activeUnfinalizedCount: i18n.fmt.number(data.execution.activeUnfinalizedCount),
+                            oldestUnfinalizedAgeSeconds: i18n.fmt.formatDurationSeconds(
+                              data.execution.oldestUnfinalizedAgeSeconds,
+                            ),
+                          })
+                        : i18n.t('sponsored.noActiveUnfinalizedReservations')
                     }
                   />
-                  <BudgetGaugeBar label="Global 1h spend" gauge={data.budgets.globalHourly} />
-                  <BudgetGaugeBar label="Global 24h spend" gauge={data.budgets.globalDaily} />
+                  <BudgetGaugeBar label={i18n.t('sponsored.global1hSpend')} gauge={data.budgets.globalHourly} />
+                  <BudgetGaugeBar label={i18n.t('sponsored.global24hSpend')} gauge={data.budgets.globalDaily} />
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-xs text-content-tertiary">
-                    <span>Per-op max: {formatSponsoredEthWei(data.budgets.maxCostPerOpWei, 4)}</span>
-                    <span>Account 1h cap: {formatSponsoredEthWei(data.budgets.accountHourlyCapWei, 4)}</span>
+                    <span>
+                      {i18n.t('sponsored.perOpMax', {
+                        maxCostPerOpWei: i18n.fmt.formatSponsoredEthWei(data.budgets.maxCostPerOpWei, 4),
+                      })}
+                    </span>
+                    <span>
+                      {i18n.t('sponsored.account1hCap', {
+                        accountHourlyCapWei: i18n.fmt.formatSponsoredEthWei(data.budgets.accountHourlyCapWei, 4),
+                      })}
+                    </span>
                   </div>
                 </div>
               ) : (
                 <EmptyState
-                  title="Budget limits unavailable"
-                  message="No global paymaster budget thresholds are exposed on this deployment."
+                  title={i18n.t('sponsored.budgetLimitsUnavailable')}
+                  message={i18n.t('sponsored.noGlobalPaymasterBudgetThresholdsAre')}
                 />
               )}
             </Panel>
@@ -536,53 +599,55 @@ export function SponsoredPage() {
           <section aria-labelledby="pipeline-execution-title" className="grid gap-4 lg:grid-cols-2">
             <Panel className="p-5 sm:p-6">
               <h2 id="pipeline-execution-title" className="text-base font-semibold">
-                Pipeline liveness &amp; close assistance
+                {i18n.t('sponsored.pipelineLivenessCloseAssistance')}
               </h2>
               <p className="mt-0.5 text-xs text-content-tertiary">
-                Reconciler safe-block lag, Alto EntryPoint probe, and emergency close grants
+                {i18n.t('sponsored.reconcilerSafeBlockLagAltoEntrypoint')}
               </p>
 
               <div className="mt-4 space-y-3">
                 <div className="border border-brand-border/20 bg-app-bg p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-semibold text-content-primary">AA Reconciler</p>
+                    <p className="text-xs font-semibold text-content-primary">{i18n.t('sponsored.aaReconciler')}</p>
                     <StatusPill
                       tone={data.reconciler.fresh ? 'live' : 'blocked'}
-                      label={data.reconciler.fresh ? 'Fresh' : 'Stale'}
+                      label={data.reconciler.fresh ? i18n.t('analytics.fresh') : i18n.t('analytics.stale')}
                     />
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs">
                     <div>
-                      <span className="text-content-tertiary">Safe block: </span>
+                      <span className="text-content-tertiary">{i18n.t('sponsored.safeBlock')}</span>
                       <span className="text-content-primary">
                         {data.reconciler.safeBlock
-                          ? Number(data.reconciler.safeBlock).toLocaleString('en-US')
-                          : 'Unavailable'}
+                          ? i18n.fmt.number(BigInt(data.reconciler.safeBlock))
+                          : i18n.t('analytics.unit.unavailable')}
                       </span>
                     </div>
                     <div>
-                      <span className="text-content-tertiary">Behind head: </span>
+                      <span className="text-content-tertiary">{i18n.t('sponsored.behindHead')}</span>
                       <span className="text-content-primary">
                         {data.reconciler.blocksBehind != null
-                          ? `${data.reconciler.blocksBehind.toLocaleString('en-US')} blocks`
-                          : 'Unavailable'}
+                          ? i18n.t('sponsored.blocks', {
+                              blocksBehind: data.reconciler.blocksBehind,
+                            })
+                          : i18n.t('analytics.unit.unavailable')}
                       </span>
                     </div>
                     <div>
-                      <span className="text-content-tertiary">Heartbeat lag: </span>
+                      <span className="text-content-tertiary">{i18n.t('sponsored.heartbeatLag')}</span>
                       <span className="text-content-primary">
-                        {formatDurationSeconds(data.reconciler.lagSeconds)}
+                        {i18n.fmt.formatDurationSeconds(data.reconciler.lagSeconds)}
                         {data.reconciler.maxSafeLagSeconds != null
-                          ? ` / ${formatDurationSeconds(data.reconciler.maxSafeLagSeconds)}`
+                          ? ` / ${i18n.fmt.formatDurationSeconds(data.reconciler.maxSafeLagSeconds)}`
                           : ''}
                       </span>
                     </div>
                     <div>
-                      <span className="text-content-tertiary">Last success: </span>
+                      <span className="text-content-tertiary">{i18n.t('sponsored.lastSuccess')}</span>
                       <span className="text-content-secondary">
                         {data.reconciler.lastSuccessAt
-                          ? formatUtc(data.reconciler.lastSuccessAt)
-                          : 'Unavailable'}
+                          ? i18n.fmt.formatUtc(data.reconciler.lastSuccessAt)
+                          : i18n.t('analytics.unit.unavailable')}
                       </span>
                     </div>
                   </div>
@@ -590,7 +655,7 @@ export function SponsoredPage() {
 
                 <div className="border border-brand-border/20 bg-app-bg p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-semibold text-content-primary">Alto Bundler</p>
+                    <p className="text-xs font-semibold text-content-primary">{i18n.t('sponsored.altoBundler')}</p>
                     <StatusPill
                       tone={
                         data.bundler.reachable && data.bundler.entryPointSupported
@@ -601,16 +666,19 @@ export function SponsoredPage() {
                       }
                       label={
                         data.bundler.reachable && data.bundler.entryPointSupported
-                          ? `EntryPoint v${data.entryPointVersion ?? '0.9'} Ready`
+                          ? i18n.t('sponsored.entrypointVReady', {
+                              entryPointVersion: data.entryPointVersion ?? '0.9',
+                            })
                           : data.bundler.reachable
-                            ? 'Unsupported EntryPoint'
-                            : 'Unreachable'
+                            ? i18n.t('sponsored.unsupportedEntrypoint')
+                            : i18n.t('analytics.unreachable')
                       }
                     />
                   </div>
                   <p className="mt-1.5 text-xs text-content-secondary">
-                    Live <code className="font-mono text-xs">eth_supportedEntryPoints</code>{' '}
-                    probe against private bundler RPC.
+                    {i18n.rich('sponsored.liveProbeAgainstPrivateBundlerRpc', {
+                      code: <code className="font-mono text-xs">{'eth_supportedEntryPoints'}</code>,
+                    })}
                   </p>
                 </div>
               </div>
@@ -619,48 +687,60 @@ export function SponsoredPage() {
             <Panel className="p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3 max-xs:flex-col max-xs:gap-2 [&>span]:shrink-0">
                 <div>
-                  <h2 className="text-base font-semibold">Execution quality &amp; 24h funnel</h2>
+                  <h2 className="text-base font-semibold">{i18n.t('sponsored.executionQuality24hFunnel')}</h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    UserOperation success rate, gas efficiency (actual / reserved), and latency
+                    {i18n.t('sponsored.useroperationSuccessRateGasEfficiencyActual')}
                   </p>
                 </div>
                 <div className="font-mono text-xs xs:text-right">
-                  <span className="text-content-tertiary">p50 / p95: </span>
+                  <span className="text-content-tertiary">{i18n.t('sponsored.p50P95')}</span>
                   <span className="font-semibold text-content-primary">
-                    {formatDurationSeconds(data.execution.latencyP50Seconds)} /{' '}
-                    {formatDurationSeconds(data.execution.latencyP95Seconds)}
+                    {i18n.fmt.formatDurationSeconds(data.execution.latencyP50Seconds)} /{' '}
+                    {i18n.fmt.formatDurationSeconds(data.execution.latencyP95Seconds)}
                   </span>
                 </div>
               </div>
 
               <div className="mt-4 overflow-x-auto border border-brand-border/20 bg-app-bg">
                 <table className="w-full min-w-md text-right [&_tr>:first-child]:text-left">
-                  <caption className="sr-only">Sponsored UserOperation cohorts</caption>
+                  <caption className="sr-only">{i18n.t('sponsored.sponsoredUseroperationCohorts')}</caption>
                   <thead className="border-b border-brand-border/20 text-xs font-medium text-content-secondary">
                     <tr>
-                      <th scope="col" className="px-3 py-2">Window</th>
-                      <th scope="col" className="px-3 py-2">Ops</th>
-                      <th scope="col" className="px-3 py-2">Ok / Rev</th>
-                      <th scope="col" className="px-3 py-2">Success</th>
-                      <th scope="col" className="px-3 py-2">Gas spent</th>
-                      <th scope="col" className="px-3 py-2 text-right">Eff.</th>
+                      <th scope="col" className="px-3 py-2">
+                        {i18n.t('analytics.window')}
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        {i18n.t('sponsored.ops')}
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        {i18n.t('sponsored.okRev')}
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        {i18n.t('sponsored.success')}
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        {i18n.t('sponsored.gasSpent')}
+                      </th>
+                      <th scope="col" className="px-3 py-2 text-right">
+                        {i18n.t('sponsored.eff')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    <CohortRow label="1h" metrics={data.execution.window1h} />
-                    <CohortRow label="24h" metrics={data.execution.window24h} />
-                    <CohortRow label="7d" metrics={data.execution.window7d} />
+                    <CohortRow label={i18n.t('sponsored.period1h')} metrics={data.execution.window1h} />
+                    <CohortRow label={i18n.t('analytics.period24h')} metrics={data.execution.window24h} />
+                    <CohortRow label={i18n.t('analytics.7d')} metrics={data.execution.window7d} />
                   </tbody>
                 </table>
               </div>
 
-              <div className="mt-4 space-y-2.5 border border-brand-border/20 bg-app-bg p-4">
-                <div className="flex items-center justify-between text-xs">
+              <div className="@container mt-4 space-y-2.5 border border-brand-border/20 bg-app-bg p-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                   <span className="font-semibold text-content-primary">
-                    24h authorization funnel
+                    {i18n.t('sponsored.period24hAuthorizationFunnel')}
                   </span>
                   <span className="font-mono text-content-tertiary">
-                    {funnelTotal.toLocaleString('en-US')} total
+                    {i18n.t('sponsored.total', { funnelTotal: i18n.fmt.number(funnelTotal) })}
                   </span>
                 </div>
 
@@ -671,7 +751,7 @@ export function SponsoredPage() {
                         key={seg.key}
                         className={seg.color}
                         style={{ width: `${String((seg.count / funnelTotal) * 100)}%` }}
-                        title={`${seg.label}: ${String(seg.count)}`}
+                        title={`${seg.label}: ${i18n.fmt.number(seg.count)}`}
                       />
                     ))}
                   </div>
@@ -680,33 +760,33 @@ export function SponsoredPage() {
                 )}
 
                 {funnel ? (
-                  <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-xs sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-xs wrap-anywhere @sm:grid-cols-3 @2xl:grid-cols-6">
                     <div>
-                      <span className="block text-content-tertiary">Settled</span>
-                      <span className="font-semibold text-positive">{funnel.settled}</span>
+                      <span className="block text-content-tertiary">{i18n.t('analytics.settled')}</span>
+                      <span className="font-semibold text-positive">{i18n.fmt.number(funnel.settled)}</span>
                     </div>
                     <div>
-                      <span className="block text-content-tertiary">Reserved</span>
-                      <span className="text-content-primary">{funnel.reserved}</span>
+                      <span className="block text-content-tertiary">{i18n.t('sponsored.reserved')}</span>
+                      <span className="text-content-primary">{i18n.fmt.number(funnel.reserved)}</span>
                     </div>
                     <div>
-                      <span className="block text-content-tertiary">Signed</span>
-                      <span className="text-content-primary">{funnel.signed}</span>
+                      <span className="block text-content-tertiary">{i18n.t('sponsored.signed')}</span>
+                      <span className="text-content-primary">{i18n.fmt.number(funnel.signed)}</span>
                     </div>
                     <div>
-                      <span className="block text-content-tertiary">Submitted</span>
-                      <span className="text-content-primary">{funnel.submitted}</span>
+                      <span className="block text-content-tertiary">{i18n.t('sponsored.submitted')}</span>
+                      <span className="text-content-primary">{i18n.fmt.number(funnel.submitted)}</span>
                     </div>
                     <div>
-                      <span className="block text-content-tertiary">Expired</span>
+                      <span className="block text-content-tertiary">{i18n.t('analytics.expired')}</span>
                       <span className={funnel.expired > 0 ? 'text-brand-yellow' : 'text-content-tertiary'}>
-                        {funnel.expired}
+                        {i18n.fmt.number(funnel.expired)}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-content-tertiary">Cancelled</span>
+                      <span className="block text-content-tertiary">{i18n.t('analytics.cancelled')}</span>
                       <span className={funnel.cancelled > 0 ? 'text-brand-orange' : 'text-content-tertiary'}>
-                        {funnel.cancelled}
+                        {i18n.fmt.number(funnel.cancelled)}
                       </span>
                     </div>
                   </div>
@@ -719,11 +799,13 @@ export function SponsoredPage() {
             {activeOpHash ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-peach/35 bg-brand-peach/10 px-4 py-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-brand-peach">Filtered UserOperation</span>
-                  <span className="font-mono text-content-primary" title={activeOpHash}>
-                    {shortHash(activeOpHash)}
+                  <span className="font-semibold text-brand-peach">
+                    {i18n.t('analytics.filteredUseroperation')}
                   </span>
-                  <CopyButton value={activeOpHash} ariaLabel={`Copy ${activeOpHash}`} />
+                  <span className="font-mono text-content-primary" title={activeOpHash}>
+                    {shortHash(activeOpHash, i18n)}
+                  </span>
+                  <CopyButton value={activeOpHash} ariaLabel={i18n.t('analytics.copy', { activeOpHash })} />
                 </div>
                 <button
                   type="button"
@@ -734,21 +816,25 @@ export function SponsoredPage() {
                   }}
                   className="min-h-touch lg:min-h-control border border-brand-border/40 bg-surface-panel px-2.5 py-1 font-semibold text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
                 >
-                  Clear filter
+                  {i18n.t('analytics.clearFilter')}
                 </button>
               </div>
             ) : null}
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="sponsored-ops-title" className="text-xl font-semibold">
-                  Recent sponsored UserOperations
+                  {i18n.t('sponsored.recentSponsoredUseroperations')}
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
-                  Finalized on-chain UserOperations settled by the AA reconciler
+                  {i18n.t('sponsored.finalizedOnChainUseroperationsSettledBy')}
                 </p>
               </div>
-              <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="UserOperation status filter">
-                {OP_FILTER_TABS.map((tab) => {
+              <SlidingGroup
+                className="flex flex-wrap gap-1.5"
+                role="tablist"
+                aria-label={i18n.t('sponsored.useroperationStatusFilter')}
+              >
+                {getOpFilterTabs(i18n).map((tab) => {
                   const active = opFilter === tab.id
                   return (
                     <button
@@ -776,15 +862,27 @@ export function SponsoredPage() {
               ) : operations.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-2xl text-left text-sm">
-                    <caption className="sr-only">Finalized sponsored UserOperations</caption>
+                    <caption className="sr-only">{i18n.t('sponsored.finalizedSponsoredUseroperations')}</caption>
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
-                        <th scope="col" className="px-4 py-3">Time (UTC)</th>
-                        <th scope="col" className="px-4 py-3">Tx</th>
-                        <th scope="col" className="px-4 py-3">Trading Account</th>
-                        <th scope="col" className="px-4 py-3">Outcome</th>
-                        <th scope="col" className="px-4 py-3 text-right">Gas cost / Max</th>
-                        <th scope="col" className="px-4 py-3 text-right">Latency</th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('analytics.timeUtc')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('analytics.tx')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('analytics.tradingAccount')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('analytics.outcome')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('sponsored.gasCostMax')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('analytics.latency')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -794,17 +892,14 @@ export function SponsoredPage() {
                           className="border-b border-brand-border/15 transition-colors last:border-0 hover:bg-app-bg/35"
                         >
                           <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-content-secondary">
-                            {formatUtc(op.occurredAt)}
+                            {i18n.fmt.formatUtc(op.occurredAt)}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                             {op.txHash ? (
-                              <TxHashLink
-                                txHash={op.txHash}
-                                state={{ from: '/sponsored', fromLabel: 'Back to Sponsored AA' }}
-                              />
+                              <TxHashLink txHash={op.txHash} state={{ from: '/sponsored' }} />
                             ) : (
                               <span className="text-content-primary" title={op.userOpHash}>
-                                {shortHash(op.userOpHash)}
+                                {shortHash(op.userOpHash, i18n)}
                               </span>
                             )}
                           </td>
@@ -820,24 +915,25 @@ export function SponsoredPage() {
                           <td className="whitespace-nowrap px-4 py-3">
                             <StatusPill
                               tone={op.success ? 'live' : 'blocked'}
-                              label={op.success ? 'Succeeded' : 'Reverted'}
+                              label={op.success ? i18n.t('analytics.succeeded') : i18n.t('analytics.reverted')}
                             />
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
                             <div className="font-semibold text-content-primary">
-                              {formatSponsoredEthWei(op.actualGasCostWei, 6)}
+                              {i18n.fmt.formatSponsoredEthWei(op.actualGasCostWei, 6)}
                             </div>
                             <div className="text-xs text-content-tertiary">
-                              max {formatSponsoredEthWei(op.maxCostWei, 5)}
-                              {op.efficiencyBps != null
-                                ? ` · ${formatBpsPercent(op.efficiencyBps)}`
-                                : ''}
+                              {i18n.t('sponsored.maxMaxcostweiState', {
+                                maxCostWei: i18n.fmt.formatSponsoredEthWei(op.maxCostWei, 5),
+                                state:
+                                  op.efficiencyBps != null
+                                    ? ` · ${i18n.fmt.formatBpsPercent(op.efficiencyBps)}`
+                                    : '',
+                              })}
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
-                            {op.latencySeconds != null
-                              ? formatDurationSeconds(op.latencySeconds)
-                              : '—'}
+                            {op.latencySeconds != null ? i18n.fmt.formatDurationSeconds(op.latencySeconds) : '—'}
                           </td>
                         </tr>
                       ))}
@@ -848,15 +944,17 @@ export function SponsoredPage() {
                 <EmptyState
                   title={
                     activeOpHash
-                      ? 'Sponsored UserOperation not settled yet'
-                      : 'No sponsored UserOperations found'
+                      ? i18n.t('sponsored.sponsoredUseroperationNotSettledYet')
+                      : i18n.t('sponsored.noSponsoredUseroperationsFound')
                   }
                   message={
                     activeOpHash
-                      ? `UserOperation ${shortHash(activeOpHash)} has not been finalized in the AA reconciler history yet. Refresh once it confirms on-chain.`
+                      ? i18n.t('sponsored.useroperationHasNotBeenFinalizedIn', {
+                          activeOpHash: shortHash(activeOpHash, i18n),
+                        })
                       : opFilter === 'all'
-                        ? 'Finalized sponsored transactions will appear here as soon as they settle on-chain.'
-                        : `No ${opFilter} sponsored UserOperations recorded in the current history window.`
+                        ? i18n.t('sponsored.finalizedSponsoredTransactionsWillAppearHere')
+                        : i18n.t('sponsored.noSponsoredUseroperationsRecordedInThe', { opFilter })
                   }
                 />
               )}
@@ -867,10 +965,10 @@ export function SponsoredPage() {
             <section aria-labelledby="control-events-title" className="space-y-3">
               <div>
                 <h2 id="control-events-title" className="text-xl font-semibold">
-                  Sponsorship control audit trail
+                  {i18n.t('sponsored.sponsorshipControlAuditTrail')}
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
-                  Sanitized pause and resume state transitions on the issuance kill-switch
+                  {i18n.t('sponsored.sanitizedPauseAndResumeStateTransitions')}
                 </p>
               </div>
               <Panel className="divide-y divide-brand-border/15">
@@ -882,13 +980,11 @@ export function SponsoredPage() {
                     <div className="flex flex-wrap items-center gap-2.5">
                       <StatusPill
                         tone={ev.action === 'resume' ? 'live' : 'blocked'}
-                        label={ev.action === 'resume' ? 'Resumed' : 'Paused'}
+                        label={ev.action === 'resume' ? i18n.t('sponsored.resumed') : i18n.t('analytics.paused')}
                       />
-                      <span className="text-content-primary">{ev.reason}</span>
+                      <bdi lang="en" className="text-content-primary wrap-anywhere">{ev.reason}</bdi>
                     </div>
-                    <span className="font-mono text-content-tertiary">
-                      {formatUtc(ev.createdAt)}
-                    </span>
+                    <span className="font-mono text-content-tertiary">{i18n.fmt.formatUtc(ev.createdAt)}</span>
                   </div>
                 ))}
               </Panel>

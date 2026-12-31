@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { FinalizedOrderRecord, ProtocolLatencyBenchmark } from '../api'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 import { OrderTimingTimelinePanel } from './OrderTimingTimeline'
 
 const BENCHMARK: ProtocolLatencyBenchmark = {
@@ -81,6 +83,25 @@ describe('OrderTimingTimelinePanel', () => {
     expect(screen.getByText(/Protocol Latency Position \(7d · 1,420 executed orders\)/i)).toBeInTheDocument()
     expect(screen.getAllByText(/p50 2s/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/p95 5s/i).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('stacks neighboring percentiles on the axis and keeps all values in the localized summary', async () => {
+    render(
+      <MemoryRouter initialEntries={['/tx/0xabc']}>
+        <LocaleProvider initial="de-DE">
+          <OrderTimingTimelinePanel
+            finalizedOrders={[{ ...ORDER_A, commitToOracleMaxSeconds: 0 }]}
+            latencyBenchmark={{ ...BENCHMARK, windowLabel: '30d', p95Seconds: 119, p99Seconds: 120 }}
+          />
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/Latenz im Protokollvergleich \(30\sT\. · 1\.420 ausgeführte Orders\)/)).toBeVisible()
+    expect(screen.getAllByText('0 s')).toHaveLength(2)
+    expect(screen.getAllByText('p95 119 s')).toHaveLength(2)
+    const [tick, summary] = screen.getAllByText('p99 120 s')
+    expect(tick.parentElement).not.toBe(screen.getAllByText('p95 119 s')[0].parentElement)
+    expect(summary).toBeVisible()
   })
 
   it('allows switching between orders in a batch when activeOrderId is not locked', () => {

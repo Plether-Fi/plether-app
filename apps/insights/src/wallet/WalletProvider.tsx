@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { WagmiProvider, useConnection, useSignMessage } from 'wagmi'
+import { useI18n, type MessageId } from '../i18n'
 import {
   PrivyProvider,
   useConnectWallet,
@@ -15,7 +17,6 @@ import {
 import { WagmiProvider as PrivyWagmiProvider } from '@privy-io/wagmi'
 import { usePletherWalletPickerClose } from '@privy-io/react-auth/ui'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { WagmiProvider, useConnection, useSignMessage } from 'wagmi'
 import { privyAppId, privyClientId, privyConfig, wagmiConfig } from '../config/wagmi'
 import { useInsightsTheme } from '../theme'
 import { RegistrationWalletContext, type RegistrationWalletActions } from './context'
@@ -74,6 +75,7 @@ function ConnectedWalletProvider({
   appId: string
   autoConnect?: boolean
 }) {
+  const { t } = useI18n()
   const { ready, authenticated, user } = usePrivy()
   const closeWalletPicker = usePletherWalletPickerClose()
   const { ready: walletsReady, wallets } = useWallets()
@@ -92,7 +94,7 @@ function ConnectedWalletProvider({
   const [embeddedWalletRequest, setEmbeddedWalletRequest] = useState<{ userId: string; revision: number } | null>(null)
   const embeddedWalletCreation = useRef<{ userId: string; revision: number } | null>(null)
   const connectionIntent = useRef(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Extract<MessageId, `shared.login.${string}`> | null>(null)
   const session = useRef({ ready: ready && walletsReady, authenticated, userId: user?.id })
   useLayoutEffect(() => {
     session.current = { ready: ready && walletsReady, authenticated, userId: user?.id }
@@ -139,7 +141,7 @@ function ConnectedWalletProvider({
     // already displayed inside the picker; don't persist those below the CTA.
     const dismissed = code === 'generic_connect_wallet_error'
       || code === 'exited_auth_flow' || code === 'exited_link_flow'
-    setError(dismissed ? null : 'Wallet connection could not be completed. Try again.')
+    setError(dismissed ? null : 'shared.login.connect')
   }, [storageKey])
   const activateEmbeddedWallet = useCallback((address: string) => {
     if (!loginIntent.current || !loginVerified.current) return
@@ -199,7 +201,7 @@ function ConnectedWalletProvider({
         || !session.current.authenticated || session.current.userId !== request.userId) return
       loginIntent.current = false
       loginVerified.current = false
-      setError('Signed in, but your wallet could not be prepared. Choose Use email wallet to retry.')
+      setError('shared.login.prepare')
     }).finally(() => {
       if (embeddedWalletCreation.current !== request) return
       embeddedWalletCreation.current = null
@@ -212,7 +214,7 @@ function ConnectedWalletProvider({
     onError: (code: string, details) => {
       if (details.linkMethod !== 'google' && details.linkMethod !== 'passkey') return
       setError(code === 'exited_link_flow' || code === 'exited_auth_flow' ? null
-        : 'Could not link this sign-in method. It may already belong to another account. Try again from the original account.')
+        : 'shared.login.link')
     },
   })
   const openLink = async (method: 'google' | 'passkey') => {
@@ -232,7 +234,7 @@ function ConnectedWalletProvider({
         || !session.current.authenticated || session.current.userId !== ownerId) return
       if (method === 'google') linkGoogle()
       else linkPasskey()
-    } catch { setError('Could not open account linking. Try again.') }
+    } catch { setError('shared.login.linkFailed') }
   }
   const openEmbeddedWallet = async (method: LoginMethod = 'email') => {
     if (method === 'passkey' && !isPasskeyOriginSupported()) return
@@ -291,8 +293,8 @@ function ConnectedWalletProvider({
         setError(null)
         passkeyPickerClose.current = null
         connectionIntent.current = true
-        if (!cancelled) return 'Could not sign in with passkey. Try again or use email or Google.'
-      } else setError(authenticated ? 'Could not prepare your email wallet. Try again.' : 'Could not start sign-in. Try again.')
+        if (!cancelled) return 'shared.login.passkeyFailed' as const
+      } else setError(authenticated ? 'shared.login.emailFailed' : 'shared.login.startFailed')
     }
   }
   const resolveActiveWallet = useCallback(({ wallets: connectedWallets }: { wallets: ConnectedWallet[] }) => {
@@ -310,14 +312,14 @@ function ConnectedWalletProvider({
   }, [ready, walletsReady, bridgeSelection, storageKey, signingGuard])
 
   const connectionDescription = () => (
-    <EmailLoginOption label={authenticated ? 'Use email wallet' : 'Log in with Email'} onClick={() => { void openEmbeddedWallet() }}
+    <EmailLoginOption labelId={authenticated ? 'shared.login.useEmail' : 'shared.login.email'} onClick={() => { void openEmbeddedWallet() }}
       options={authenticated ? [
-        { label: user?.linkedAccounts.some(account => account.type === 'google_oauth') ? 'Google linked' : 'Link Google account',
+        { label: user?.linkedAccounts.some(account => account.type === 'google_oauth') ? 'shared.login.googleLinked' : 'shared.login.linkGoogle',
           disabled: user?.linkedAccounts.some(account => account.type === 'google_oauth'), icon: 'google', onClick: () => { void openLink('google') } },
-        { label: 'Add passkey', kind: 'passkey-link', onClick: () => { void openLink('passkey') } },
+        { label: 'shared.login.addPasskey', kind: 'passkey-link', onClick: () => { void openLink('passkey') } },
       ] : [
-        { label: 'Log in with Google', icon: 'google', onClick: () => { void openEmbeddedWallet('google') } },
-        { label: 'Log in with passkey', kind: 'passkey-login', onClick: () => openEmbeddedWallet('passkey') },
+        { label: 'shared.login.google', icon: 'google', onClick: () => { void openEmbeddedWallet('google') } },
+        { label: 'shared.login.passkey', kind: 'passkey-login', onClick: () => openEmbeddedWallet('passkey') },
       ]} />
   )
 
@@ -341,9 +343,9 @@ function ConnectedWalletProvider({
     },
     wallets: wallets.map((wallet) => ({
       address: wallet.address,
-      label: wallet.walletClientType === 'privy' ? 'Privy wallet' : wallet.meta.name,
+      label: wallet.walletClientType === 'privy' ? t('shared.login.privy') : wallet.meta.name,
     })),
-    error,
+    error: error && t(error),
   }
 
   useEffect(() => {

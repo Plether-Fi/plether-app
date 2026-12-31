@@ -1,3 +1,5 @@
+import { chartTextColumns } from '../../utils/chartText'
+
 export function percentScale(values: number[], compact: boolean) {
   const min = Math.min(0, ...values)
   const max = Math.max(0, ...values)
@@ -9,4 +11,30 @@ export function percentScale(values: number[], compact: boolean) {
   const ticks = []
   for (let i = Math.ceil(low / step); i <= Math.floor(high / step); i++) ticks.push(i * step)
   return { low, high, ticks, digits: step < 0.01 ? 3 : 2 }
+}
+
+interface Tick { offset: number; label: string }
+
+// The two axes use the same monospace font. Reserve room for the end and
+// release instant first. Keep every data point available for inspection.
+export function timelineTicks(ticks: Tick[], x: (offset: number) => number, start?: number, end?: number) {
+  function bounds({ offset, label }: Tick) {
+    const width = chartTextColumns(label) * 7.5
+    const left = x(offset) - (offset === start ? 0 : offset === end ? width : width / 2)
+    return { left, right: left + width }
+  }
+  const visible: Tick[] = []
+  function add(tick: Tick) {
+    const { left, right } = bounds(tick)
+    if (visible.every(other => {
+      const area = bounds(other)
+      return area.right + 5 <= left || area.left >= right + 5
+    })) visible.push(tick)
+  }
+  const last = ticks.at(-1)
+  if (last) add(last)
+  const release = ticks.find(tick => tick.offset === 0)
+  if (release) add(release)
+  ticks.forEach(add)
+  return visible.sort((a, b) => a.offset - b.offset)
 }

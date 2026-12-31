@@ -103,15 +103,12 @@ export function rankSeries(snapshots: MacroSeriesSnapshot[], settings: RiskSetti
     ? { ...result, catalyst: { ...result.catalyst, shortTitle: 'PCE + GDP' }, paired: true } : { ...result, paired: false })
 }
 
-export const GROUPS = {
-  all: 'All',
-  positive: 'Above forecast',
-  zero: 'In line',
-  negative: 'Below forecast',
-  ...estimateNames,
-}
+const GROUPS = ['all', 'positive', 'zero', 'negative', ...estimates] as const
+export type Group = typeof GROUPS[number]
 
-export type Group = keyof typeof GROUPS
+export function isGroup(value: string): value is Group {
+  return GROUPS.some(group => value === group)
+}
 
 export function estimateAtRelease(row: MacroSeriesReleaseRow) {
   return row.gdpEstimate ?? (row.companion?.catalyst === 'gdp' ? row.companion.estimate : undefined)
@@ -136,6 +133,7 @@ export function groupPaths(paths: ReleasePath[], filter: Group) {
 }
 
 export function evidenceType(row: MacroSeriesReleaseRow) {
+  if (row.quality === 'unavailable') return 'unavailable'
   if (row.rangeBasis === 'reconstructed_closes') return 'reconstructed'
   if (row.quality === 'observed') return 'observed'
   if (row.quality === 'mixed') return 'mixed'

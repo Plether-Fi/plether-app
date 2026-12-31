@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { chooseLanguage, LocaleHarness } from '../test/locales'
 import { InsightsThemeProvider, ThemeToggle } from './InsightsTheme'
 import { TurnstileWidget } from './TurnstileWidget'
 
@@ -42,6 +43,32 @@ describe('TurnstileWidget', () => {
 
     view.unmount()
     expect(remove).toHaveBeenCalledWith('widget-id')
+  })
+
+  it('keeps the token through language changes and translates subsequent widget errors in place', async () => {
+    let options: Record<string, unknown> = {}
+    const remove = vi.fn()
+    const mount = vi.fn((_container: HTMLElement, next: Record<string, unknown>) => {
+      options = next
+      return 'widget'
+    })
+    setTurnstileApi({ render: mount, remove })
+    const onToken = vi.fn()
+    render(
+      <LocaleHarness path="/register">
+        <TurnstileWidget siteKey="site-key" onToken={onToken} resetKey={0} />
+      </LocaleHarness>,
+    )
+    act(() => { (options.callback as (token: string) => void)('verified-token') })
+    await chooseLanguage('de-DE')
+    expect(onToken).toHaveBeenCalledExactlyOnceWith('verified-token')
+    act(() => { (options['error-callback'] as () => void)() })
+    expect(screen.getByRole('alert')).toHaveTextContent('Die Spamprüfung konnte nicht geladen werden.')
+    await chooseLanguage('en')
+    expect(screen.getByRole('alert')).toHaveTextContent('Refresh the page')
+    expect(onToken).toHaveBeenLastCalledWith(null)
+    expect(mount).toHaveBeenCalledOnce()
+    expect(remove).not.toHaveBeenCalled()
   })
 
   it('matches the app theme and disposes the previous challenge when switching', () => {

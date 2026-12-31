@@ -1,8 +1,9 @@
+import { MOCK_USDC } from '../competitionRules.ts'
 import type { LiveDivisions } from '../divisions/query'
 import { TIERS } from '../divisions/rules.ts'
 import type { DivisionPublication } from '../divisions/types'
 import type { DivisionsWalletContextResponse } from '../divisions/walletContext'
-import { bpsPercent, networkInfo, percent, ratioPercent, traderName } from './format.ts'
+import { networkInfo, percent, ratioPercent, traderName } from './format.ts'
 import { utc } from './frame.ts'
 import type { DivisionShareCardData, SummaryCard } from './types'
 
@@ -12,7 +13,7 @@ export function weekId(startsAt?: string | null) {
 }
 
 function asset(symbol?: string) {
-  return symbol === 'USDC' ? 'mock USDC' : symbol
+  return symbol === 'USDC' ? MOCK_USDC : symbol
 }
 
 export function liveDivision(
@@ -27,7 +28,8 @@ export function liveDivision(
   const bridge = snapshot?.equityBridge
   const exact = ratioPercent(bridge?.weeklyPnlAssets, bridge?.adjustedEquityAssets)
   // Bps may round a tiny move to zero. A missing equity bridge never proves qualification.
-  const pct = row.weeklyReturnBps == null || row.weeklyReturnBps === 0 ? exact : null
+  const bps = row.weeklyReturnBps
+  const weeklyReturnPct = bps == null ? exact : bps === 0 && exact != null ? exact : bps / 100
   const qualifying = row.activeDays < 2 || (row.weeklyReturnBps != null && row.weeklyReturnBps < 0)
     ? false : exact == null ? null : exact > 0
   const release = live.scoringRelease
@@ -38,7 +40,7 @@ export function liveDivision(
     assetSymbol: asset(release?.assetSymbol ?? snapshot?.assetSymbol ?? context?.network?.settlementAssetSymbol),
     weekLabel: 'Week of ' + (utc(live.weekStartsAt)?.date ?? 'unknown'), weekStart,
     rank: row.rank, activeDays: row.activeDays, qualifying,
-    weeklyReturnLabel: pct == null ? bpsPercent(row.weeklyReturnBps, true) : percent(pct),
+    weeklyReturnPct, weeklyReturnLabel: percent(weeklyReturnPct),
   }
 }
 
@@ -56,7 +58,9 @@ export function publishedDivision(
   if (!row || !weekStart || (week && weekStart !== week) || publication?.migratedFromSepolia) return null
   const snapshot = context?.publishedWeek?.weekStart === weekStart ? context.publishedWeek : null
   const release = publication?.scoringRelease
-  const closes = utc(publication?.week?.closesAt ?? history?.weekClosesAt)
+  const weekClosesAt = publication?.week?.closesAt ?? history?.weekClosesAt
+  const closes = utc(weekClosesAt)
+  const weeklyReturnPct = ratioPercent(row.weeklyPnlAssets, row.adjustedEquityAssets)
   const symbol = asset(release?.assetSymbol ?? snapshot?.assetSymbol)
   return {
     ...networkInfo(context?.network), account, kind: 'division', provisional: false,
@@ -64,7 +68,7 @@ export function publishedDivision(
     releaseVersion: release?.version ?? snapshot?.releaseVersion,
     assetSymbol: symbol, tier: TIERS.find(tier => tier === row.tier), rank: row.rank,
     qualifying: row.qualifying, activeDays: row.activeDays, movement: row.movement,
-    weeklyReturnLabel: percent(ratioPercent(row.weeklyPnlAssets, row.adjustedEquityAssets)),
+    weekClosesAt, weeklyReturnPct, weeklyReturnLabel: percent(weeklyReturnPct),
     // A cross-release history fallback may lack the scoring token. Omit the amount then.
     weeklyPnlAssets: symbol ? row.weeklyPnlAssets : null, weekStart,
     weekLabel: closes ? 'Ended ' + closes.date : 'Week of ' + (utc(new Date(weekStart * 1000).toISOString())?.date ?? 'unknown'),

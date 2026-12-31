@@ -11,6 +11,8 @@ import {
   type PositionDetailResponse,
   type WalletExposureResponse,
 } from '../api'
+import { LanguageSelector } from '../i18n/LanguageSelector'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 import { WalletExposureSection } from '../components/WalletExposureSection'
 import { examplePosition } from '../test/positionAttribution'
 import { resolvePerpsChain } from '../utils/chain'
@@ -434,6 +436,72 @@ describe('PositionLifecyclePage', () => {
       </MemoryRouter>,
     )
   }
+
+  it('keeps the replay frame, chart mode, asset and oracle link when changing language', async () => {
+    const data = examplePosition()
+    const snapshot = structuredClone(data)
+    positionDetailQuery.mockReturnValue({ data })
+    render(
+      <MemoryRouter initialEntries={[`/wallets/${data.account}/positions/${data.position.positionId}`]}>
+        <LocaleProvider initial="en">
+          <LanguageSelector />
+          <Routes>
+            <Route path="/wallets/:address/positions/:positionId" element={<PositionLifecyclePage />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unrealized PnL' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous snapshot' }))
+    const slider = screen.getByRole('slider', { name: 'Replay currency contributions' })
+    const link = screen.getByRole('link', { name: /Oracle #1901/ })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('+39.75 USDG'))
+    const chart = screen.getByRole('slider', { name: 'Position pnl trajectory chart' })
+    fireEvent.keyDown(chart, { key: 'Home' })
+    const marker = chart.getAttribute('aria-valuenow')
+    const language = screen.getByRole('combobox')
+    fireEvent.change(language, { target: { value: 'de-DE' } })
+
+    expect(await screen.findByRole('button', { name: 'Unrealisierte GuV', pressed: true })).toBeVisible()
+    expect(chart).toHaveAccessibleName('Positionsdiagramm für GuV')
+    expect(chart).toHaveAttribute('aria-valuenow', marker)
+    expect(chart).toHaveAttribute('aria-valuetext', expect.stringContaining('Markpreis'))
+    expect(slider).toHaveAccessibleName('Währungsbeiträge wiedergeben')
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('+39,75 USDG'))
+    expect(link).toHaveAttribute('href', '/oracle/updates/1901')
+    expect(link).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /GuV erläutern/ })).toHaveAttribute('href', '#currency-pnl')
+    expect(screen.getByRole('button', { name: 'Karte teilen' })).toBeVisible()
+    expect(document.body).toHaveTextContent('+115,00 USDG')
+    expect(positionDetailQuery).toHaveBeenLastCalledWith(data.account, data.position.positionId)
+    expect(data).toEqual(snapshot)
+
+    fireEvent.change(language, { target: { value: 'en' } })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('+39.75 USDG'))
+    expect(chart).toHaveAccessibleName('Position pnl trajectory chart')
+  })
+
+  it('keeps the release asset across headers, events and charts without enabling USDG-only attribution', async () => {
+    const data = examplePosition()
+    data.network.settlementAssetSymbol = 'mock USDC'
+    positionDetailQuery.mockReturnValue({ data })
+    render(
+      <MemoryRouter initialEntries={[`/wallets/${data.account}/positions/${data.position.positionId}`]}>
+        <LocaleProvider initial="de-DE">
+          <Routes>
+            <Route path="/wallets/:address/positions/:positionId" element={<PositionLifecyclePage />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Unrealisierte GuV' }))
+    const chart = screen.getByRole('slider', { name: 'Positionsdiagramm für GuV' })
+    expect(chart).toHaveAttribute('aria-valuetext', expect.stringContaining('+115,00 mock USDC'))
+    expect(screen.getAllByText('+115,00 mock USDC').length).toBeGreaterThanOrEqual(2)
+    expect(document.body).not.toHaveTextContent('USDG')
+    expect(screen.queryByRole('slider', { name: 'Währungsbeiträge wiedergeben' })).toBeNull()
+  })
 
   it('replays per-currency moves and links to the selected oracle without a separate share card', () => {
     const data = examplePosition()

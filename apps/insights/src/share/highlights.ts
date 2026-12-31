@@ -44,7 +44,10 @@ function advance(text: string, size: number, weight: number) {
   let units = 0
   let previous = -1
   for (const char of text) {
-    units += (widths[glyphs.indexOf(char)] ?? 1000) - 25 // -0.025em tracking
+    // Accented Latin letters advance like their base character. Count
+    // non-breaking group separators as spaces, not full-width glyphs.
+    const base = /[\u00a0\u202f]/.test(char) ? ' ' : char.normalize('NFD')[0]
+    units += (widths[glyphs.indexOf(base)] ?? 1000) - 25 // -0.025em tracking
     const index = numbers.indexOf(char === ',' ? '.' : char)
     if (weight === 700 && previous >= 0 && index >= 0) units += numberKerning[previous][index]
     previous = index
@@ -64,8 +67,9 @@ export function highlightLabel(
   const left = Math.max(42, start - 18)
   const right = Math.min(1158, start + width + 18)
   const padding = size >= 90 ? 13 : 8
-  const descent = /[gjpqy]/.test(row) ? .22 : row.includes(',') ? .16 : .02
-  const top = y - Math.round(size * .72) - padding
+  const extended = /[^\x20-\x7e−×·…—–\u00a0\u202f]/u.test(row)
+  const descent = /[gjpqy]/.test(row) || extended ? .22 : row.includes(',') ? .16 : .02
+  const top = y - Math.round(size * (extended ? .89 : .72)) - padding
   const bottom = y + Math.round(size * descent) + padding
   return `<rect x="${String(left)}" y="${String(top)}" width="${String(right - left)}" height="${String(bottom - top)}" fill="${tone}"/>` + text
 }

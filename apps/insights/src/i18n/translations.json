@@ -1,0 +1,13 @@
+{
+  "de-DE": { "name": "Deutsch", "dir": "ltr", "alias": "de" },
+  "es-ES": { "name": "Español", "dir": "ltr", "alias": "es" },
+  "fr-FR": { "name": "Français", "dir": "ltr", "alias": "fr" },
+  "pt-BR": { "name": "Português (Brasil)", "dir": "ltr", "alias": "pt" },
+  "ja-JP": { "name": "日本語", "dir": "ltr", "alias": "ja" },
+  "ko-KR": { "name": "한국어", "dir": "ltr", "alias": "ko" },
+  "zh-CN": { "name": "简体中文", "dir": "ltr", "alias": "zh" },
+  "tr-TR": { "name": "Türkçe", "dir": "ltr", "alias": "tr" },
+  "vi-VN": { "name": "Tiếng Việt", "dir": "ltr", "alias": "vi" },
+  "id-ID": { "name": "Bahasa Indonesia", "dir": "ltr", "alias": "id" },
+  "it-IT": { "name": "Italiano", "dir": "ltr", "alias": "it" }
+}

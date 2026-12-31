@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useUtcNow } from '../hooks/useUtcNow'
-import { formatCountdown } from '../utils/format'
+import { useI18n } from '../i18n'
 import type { MacroSchedulingStatus, MacroTimingPrecision } from './types.ts'
 
 export interface MacroCountdownProps {
@@ -44,6 +44,7 @@ export function MacroCountdown({
   compact = false,
   onPhaseBoundary,
 }: MacroCountdownProps) {
+  const { t, fmt } = useI18n()
   const rawNow = useUtcNow(1_000)
   const correctedNow = rawNow + serverClockOffsetMs
   const effectiveMs = effectiveAt ? Date.parse(effectiveAt) : Number.NaN
@@ -65,14 +66,14 @@ export function MacroCountdown({
   if (schedulingStatus === 'cancelled') {
     return (
       <span className="font-mono text-xs font-semibold text-negative">
-        Release cancelled
+        {t('shared.timer.cancelled')}
       </span>
     )
   }
   if (schedulingStatus === 'delayed') {
     return (
       <span className="font-mono text-xs font-semibold text-warning">
-        Timer suspended · awaiting verified time
+        {t('shared.timer.suspended')}
       </span>
     )
   }
@@ -80,20 +81,20 @@ export function MacroCountdown({
     if (timingPrecision === 'day_only') {
       return (
         <span className="font-mono text-xs font-semibold text-warning">
-          {sessionWindowLabel ?? 'Tokyo session window'}
+          {sessionWindowLabel ?? t('shared.timer.session')}
         </span>
       )
     }
     if (timingPrecision === 'tentative') {
       return (
         <span className="font-mono text-xs font-semibold text-warning">
-          Tentative · time unconfirmed
+          {t('shared.timer.tentative')}
         </span>
       )
     }
     return (
       <span className="font-mono text-xs font-semibold text-warning">
-        Timer suspended · awaiting verified time
+        {t('shared.timer.suspended')}
       </span>
     )
   }
@@ -104,22 +105,29 @@ export function MacroCountdown({
 
   let statusAnnouncement = ''
   if (currentBucket === 'live_waiting') {
-    statusAnnouncement = 'Live pre-release window open.'
+    statusAnnouncement = t('shared.timer.open')
   } else if (currentBucket === 'live_0_15') {
-    statusAnnouncement = 'Release window live; tracking PLXY reaction.'
+    statusAnnouncement = t('shared.timer.tracking')
   } else if (currentBucket === 'live_15_30') {
-    statusAnnouncement = '15-minute release checkpoint reached.'
+    statusAnnouncement = t('shared.timer.checkpoint')
   } else if (currentBucket === 'live_post') {
     statusAnnouncement =
       windowPostMinutes === 90
-        ? 'Press conference window live.'
-        : '15-minute release checkpoint reached.'
+        ? t('shared.timer.conference')
+        : t('shared.timer.checkpoint')
   } else if (currentBucket === 'recap') {
-    statusAnnouncement = `${String(windowPostMinutes)}-minute release window complete.`
+    statusAnnouncement = t('shared.timer.recap', { minutes: windowPostMinutes })
   }
 
   if (remainingMs > 0) {
-    const countdown = formatCountdown(effectiveAt, correctedNow)
+    const seconds = Math.floor(remainingMs / 1000)
+    const padded = (n: number) => fmt.number(n, { minimumIntegerDigits: 2 })
+    const countdown = t('shared.timer.countdown', {
+      days: fmt.number(Math.floor(seconds / 86400), { useGrouping: false }),
+      hours: padded(Math.floor(seconds / 3600) % 24),
+      minutes: padded(Math.floor(seconds / 60) % 60),
+      seconds: padded(seconds % 60),
+    })
     return (
       <>
         <span
@@ -128,9 +136,9 @@ export function MacroCountdown({
               ? 'font-mono text-xs font-semibold tabular-nums text-interactive'
               : 'font-mono text-base font-bold tabular-nums text-interactive sm:text-xl'
           }
-          aria-label={`Time until release: ${countdown}`}
+          aria-label={t('shared.timer.until', { time: countdown })}
         >
-          T−{countdown}
+          {'T−' + countdown}
         </span>
         {statusAnnouncement ? (
           <span className="sr-only" aria-live="polite">
@@ -153,7 +161,7 @@ export function MacroCountdown({
               : 'font-mono text-base font-bold tabular-nums text-positive sm:text-xl'
           }
         >
-          LIVE · T+{String(mins)}m {String(secs).padStart(2, '0')}s
+          {t('shared.timer.live', { minutes: fmt.number(mins), seconds: fmt.number(secs, { minimumIntegerDigits: 2 }) })}
         </span>
         <span className="sr-only" aria-live="polite">
           {statusAnnouncement}
@@ -165,7 +173,7 @@ export function MacroCountdown({
   return (
     <>
       <span className="font-mono text-xs font-semibold text-content-secondary">
-        Window complete
+        {t('shared.timer.complete')}
       </span>
       <span className="sr-only" aria-live="polite">
         {statusAnnouncement}

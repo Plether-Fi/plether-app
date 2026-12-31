@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { TradingAccountDetailResponse } from '../api'
+import { InsightsApiError } from '../api/client'
 import { TradingAccountDetailPage } from './TradingAccountDetailPage'
 
 const mockUseTradingAccountDetail = vi.fn()
@@ -165,6 +166,16 @@ const SAMPLE_DETAIL: TradingAccountDetailResponse = {
   ],
   unsubmittedPreparations: [
     {
+      preparationId: 'prep-0037',
+      mode: 'sponsored',
+      nonce: '37',
+      preparedSafeBlock: '333167500',
+      nonceScanThroughBlock: '333167520',
+      expired: false,
+      expiresAt: '2026-11-27T13:50:00Z',
+      createdAt: '2026-11-27T13:45:00Z',
+    },
+    {
       preparationId: 'prep-0031-expired',
       mode: 'sponsored',
       nonce: '31',
@@ -191,6 +202,22 @@ function renderPage(path = `/trading-accounts/${SAMPLE_DETAIL.sender}`) {
 }
 
 describe('TradingAccountDetailPage (ZeroDev Kernel v4 Smart Wallet Inspector)', () => {
+  it('distinguishes a rate limit from a confirmed missing configuration', () => {
+    mockUseTradingAccountDetail.mockReturnValue({
+      isLoading: false,
+      isError: true,
+      error: new InsightsApiError('private', 429, 'RATE_LIMITED', 27),
+      refetch: vi.fn(),
+    })
+
+    renderPage()
+
+    expect(screen.getByText('Kernel Trading Accounts telemetry unavailable')).toBeInTheDocument()
+    expect(screen.getByText(/Try again in 27 seconds/)).toBeInTheDocument()
+    expect(screen.queryByText('Kernel v4 gateway unconfigured')).not.toBeInTheDocument()
+    expect(screen.queryByText(/private/)).not.toBeInTheDocument()
+  })
+
   it('renders on-chain verification, sponsorship quota, pending lane, filterable ledger, and audit tables', () => {
     mockUseTradingAccountDetail.mockReturnValue({
       data: SAMPLE_DETAIL,
@@ -213,6 +240,9 @@ describe('TradingAccountDetailPage (ZeroDev Kernel v4 Smart Wallet Inspector)', 
     expect(screen.getByText('Active Pending Nonce Lanes')).toBeInTheDocument()
     expect(screen.getByText('ETH Nonce Cancellations')).toBeInTheDocument()
     expect(screen.getByText('Unsubmitted Preparations')).toBeInTheDocument()
+    const preparations = within(screen.getByRole('table', { name: /Prepared Kernel UserOperations/ }))
+    expect(preparations.getByText('Prepared')).toBeInTheDocument()
+    expect(preparations.getByText('Expired')).toBeInTheDocument()
 
     // Filter operation ledger to ETH-Paid
     fireEvent.click(screen.getByRole('button', { name: 'ETH-Paid' }))

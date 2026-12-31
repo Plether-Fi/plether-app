@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount}K",
+  "formats.millions": "{amount}M",
+  "formats.billions": "{amount}B",
+  "formats.unavailable": "利用不可",
+  "formats.justNow": "たった今",
+  "formats.secondsAgo": "{count, number}秒前",
+  "formats.minutesAgo": "{count, number}分前",
+  "formats.hoursAgo": "{count, number}時間前",
+  "formats.daysAgo": "{count, number}日前"
+}

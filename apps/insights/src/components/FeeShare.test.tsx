@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { manualFeeShareApproval } from '../feeShareApprovals'
-import { EligibilityBadge } from './ui'
+import { EligibilityBadge } from './CompetitionStatus'
 import { ManualFeeShareCategory } from './FeeShare'
 
 const slug = 'testnet-trading-2026-09'

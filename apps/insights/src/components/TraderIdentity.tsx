@@ -33,6 +33,7 @@ export function TraderIdentity({
       <div className="min-w-0 leading-tight">
         <Link
           to={href}
+          dir="ltr"
           title={address}
           className={`block truncate hover:underline focus-visible:underline ${
             handle
@@ -43,7 +44,7 @@ export function TraderIdentity({
           {handle ?? shortAddress(address)}
         </Link>
         {handle ? (
-          <span className="block truncate font-mono text-xs text-content-tertiary">
+          <span dir="ltr" className="block truncate font-mono text-xs text-content-tertiary">
             {shortAddress(address)}
           </span>
         ) : null}

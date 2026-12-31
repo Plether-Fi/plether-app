@@ -1,6 +1,7 @@
 import { fit, frame, GREEN, INK, ORANGE_SUBTLE, PEACH, PLUM, RED, signedColor, SUBTLE, textWidth, utc } from '../share/frame.ts';
 import { createCardLayout } from '../share/layout.ts';
 export { escapeXml } from '../share/frame.ts';
+import { cardFact, macroCardReturnText, translatedStory } from './cardPresentation.ts';
 import { indexCurrencies } from '../hedge/reference.ts';
 
 /**
@@ -18,61 +19,11 @@ import { indexCurrencies } from '../hedge/reference.ts';
 export const MACRO_CARD_WIDTH = 1200;
 export const MACRO_CARD_HEIGHT = 630;
 
-export function macroCardReturnText(value) {
-  if (!Number.isFinite(value)) return '—';
-  const magnitude = Math.abs(value);
-  if (magnitude === 0) return '0.00%';
-  const sign = value > 0 ? '+' : '−';
-  if (magnitude < 0.0005) return sign + '<0.001%';
-  return sign + magnitude.toFixed(magnitude < 0.005 ? 3 : 2) + '%';
-}
+export { macroCardReturnText };
 
-// Each card has one takeaway. A magnitude has no direction, so reserve the
-// green and red palette for the signed change on a completed checkpoint.
-function cardFact(data) {
-  const title = (data.catalystTitle || data.title || 'Macro events').replace(' & Press Conference', '');
-  const release = utc(data.effectiveAt);
-  const stamp = release ? `${release.date} · ${release.time} UTC` : '';
-  if (data.schedulingStatus === 'delayed' || data.schedulingStatus === 'cancelled') {
-    return { title, value: data.schedulingStatus === 'delayed' ? 'Delayed' : 'Cancelled',
-      caption: data.referencePeriodLabel || '', stamp: '', accent: PEACH };
-  }
-  if (data.kind === 'macro_recap') {
-    const value = macroCardReturnText(data.returnPct);
-    const accent = data.returnPct > 0 ? GREEN : data.returnPct < 0 ? RED : PEACH;
-    const minutes = Number.parseInt(data.horizon, 10);
-    const caption = `PLXY return after ${minutes} minutes${data.priceOnly ? ' · Price only' : ''}`;
-    const summary = `PLXY ${value} after ${minutes} minutes${data.priceOnly ? ' (price only)' : ''}.`;
-    return { title, value, caption, stamp, accent, summary };
-  }
-  if (!data.scheduleOnly && Number.isFinite(data.medianAbs15mPct) && data.eligiblePriceCount > 0) {
-    const magnitude = Math.abs(data.medianAbs15mPct);
-    const value = magnitude > 0 && magnitude < 0.005 ? '<0.01%' : `${magnitude.toFixed(2)}%`;
-    const caption = `Median absolute 15-minute PLXY move · ${data.eligiblePriceCount} prior releases`;
-    const summary = `The median absolute PLXY move after 15 minutes was ${value} across ${data.eligiblePriceCount} prior releases.`;
-    return { title, value, caption, stamp, accent: PEACH, summary };
-  }
-  const start = utc(data.sessionWindow?.startAt);
-  const end = utc(data.sessionWindow?.endAt);
-  if (start && end) {
-    const value = `${start.time}–${end.time}`;
-    return { title, value, caption: 'Decision window in UTC', stamp: start.date, accent: PEACH,
-      summary: `Decision window ${value} UTC.` };
-  }
-  if (release) {
-    const value = `${release.time} UTC`;
-    if (data.reactionUnavailable) {
-      const caption = 'Past release · PLXY reaction unavailable';
-      return { title, value, caption, stamp: release.date, accent: PEACH };
-    }
-    return { title, value, caption: 'Scheduled release', stamp: release.date, accent: PEACH, summary: 'Scheduled release ' + value };
-  }
-  return { title, value: 'Time pending', caption: 'Release time to be confirmed', stamp: '', accent: PEACH };
-}
-
-export function macroCardText(data) {
-  if (data.story) return data.story.text;
-  const { title, value, caption, stamp, summary } = cardFact(data);
+export function macroCardText(data, i18n) {
+  if (data.story) return i18n ? translatedStory(data, data.story, i18n).text : data.story.text;
+  const { title, value, caption, stamp, summary } = cardFact(data, i18n);
   return [title, stamp, summary || [value, caption].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
 }
 
@@ -84,11 +35,13 @@ function breadth(story, { highlights, label }) {
   const directionText = up > down ? 'rose' : 'fell';
   const countText = count === 6 ? 'all six' : count + ' of 6';
   const statement = `USD ${directionText} against ${countText}.`;
-  const summary = up === down
+  const summary = story.statement
+    ? label(story.statement, 60, 386, fit(story.statement, 102), signedColor(up - down))
+    : up === down
     ? label(count ? 'USD was mixed.' : 'USD was flat.', 60, 386, 106)
     : highlights ? label(statement, 60, 386, fit(statement, 102), signedColor(up - down))
     : `<text x="60" y="386" font-weight="700" font-size="102" letter-spacing="-3" fill="${INK}">USD ${directionText} against <tspan fill="${signedColor(up - down)}">${countText}.</tspan></text>`;
-  const name = period === 'Tokyo session' ? period : 'USD · ' + period;
+  const name = story.name ?? (period === 'Tokyo session' ? period : 'USD · ' + period);
   const strip = indexCurrencies.map((code, i) => {
     const direction = directions[i];
     const color = highlights ? PLUM : signedColor(direction);
@@ -118,23 +71,29 @@ function pair(story, { label, arrow }) {
     }
     return label(text, x, 459 + Math.round(.35 * size), size, color, anchor);
   };
-  return caption(print ? 'Forecast' : story.leftLabel, 60, 'start') +
-    caption(print ? 'First print' : story.rightLabel, 1140, 'end') +
+  return caption(story.leftLabel ?? 'Forecast', 60, 'start') +
+    caption(story.rightLabel ?? 'First print', 1140, 'end') +
     figure(left, 60, 'start', print ? SUBTLE : INK) +
     (story.type === 'joint' ? '' : arrow(600 + (leftWidth - rightWidth) * size / 2, 459)) +
     figure(right, 1140, 'end', INK);
 }
 
-function reversal({ before, after }, { label, arrow }) {
-  const count = (n, x) => label(n + ' of 6', x, 465, 126, signedColor(n - 3), 'middle');
-  return label('Currencies the dollar rose against', 60, 313, 44, SUBTLE, 'start', 500) +
-    count(before, 270) + arrow(600, 423) + count(after, 930) +
-    label('at 1 min', 270, 531, 42, SUBTLE, 'middle', 500) +
-    label('at 15 min', 930, 531, 42, SUBTLE, 'middle', 500);
+function reversal(story, { label, arrow }) {
+  const { before, after } = story;
+  const first = story.first ?? before + ' of 6';
+  const last = story.last ?? after + ' of 6';
+  const size = Math.min(fit(first, 126, 430), fit(last, 126, 430));
+  const title = story.label ?? 'Currencies the dollar rose against';
+  return label(title, 60, 313, fit(title, 44), SUBTLE, 'start', 500) +
+    label(first, 270, 465, size, signedColor(before - 3), 'middle') + arrow(600, 423) +
+    label(last, 930, 465, size, signedColor(after - 3), 'middle') +
+    label(story.left ?? 'at 1 min', 270, 531, 42, SUBTLE, 'middle', 500) +
+    label(story.right ?? 'at 15 min', 930, 531, 42, SUBTLE, 'middle', 500);
 }
 
-function history({ matched, total, lines, caption, note }, { label }) {
-  const count = matched + ' of ' + total;
+function history(story, { label }) {
+  const { matched, total, lines, caption, note } = story;
+  const count = story.count ?? matched + ' of ' + total;
   const size = Math.min(...lines.map(line => fit(line, 53, 568)));
   return label(count, 60, 420, fit(count, 160, 470), PEACH) +
     lines.map((line, i) => label(line, 572, 350 + i * 62, size, INK, 'start', 500)).join('') +
@@ -167,7 +126,7 @@ function move(story, { label, highlights }) {
   const { returnPct, period, path, note } = story;
   const print = story.firstPrint ?? story.surprise;
   const printLabel = story.firstPrintLabel ?? story.surpriseLabel;
-  const value = macroCardReturnText(returnPct);
+  const value = story.value ?? macroCardReturnText(returnPct);
   const size = Math.min(fit(print, 119, 493), fit(value, 119, 522));
   const spark = path?.length > 1 && path.every(Number.isFinite) ? trace(path, note ? 536 : 570, highlights) : '';
   const y = spark ? 349 : 389;
@@ -192,41 +151,41 @@ function storyBody(story, layout) {
   }
 }
 
-function renderStory(data, embeddedStyle, style, layout) {
+function renderStory(data, embeddedStyle, style, layout, i18n) {
   const { label, highlights } = layout;
-  const { story } = data;
-  const release = utc(data.effectiveAt);
-  const date = release?.date ?? utc(data.sessionWindow?.startAt ?? data.originalScheduledAt)?.date;
+  const story = i18n ? translatedStory(data, data.story, i18n) : data.story;
+  const release = utc(data.effectiveAt, i18n?.fmt);
+  const date = release?.date ?? utc(data.sessionWindow?.startAt ?? data.originalScheduledAt ?? data.facts?.at, i18n?.fmt)?.date;
   const testnet = /sepolia|testnet/i.test(data.networkName ?? '');
   const time = release && story.type === 'history' && release.time + ' UTC';
   const stamp = [testnet && 'Sepolia', date, time].filter(Boolean).join(testnet ? ' ' : ' · ');
   const intro = story.type === 'breadth';
   const headline = label(story.headline, 60, story.type === 'move' ? (highlights ? 208 : 216) : 242,
     fit(story.headline, intro ? 58 : 66), INK, 'start', intro ? 500 : 700);
-  return frame('Macro', stamp, macroCardText(data), headline + storyBody(story, layout) +
-    (story.note ? label(story.note, 60, 592, fit(story.note, 38), SUBTLE, 'start', 500) : ''), embeddedStyle, style);
+  return frame(i18n?.t('macro.card.section') ?? 'Macro', stamp, story.text, headline + storyBody(story, layout) +
+    (story.note ? label(story.note, 60, 592, fit(story.note, 38), SUBTLE, 'start', 500) : ''), { embeddedStyle, style, locale: i18n?.locale });
 }
 
-function renderCard(data, embeddedStyle = '', style) {
+function renderCard(data, embeddedStyle = '', style, i18n) {
   const layout = createCardLayout(style);
-  if (data.story) return renderStory(data, embeddedStyle, style, layout);
+  if (data.story) return renderStory(data, embeddedStyle, style, layout, i18n);
   const { label } = layout;
-  const { title, value, caption, stamp, accent } = cardFact(data);
+  const { title, value, caption, stamp, accent } = cardFact(data, i18n);
   const testnet = /sepolia|testnet/i.test(data.networkName ?? '');
   const meta = testnet ? ('Sepolia ' + stamp.replace(' · ', ' ')).trim() : stamp;
   const size = fit(value, 160);
   const titleLine = title ? label(title, 60, 232, fit(title, 66)) : '';
-  return frame('Macro', meta, macroCardText(data), titleLine +
+  return frame(i18n?.t('macro.card.section') ?? 'Macro', meta, macroCardText(data, i18n), titleLine +
     label(value, 60, 353 + Math.round(size * .36), size, accent) +
-    label(caption, 60, 546, fit(caption, 48), SUBTLE, 'start', 500), embeddedStyle, style);
+    label(caption, 60, 546, fit(caption, 48), SUBTLE, 'start', 500), { embeddedStyle, style, locale: i18n?.locale });
 }
 
-export function buildMacroMatrixCardSvg(data, embeddedStyle, style) {
-  return renderCard(data, embeddedStyle, style);
+export function buildMacroMatrixCardSvg(data, embeddedStyle, style, i18n) {
+  return renderCard(data, embeddedStyle, style, i18n);
 }
 
-export function buildMacroRecapCardSvg(data, embeddedStyle, style) {
-  return renderCard(data, embeddedStyle, style);
+export function buildMacroRecapCardSvg(data, embeddedStyle, style, i18n) {
+  return renderCard(data, embeddedStyle, style, i18n);
 }
 
 export function buildMacroOgScheduleSvg(data, style) {

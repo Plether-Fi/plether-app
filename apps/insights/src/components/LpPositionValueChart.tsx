@@ -1,15 +1,10 @@
+import { ChartAmountTick } from './ChartAmountTick'
+import { chartInspection } from './chartInspection'
+import { type Messages, useMessages } from '../i18n/wallet'
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import {
-  formatSharePriceWad,
-  type LiquidityAttributionRange,
-  type LiquidityAttributionResponse,
-} from '../api/liquidity'
-import type {
-  AccountVaultBalance,
-  AccountVaultRequestEvent,
-} from '../api/wallets'
+import { type LiquidityAttributionRange, type LiquidityAttributionResponse } from '../api/liquidity'
+import type { AccountVaultBalance, AccountVaultRequestEvent } from '../api/wallets'
 import { useContainerWidth } from '../hooks/useContainerWidth'
-import { formatAssets, formatCompactAssets, formatUtc } from '../utils/format'
 import { buildLpPositionValueSeries, type LpPositionValuePoint } from '../utils/lpPositionValue'
 import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, LoadingState, Panel } from './ui'
@@ -30,11 +25,13 @@ export interface LpPositionValueChartProps {
 type ChartMode = 'value' | 'price'
 type MultiTranchePriceScale = 'return' | 'price'
 
-const RANGES: readonly { id: LiquidityAttributionRange; label: string }[] = [
-  { id: '7d', label: '7D' },
-  { id: '30d', label: '30D' },
-  { id: '90d', label: '90D' },
-]
+function getRanges(i18n: Messages): readonly { id: LiquidityAttributionRange; label: string }[] {
+  return [
+    { id: '7d', label: i18n.t('analytics.period7d') },
+    { id: '30d', label: i18n.t('analytics.period30d') },
+    { id: '90d', label: i18n.t('wallet.period90d') },
+  ]
+}
 
 const DEFAULT_CHART_WIDTH = 1120
 const CHART_HEIGHT = 264
@@ -59,11 +56,12 @@ function parseSharePriceWad(raw: string): number {
   return Number.isFinite(num) ? num / 1e18 : 0
 }
 
-function formatSignedPercent(pct: number): string {
-  return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`
+function formatSignedPercent(i18n: Messages, pct: number): string {
+  return `${pct >= 0 ? '+' : ''}${i18n.fmt.percent(pct, 2)}`
 }
 
 function formatDeltaSummary(
+  i18n: Messages,
   startAssets: bigint,
   endAssets: bigint,
 ): {
@@ -73,13 +71,12 @@ function formatDeltaSummary(
   negative: boolean
 } {
   const delta = endAssets - startAssets
-  const sign = delta > 0n ? '+' : ''
-  const deltaText = `${sign}${formatAssets(delta.toString())}`
+  const deltaText = i18n.fmt.formatSignedAssets(delta.toString())
   let pctText: string | null = null
   if (startAssets > 0n) {
     const pct = (Number(delta) / Number(startAssets)) * 100
     if (Number.isFinite(pct)) {
-      pctText = formatSignedPercent(pct)
+      pctText = formatSignedPercent(i18n, pct)
     }
   }
   return {
@@ -91,6 +88,7 @@ function formatDeltaSummary(
 }
 
 function formatPriceDelta(
+  i18n: Messages,
   startWad: string,
   endWad: string,
 ): {
@@ -105,7 +103,7 @@ function formatPriceDelta(
   }
   const pct = ((end - start) / start) * 100
   return {
-    pctText: formatSignedPercent(pct),
+    pctText: formatSignedPercent(i18n, pct),
     positive: end > start,
     negative: end < start,
   }
@@ -138,10 +136,11 @@ function SummaryMetric({ label, className = 'text-content-secondary', children }
 }
 
 function SnapshotDetails({ point }: { point: LpPositionValuePoint }) {
+  const i18n = useMessages()
   return (
     <span className="flex flex-wrap justify-between gap-x-2 max-sm:text-xs max-sm:leading-4">
-      <span>Block {Number(point.blockNumber).toLocaleString('en-US')}</span>{' '}
-      <span>{formatUtc(new Date(point.timestamp * 1000).toISOString())}</span>
+      <span>{i18n.t('analytics.block', { blockNumber: i18n.fmt.number(BigInt(point.blockNumber)) })}</span>{' '}
+      <span>{i18n.fmt.formatUtc(new Date(point.timestamp * 1000).toISOString())}</span>
     </span>
   )
 }
@@ -157,6 +156,7 @@ export function LpPositionValueChart({
   fetching = false,
   error = false,
 }: LpPositionValueChartProps) {
+  const i18n = useMessages(assetSymbol)
   const [mode, setMode] = useState<ChartMode>('value')
   const [priceScale, setPriceScale] = useState<MultiTranchePriceScale>('return')
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
@@ -326,7 +326,7 @@ export function LpPositionValueChart({
       maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: baselineY,
-      delta: formatDeltaSummary(startBig, endBig),
+      delta: formatDeltaSummary(i18n, startBig, endBig),
       startAssets: pts[0].totalAssets,
       endAssets: pts[pts.length - 1].totalAssets,
       minAssets: minBig.toString(),
@@ -340,7 +340,7 @@ export function LpPositionValueChart({
       hasDepositMarkers,
       hasRedeemMarkers,
     }
-  }, [series.points, isMultiTranche, requestEvents, chartWidth])
+  }, [i18n, series.points, isMultiTranche, requestEvents, chartWidth])
 
   const priceGeometry = useMemo(() => {
     const pts = series.points
@@ -436,7 +436,7 @@ export function LpPositionValueChart({
       const y = PAD_TOP + t * plotH
       return {
         y,
-        label: useReturnScale ? formatSignedPercent(val) : val.toFixed(4),
+        label: useReturnScale ? formatSignedPercent(i18n, val) : i18n.fmt.decimal(val, 4),
       }
     })
 
@@ -447,7 +447,7 @@ export function LpPositionValueChart({
       : first.seniorSharePriceWad
     const primaryEndWad = series.hasJunior ? last.juniorSharePriceWad : last.seniorSharePriceWad
     const primaryDelta =
-      primaryStartWad && primaryEndWad ? formatPriceDelta(primaryStartWad, primaryEndWad) : null
+      primaryStartWad && primaryEndWad ? formatPriceDelta(i18n, primaryStartWad, primaryEndWad) : null
 
     const seniorEndPct = seniorPctReturns[seniorPctReturns.length - 1] ?? null
     const juniorEndPct = juniorPctReturns[juniorPctReturns.length - 1] ?? null
@@ -467,7 +467,7 @@ export function LpPositionValueChart({
       seniorEndPct,
       juniorEndPct,
     }
-  }, [series, useReturnScale, chartWidth])
+  }, [i18n, series, useReturnScale, chartWidth])
 
   const activeCoords = mode === 'value' ? (valueGeometry?.coords ?? []) : (priceGeometry?.coords ?? [])
   const safeHoverIdx =
@@ -510,29 +510,57 @@ export function LpPositionValueChart({
       ? 'var(--color-positive-dark)'
       : 'var(--color-chart-accent)'
 
-  const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (activeCoords.length === 0) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (rect.width <= 0) return
-    const relX = ((event.clientX - rect.left) / rect.width) * chartWidth
-    let closestIdx = 0
-    let closestDist = Infinity
-    for (let i = 0; i < activeCoords.length; i += 1) {
-      const dist = Math.abs(activeCoords[i].x - relX)
-      if (dist < closestDist) {
-        closestDist = dist
-        closestIdx = i
-      }
+  const inspectedIndex = safeHoverIdx ?? activeCoords.length - 1
+  const inspected = activeCoords.at(inspectedIndex)?.pt
+  const prices = priceGeometry?.coords.at(inspectedIndex)
+  const readout: string[] = []
+  if (inspected) {
+    if (mode === 'value') {
+      readout.push(i18n.t('wallet.lpAssets', { amount: i18n.fmt.formatAssets(inspected.totalAssets) }))
     }
-    setHoveredIndex(closestIdx)
+    function tranchePrice(tranche: string, raw: string | null, pct?: number | null) {
+      if (!raw) return
+      const price = i18n.fmt.formatSharePriceWad(raw, assetSymbol)
+      readout.push(
+        useReturnScale && pct != null
+          ? i18n.t('wallet.trancheReturn', { tranche, price, change: formatSignedPercent(i18n, pct) })
+          : i18n.t('wallet.tranchePrice', { tranche, price }),
+      )
+    }
+    if (series.hasSenior)
+      tranchePrice(
+        i18n.t('analytics.senior'),
+        inspected.seniorSharePriceWad,
+        mode === 'price' ? prices?.seniorPct : null,
+      )
+    if (series.hasJunior)
+      tranchePrice(
+        i18n.t('analytics.junior'),
+        inspected.juniorSharePriceWad,
+        mode === 'price' ? prices?.juniorPct : null,
+      )
   }
+  const inspection = chartInspection({
+    count: activeCoords.length,
+    index: inspectedIndex,
+    width: chartWidth,
+    xAt: (i) => activeCoords[i].x,
+    select: setHoveredIndex,
+    valueText: inspected
+      ? i18n.t('wallet.lpSnapshot', {
+          time: i18n.fmt.formatUtc(new Date(inspected.timestamp * 1000).toISOString()),
+          block: i18n.fmt.number(BigInt(inspected.blockNumber)),
+          values: readout.join(', '),
+        })
+      : '',
+  })
 
   const singleTrancheLabel = isMultiTranche
-    ? 'Senior + Junior'
+    ? i18n.t('wallet.seniorJunior')
     : series.hasSenior
-      ? 'Senior Vault'
-      : 'Junior Vault'
-  const rangeLabel = range.toUpperCase()
+      ? i18n.t('analytics.seniorVault')
+      : i18n.t('analytics.juniorVault')
+  const rangeLabel = i18n.window(range.toUpperCase())
 
   return (
     <Panel className="overflow-hidden">
@@ -541,14 +569,14 @@ export function LpPositionValueChart({
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h3 className="text-base font-semibold">
               {mode === 'value'
-                ? 'Attributed LP shares value'
+                ? i18n.t('wallet.attributedLpSharesValue')
                 : useReturnScale
-                  ? `${singleTrancheLabel} share return`
-                  : `${singleTrancheLabel} share price`}
+                  ? i18n.t('wallet.shareReturn', { singleTrancheLabel })
+                  : i18n.t('wallet.sharePrice', { singleTrancheLabel })}
             </h3>
             {mode === 'value' && valueGeometry ? (
               <span
-                title={`Hypothetical change if current attributed shares were held across the full ${rangeLabel} window`}
+                title={i18n.t('wallet.hypotheticalChangeIfCurrentAttributedShares', { rangeLabel })}
                 className="inline-flex flex-wrap items-baseline gap-x-1.5 font-mono text-xs tabular-nums"
               >
                 <span
@@ -564,7 +592,7 @@ export function LpPositionValueChart({
                   {valueGeometry.delta.pctText ? ` (${valueGeometry.delta.pctText})` : ''}
                 </span>
                 <span className="whitespace-nowrap text-xs text-content-tertiary">
-                  if held {rangeLabel}
+                  {i18n.t('wallet.ifHeld', { rangeLabel })}
                 </span>
               </span>
             ) : null}
@@ -582,7 +610,7 @@ export function LpPositionValueChart({
               </span>
             ) : null}
             {fetching && !loading ? (
-              <span className="font-mono text-xs text-content-tertiary">Updating…</span>
+              <span className="font-mono text-xs text-content-tertiary">{i18n.t('wallet.updating')}</span>
             ) : null}
           </div>
 
@@ -595,21 +623,21 @@ export function LpPositionValueChart({
             {mode === 'value' ? (
               activeValuePoint ? (
                 <>
-                  <SummaryMetric label="Value" className="text-content-primary">
-                    ≈ {formatAssets(activeValuePoint.pt.totalAssets)}
+                  <SummaryMetric label={i18n.t('wallet.value')} className="text-content-primary">
+                    ≈ {i18n.fmt.formatAssets(activeValuePoint.pt.totalAssets)}
                   </SummaryMetric>
                   {isMultiTranche ? (
                     <>
-                      <SummaryMetric label="Senior" className="text-chart-gold">
-                        {formatCompactAssets(activeValuePoint.pt.seniorAssets)}
+                      <SummaryMetric label={i18n.t('analytics.senior')} className="text-chart-gold">
+                        {i18n.fmt.formatCompactAssets(activeValuePoint.pt.seniorAssets)}
                       </SummaryMetric>
-                      <SummaryMetric label="Junior" className="text-chart-accent">
-                        {formatCompactAssets(activeValuePoint.pt.juniorAssets)}
+                      <SummaryMetric label={i18n.t('analytics.junior')} className="text-chart-accent">
+                        {i18n.fmt.formatCompactAssets(activeValuePoint.pt.juniorAssets)}
                       </SummaryMetric>
                     </>
                   ) : (
-                    <SummaryMetric label="Price">
-                      {formatSharePriceWad(
+                    <SummaryMetric label={i18n.t('analytics.price')}>
+                      {i18n.fmt.formatSharePriceWad(
                         series.hasJunior
                           ? activeValuePoint.pt.juniorSharePriceWad
                           : activeValuePoint.pt.seniorSharePriceWad,
@@ -622,59 +650,59 @@ export function LpPositionValueChart({
               ) : valueGeometry ? (
                 isMultiTranche ? (
                   <>
-                    <SummaryMetric label="Latest" className="text-content-primary">
-                      ≈ {formatAssets(valueGeometry.endAssets)}
+                    <SummaryMetric label={i18n.t('analytics.latest')} className="text-content-primary">
+                      ≈ {i18n.fmt.formatAssets(valueGeometry.endAssets)}
                     </SummaryMetric>
-                    <SummaryMetric label="Senior" className="text-chart-gold">
-                      {formatCompactAssets(valueGeometry.latestSeniorAssets)}
+                    <SummaryMetric label={i18n.t('analytics.senior')} className="text-chart-gold">
+                      {i18n.fmt.formatCompactAssets(valueGeometry.latestSeniorAssets)}
                       {valueGeometry.seniorSharePct !== null
-                        ? ` (${valueGeometry.seniorSharePct.toFixed(1)}%)`
+                        ? ` (${i18n.fmt.percent(valueGeometry.seniorSharePct, 1)})`
                         : ''}
                     </SummaryMetric>
-                    <SummaryMetric label="Junior" className="text-chart-accent">
-                      {formatCompactAssets(valueGeometry.latestJuniorAssets)}
+                    <SummaryMetric label={i18n.t('analytics.junior')} className="text-chart-accent">
+                      {i18n.fmt.formatCompactAssets(valueGeometry.latestJuniorAssets)}
                       {valueGeometry.juniorSharePct !== null
-                        ? ` (${valueGeometry.juniorSharePct.toFixed(1)}%)`
+                        ? ` (${i18n.fmt.percent(valueGeometry.juniorSharePct, 1)})`
                         : ''}
                     </SummaryMetric>
                     <span className="font-mono text-content-secondary">
-                      {valueGeometry.coords.length} snapshots
+                      {i18n.t('wallet.snapshots', { count: valueGeometry.coords.length })}
                     </span>
                   </>
                 ) : (
                   <>
-                    <SummaryMetric label="Start">
-                      {formatAssets(valueGeometry.startAssets)}
+                    <SummaryMetric label={i18n.t('wallet.start')}>
+                      {i18n.fmt.formatAssets(valueGeometry.startAssets)}
                     </SummaryMetric>
-                    <SummaryMetric label="Latest" className="text-content-primary">
-                      ≈ {formatAssets(valueGeometry.endAssets)}
+                    <SummaryMetric label={i18n.t('analytics.latest')} className="text-content-primary">
+                      ≈ {i18n.fmt.formatAssets(valueGeometry.endAssets)}
                     </SummaryMetric>
-                    <SummaryMetric label="Range">
-                      {formatCompactAssets(valueGeometry.minAssets)} –{' '}
-                      {formatCompactAssets(valueGeometry.maxAssets)}
+                    <SummaryMetric label={i18n.t('wallet.range')}>
+                      {i18n.fmt.formatCompactAssets(valueGeometry.minAssets)} –{' '}
+                      {i18n.fmt.formatCompactAssets(valueGeometry.maxAssets)}
                     </SummaryMetric>
                     <span className="font-mono text-content-secondary">
-                      {valueGeometry.coords.length} snapshots
+                      {i18n.t('wallet.snapshots', { count: valueGeometry.coords.length })}
                     </span>
                   </>
                 )
               ) : (
-                'Mark-to-market value of current attributed shares across hourly vault snapshots'
+                i18n.t('wallet.markToMarketValueOfCurrent')
               )
             ) : activePricePoint ? (
               <>
                 {series.hasSenior && activePricePoint.pt.seniorSharePriceWad ? (
-                  <SummaryMetric label="Senior" className="text-chart-gold">
+                  <SummaryMetric label={i18n.t('analytics.senior')} className="text-chart-gold">
                     {useReturnScale && activePricePoint.seniorPct !== null
-                      ? `${formatSignedPercent(activePricePoint.seniorPct)} (${formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)})`
-                      : formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)}
+                      ? `${formatSignedPercent(i18n, activePricePoint.seniorPct)} (${i18n.fmt.formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)})`
+                      : i18n.fmt.formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)}
                   </SummaryMetric>
                 ) : null}
                 {series.hasJunior && activePricePoint.pt.juniorSharePriceWad ? (
-                  <SummaryMetric label="Junior" className="text-chart-accent">
+                  <SummaryMetric label={i18n.t('analytics.junior')} className="text-chart-accent">
                     {useReturnScale && activePricePoint.juniorPct !== null
-                      ? `${formatSignedPercent(activePricePoint.juniorPct)} (${formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)})`
-                      : formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)}
+                      ? `${formatSignedPercent(i18n, activePricePoint.juniorPct)} (${i18n.fmt.formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)})`
+                      : i18n.fmt.formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)}
                   </SummaryMetric>
                 ) : null}
                 <SnapshotDetails point={activePricePoint.pt} />
@@ -682,33 +710,33 @@ export function LpPositionValueChart({
             ) : priceGeometry ? (
               <>
                 {series.hasSenior && series.points[series.points.length - 1]?.seniorSharePriceWad ? (
-                  <SummaryMetric label="Senior" className="text-chart-gold">
-                    {formatSharePriceWad(
+                  <SummaryMetric label={i18n.t('analytics.senior')} className="text-chart-gold">
+                    {i18n.fmt.formatSharePriceWad(
                       series.points[series.points.length - 1].seniorSharePriceWad,
                       assetSymbol,
                     )}
                     {priceGeometry.seniorEndPct !== null
-                      ? ` (${formatSignedPercent(priceGeometry.seniorEndPct)})`
+                      ? ` (${formatSignedPercent(i18n, priceGeometry.seniorEndPct)})`
                       : ''}
                   </SummaryMetric>
                 ) : null}
                 {series.hasJunior && series.points[series.points.length - 1]?.juniorSharePriceWad ? (
-                  <SummaryMetric label="Junior" className="text-chart-accent">
-                    {formatSharePriceWad(
+                  <SummaryMetric label={i18n.t('analytics.junior')} className="text-chart-accent">
+                    {i18n.fmt.formatSharePriceWad(
                       series.points[series.points.length - 1].juniorSharePriceWad,
                       assetSymbol,
                     )}
                     {priceGeometry.juniorEndPct !== null
-                      ? ` (${formatSignedPercent(priceGeometry.juniorEndPct)})`
+                      ? ` (${formatSignedPercent(i18n, priceGeometry.juniorEndPct)})`
                       : ''}
                   </SummaryMetric>
                 ) : null}
                 <span className="font-mono text-content-secondary">
-                  {priceGeometry.coords.length} hourly snapshots
+                  {i18n.t('wallet.hourlySnapshots', { count: priceGeometry.coords.length })}
                 </span>
               </>
             ) : (
-              'Hourly canonical convertToAssets share price'
+              i18n.t('wallet.hourlyCanonicalConverttoassetsSharePrice')
             )}
           </p>
         </div>
@@ -717,7 +745,7 @@ export function LpPositionValueChart({
           <SlidingGroup
             indicatorClassName={SELECTED_CONTROL}
             role="group"
-            aria-label="LP chart mode"
+            aria-label={i18n.t('wallet.lpChartMode')}
             className="grid grid-cols-2 border border-brand-border/30 bg-app-bg p-0.5 sm:inline-flex"
           >
             <button
@@ -733,7 +761,7 @@ export function LpPositionValueChart({
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
-              Position Value
+              {i18n.t('wallet.positionValue')}
             </button>
             <button
               type="button"
@@ -748,17 +776,17 @@ export function LpPositionValueChart({
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
-              Share Price
+              {i18n.t('wallet.sharePrice2')}
             </button>
           </SlidingGroup>
 
           <SlidingGroup
             indicatorClassName={SELECTED_CONTROL}
             role="group"
-            aria-label="LP chart timeframe"
+            aria-label={i18n.t('wallet.lpChartTimeframe')}
             className="grid grid-cols-3 border border-brand-border/30 bg-app-bg p-0.5 sm:inline-flex"
           >
-            {RANGES.map((item) => {
+            {getRanges(i18n).map((item) => {
               const active = range === item.id
               return (
                 <button
@@ -789,21 +817,17 @@ export function LpPositionValueChart({
         </div>
       ) : error && !attribution ? (
         <EmptyState
-          title="LP value history unavailable"
-          message="Hourly vault share price snapshots could not be loaded right now."
+          title={i18n.t('wallet.lpValueHistoryUnavailable')}
+          message={i18n.t('wallet.hourlyVaultSharePriceSnapshotsCould')}
         />
       ) : mode === 'value' && valueGeometry && valueGeometry.coords.length > 0 ? (
         <div ref={chartBoxRef} className="px-4 pb-3 pt-4 sm:px-5">
           <svg
             viewBox={`0 0 ${String(chartWidth)} ${String(CHART_HEIGHT)}`}
             style={{ height: `${String(CHART_HEIGHT)}px` }}
-            role="img"
-            aria-label={`Attributed LP shares value chart over ${range}`}
-            className="block w-full select-none overflow-visible"
-            onPointerMove={handlePointerMove}
-            onPointerLeave={() => {
-              setHoveredIndex(null)
-            }}
+            {...inspection}
+            aria-label={i18n.t('wallet.attributedLpSharesValueChartOver', { range: i18n.window(range) })}
+            className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
           >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -840,14 +864,7 @@ export function LpPositionValueChart({
                   strokeOpacity={idx === 0 || idx === valueGeometry.yTicks.length - 1 ? '0.14' : '0.09'}
                   strokeDasharray={idx === valueGeometry.yTicks.length - 1 ? undefined : '3 4'}
                 />
-                <text
-                  x={valueGeometry.plotRight + 10}
-                  y={tick.y + 3.5}
-                  textAnchor="start"
-                  className="fill-content-tertiary font-mono text-xs"
-                >
-                  {formatCompactAssets(tick.rawAssets)}
-                </text>
+                <ChartAmountTick x={valueGeometry.plotRight + 8} y={tick.y} raw={tick.rawAssets} />
               </g>
             ))}
 
@@ -1026,9 +1043,10 @@ export function LpPositionValueChart({
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-content-tertiary">
             <span>
-              Mark-to-market value of current attributed shares ({singleTrancheLabel}) priced at each
-              hourly <code className="font-mono">convertToAssets</code> snapshot (not historical
-              realized PnL; excludes exit fees).
+              {i18n.rich('wallet.markToMarketValueOfCurrentAttributedShares', {
+                singleTrancheLabel,
+                code: <code className="font-mono">{'convertToAssets'}</code>,
+              })}
             </span>
             {isMultiTranche || valueGeometry.hasDepositMarkers || valueGeometry.hasRedeemMarkers ? (
               <span className="inline-flex flex-wrap items-center gap-3 font-mono">
@@ -1039,20 +1057,24 @@ export function LpPositionValueChart({
                         aria-hidden="true"
                         className="inline-block h-2.5 w-2.5 border border-chart-gold bg-chart-gold/25"
                       />
-                      Senior
-                      {valueGeometry.seniorSharePct !== null
-                        ? ` (${valueGeometry.seniorSharePct.toFixed(1)}%)`
-                        : ''}
+                      {i18n.t('wallet.senior', {
+                        state:
+                          valueGeometry.seniorSharePct !== null
+                            ? ` (${i18n.fmt.percent(valueGeometry.seniorSharePct, 1)})`
+                            : '',
+                      })}
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-chart-accent">
                       <span
                         aria-hidden="true"
                         className="inline-block h-2.5 w-2.5 border border-chart-accent bg-chart-accent/25"
                       />
-                      Junior
-                      {valueGeometry.juniorSharePct !== null
-                        ? ` (${valueGeometry.juniorSharePct.toFixed(1)}%)`
-                        : ''}
+                      {i18n.t('wallet.junior', {
+                        state:
+                          valueGeometry.juniorSharePct !== null
+                            ? ` (${i18n.fmt.percent(valueGeometry.juniorSharePct, 1)})`
+                            : '',
+                      })}
                     </span>
                   </>
                 ) : null}
@@ -1062,7 +1084,7 @@ export function LpPositionValueChart({
                       aria-hidden="true"
                       className="inline-block h-2 w-2 rotate-45 border border-chart-blue bg-app-bg"
                     />
-                    {firstEvent && !firstEvent.isRedeem ? eventLabel : 'Deposit event'}
+                    {firstEvent && !firstEvent.isRedeem ? eventLabel : i18n.t('wallet.depositEvent')}
                   </span>
                 ) : null}
                 {valueGeometry.hasRedeemMarkers ? (
@@ -1071,7 +1093,7 @@ export function LpPositionValueChart({
                       aria-hidden="true"
                       className="inline-block h-2 w-2 rotate-45 border border-chart-violet bg-app-bg"
                     />
-                    {firstEvent?.isRedeem ? eventLabel : 'Redeem event'}
+                    {firstEvent?.isRedeem ? eventLabel : i18n.t('wallet.redeemEvent')}
                   </span>
                 ) : null}
               </span>
@@ -1083,13 +1105,13 @@ export function LpPositionValueChart({
           <svg
             viewBox={`0 0 ${String(chartWidth)} ${String(CHART_HEIGHT)}`}
             style={{ height: `${String(CHART_HEIGHT)}px` }}
-            role="img"
-            aria-label={`${singleTrancheLabel} ${useReturnScale ? 'share return' : 'share price'} chart over ${range}`}
-            className="block w-full select-none overflow-visible"
-            onPointerMove={handlePointerMove}
-            onPointerLeave={() => {
-              setHoveredIndex(null)
-            }}
+            {...inspection}
+            aria-label={i18n.t('wallet.chartOver', {
+              singleTrancheLabel,
+              state: useReturnScale ? i18n.t('wallet.shareReturn2') : i18n.t('wallet.sharePrice3'),
+              range: i18n.window(range),
+            })}
+            className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
           >
             <defs>
               <linearGradient id={`${gradientId}-price`} x1="0" y1="0" x2="0" y2="1">
@@ -1213,25 +1235,25 @@ export function LpPositionValueChart({
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-content-tertiary">
             <span>
               {useReturnScale
-                ? `Indexed percentage change from ${rangeLabel} window start (canonical convertToAssets).`
-                : `Hourly canonical convertToAssets share price in ${assetSymbol}/share.`}
+                ? i18n.t('wallet.indexedPercentageChangeFromWindowStart', { rangeLabel })
+                : i18n.t('wallet.hourlyCanonicalConverttoassetsSharePriceIn', { assetSymbol })}
             </span>
             {isMultiTranche ? (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-3 font-mono">
                   <span className="inline-flex items-center gap-1.5 text-chart-gold">
                     <span className="inline-block h-0.5 w-3 bg-chart-gold" />
-                    Senior
+                    {i18n.t('analytics.senior')}
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-chart-accent">
                     <span className="inline-block h-0.5 w-3 bg-chart-accent" />
-                    Junior
+                    {i18n.t('analytics.junior')}
                   </span>
                 </span>
                 <SlidingGroup
                   indicatorClassName={SELECTED_CONTROL}
                   role="group"
-                  aria-label="Share price Y-axis scale"
+                  aria-label={i18n.t('wallet.sharePriceYAxisScale')}
                   className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
                 >
                   <button
@@ -1246,7 +1268,7 @@ export function LpPositionValueChart({
                         : 'text-content-secondary hover:text-content-primary'
                     }`}
                   >
-                    % Return
+                    {i18n.t('wallet.return')}
                   </button>
                   <button
                     type="button"
@@ -1269,8 +1291,8 @@ export function LpPositionValueChart({
         </div>
       ) : (
         <EmptyState
-          title="Awaiting hourly vault snapshots"
-          message="Vault share price history will populate once hourly snapshots are indexed for this deployment."
+          title={i18n.t('wallet.awaitingHourlyVaultSnapshots')}
+          message={i18n.t('wallet.vaultSharePriceHistoryWillPopulate')}
         />
       )}
     </Panel>

@@ -45,6 +45,22 @@
   box-sizing: border-box;
 }
 
+:root:is(:lang(zh-CN), :lang(ja)) {
+  line-break: strict;
+}
+
+:root:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* Let the local table scroller handle narrow columns. Keep words and
+   amounts together when calculating each column's minimum width. */
+:root:is(:lang(zh-CN), :lang(ja), :lang(ko)) .overflow-x-auto > table {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 html {
   min-height: 100%;
   background: var(--color-app-bg);
@@ -116,11 +132,6 @@ input[type='search'] {
 
 .insights-theme {
   position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--size-header-action);
-  height: var(--size-header-action);
   border: 1px solid color-mix(in srgb, var(--color-brand-border) 35%, transparent);
   background: var(--color-app-bg);
   color: var(--color-interactive);
@@ -327,19 +338,19 @@ body {
   .standings td { padding: 0; overflow-wrap: anywhere; }
   .standings [data-field='rank'] { grid-area: rank; }
   .standings [data-field='wallet'] a { @apply inline-flex min-h-touch items-center; }
-  .standings [data-field='rank']::before { content: 'Rank '; }
+  .standings [data-field='rank']::before { content: attr(data-label) ' '; }
   .standings [data-field='badge'] { grid-area: badge; text-align: right; }
   .standings [data-field='wallet'] { grid-area: wallet; }
   .standings [data-field='handle'] { grid-area: handle; }
   .standings [data-field='return'] { grid-area: return; @apply text-sm; }
   .standings [data-field='days'] { grid-area: days; }
-  .standings [data-field='days']::before { content: 'Active days '; }
+  .standings [data-field='days']::before { content: attr(data-label) ' '; }
   .standings [data-field='outcome'] { grid-area: outcome; }
   .standings [data-field='pnl'], .standings [data-field='explorer'] { grid-area: amount; }
-  .standings [data-field='pnl']::before { display: block; content: 'Net P&L '; @apply text-xs text-content-tertiary; }
+  .standings [data-field='pnl']::before { display: block; content: attr(data-label) ' '; @apply text-xs text-content-tertiary; }
   .standings [data-field='return']::before {
     display: block;
-    content: 'Weekly return';
+    content: attr(data-label);
     @apply font-sans text-xs font-normal text-content-tertiary;
   }
   .standings [data-field='explorer'] a { @apply inline-flex min-h-touch items-center; }
@@ -370,14 +381,14 @@ body {
   .overview-activity [data-field='badge'] { grid-area: badge; text-align: right; }
   .overview-activity [data-field='return'] { grid-area: return; @apply text-sm; }
   .overview-activity [data-field='days'] { grid-area: days; }
-  .overview-activity [data-field='days']::before { content: 'Active days '; }
-  .overview-activity [data-field='amount']::before { content: 'Amount'; }
-  .overview-activity [data-field='pnl']::before { content: 'PnL'; }
-  .overview-activity [data-field='return']::before { content: 'Weekly return'; }
+  .overview-activity [data-field='days']::before { content: attr(data-label) ' '; }
+  .overview-activity [data-field='amount']::before { content: attr(data-label); }
+  .overview-activity [data-field='pnl']::before { content: attr(data-label); }
+  .overview-activity [data-field='return']::before { content: attr(data-label); }
   .overview-activity :is([data-field='return'], [data-field='amount'], [data-field='pnl'])::before {
     @apply block font-sans text-xs font-normal text-content-tertiary;
   }
   .overview-activity [data-field='tx'] a { @apply inline-flex min-h-touch items-center; }
-  .overview-activity [data-field='tx'] a::before { content: 'Tx'; @apply mr-2 text-content-tertiary; }
+  .overview-activity [data-field='tx']::before { content: attr(data-label); @apply me-2 text-content-tertiary; }
   .overview-activity [data-field='wallet'] a { @apply min-h-touch content-center; }
 }

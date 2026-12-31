@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Abi } from 'viem'
 import type { ProtocolManifestResponse } from '../api'
+import { InsightsApiError } from '../api/client'
 import { resolvePerpsChain } from '../utils/chain'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 import { ContractDetailPage } from './ContractDetailPage'
 
 const protocolContext = vi.hoisted(() => vi.fn())
@@ -192,14 +194,16 @@ const sampleManifest: ProtocolManifestResponse = {
   releaseHistory: [],
 }
 
-function renderContractPage(initialEntry: string) {
+function renderContractPage(initialEntry: string, initial: 'de-DE' | 'en' = 'en') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <Routes>
-          <Route path="/protocol/contracts/:contractId" element={<ContractDetailPage />} />
-        </Routes>
+        <LocaleProvider initial={initial}>
+          <Routes>
+            <Route path="/protocol/contracts/:contractId" element={<ContractDetailPage />} />
+          </Routes>
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -273,6 +277,8 @@ describe('ContractDetailPage', () => {
                 events: {
                   'OrderCommitted(uint256,address)': {
                     notice: 'Emitted when a trader commits a new pending order.',
+                    details: 'Indexed by order and account.',
+                    params: { orderId: 'The committed order identifier.' },
                   },
                 },
               },
@@ -287,6 +293,43 @@ describe('ContractDetailPage', () => {
       'engine()': { status: 'success', value: CFD_ENGINE_ADDR },
       'maxPendingOrders()': { status: 'success', value: 5n },
     })
+  })
+
+  it('localizes ABI categories but preserves signatures and the language of source documentation', async () => {
+    renderContractPage('/protocol/contracts/orderRouter?tab=abi', 'de-DE')
+    for (const [signature, category] of [
+      ['engine()', 'Lesen'], ['expireOrder(uint256)', 'Schreiben'],
+      ['OrderCommitted(uint256,address)', 'Ereignis'], ['OrderRouter__OrderNotFound(uint256)', 'Fehler'],
+    ]) {
+      const row = screen.getByText(signature).closest('tr')
+      await waitFor(() => expect(row).toHaveTextContent(category))
+    }
+    const notice = screen.getByText('Maximum concurrent pending orders per account.')
+    expect(notice).toHaveAttribute('lang', 'en')
+    expect(notice).toHaveAttribute('dir', 'ltr')
+  })
+
+  it('explains in German that the write simulator never requests signatures or broadcasts transactions', async () => {
+    renderContractPage('/protocol/contracts/orderRouter?tab=write', 'de-DE')
+    const panel = await screen.findByRole('tabpanel', { name: /Schreibsimulation/ })
+    expect(panel).toHaveTextContent(/Nur Simulation.*nie zu einer Signatur.*keine Transaktionen an die Blockchain/)
+    expect(simulateContractWriteMock).not.toHaveBeenCalled()
+  })
+
+  it('distinguishes a rate limit from a confirmed missing configuration', () => {
+    manifestQuery.mockReturnValue({
+      isLoading: false,
+      isError: true,
+      error: new InsightsApiError('private', 429, 'RATE_LIMITED', 27),
+      refetch: vi.fn(),
+    })
+
+    renderContractPage('/protocol/contracts/orderRouter')
+
+    expect(screen.getByText('Protocol manifest unavailable')).toBeInTheDocument()
+    expect(screen.getByText(/Try again in 27 seconds/)).toBeInTheDocument()
+    expect(screen.queryByText('Contract not found in active manifest')).not.toBeInTheDocument()
+    expect(screen.queryByText(/private/)).not.toBeInTheDocument()
   })
 
   it('renders contract identity, live zero-arg state with cross-contract links, and owned parameters', async () => {
@@ -309,6 +352,8 @@ describe('ContractDetailPage', () => {
       )
     })
 
+    const state = within(screen.getByRole('region', { name: /Live On-Chain State/ }))
+    expect(state.getByText('Maximum concurrent pending orders per account.')).toHaveAttribute('lang', 'en')
     // Void zero-arg pure revert-stubs (e.g. renounceOwnership) are omitted from Live On-Chain State
     expect(screen.queryByText('renounceOwnership()')).not.toBeInTheDocument()
   })
@@ -387,6 +432,8 @@ describe('ContractDetailPage', () => {
     // Declared Events tab renders only the static ABI event schema (no indexed log feed)
     renderContractPage('/protocol/contracts/orderRouter?tab=events')
     expect(screen.getByText('Declared ABI Events')).toBeInTheDocument()
+    expect(screen.getByText('Indexed by order and account.')).toHaveAttribute('lang', 'en')
+    expect(screen.getByTitle('The committed order identifier.')).toHaveAttribute('lang', 'en')
     expect(screen.getByText('OrderCommitted')).toBeInTheDocument()
     expect(screen.queryByText(/Live RPC Scan/i)).not.toBeInTheDocument()
 

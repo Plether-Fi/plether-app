@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { StatusTone } from '../components/StatusPill'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { ApiErrorBody } from './types'
 
 const API_ROOT = '/api/insights/v1'
@@ -175,7 +175,7 @@ async function fetchSponsoredJson<T>(path: string, signal?: AbortSignal): Promis
     }
     const message =
       body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
-    throw new InsightsApiError(message, response.status, body?.error?.code)
+    throw new InsightsApiError(message, response.status, body?.error?.code, retryAfterSeconds(response))
   }
   const parsed = (await response.json()) as T | Envelope<T>
   if (typeof parsed === 'object' && parsed !== null && 'data' in parsed) {
@@ -299,97 +299,4 @@ export function budgetGaugeTone(bps: number | null | undefined): StatusTone {
   if (bps >= 8_500) return 'blocked'
   if (bps >= 6_000) return 'degraded'
   return 'live'
-}
-
-export function deriveSponsoredBanner(data: SponsoredStatusResponse): {
-  tone: StatusTone
-  label: string
-  note: string
-} {
-  if (!data.configured) {
-    return {
-      tone: 'unknown',
-      label: 'Sponsorship not configured',
-      note: 'No Kernel v4 paymaster sponsorship backend is active on this deployment',
-    }
-  }
-
-  const stackLabel = `Kernel AA · EntryPoint v${data.entryPointVersion ?? '0.9'}`
-
-  if (data.gate.status === 'disabled') {
-    return {
-      tone: 'unknown',
-      label: 'Sponsorship disabled',
-      note: `${stackLabel} · Paymaster issuance flag is turned off`,
-    }
-  }
-
-  if (data.gate.status === 'paused') {
-    const detail = data.gate.paymasterOnchainPaused
-      ? 'Paymaster contract paused on-chain'
-      : data.gate.pausedReason ?? 'Issuance kill-switch engaged'
-    return {
-      tone: 'blocked',
-      label: 'Sponsorship paused',
-      note: `${stackLabel} · ${detail}`,
-    }
-  }
-
-  if (data.paymaster.depositHealthy === false) {
-    return {
-      tone: 'blocked',
-      label: 'Low paymaster deposit',
-      note: `${stackLabel} · EntryPoint balance is below safety floor or outstanding liability`,
-    }
-  }
-
-  if (data.gate.status === 'degraded' || !data.reconciler.fresh || !data.bundler.reachable) {
-    const reasons: string[] = []
-    if (!data.reconciler.fresh) reasons.push('AA reconciler lag')
-    if (!data.bundler.reachable) reasons.push('Alto bundler unreachable')
-    else if (!data.bundler.entryPointSupported) reasons.push('EntryPoint unsupported on bundler')
-    return {
-      tone: 'degraded',
-      label: 'Sponsorship degraded',
-      note: `${stackLabel} · ${reasons.length > 0 ? reasons.join(' · ') : 'Verification telemetry incomplete'}`,
-    }
-  }
-
-  if (data.paymaster.altoFundingState === 'blocked') {
-    return {
-      tone: 'blocked',
-      label: 'Alto executor low ETH',
-      note: `${stackLabel} · Bundler executor reports ${data.paymaster.altoFundingReason}`,
-    }
-  }
-
-  if (data.paymaster.altoFundingReason === 'FUNDING_LOW') {
-    return {
-      tone: 'degraded',
-      label: 'Issuing · Alto ETH low',
-      note: `${stackLabel} · Rollout: ${data.gate.rolloutMode}`,
-    }
-  }
-
-  return {
-    tone: 'live',
-    label: data.gate.rolloutMode === 'canary' ? 'Issuing (Canary)' : 'Issuing live',
-    note: `${stackLabel} · Reconciler fresh & Alto bundler ready`,
-  }
-}
-
-export function altoFundingPill(
-  state: string,
-  reason: string,
-): { tone: StatusTone; label: string } {
-  if (state === 'blocked' || reason === 'WORKER_INSUFFICIENT_FUNDS') {
-    return { tone: 'blocked', label: 'Insufficient ETH' }
-  }
-  if (reason === 'FUNDING_LOW') {
-    return { tone: 'degraded', label: 'Funding low' }
-  }
-  if (state === 'ready' && reason === 'READY') {
-    return { tone: 'live', label: 'Ready' }
-  }
-  return { tone: 'unknown', label: 'Unverified' }
 }

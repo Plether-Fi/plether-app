@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { LiquidityNetworkMeta } from './liquidity'
 import type { ApiErrorBody } from './types'
 
@@ -356,7 +356,7 @@ export async function fetchOracleHealth(signal?: AbortSignal): Promise<OracleHea
     }
     const message =
       body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
-    throw new InsightsApiError(message, response.status, body?.error?.code)
+    throw new InsightsApiError(message, response.status, body?.error?.code, retryAfterSeconds(response))
   }
   const parsed = (await response.json()) as OracleHealthResponse | Envelope<OracleHealthResponse>
   if ('data' in parsed) {
@@ -416,7 +416,7 @@ export async function fetchOracleUpdateDetail(
     }
     const message =
       body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
-    throw new InsightsApiError(message, response.status, body?.error?.code)
+    throw new InsightsApiError(message, response.status, body?.error?.code, retryAfterSeconds(response))
   }
   const parsed = (await response.json()) as
     | OracleUpdateDetailResponse
@@ -457,7 +457,7 @@ export async function fetchOracleFeedDetail(
     }
     const message =
       body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
-    throw new InsightsApiError(message, response.status, body?.error?.code)
+    throw new InsightsApiError(message, response.status, body?.error?.code, retryAfterSeconds(response))
   }
   const parsed = (await response.json()) as
     | OracleFeedDetailResponse

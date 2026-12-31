@@ -1,7 +1,8 @@
+import { type Messages, useMessages } from '../i18n/treasury'
 import { Link } from 'react-router-dom'
 import { InsightsApiError } from '../api'
-import { formatSponsoredEthWei } from '../api/sponsored'
 import { useTreasuryOverview, type TreasuryWindowSummary } from '../api/treasury'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
@@ -10,47 +11,53 @@ import { TxHashLink } from '../components/TxHashLink'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
-import { formatAssets, formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 
-function formatBpsRate(bps: number | null): string {
-  if (bps === null) return 'Unavailable'
-  return `${bps.toFixed(bps % 1 === 0 ? 0 : 2)} bps (${(bps / 100).toFixed(2)}%)`
+function formatBpsRate(i18n: Messages, bps: number | null): string {
+  if (bps === null) return i18n.t('analytics.unit.unavailable')
+  return i18n.t('treasury.bpsBpsBps2', {
+    bps: i18n.fmt.decimal(bps, bps % 1 === 0 ? 0 : 2),
+    bps2: i18n.fmt.percent(bps / 100, 2),
+  })
 }
 
-function movementKindBadge(kind: string): { label: string; tone: StatusTone } {
+function movementKindBadge(i18n: Messages, kind: string): { label: string; tone: StatusTone } {
   switch (kind) {
     case 'clearinghouse_withdraw':
-      return { label: 'Clearinghouse withdraw', tone: 'info' }
+      return { label: i18n.t('treasury.clearinghouseWithdraw'), tone: 'info' }
     case 'clearinghouse_deposit':
-      return { label: 'Clearinghouse deposit', tone: 'info' }
+      return { label: i18n.t('analytics.clearinghouseDeposit'), tone: 'info' }
     case 'usdg_transfer_in':
-      return { label: 'USDG in', tone: 'info' }
+      return { label: i18n.t('treasury.usdgIn', { assetSymbol: i18n.assetSymbol }), tone: 'info' }
     case 'usdg_transfer_out':
-      return { label: 'USDG out', tone: 'info' }
+      return { label: i18n.t('treasury.usdgOut', { assetSymbol: i18n.assetSymbol }), tone: 'info' }
     default:
       return { label: kind, tone: 'unknown' }
   }
 }
 
 function ProfitLedgerRow({ label, row }: { label: string; row: TreasuryWindowSummary }) {
+  const i18n = useMessages()
   const surplusBig = BigInt(row.netUsdgSurplusAssets || '0')
   return (
     <tr className="border-b border-brand-border/15 last:border-0">
       <td className="whitespace-nowrap px-2 py-3 font-mono text-xs font-semibold text-content-primary">{label}</td>
       <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
-        {row.executedOrders.toLocaleString('en-US')}
+        {i18n.fmt.number(row.executedOrders)}
       </td>
       <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
-        {formatCompactAssets(row.volumeAssets)}
+        {i18n.fmt.formatCompactAssets(row.volumeAssets)}
       </td>
       <td className="whitespace-nowrap px-2 py-3 font-mono text-xs font-semibold tabular-nums text-content-primary">
-        {formatAssets(row.executionFeeAssessedAssets)}
+        {i18n.fmt.formatAssets(row.executionFeeAssessedAssets)}
       </td>
       <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
-        {row.effectiveFeeBps !== null ? `${row.effectiveFeeBps.toFixed(2)} bps` : '—'}
+        {row.effectiveFeeBps !== null
+          ? i18n.t('treasury.effectivefeebpsBps', { effectiveFeeBps: i18n.fmt.decimal(row.effectiveFeeBps, 2) })
+          : '—'}
       </td>
       <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
-        {formatAssets(row.closeAssistanceUsdgAssets)}
+        {i18n.fmt.formatAssets(row.closeAssistanceUsdgAssets)}
       </td>
       <td
         className={`whitespace-nowrap px-2 py-3 font-mono text-xs font-semibold tabular-nums ${
@@ -61,10 +68,10 @@ function ProfitLedgerRow({ label, row }: { label: string; row: TreasuryWindowSum
               : 'text-content-secondary'
         }`}
       >
-        {formatAssets(row.netUsdgSurplusAssets)}
+        {i18n.fmt.formatAssets(row.netUsdgSurplusAssets)}
       </td>
       <td className="whitespace-nowrap px-2 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
-        {formatSponsoredEthWei(row.sponsoredGasSpentWei, 5)}
+        {i18n.fmt.formatSponsoredEthWei(row.sponsoredGasSpentWei, 5)}
       </td>
     </tr>
   )
@@ -116,6 +123,7 @@ export function TreasuryPage() {
   const ctx = useProtocolContext()
   const query = useTreasuryOverview()
   const data = query.data
+  const i18n = useMessages(data?.network.settlementAssetSymbol)
   const chain = resolvePerpsChain(data?.network.chainId ?? ctx.chain.chainId)
 
   const isEndpointMissing =
@@ -127,32 +135,34 @@ export function TreasuryPage() {
     ? data.rpcAvailable
       ? {
           tone: 'live',
-          label: 'Treasury verified on-chain',
+          label: i18n.t('treasury.treasuryVerifiedOnChain'),
           note: data.treasury.address
-            ? `Live CfdEngine.protocolTreasury() ${shortAddress(data.treasury.address)} · Clearinghouse, ERC-20, and LP vault balances reconciled`
-            : 'Protocol fee ledger and on-chain policy live',
+            ? i18n.t('treasury.liveCfdengineProtocoltreasuryClearinghouseErc20', {
+                address: shortAddress(data.treasury.address),
+              })
+            : i18n.t('treasury.protocolFeeLedgerAndOnChain'),
         }
       : {
           tone: 'degraded',
-          label: 'RPC degraded · Indexed fee ledger',
-          note: 'Live on-chain wallet balances unavailable; displaying verified PostgreSQL revenue & subsidy ledger',
+          label: i18n.t('treasury.rpcDegradedIndexedFeeLedger'),
+          note: i18n.t('treasury.liveOnChainWalletBalancesUnavailable'),
         }
     : query.isLoading
       ? {
           tone: 'unknown',
-          label: 'Reading protocol treasury…',
-          note: 'Loading on-chain treasury balances, fee policy, and historical protocol revenue',
+          label: i18n.t('treasury.readingProtocolTreasury'),
+          note: i18n.t('treasury.loadingOnChainTreasuryBalancesFee'),
         }
       : isEndpointMissing
         ? {
             tone: 'unknown',
-            label: 'Awaiting treasury backend deploy',
-            note: 'Connected backend does not serve /api/insights/v1/treasury/overview yet',
+            label: i18n.t('treasury.awaitingTreasuryBackendDeploy'),
+            note: i18n.t('treasury.connectedBackendDoesNotServeApi'),
           }
         : {
             tone: 'blocked',
-            label: 'Treasury telemetry unavailable',
-            note: 'Could not read protocol treasury balances or fee ledger',
+            label: i18n.t('treasury.treasuryTelemetryUnavailable'),
+            note: i18n.t('treasury.couldNotReadProtocolTreasuryBalances'),
           }
 
   const allTime = data?.profitOverview.allTime
@@ -183,8 +193,9 @@ export function TreasuryPage() {
   )
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-6 sm:space-y-8">
       <DataFreshnessBanner
+        loading={query.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={data?.network.releaseVersion ?? ctx.releaseVersion}
@@ -197,27 +208,32 @@ export function TreasuryPage() {
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <DashboardHeading
-          label="Protocol Treasury &amp; Profit Overview"
-          title="Treasury Wallet &amp; Revenue Ledger"
+          label={i18n.t('treasury.protocolTreasuryProfitOverview')}
+          title={i18n.t('treasury.treasuryWalletRevenueLedger')}
         >
-          Live balance sheet for{' '}
-          <Link
-            to="/protocol/contracts/cfdEngine?tab=read"
-            className="font-mono text-xs text-brand-peach hover:underline"
-          >
-            CfdEngine.protocolTreasury()
-          </Link>
-          , cumulative protocol execution fees, LP maintenance fee policy, gas sponsorship &amp;
-          close-assistance subsidies, and verifiable treasury cash flows.
+          {i18n.rich('treasury.liveBalanceSheetForCumulativeProtocol', {
+            link: (
+              <Link
+                to="/protocol/contracts/cfdEngine?tab=read"
+                className="font-mono text-xs text-brand-peach hover:underline"
+              >
+                {i18n.t('treasury.cfdengineProtocoltreasury')}
+              </Link>
+            ),
+          })}
         </DashboardHeading>
 
         {data?.treasury.address ? (
           <div className="border border-brand-border/30 bg-surface-panel px-4 py-3 text-xs">
             <div className="flex items-center justify-between gap-4">
-              <span className="text-content-tertiary">Protocol Treasury</span>
+              <span className="text-content-tertiary">{i18n.t('analytics.protocolTreasury')}</span>
               <StatusPill
                 tone={data.treasury.addressSource === 'onchain' ? 'live' : 'unknown'}
-                label={data.treasury.addressSource === 'onchain' ? 'On-chain' : 'Manifest'}
+                label={
+                  data.treasury.addressSource === 'onchain'
+                    ? i18n.t('analytics.onChain')
+                    : i18n.t('treasury.manifest')
+                }
               />
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono">
@@ -236,13 +252,15 @@ export function TreasuryPage() {
                 to={`/wallets/${data.treasury.address}`}
                 className="ml-1 text-content-secondary hover:text-content-primary hover:underline"
               >
-                Wallet explorer →
+                {i18n.t('treasury.walletExplorer')}
               </Link>
             </div>
             <p className="mt-1 font-mono text-xs text-content-tertiary">
               {data.treasury.isLocked && data.treasury.lockedUntil
-                ? `Governance locked until ${formatUtc(data.treasury.lockedUntil)}`
-                : 'No active governance treasury lock'}
+                ? i18n.t('treasury.governanceLockedUntil', {
+                    lockedUntil: i18n.fmt.formatUtc(data.treasury.lockedUntil),
+                  })
+                : i18n.t('treasury.noActiveGovernanceTreasuryLock')}
             </p>
           </div>
         ) : null}
@@ -253,10 +271,14 @@ export function TreasuryPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-brand-yellow">
-                Pending Treasury Rotation Proposed
+                {i18n.t('treasury.pendingTreasuryRotationProposed')}
               </p>
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs text-content-primary">
-                <span>Next treasury: {shortAddress(data.treasury.pendingRotation.treasury)}</span>
+                <span>
+                  {i18n.t('treasury.nextTreasury', {
+                    treasury: shortAddress(data.treasury.pendingRotation.treasury),
+                  })}
+                </span>
                 <CopyButton value={data.treasury.pendingRotation.treasury} />
                 {showPendingRotationArbiscan ? (
                   <ArbiscanButton
@@ -265,10 +287,14 @@ export function TreasuryPage() {
                     chainId={chain.chainId}
                   />
                 ) : null}
-                <span>· Activates {formatUtc(data.treasury.pendingRotation.activationTime)}</span>
+                <span>
+                  {i18n.t('treasury.activates', {
+                    activationTime: i18n.fmt.formatUtc(data.treasury.pendingRotation.activationTime),
+                  })}
+                </span>
               </div>
             </div>
-            <StatusPill tone="degraded" label="Timelock active" />
+            <StatusPill tone="degraded" label={i18n.t('treasury.timelockActive')} />
           </div>
         </Panel>
       ) : null}
@@ -279,33 +305,45 @@ export function TreasuryPage() {
           <LoadingState rows={3} />
         ) : !data ? (
           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
-            <span>Total treasury holdings: <strong className="text-content-secondary">Unavailable</strong></span>
-            <span>All-time fees &amp; net surplus: <strong className="text-content-secondary">Unavailable</strong></span>
+            <span>
+              {i18n.rich('treasury.totalTreasuryHoldings', {
+                strong: <strong className="text-content-secondary">{i18n.t('analytics.unit.unavailable')}</strong>,
+              })}
+            </span>
+            <span>
+              {i18n.rich('treasury.allTimeFeesNetSurplus', {
+                strong: <strong className="text-content-secondary">{i18n.t('analytics.unit.unavailable')}</strong>,
+              })}
+            </span>
           </div>
         ) : (
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                  Total Treasury Holdings
+                  {i18n.t('treasury.totalTreasuryHoldings2')}
                 </p>
-                <p className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${data.holdings.totalUsdgAssets != null ? 'text-content-primary' : 'text-content-secondary'}`}>
+                <p
+                  className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${data.holdings.totalUsdgAssets != null ? 'text-content-primary' : 'text-content-secondary'}`}
+                >
                   {data.holdings.totalUsdgAssets != null
-                    ? formatAssets(data.holdings.totalUsdgAssets)
-                    : 'Unavailable'}
+                    ? i18n.fmt.formatAssets(data.holdings.totalUsdgAssets)
+                    : i18n.t('analytics.unit.unavailable')}
                 </p>
               </div>
               <div className="text-left font-mono sm:text-right">
-                <p className="text-xs text-content-tertiary">7d Annualized Fee Run-Rate</p>
+                <p className="text-xs text-content-tertiary">{i18n.t('treasury.period7dAnnualizedFeeRunRate')}</p>
                 <p className="mt-0.5 text-xl font-bold tabular-nums text-content-primary">
                   {data.profitOverview.annualizedExecutionFeeRunRate7dAssets != null
-                    ? formatAssets(data.profitOverview.annualizedExecutionFeeRunRate7dAssets)
-                    : 'Unavailable'}
+                    ? i18n.fmt.formatAssets(data.profitOverview.annualizedExecutionFeeRunRate7dAssets)
+                    : i18n.t('analytics.unit.unavailable')}
                 </p>
                 {win24 && win7 ? (
                   <p className="text-xs tabular-nums text-content-tertiary">
-                    24h {formatCompactAssets(win24.executionFeeAssessedAssets)} · 7d{' '}
-                    {formatCompactAssets(win7.executionFeeAssessedAssets)}
+                    {i18n.t('treasury.period24h7d', {
+                      executionFeeAssessedAssets: i18n.fmt.formatCompactAssets(win24.executionFeeAssessedAssets),
+                      executionFeeAssessedAssets2: i18n.fmt.formatCompactAssets(win7.executionFeeAssessedAssets),
+                    })}
                   </p>
                 ) : null}
               </div>
@@ -334,15 +372,18 @@ export function TreasuryPage() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-content-tertiary">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2" style={{ background: 'var(--color-chart-mint)' }} />
-                      Clearinghouse {chPct.toFixed(1)}%
+                      {i18n.t('treasury.clearinghouse', { chPct: i18n.fmt.percent(chPct, 1) })}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2" style={{ background: 'var(--color-chart-amber)' }} />
-                      LP Vaults {lpPct.toFixed(1)}%
+                      {i18n.t('treasury.lpVaults', { lpPct: i18n.fmt.percent(lpPct, 1) })}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2" style={{ background: 'var(--color-chart-blue)' }} />
-                      Wallet USDG {walletPct.toFixed(1)}%
+                      {i18n.t('treasury.walletUsdg', {
+                        assetSymbol: i18n.assetSymbol,
+                        walletPct: i18n.fmt.percent(walletPct, 1),
+                      })}
                     </span>
                   </div>
                 </div>
@@ -353,32 +394,43 @@ export function TreasuryPage() {
             {allTime ? (
               <dl className="grid grid-cols-1 gap-3 border-t border-brand-border/20 pt-4 font-mono sm:grid-cols-3">
                 <div>
-                  <dt className="text-xs text-content-tertiary">All-Time Execution Fees</dt>
+                  <dt className="text-xs text-content-tertiary">{i18n.t('treasury.allTimeExecutionFees')}</dt>
                   <dd className="mt-1 text-base font-bold tabular-nums text-content-primary">
-                    +{formatAssets(allTime.executionFeeAssessedAssets)}
+                    +{i18n.fmt.formatAssets(allTime.executionFeeAssessedAssets)}
                   </dd>
                   <dd className="mt-0.5 text-xs tabular-nums text-content-tertiary">
-                    {allTime.executedOrders.toLocaleString('en-US')} fills ·{' '}
-                    {formatCompactAssets(allTime.volumeAssets)} order vol ·{' '}
-                    {allTime.effectiveFeeBps !== null ? `${allTime.effectiveFeeBps.toFixed(2)} bps eff.` : '—'}
+                    {i18n.t('treasury.fillsOrderVol', {
+                      executedOrders: allTime.executedOrders,
+                      volumeAssets: i18n.fmt.formatCompactAssets(allTime.volumeAssets),
+                      state:
+                        allTime.effectiveFeeBps !== null
+                          ? i18n.t('treasury.bpsEff', {
+                              effectiveFeeBps: i18n.fmt.decimal(allTime.effectiveFeeBps, 2),
+                            })
+                          : '—',
+                    })}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-content-tertiary">− Subsidies &amp; Sponsored Gas</dt>
+                  <dt className="text-xs text-content-tertiary">{i18n.t('treasury.subsidiesSponsoredGas')}</dt>
                   <dd className="mt-1 text-base font-bold tabular-nums text-neutral-info">
-                    −{formatAssets(allTime.closeAssistanceUsdgAssets)}
+                    −{i18n.fmt.formatAssets(allTime.closeAssistanceUsdgAssets)}
                   </dd>
                   <dd className="mt-0.5 text-xs tabular-nums text-content-tertiary">
-                    + {formatSponsoredEthWei(allTime.sponsoredGasSpentWei, 4)} sponsored ETH
+                    {i18n.t('treasury.sponsoredEth', {
+                      sponsoredGasSpentWei: i18n.fmt.formatSponsoredEthWei(allTime.sponsoredGasSpentWei, 4),
+                    })}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-content-tertiary">= Net USDG Surplus (all-time)</dt>
+                  <dt className="text-xs text-content-tertiary">
+                    {i18n.t('treasury.netUsdgSurplusAllTime', { assetSymbol: i18n.assetSymbol })}
+                  </dt>
                   <dd className={`mt-1 text-base font-bold tabular-nums ${netSurplusClass}`}>
-                    {formatAssets(allTime.netUsdgSurplusAssets)}
+                    {i18n.fmt.formatAssets(allTime.netUsdgSurplusAssets)}
                   </dd>
                   <dd className="mt-0.5 text-xs text-content-tertiary">
-                    Fees minus USDG close assistance
+                    {i18n.t('treasury.feesMinusUsdgCloseAssistance', { assetSymbol: i18n.assetSymbol })}
                   </dd>
                 </div>
               </dl>
@@ -393,31 +445,33 @@ export function TreasuryPage() {
         </Panel>
       ) : isEndpointMissing ? (
         <Panel className="p-6">
-          <h2 className="text-xl font-semibold">Treasury endpoint deployment pending</h2>
+          <h2 className="text-xl font-semibold">{i18n.t('treasury.treasuryEndpointDeploymentPending')}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
-            Connected backend does not serve{' '}
-            <code className="font-mono text-xs">/api/insights/v1/treasury/overview</code> yet. Once
-            deployed to {chain.name}, this page will surface live on-chain treasury holdings,
-            protocol fee revenue curves, subsidy costs, and treasury wallet movements.
+            {i18n.rich('treasury.connectedBackendDoesNotServeYet', {
+              code: <code className="font-mono text-xs">{'/api/insights/v1/treasury/overview'}</code>,
+              name: chain.name,
+            })}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-4 text-sm font-semibold">
             <button
               type="button"
               onClick={() => { void query.refetch() }}
-              className="border border-brand-border/40 px-4 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
+              className="min-h-touch lg:min-h-control border border-brand-border/40 px-4 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
             >
-              Recheck endpoint
+              {i18n.t('analytics.recheckEndpoint')}
             </button>
-            <Link to="/" className="text-brand-peach hover:underline">
-              ← Back to Overview
+            <Link to="/" className="action-target text-brand-peach hover:underline">
+              {i18n.t('analytics.backToOverview')}
             </Link>
           </div>
         </Panel>
       ) : query.isError || !data ? (
         <ErrorState
-          title="Treasury telemetry unavailable"
-          message="Could not fetch protocol treasury overview. Please try again in a moment."
-          onRetry={() => { void query.refetch() }}
+          title={i18n.t('treasury.treasuryTelemetryUnavailable')}
+          message={i18n.error(query.error, i18n.t('treasury.couldNotFetchProtocolTreasuryOverview'))}
+          onRetry={() => {
+            void query.refetch()
+          }}
         />
       ) : (
         <>
@@ -430,185 +484,215 @@ export function TreasuryPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 id="profit-holdings-title" className="text-base font-semibold">
-                    Protocol profit &amp; subsidy ledger
+                    {i18n.t('treasury.protocolProfitSubsidyLedger')}
                   </h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    Execution fee revenue vs. emergency close assistance (USDG) and AA gas sponsorship (ETH)
+                    {i18n.t('treasury.executionFeeRevenueVsEmergencyClose', { assetSymbol: i18n.assetSymbol })}
                   </p>
                 </div>
                 {allTime ? (
                   <span className="font-mono text-xs text-content-tertiary">
-                    Direct CH credits: {formatAssets(allTime.executionFeeCreditedAssets)}
+                    {i18n.t('treasury.directChCredits', {
+                      executionFeeCreditedAssets: i18n.fmt.formatAssets(allTime.executionFeeCreditedAssets),
+                    })}
                   </span>
                 ) : null}
               </div>
 
               <div className="mt-4 overflow-x-auto border border-brand-border/20 bg-app-bg">
                 <table className="w-full text-right [&_tr>:first-child]:text-left">
-                  <caption className="sr-only">Protocol revenue and subsidy windows</caption>
+                  <caption className="sr-only">{i18n.t('treasury.protocolRevenueAndSubsidyWindows')}</caption>
                   <thead className="border-b border-brand-border/20 text-xs font-medium text-content-secondary">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2">Window</th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2">Fills</th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2">Order Volume</th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2">Exec Fees</th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2">Rate</th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2">Subsidies</th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2">Net USDG</th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">Gas Paid</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">
+                        {i18n.t('analytics.window')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">
+                        {i18n.t('treasury.fills')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">
+                        {i18n.t('treasury.orderVolume')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">
+                        {i18n.t('treasury.execFees')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">
+                        {i18n.t('treasury.rate')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">
+                        {i18n.t('treasury.subsidies')}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">
+                        {i18n.t('treasury.netUsdg', { assetSymbol: i18n.assetSymbol })}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">
+                        {i18n.t('treasury.gasPaid')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {win24 ? <ProfitLedgerRow label="24h" row={win24} /> : null}
-                    {win7 ? <ProfitLedgerRow label="7d" row={win7} /> : null}
-                    {win30 ? <ProfitLedgerRow label="30d" row={win30} /> : null}
-                    {allTime ? <ProfitLedgerRow label="All-time" row={allTime} /> : null}
+                    {win24 ? <ProfitLedgerRow label={i18n.t('analytics.period24h')} row={win24} /> : null}
+                    {win7 ? <ProfitLedgerRow label={i18n.t('analytics.7d')} row={win7} /> : null}
+                    {win30 ? <ProfitLedgerRow label={i18n.t('analytics.30d')} row={win30} /> : null}
+                    {allTime ? <ProfitLedgerRow label={i18n.t('treasury.allTime')} row={allTime} /> : null}
                   </tbody>
                 </table>
               </div>
 
               <div className="mt-4 space-y-1.5 border border-brand-border/20 bg-app-bg p-4 text-xs leading-5 text-content-secondary">
                 <p>
-                  <strong className="text-content-primary">Accounting basis:</strong> Execution fees
-                  are assessed on every executed open and close in{' '}
-                  <code className="font-mono text-xs">OrderFinalized</code> receipts and accrue
-                  to the treasury inside{' '}
-                  <Link
-                    to="/protocol/contracts/marginClearinghouse"
-                    className="font-mono text-xs text-brand-peach hover:underline"
-                  >
-                    MarginClearinghouse
-                  </Link>{' '}
-                  (or via{' '}
-                  <Link
-                    to="/protocol/contracts/housePool"
-                    className="font-mono text-xs text-brand-peach hover:underline"
-                  >
-                    HousePool
-                  </Link>{' '}
-                  top-up on negative-VPI rebates).
+                  <strong className="text-content-primary">{i18n.t('treasury.accountingBasis')}</strong>
+                  {i18n.rich('treasury.executionFeesAreAssessedOnEvery', {
+                    code: <code className="font-mono text-xs">{'OrderFinalized'}</code>,
+                    link: (
+                      <Link
+                        to="/protocol/contracts/marginClearinghouse"
+                        className="font-mono text-xs text-brand-peach hover:underline"
+                      >
+                        {'MarginClearinghouse'}
+                      </Link>
+                    ),
+                    link2: (
+                      <Link
+                        to="/protocol/contracts/housePool"
+                        className="font-mono text-xs text-brand-peach hover:underline"
+                      >
+                        {'HousePool'}
+                      </Link>
+                    ),
+                  })}
                 </p>
                 <p>
-                  <strong className="text-content-primary">Honest cost separation:</strong>{' '}
-                  Emergency close-assistance grants are USDG-denominated and subtracted directly into{' '}
-                  <em>Net USDG</em>. Paymaster gas sponsorship is reported natively in{' '}
-                  <code className="font-mono text-xs">ETH</code> without a synthetic ETH/USDG
-                  rate. Permissionless keeper bounties (
-                  {allTime ? formatAssets(allTime.keeperBountyAssets) : '—'} execution /{' '}
-                  {allTime ? formatAssets(allTime.liquidationKeeperBountyAssets) : '—'} liquidation)
-                  are funded by traders and liquidated collateral, not the treasury.
+                  <strong className="text-content-primary">{i18n.t('treasury.honestCostSeparation')}</strong>
+                  {i18n.rich('treasury.emergencyCloseAssistanceGrantsAreUsdg', {
+                    assetSymbol: i18n.assetSymbol,
+                    em: <em>{i18n.t('treasury.netUsdg', { assetSymbol: i18n.assetSymbol })}</em>,
+                    code: <code className="font-mono text-xs">{'ETH'}</code>,
+                    state: allTime ? i18n.fmt.formatAssets(allTime.keeperBountyAssets) : '—',
+                    state2: allTime ? i18n.fmt.formatAssets(allTime.liquidationKeeperBountyAssets) : '—',
+                  })}
                 </p>
               </div>
             </Panel>
 
             <Panel className="space-y-4 p-5 sm:p-6 lg:col-span-5">
               <div>
-                <h2 className="text-base font-semibold">Live treasury balance sheet</h2>
+                <h2 className="text-base font-semibold">{i18n.t('treasury.liveTreasuryBalanceSheet')}</h2>
                 <p className="mt-0.5 text-xs text-content-tertiary">
-                  Real-time on-chain positions held by the active protocol treasury
+                  {i18n.t('treasury.realTimeOnChainPositionsHeld')}
                 </p>
               </div>
 
               <div className="space-y-2.5">
                 <HoldingRow
-                  label="MarginClearinghouse balance"
+                  label={i18n.t('treasury.marginclearinghouseBalance')}
                   value={
                     data.holdings.clearinghouseSettlementAssets != null
-                      ? formatAssets(data.holdings.clearinghouseSettlementAssets)
-                      : 'Unavailable'
+                      ? i18n.fmt.formatAssets(data.holdings.clearinghouseSettlementAssets)
+                      : i18n.t('analytics.unit.unavailable')
                   }
                   pct={sharePct(data.holdings.clearinghouseSettlementAssets, data.holdings.totalUsdgAssets)}
                   sublabel={
                     data.holdings.clearinghouseFreeAssets != null
-                      ? `Withdrawable free: ${formatAssets(data.holdings.clearinghouseFreeAssets)}${
-                          data.holdings.clearinghouseClaimAssets && data.holdings.clearinghouseClaimAssets !== '0'
-                            ? ` · Claim: ${formatAssets(data.holdings.clearinghouseClaimAssets)}`
-                            : ''
-                        }`
-                      : 'Accrued protocol fees inside MarginClearinghouse'
+                      ? i18n.t('treasury.withdrawableFree', {
+                          clearinghouseFreeAssets: i18n.fmt.formatAssets(data.holdings.clearinghouseFreeAssets),
+                          state:
+                            data.holdings.clearinghouseClaimAssets && data.holdings.clearinghouseClaimAssets !== '0'
+                              ? i18n.t('treasury.claim', {
+                                  clearinghouseClaimAssets: i18n.fmt.formatAssets(
+                                    data.holdings.clearinghouseClaimAssets,
+                                  ),
+                                })
+                              : '',
+                        })
+                      : i18n.t('treasury.accruedProtocolFeesInsideMarginclearinghouse')
                   }
                 />
 
                 <HoldingRow
-                  label="Wallet liquid USDG"
+                  label={i18n.t('treasury.walletLiquidUsdg', { assetSymbol: i18n.assetSymbol })}
                   value={
                     data.holdings.walletUsdgAssets != null
-                      ? formatAssets(data.holdings.walletUsdgAssets)
-                      : 'Unavailable'
+                      ? i18n.fmt.formatAssets(data.holdings.walletUsdgAssets)
+                      : i18n.t('analytics.unit.unavailable')
                   }
                   pct={sharePct(data.holdings.walletUsdgAssets, data.holdings.totalUsdgAssets)}
-                  sublabel="ERC-20 USDG held directly in the treasury EOA / multisig"
+                  sublabel={i18n.t('treasury.erc20UsdgHeldDirectlyIn', { assetSymbol: i18n.assetSymbol })}
                 />
 
                 <HoldingRow
-                  label="Junior Vault LP position"
+                  label={i18n.t('treasury.juniorVaultLpPosition')}
                   value={
                     data.holdings.juniorVaultAssets != null
-                      ? formatAssets(data.holdings.juniorVaultAssets)
-                      : 'Unavailable'
+                      ? i18n.fmt.formatAssets(data.holdings.juniorVaultAssets)
+                      : i18n.t('analytics.unit.unavailable')
                   }
                   pct={sharePct(data.holdings.juniorVaultAssets, data.holdings.totalUsdgAssets)}
                   sublabel={
                     data.holdings.pendingMaintenanceFeeAssets != null
-                      ? `Pending unminted maintenance fee: ${formatAssets(data.holdings.pendingMaintenanceFeeAssets)}`
-                      : 'Treasury-owned Junior tranche LP equity'
+                      ? i18n.t('treasury.pendingUnmintedMaintenanceFee', {
+                          pendingMaintenanceFeeAssets: i18n.fmt.formatAssets(
+                            data.holdings.pendingMaintenanceFeeAssets,
+                          ),
+                        })
+                      : i18n.t('treasury.treasuryOwnedJuniorTrancheLpEquity')
                   }
                 />
 
                 <HoldingRow
-                  label="Senior Vault LP position"
+                  label={i18n.t('treasury.seniorVaultLpPosition')}
                   value={
                     data.holdings.seniorVaultAssets != null
-                      ? formatAssets(data.holdings.seniorVaultAssets)
-                      : 'Unavailable'
+                      ? i18n.fmt.formatAssets(data.holdings.seniorVaultAssets)
+                      : i18n.t('analytics.unit.unavailable')
                   }
                   pct={sharePct(data.holdings.seniorVaultAssets, data.holdings.totalUsdgAssets)}
-                  sublabel="Treasury-owned Senior tranche LP equity"
+                  sublabel={i18n.t('treasury.treasuryOwnedSeniorTrancheLpEquity')}
                 />
 
                 <HoldingRow
-                  label="Native ETH gas reserve"
+                  label={i18n.t('treasury.nativeEthGasReserve')}
                   value={
                     data.holdings.walletEthWei != null
-                      ? formatSponsoredEthWei(data.holdings.walletEthWei, 4)
-                      : 'Unavailable'
+                      ? i18n.fmt.formatSponsoredEthWei(data.holdings.walletEthWei, 4)
+                      : i18n.t('analytics.unit.unavailable')
                   }
-                  sublabel="Direct ETH balance on the treasury address"
+                  sublabel={i18n.t('treasury.directEthBalanceOnTheTreasury')}
                 />
               </div>
 
               <div className="border-t border-brand-border/20 pt-4">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-content-secondary">
-                  Active On-Chain Fee Policy
+                  {i18n.t('treasury.activeOnChainFeePolicy')}
                 </h3>
                 <dl className="mt-2.5 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-content-tertiary">Execution fee rate</dt>
+                    <dt className="text-content-tertiary">{i18n.t('treasury.executionFeeRate')}</dt>
                     <dd className="font-mono font-semibold text-content-primary">
-                      {formatBpsRate(data.feePolicy.executionFeeBps)}
+                      {formatBpsRate(i18n, data.feePolicy.executionFeeBps)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-content-tertiary">Liquidation treasury share</dt>
+                    <dt className="text-content-tertiary">{i18n.t('treasury.liquidationTreasuryShare')}</dt>
                     <dd className="font-mono text-content-primary">
-                      {formatBpsRate(data.feePolicy.liquidationProtocolShareBps)}
+                      {formatBpsRate(i18n, data.feePolicy.liquidationProtocolShareBps)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-content-tertiary">Liquidation keeper share</dt>
+                    <dt className="text-content-tertiary">{i18n.t('treasury.liquidationKeeperShare')}</dt>
                     <dd className="font-mono text-content-secondary">
-                      {formatBpsRate(data.feePolicy.liquidationKeeperShareBps)}
+                      {formatBpsRate(i18n, data.feePolicy.liquidationKeeperShareBps)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-content-tertiary">Junior maintenance fee APR</dt>
+                    <dt className="text-content-tertiary">{i18n.t('treasury.juniorMaintenanceFeeApr')}</dt>
                     <dd className="font-mono text-content-primary">
-                      {formatBpsRate(data.feePolicy.juniorMaintenanceFeeAprBps)}
+                      {formatBpsRate(i18n, data.feePolicy.juniorMaintenanceFeeAprBps)}
                     </dd>
                   </div>
                   {data.feePolicy.juniorMaintenanceFeeRecipient ? (
                     <div className="flex items-center justify-between gap-2">
-                      <dt className="text-content-tertiary">Maintenance fee recipient</dt>
+                      <dt className="text-content-tertiary">{i18n.t('treasury.maintenanceFeeRecipient')}</dt>
                       <dd className="inline-flex items-center gap-1.5 font-mono text-content-primary">
                         <span title={data.feePolicy.juniorMaintenanceFeeRecipient}>
                           {shortAddress(data.feePolicy.juniorMaintenanceFeeRecipient)}
@@ -634,35 +718,45 @@ export function TreasuryPage() {
               <div className="flex items-center justify-between gap-3 max-xs:flex-col max-xs:items-start max-xs:gap-2 [&>a]:shrink-0">
                 <div>
                   <h2 id="treasury-audit-title" className="text-base font-semibold">
-                    Recent fee-generating fills
+                    {i18n.t('treasury.recentFeeGeneratingFills')}
                   </h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    Latest executed orders contributing protocol execution fees
+                    {i18n.t('treasury.latestExecutedOrdersContributingProtocolExecution')}
                   </p>
                 </div>
                 <Link to="/execution" className="text-xs font-semibold text-brand-peach hover:underline">
-                  All executions →
+                  {i18n.t('treasury.allExecutions')}
                 </Link>
               </div>
 
               {data.recentFeeOrders.length === 0 ? (
                 <div className="mt-4">
                   <EmptyState
-                    title="No fee-generating fills indexed yet"
-                    message="Executed trades with non-zero executionFeeAssets will appear here."
+                    title={i18n.t('treasury.noFeeGeneratingFillsIndexedYet')}
+                    message={i18n.t('treasury.executedTradesWithNonZeroExecutionfeeassets')}
                   />
                 </div>
               ) : (
                 <div className="mt-4 overflow-x-auto border border-brand-border/20 bg-app-bg">
                   <table className="w-full min-w-lg text-left">
-                    <caption className="sr-only">Recent protocol fee-generating trades</caption>
+                    <caption className="sr-only">{i18n.t('treasury.recentProtocolFeeGeneratingTrades')}</caption>
                     <thead className="border-b border-brand-border/20 text-xs font-medium text-content-secondary">
                       <tr>
-                        <th scope="col" className="px-2.5 py-2">Order</th>
-                        <th scope="col" className="px-2.5 py-2">Trader</th>
-                        <th scope="col" className="px-2.5 py-2 text-right">Volume</th>
-                        <th scope="col" className="px-2.5 py-2 text-right">Fee</th>
-                        <th scope="col" className="px-2.5 py-2 text-right">Tx</th>
+                        <th scope="col" className="px-2.5 py-2">
+                          {i18n.t('analytics.order')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-2">
+                          {i18n.t('analytics.trader')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-2 text-right">
+                          {i18n.t('treasury.volume')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-2 text-right">
+                          {i18n.t('treasury.fee')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-2 text-right">
+                          {i18n.t('analytics.tx')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -682,7 +776,7 @@ export function TreasuryPage() {
                                     : 'text-content-tertiary'
                               }
                             >
-                              {row.side}
+                              {i18n.code(row.side)}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2 font-mono text-xs">
@@ -694,10 +788,10 @@ export function TreasuryPage() {
                             </Link>
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs tabular-nums text-content-secondary">
-                            {formatCompactAssets(row.volumeAssets)}
+                            {i18n.fmt.formatCompactAssets(row.volumeAssets)}
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs font-semibold tabular-nums text-content-primary">
-                            {formatAssets(row.executionFeeAssets)}
+                            {i18n.fmt.formatAssets(row.executionFeeAssets)}
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs">
                             {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
@@ -713,9 +807,11 @@ export function TreasuryPage() {
             <Panel className="p-5 sm:p-6">
               <div className="flex items-center justify-between gap-3 max-xs:flex-col max-xs:items-start max-xs:gap-2 [&>a]:shrink-0">
                 <div>
-                  <h2 className="text-base font-semibold">Treasury wallet movements</h2>
+                  <h2 className="text-base font-semibold">{i18n.t('treasury.treasuryWalletMovements')}</h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    Clearinghouse withdrawals, deposits, and direct USDG transfers on the treasury wallet
+                    {i18n.t('treasury.clearinghouseWithdrawalsDepositsAndDirectUsdg', {
+                      assetSymbol: i18n.assetSymbol,
+                    })}
                   </p>
                 </div>
                 {data.treasury.address ? (
@@ -723,7 +819,7 @@ export function TreasuryPage() {
                     to={`/wallets/${data.treasury.address}`}
                     className="text-xs font-semibold text-brand-peach hover:underline"
                   >
-                    Full ledger →
+                    {i18n.t('treasury.fullLedger')}
                   </Link>
                 ) : null}
               </div>
@@ -731,25 +827,37 @@ export function TreasuryPage() {
               {data.treasuryMovements.length === 0 ? (
                 <div className="mt-4">
                   <EmptyState
-                    title="No treasury withdrawals or transfers yet"
-                    message="Protocol fees currently remain retained inside MarginClearinghouse. Any treasury withdrawal or direct USDG transfer will be logged here."
+                    title={i18n.t('treasury.noTreasuryWithdrawalsOrTransfersYet')}
+                    message={i18n.t('treasury.protocolFeesCurrentlyRemainRetainedInside', {
+                      assetSymbol: i18n.assetSymbol,
+                    })}
                   />
                 </div>
               ) : (
                 <div className="mt-4 overflow-x-auto border border-brand-border/20 bg-app-bg">
                   <table className="w-full min-w-md text-left">
-                    <caption className="sr-only">Treasury wallet transfers and withdrawals</caption>
+                    <caption className="sr-only">
+                      {i18n.t('treasury.treasuryWalletTransfersAndWithdrawals')}
+                    </caption>
                     <thead className="border-b border-brand-border/20 text-xs font-medium text-content-secondary">
                       <tr>
-                        <th scope="col" className="px-2.5 py-2">Type</th>
-                        <th scope="col" className="px-2.5 py-2 text-right">Amount</th>
-                        <th scope="col" className="px-2.5 py-2">Time (UTC)</th>
-                        <th scope="col" className="px-2.5 py-2 text-right">Tx</th>
+                        <th scope="col" className="px-2.5 py-2">
+                          {i18n.t('analytics.type')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-2 text-right">
+                          {i18n.t('analytics.amount')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-2">
+                          {i18n.t('analytics.timeUtc')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-2 text-right">
+                          {i18n.t('analytics.tx')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.treasuryMovements.map((mov) => {
-                        const badge = movementKindBadge(mov.kind)
+                        const badge = movementKindBadge(i18n, mov.kind)
                         return (
                           <tr
                             key={`${mov.txHash}-${mov.kind}-${mov.blockNumber}`}
@@ -759,10 +867,10 @@ export function TreasuryPage() {
                               <StatusPill tone={badge.tone} label={badge.label} />
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs font-semibold tabular-nums text-content-primary">
-                              {formatAssets(mov.amountAssets)}
+                              {i18n.fmt.formatAssets(mov.amountAssets)}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2 font-mono text-xs text-content-secondary">
-                              {formatUtc(mov.occurredAt)}
+                              {i18n.fmt.formatUtc(mov.occurredAt)}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs">
                               <TxHashLink txHash={mov.txHash} />
@@ -778,6 +886,6 @@ export function TreasuryPage() {
           </section>
         </>
       )}
-    </div>
+    </AnalyticsPage>
   )
 }

@@ -8,6 +8,8 @@ import {
   type TransactionDetailsResponse,
   type TransactionRouteState,
 } from '../api'
+import { LocaleProvider } from '../i18n/LocaleProvider'
+import type { Locale } from '../i18n/locales'
 import { TransactionPage } from './TransactionPage'
 
 const txQuery = vi.fn()
@@ -116,12 +118,14 @@ const sampleTxResponse: TransactionDetailsResponse = {
   events: [openEvent, closeEvent],
 }
 
-function renderTx(entry: string | { pathname: string; search?: string; state?: TransactionRouteState }) {
+function renderTx(entry: string | { pathname: string; search?: string; state?: TransactionRouteState }, locale: Locale = 'en') {
   render(
     <MemoryRouter initialEntries={[entry]}>
-      <Routes>
-        <Route path="/tx/:txHash" element={<TransactionPage />} />
-      </Routes>
+      <LocaleProvider initial={locale}>
+        <Routes>
+          <Route path="/tx/:txHash" element={<TransactionPage />} />
+        </Routes>
+      </LocaleProvider>
     </MemoryRouter>,
   )
 }
@@ -1062,7 +1066,12 @@ describe('TransactionPage', () => {
     expect(screen.queryByText('Liquidation reserve unlocked (bucket #3)')).not.toBeInTheDocument()
   })
 
-  it('renders dedicated Margin Collateral Added hero and leverage reduction for Add margin without trade placeholders', () => {
+  it.each([
+    ['en', 'Margin Collateral Added', '+5,000.00 USDG', '20.00×', '10.00×', '+4.24% (+424 bps)', '-0.25% (-25 bps)'],
+    ['tr-TR', 'Eklenen pozisyon teminatı', '+5.000,00 USDG', '20,00×', '10,00×', '+%4,24 (+424 bp)', '-%0,25 (-25 bp)'],
+  ] as const)('shows added margin, leverage and signed safety buffers in %s without trade placeholders', async (
+    locale, title, amount, before, after, gained, initial,
+  ) => {
     const openTxHash = `0x${'c'.repeat(64)}`
     txQuery.mockReturnValue({
       data: {
@@ -1100,8 +1109,8 @@ describe('TransactionPage', () => {
               leverageAfterX100: 1000,
               liquidationPriceBefore: '98500000',
               liquidationPriceAfter: '103000000',
-              liquidationBufferBeforeBps: 425,
-              liquidationBufferAfterBps: 849,
+              liquidationBufferBeforeBps: -25,
+              liquidationBufferAfterBps: 399,
               liquidationBufferGainedBps: 424,
               openTxHash,
               openOrderId: '14',
@@ -1116,13 +1125,14 @@ describe('TransactionPage', () => {
       isError: false,
     })
 
-    renderTx(`/tx/${sampleTxHash}`)
+    renderTx(`/tx/${sampleTxHash}`, locale)
 
-    expect(screen.getByText('Margin Collateral Added')).toBeInTheDocument()
-    expect(screen.getByText('+5,000.00 USDG')).toBeInTheDocument()
-    expect(screen.getAllByText('20.00×').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('10.00×').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('+4.24% (+424 bps)').length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByText(title)).toBeInTheDocument()
+    expect(screen.getByText(amount)).toBeInTheDocument()
+    expect(screen.getAllByText(before).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText(after).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText(gained).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText(initial, { exact: false }).length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText('Executed Exposure')).not.toBeInTheDocument()
     expect(screen.queryByText('Execution Price')).not.toBeInTheDocument()
   })

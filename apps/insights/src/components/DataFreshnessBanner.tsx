@@ -1,7 +1,5 @@
+import { useMessages } from '../i18n/analytics'
 import { StatusPill, type StatusTone } from './StatusPill'
-import { formatUtc } from '../utils/format'
-
-const TRANSIENT_LOADING_PREFIXES = ['checking', 'loading', 'reading', 'scanning', 'verifying']
 
 // The page observation can differ from the protocol head in the footer.
 // Keep it visible on healthy pages, reserving the full alert for exceptions.
@@ -15,6 +13,7 @@ export function DataFreshnessBanner({
   statusLabel,
   note,
   detailed = false,
+  loading = false,
 }: {
   networkName: string
   isTestnet?: boolean
@@ -25,11 +24,10 @@ export function DataFreshnessBanner({
   statusLabel: string
   note?: string | null
   detailed?: boolean
+  loading?: boolean
 }) {
-  if (
-    tone === 'unknown' &&
-    TRANSIENT_LOADING_PREFIXES.some((prefix) => statusLabel.trim().toLowerCase().startsWith(prefix))
-  ) {
+  const i18n = useMessages()
+  if (loading) {
     // Reserve the observation area without displaying unconfirmed data.
     if (detailed) {
       return (
@@ -40,21 +38,30 @@ export function DataFreshnessBanner({
         </div>
       )
     }
-    return <div role="status" className="skeleton h-4 w-40"><span className="sr-only">{statusLabel}</span></div>
+    return (
+      <div role="status" className="skeleton h-4 w-40">
+        <span className="sr-only">{statusLabel}</span>
+      </div>
+    )
   }
 
   const formattedBlock =
-    blockNumber != null && /^\d+$/.test(String(blockNumber))
-      ? Number(blockNumber).toLocaleString('en-US')
-      : null
+    blockNumber != null && /^\d+$/.test(String(blockNumber)) ? i18n.fmt.number(BigInt(blockNumber)) : null
 
   if (!detailed && (tone === 'live' || tone === 'ready')) {
     return (
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-content-tertiary">
-        <span>{networkName}{isTestnet ? ' · Testnet' : ''}</span>
-        {releaseVersion ? <span className="text-neutral-info">Core {releaseVersion}</span> : null}
-        {formattedBlock ? <span>Block {formattedBlock}</span> : null}
-        {observedAt ? <span>Observed {formatUtc(observedAt)}</span> : null}
+        <span>
+          {networkName}
+          {isTestnet ? i18n.t('analytics.testnet') : ''}
+        </span>
+        {releaseVersion ? (
+          <span className="text-neutral-info">{i18n.t('analytics.coreReleaseversion', { releaseVersion })}</span>
+        ) : null}
+        {formattedBlock ? <span>{i18n.t('analytics.blockFormattedblock', { formattedBlock })}</span> : null}
+        {observedAt ? (
+          <span>{i18n.t('analytics.observed', { observedAt: i18n.fmt.formatUtc(observedAt) })}</span>
+        ) : null}
       </div>
     )
   }
@@ -74,25 +81,33 @@ export function DataFreshnessBanner({
         <StatusPill tone={tone} label={statusLabel} />
         <span className="font-mono font-medium text-content-primary">
           {networkName}
-          {isTestnet ? ' · Testnet' : ''}
+          {isTestnet ? i18n.t('analytics.testnet') : ''}
         </span>
         {releaseVersion ? (
           <>
-            <span className="hidden text-content-tertiary sm:inline" aria-hidden="true">·</span>
-            <span className="font-mono text-neutral-info">Core {releaseVersion}</span>
+            <span className="hidden text-content-tertiary sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono text-neutral-info">
+              {i18n.t('analytics.coreReleaseversion', { releaseVersion })}
+            </span>
           </>
         ) : null}
         {note ? (
           <>
-            <span className="hidden text-content-tertiary sm:inline" aria-hidden="true">·</span>
+            <span className="hidden text-content-tertiary sm:inline" aria-hidden="true">
+              ·
+            </span>
             <span className="text-content-secondary">{note}</span>
           </>
         ) : null}
       </div>
       {formattedBlock || observedAt ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-content-tertiary">
-          {formattedBlock ? <span>Block {formattedBlock}</span> : null}
-          {observedAt ? <span>Observed {formatUtc(observedAt)}</span> : null}
+          {formattedBlock ? <span>{i18n.t('analytics.blockFormattedblock', { formattedBlock })}</span> : null}
+          {observedAt ? (
+            <span>{i18n.t('analytics.observed', { observedAt: i18n.fmt.formatUtc(observedAt) })}</span>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -43,6 +43,19 @@ const SAMPLE_POINTS: BalanceHistoryPoint[] = [
 ]
 
 describe('WalletBalanceChart', () => {
+  it('retains the focused point if a longer localized readout moves the plot off the pointer', () => {
+    render(<WalletBalanceChart points={SAMPLE_POINTS} observedAt={OBSERVED} releaseVersion="v2.0.0" />)
+    const chart = screen.getByRole('slider')
+    chart.focus()
+    fireEvent.keyDown(chart, { key: 'Home' })
+    fireEvent.pointerLeave(chart, { pointerType: 'mouse' })
+    expect(chart).toHaveAttribute('aria-valuenow', '0')
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    expect(chart).toHaveAttribute('aria-valuenow', '1')
+    fireEvent.blur(chart)
+    expect(chart.getAttribute('aria-valuenow')).toEqual(chart.getAttribute('aria-valuemax'))
+  })
+
   it('switches between 7D, 30D, and 90D timeframes and updates period deltas accurately', () => {
     render(
       <WalletBalanceChart

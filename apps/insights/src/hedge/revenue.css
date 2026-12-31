@@ -103,8 +103,9 @@
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
+.revenue-table td { white-space: nowrap; }
 .revenue-table :is(th, td) { padding: var(--space-10) var(--space-4); }
 .revenue-table tr { border-bottom: 1px solid var(--lab-border); }
 .revenue-table th { font-weight: 500; }
@@ -149,6 +150,7 @@
 }
 @media (width < 30rem) {
   .revenue-lab .lab-toolbar label { width: 100%; }
+  .revenue-payout dd { font-size: var(--text-base); line-height: var(--text-base--line-height); }
   .revenue-basket .lab-chip { min-width: var(--size-touch); }
   .revenue-quotes .lab-label {
     font-size: var(--text-xs);

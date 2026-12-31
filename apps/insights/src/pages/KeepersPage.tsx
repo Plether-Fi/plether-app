@@ -1,14 +1,8 @@
+import { type Messages, useMessages } from '../i18n/keepers'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  InsightsApiError,
-  formatEthWei,
-  formatRateBps,
-  isLowEthBalance,
-  useKeepersActivity,
-  useKeepersStatus,
-  type KeeperRoleId,
-} from '../api'
+import { InsightsApiError, isLowEthBalance, useKeepersActivity, useKeepersStatus, type KeeperRoleId } from '../api'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
@@ -16,7 +10,7 @@ import { TxHashLink } from '../components/TxHashLink'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
-import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 type KeeperRoleFilter = 'all' | KeeperRoleId
@@ -30,57 +24,59 @@ interface RoleSurface {
   indexingStatus: 'indexed' | 'pending'
 }
 
-const ROLE_SURFACES: RoleSurface[] = [
-  {
-    id: 'order_execution',
-    label: 'Order execution',
-    contract: 'OrderRouter',
-    contractKey: 'orderRouter',
-    detectionRule: 'tx.from on executed V3 open/close order transactions',
-    indexingStatus: 'indexed',
-  },
-  {
-    id: 'lp_settlement',
-    label: 'LP settlement',
-    contract: 'HousePool',
-    contractKey: 'housePool',
-    detectionRule:
-      'tx.from on canonical HousePool LpEpochSettled logs (including external permissionless callers)',
-    indexingStatus: 'indexed',
-  },
-  {
-    id: 'protection',
-    label: 'TP/SL protection',
-    contract: 'PositionProtectionBook',
-    contractKey: 'positionProtectionBook',
-    detectionRule: 'tx.from on PositionProtectionTriggered executions',
-    indexingStatus: 'indexed',
-  },
-  {
-    id: 'liquidation',
-    label: 'Liquidation',
-    contract: 'CfdEngine',
-    contractKey: 'cfdEngine',
-    detectionRule: 'tx.from on PositionLiquidated transactions + keeperBountyAssets',
-    indexingStatus: 'indexed',
-  },
-  {
-    id: 'oracle',
-    label: 'Oracle updates',
-    contract: 'PletherOracle',
-    contractKey: 'pletherOracle',
-    detectionRule:
-      'Standalone on-chain PletherOracle price-push tx indexing is pending; live Pyth feed freshness is tracked on /infra.',
-    indexingStatus: 'pending',
-  },
-]
+function getRoleSurfaces(i18n: Messages): RoleSurface[] {
+  return [
+    {
+      id: 'order_execution',
+      label: i18n.t('keepers.orderExecution'),
+      contract: 'OrderRouter',
+      contractKey: 'orderRouter',
+      detectionRule: i18n.t('keepers.txFromOnExecutedV3Open'),
+      indexingStatus: 'indexed',
+    },
+    {
+      id: 'lp_settlement',
+      label: i18n.t('keepers.lpSettlement'),
+      contract: 'HousePool',
+      contractKey: 'housePool',
+      detectionRule: i18n.t('keepers.txFromOnCanonicalHousepoolLpepochsettled'),
+      indexingStatus: 'indexed',
+    },
+    {
+      id: 'protection',
+      label: i18n.t('analytics.tpSlProtection'),
+      contract: 'PositionProtectionBook',
+      contractKey: 'positionProtectionBook',
+      detectionRule: i18n.t('keepers.txFromOnPositionprotectiontriggeredExecutions'),
+      indexingStatus: 'indexed',
+    },
+    {
+      id: 'liquidation',
+      label: i18n.t('analytics.liquidation'),
+      contract: 'CfdEngine',
+      contractKey: 'cfdEngine',
+      detectionRule: i18n.t('keepers.txFromOnPositionliquidatedTransactionsKeeperbountyassets'),
+      indexingStatus: 'indexed',
+    },
+    {
+      id: 'oracle',
+      label: i18n.t('keepers.oracleUpdates'),
+      contract: 'PletherOracle',
+      contractKey: 'pletherOracle',
+      detectionRule: i18n.t('keepers.standaloneOnChainPletheroraclePricePush'),
+      indexingStatus: 'pending',
+    },
+  ]
+}
 
-const ROLE_LABELS: Record<string, string> = {
-  order_execution: 'Orders',
-  lp_settlement: 'LP Settlement',
-  protection: 'Protection',
-  liquidation: 'Liquidation',
-  oracle: 'Oracle',
+function getRoleLabels(i18n: Messages): Record<string, string> {
+  return {
+    order_execution: i18n.t('analytics.orders'),
+    lp_settlement: i18n.t('keepers.lpSettlement2'),
+    protection: i18n.t('analytics.protection2'),
+    liquidation: i18n.t('analytics.liquidation'),
+    oracle: i18n.t('analytics.oracle'),
+  }
 }
 
 function isEndpointNotDeployed(error: unknown): boolean {
@@ -96,18 +92,15 @@ export function KeepersPage() {
 
   const statusData = keepersQuery.data
   const activityData = activityQuery.data
-  const chainId =
-    statusData?.network.chainId ?? activityData?.network.chainId ?? protocol.chainId
+  const i18n = useMessages(statusData?.network.settlementAssetSymbol ?? activityData?.network.settlementAssetSymbol)
+  const chainId = statusData?.network.chainId ?? activityData?.network.chainId ?? protocol.chainId
   const chain = resolvePerpsChain(chainId)
   const releaseVersion =
-    statusData?.network.releaseVersion ??
-    activityData?.network.releaseVersion ??
-    protocol.releaseVersion
+    statusData?.network.releaseVersion ?? activityData?.network.releaseVersion ?? protocol.releaseVersion
 
-  const awaitingDeploy =
-    isEndpointNotDeployed(keepersQuery.error) || isEndpointNotDeployed(activityQuery.error)
+  const awaitingDeploy = isEndpointNotDeployed(keepersQuery.error) || isEndpointNotDeployed(activityQuery.error)
 
-  const selectedSurface = ROLE_SURFACES.find((surface) => surface.id === roleFilter) ?? null
+  const selectedSurface = getRoleSurfaces(i18n).find((surface) => surface.id === roleFilter) ?? null
   const normalizedSearch = search.trim().toLowerCase()
 
   const filteredKeepers =
@@ -139,24 +132,27 @@ export function KeepersPage() {
           : 'stale'
 
   const bannerLabel = awaitingDeploy
-    ? 'Awaiting Stage 2 backend deploy'
+    ? i18n.t('analytics.awaitingStage2BackendDeploy')
     : keepersQuery.isError && activityQuery.isError
-      ? 'Keeper telemetry unavailable'
+      ? i18n.t('keepers.keeperTelemetryUnavailable')
       : statusData
-        ? `${String(statusData.summary.activeKeepers24h)} active keepers (24h)`
+        ? i18n.t('keepers.activeKeepers24h', {
+            activeKeepers24h: i18n.fmt.number(statusData.summary.activeKeepers24h),
+          })
         : keepersQuery.isLoading
-          ? 'Scanning on-chain keepers'
-          : 'No keeper executions detected'
+          ? i18n.t('keepers.scanningOnChainKeepers')
+          : i18n.t('keepers.noKeeperExecutionsDetected')
 
   const summary = statusData?.summary ?? null
   const latencyDisplay =
     summary && (summary.latencyP50Seconds !== null || summary.latencyP95Seconds !== null)
-      ? `${summary.latencyP50Seconds !== null ? `${String(summary.latencyP50Seconds)}s` : '—'} / ${summary.latencyP95Seconds !== null ? `${String(summary.latencyP95Seconds)}s` : '—'}`
+      ? `${summary.latencyP50Seconds !== null ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(summary.latencyP50Seconds) }) : '—'} / ${summary.latencyP95Seconds !== null ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(summary.latencyP95Seconds) }) : '—'}`
       : undefined
 
   return (
-    <div className="space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-8">
       <DataFreshnessBanner
+        loading={keepersQuery.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={releaseVersion}
@@ -164,73 +160,73 @@ export function KeepersPage() {
         observedAt={statusData?.observedAt ?? protocol.observedAt}
         tone={bannerTone}
         statusLabel={bannerLabel}
-        note="Permissionless tx.from discovery + live eth_getBalance"
+        note={i18n.t('keepers.permissionlessTxFromDiscoveryLiveEth')}
       />
 
       <header>
         <DashboardHeading
-          label="Permissionless On-Chain Keepers"
-          title="Detected Keepers, Latency &amp; ETH Balances"
+          label={i18n.t('keepers.permissionlessOnChainKeepers')}
+          title={i18n.t('keepers.detectedKeepersLatencyEthBalances')}
         >
-          Protocol execution is permissionless—every address discovered on-chain executing orders,
-          settling LP epochs, triggering TP/SL protections, running liquidations, or updating
-          oracles is tracked identically, with no special treatment for Plether-run signers.
+          {i18n.t('keepers.protocolExecutionIsPermissionlessEveryAddress')}
         </DashboardHeading>
       </header>
 
       {awaitingDeploy ? (
-        <div
-          role="status"
-          className="border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning"
-        >
-          <strong>Connected backend does not serve Stage 2 Keepers endpoints yet (HTTP 404).</strong>{' '}
-          Deploy the updated backend containing{' '}
-          <code className="font-mono text-xs">/api/insights/v1/keepers/status</code> and{' '}
-          <code className="font-mono text-xs">/api/insights/v1/keepers/activity</code> to populate
-          live detected keepers and ETH balances here.
+        <div role="status" className="border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
+          <strong>{i18n.t('keepers.connectedBackendDoesNotServeStage')}</strong>
+          {i18n.rich('keepers.deployTheUpdatedBackendContainingAnd', {
+            code: <code className="font-mono text-xs">{'/api/insights/v1/keepers/status'}</code>,
+            code2: <code className="font-mono text-xs">{'/api/insights/v1/keepers/activity'}</code>,
+          })}
         </div>
       ) : null}
 
       <section aria-labelledby="keepers-summary-title">
         <h2 id="keepers-summary-title" className="sr-only">
-          Ecosystem summary
+          {i18n.t('keepers.ecosystemSummary')}
         </h2>
         <Panel className="space-y-4 p-4 sm:p-6">
           {keepersQuery.isLoading ? (
             <LoadingState rows={3} />
           ) : !summary ? (
             <div className="font-mono text-xs text-content-tertiary">
-              Keeper fleet telemetry: <strong className="text-content-secondary">Unavailable</strong>
+              {i18n.rich('keepers.keeperFleetTelemetry', {
+                strong: <strong className="text-content-secondary">{i18n.t('analytics.unit.unavailable')}</strong>,
+              })}
             </div>
           ) : (
             <>
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    24h Permissionless Keeper Executions
+                    {i18n.t('keepers.period24hPermissionlessKeeperExecutions')}
                   </p>
                   <div className="mt-1 flex flex-wrap items-baseline gap-3">
                     <span className="font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-                      {summary.executions24h.toLocaleString('en-US')}
+                      {i18n.fmt.number(summary.executions24h)}
                     </span>
                     <span className="font-mono text-sm font-semibold tabular-nums text-content-secondary">
-                      {summary.activeKeepers24h.toLocaleString('en-US')} active keeper
-                      {summary.activeKeepers24h === 1 ? '' : 's'}
+                      {i18n.t('keepers.activeKeeperCount', {
+                        activeKeepers24h: summary.activeKeepers24h,
+                      })}
                     </span>
                   </div>
                 </div>
 
                 <dl className="flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs">
                   <div>
-                    <dt className="text-content-tertiary">Latency (p50 / p95)</dt>
-                    <dd className={`mt-0.5 text-base font-bold tabular-nums ${latencyDisplay ? 'text-content-primary' : 'text-content-tertiary'}`}>
-                      {latencyDisplay ?? 'Unavailable'}
+                    <dt className="text-content-tertiary">{i18n.t('keepers.latencyP50P95')}</dt>
+                    <dd
+                      className={`mt-0.5 text-base font-bold tabular-nums ${latencyDisplay ? 'text-content-primary' : 'text-content-tertiary'}`}
+                    >
+                      {latencyDisplay ?? i18n.t('analytics.unit.unavailable')}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-content-tertiary">Bounties paid (24h)</dt>
+                    <dt className="text-content-tertiary">{i18n.t('keepers.bountiesPaid24h')}</dt>
                     <dd className="mt-0.5 text-base font-bold tabular-nums text-content-primary">
-                      {formatCompactAssets(summary.bountiesPaid24hAssets)}
+                      {i18n.fmt.formatCompactAssets(summary.bountiesPaid24hAssets)}
                     </dd>
                   </div>
                 </dl>
@@ -240,8 +236,8 @@ export function KeepersPage() {
               {(statusData?.keepers.length ?? 0) > 0 ? (
                 <div className="space-y-1.5 border-t border-brand-border/20 pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
-                    <span>24h execution share by detected keeper</span>
-                    <span>Orders, epochs, protections &amp; liquidations</span>
+                    <span>{i18n.t('keepers.period24hExecutionShareByDetectedKeeper')}</span>
+                    <span>{i18n.t('keepers.ordersEpochsProtectionsLiquidations')}</span>
                   </div>
                   {(() => {
                     const colors = ['var(--color-chart-mint)', 'var(--color-chart-amber)', 'var(--color-chart-blue)', 'var(--color-chart-violet)', 'var(--color-chart-gold)']
@@ -254,7 +250,7 @@ export function KeepersPage() {
                           {topKeepers.map((k, idx) => (
                             <div
                               key={k.address}
-                              title={`${shortAddress(k.address)}: ${formatRateBps(k.shareBps)}`}
+                              title={`${shortAddress(k.address)}: ${i18n.fmt.formatRateBps(k.shareBps)}`}
                               style={{
                                 width: `${String((k.shareBps ?? 0) / 100)}%`,
                                 background: colors[idx % colors.length],
@@ -263,7 +259,9 @@ export function KeepersPage() {
                           ))}
                           {remainderBps > 0 ? (
                             <div
-                              title={`Other / unattributed: ${formatRateBps(remainderBps)}`}
+                              title={i18n.t('keepers.otherUnattributed', {
+                                remainderBps: i18n.fmt.formatRateBps(remainderBps),
+                              })}
                               className="bg-brand-border/30"
                               style={{ width: `${String(remainderBps / 100)}%` }}
                             />
@@ -276,14 +274,9 @@ export function KeepersPage() {
                               to={`/keepers/${k.address}`}
                               className="inline-flex items-center gap-1.5 hover:text-brand-peach"
                             >
-                              <span
-                                className="h-2 w-2"
-                                style={{ background: colors[idx % colors.length] }}
-                              />
+                              <span className="h-2 w-2" style={{ background: colors[idx % colors.length] }} />
                               <span>{shortAddress(k.address)}</span>
-                              <span className="text-content-tertiary">
-                                {formatRateBps(k.shareBps)}
-                              </span>
+                              <span className="text-content-tertiary">{i18n.fmt.formatRateBps(k.shareBps)}</span>
                             </Link>
                           ))}
                         </div>
@@ -301,16 +294,16 @@ export function KeepersPage() {
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <h2 id="keepers-detected-title" className="text-xl font-semibold">
-              Detected on-chain keepers
+              {i18n.t('keepers.detectedOnChainKeepers')}
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
-              Ranked dynamically by on-chain executions · Live ETH balance read via eth_getBalance
+              {i18n.t('keepers.rankedDynamicallyByOnChainExecutions')}
             </p>
           </div>
 
           <div className="w-full sm:max-w-xs">
             <label htmlFor="keeper-address-filter" className="sr-only">
-              Filter keeper address
+              {i18n.t('keepers.filterKeeperAddress')}
             </label>
             <input
               id="keeper-address-filter"
@@ -319,13 +312,17 @@ export function KeepersPage() {
               onChange={(event) => {
                 setSearch(event.target.value)
               }}
-              placeholder="Filter keeper address (0x…)"
+              placeholder={i18n.t('keepers.filterKeeperAddress0x')}
               className="min-h-touch w-full border border-brand-border/35 bg-app-bg px-4 py-2 font-mono text-base lg:min-h-control lg:text-sm placeholder:font-sans placeholder:text-content-tertiary"
             />
           </div>
         </div>
 
-        <SlidingGroup className="grid grid-cols-2 gap-2 xs:flex xs:flex-wrap" role="group" aria-label="Filter keepers by role">
+        <SlidingGroup
+          className="grid grid-cols-2 gap-2 xs:flex xs:flex-wrap"
+          role="group"
+          aria-label={i18n.t('keepers.filterKeepersByRole')}
+        >
           <button
             type="button"
             aria-pressed={roleFilter === 'all'}
@@ -338,9 +335,9 @@ export function KeepersPage() {
                 : 'border-brand-border/30 text-content-secondary hover:border-interactive/50 hover:text-content-primary'
             }`}
           >
-            All roles
+            {i18n.t('keepers.allRoles')}
           </button>
-          {ROLE_SURFACES.map((surface) => (
+          {getRoleSurfaces(i18n).map((surface) => (
             <button
               key={surface.id}
               type="button"
@@ -364,26 +361,40 @@ export function KeepersPage() {
             <LoadingState rows={4} />
           ) : keepersQuery.isError && !awaitingDeploy ? (
             <ErrorState
-              title="Keeper discovery unavailable"
-              message={keepersQuery.error.message}
+              title={i18n.t('keepers.keeperDiscoveryUnavailable')}
+              message={i18n.error(keepersQuery.error)}
               onRetry={() => void keepersQuery.refetch()}
             />
           ) : filteredKeepers.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-3xl text-left text-sm">
-                <caption className="sr-only">
-                  Permissionless on-chain keepers detected by the indexer
-                </caption>
+                <caption className="sr-only">{i18n.t('keepers.permissionlessOnChainKeepersDetectedBy')}</caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-3">Keeper address</th>
-                    <th scope="col" className="px-4 py-3">Observed roles</th>
-                    <th scope="col" className="px-4 py-3 text-right">Executions (24h)</th>
-                    <th scope="col" className="px-4 py-3 text-right">Share</th>
-                    <th scope="col" className="px-4 py-3 text-right">Latency (p50 / p95)</th>
-                    <th scope="col" className="px-4 py-3 text-right">ETH balance</th>
-                    <th scope="col" className="px-4 py-3 text-right">Bounties earned</th>
-                    <th scope="col" className="px-4 py-3 text-right">Last active</th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('keepers.keeperAddress')}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {i18n.t('keepers.observedRoles')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('keepers.executions24h')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('keepers.share')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('keepers.latencyP50P95')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('keepers.ethBalance')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('keepers.bountiesEarned')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {i18n.t('analytics.lastActive')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -413,13 +424,13 @@ export function KeepersPage() {
                                 key={role}
                                 className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary"
                               >
-                                {ROLE_LABELS[role] ?? role}
+                                {getRoleLabels(i18n)[role] ?? role}
                               </span>
                             ))}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">
-                          {keeper.executions24h.toLocaleString('en-US')}
+                          {i18n.fmt.number(keeper.executions24h)}
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                           <div className="flex items-center justify-end">
@@ -429,31 +440,33 @@ export function KeepersPage() {
                                 style={{ width: `${sharePct.toFixed(1)}%` }}
                               />
                             </div>
-                            <span className="sm:min-w-rate">{formatRateBps(keeper.shareBps)}</span>
+                            <span className="sm:min-w-rate">{i18n.fmt.formatRateBps(keeper.shareBps)}</span>
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
                           {keeper.latencyP50Seconds !== null || keeper.latencyP95Seconds !== null
-                            ? `${keeper.latencyP50Seconds !== null ? `${String(keeper.latencyP50Seconds)}s` : '—'} / ${keeper.latencyP95Seconds !== null ? `${String(keeper.latencyP95Seconds)}s` : '—'}`
+                            ? `${keeper.latencyP50Seconds !== null ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(keeper.latencyP50Seconds) }) : '—'} / ${keeper.latencyP95Seconds !== null ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(keeper.latencyP95Seconds) }) : '—'}`
                             : '—'}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
                           <div className="flex items-center justify-end gap-2">
-                            {lowEth ? <StatusPill tone="degraded" label="Low" /> : null}
-                            <span className={keeper.ethBalanceWei == null ? 'text-content-tertiary' : 'text-content-primary'}>
-                              {formatEthWei(keeper.ethBalanceWei)}
+                            {lowEth ? <StatusPill tone="degraded" label={i18n.t('keepers.low')} /> : null}
+                            <span
+                              className={
+                                keeper.ethBalanceWei == null ? 'text-content-tertiary' : 'text-content-primary'
+                              }
+                            >
+                              {i18n.fmt.formatEthWei(keeper.ethBalanceWei)}
                             </span>
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
-                          {formatCompactAssets(keeper.bountiesEarnedAssets)}
+                          {i18n.fmt.formatCompactAssets(keeper.bountiesEarnedAssets)}
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
-                          <div>
-                            #{Number(keeper.lastActiveBlock).toLocaleString('en-US')}
-                          </div>
+                          <div>#{i18n.fmt.number(BigInt(keeper.lastActiveBlock))}</div>
                           <div className="text-xs text-content-tertiary">
-                            {formatUtc(keeper.lastActiveAt)}
+                            {i18n.fmt.formatUtc(keeper.lastActiveAt)}
                           </div>
                         </td>
                       </tr>
@@ -464,22 +477,25 @@ export function KeepersPage() {
             </div>
           ) : statusData?.keepers.length === 0 ? (
             <EmptyState
-              title="No active keepers"
-              message="No keeper executions were recorded in the last 24 hours."
+              title={i18n.t('keepers.noActiveKeepers')}
+              message={i18n.t('keepers.noKeeperExecutionsWereRecordedIn')}
             />
           ) : (
             <EmptyState
               title={
                 statusData
-                  ? 'No matching keepers'
-                  : 'Keeper discovery feed awaiting backend endpoint'
+                  ? i18n.t('keepers.noMatchingKeepers')
+                  : i18n.t('keepers.keeperDiscoveryFeedAwaitingBackendEndpoint')
               }
               message={
                 statusData
-                  ? 'No detected on-chain keepers match the active role and address filters.'
+                  ? i18n.t('keepers.noDetectedOnChainKeepersMatch')
                   : selectedSurface
-                    ? `Once /api/insights/v1/keepers/status is connected, every on-chain address detected executing ${selectedSurface.label.toLowerCase()} (${selectedSurface.contract}) will appear here.`
-                    : 'Once /api/insights/v1/keepers/status is connected, every on-chain address detected across permissionless protocol keeper surfaces will appear here with live ETH balances and latency.'
+                    ? i18n.t('keepers.onceApiInsightsV1KeepersStatus', {
+                        label: selectedSurface.label.toLowerCase(),
+                        contract: selectedSurface.contract,
+                      })
+                    : i18n.t('keepers.onceApiInsightsV1KeepersStatusIsConnected')
               }
             />
           )}
@@ -489,34 +505,36 @@ export function KeepersPage() {
       <section aria-labelledby="keepers-surfaces-title" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="keepers-surfaces-title" className="text-xl font-semibold">
-            Indexed permissionless surfaces
+            {i18n.t('keepers.indexedPermissionlessSurfaces')}
           </h2>
           <Link to="/infra" className="text-sm font-semibold text-brand-peach hover:underline">
-            AA bundler &amp; infra readiness →
+            {i18n.t('keepers.aaBundlerInfraReadiness')}
           </Link>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {ROLE_SURFACES.map((surface) => (
+          {getRoleSurfaces(i18n).map((surface) => (
             <Panel key={surface.id} className="flex flex-col gap-2 p-4">
               <div>
                 <StatusPill
                   tone={surface.indexingStatus === 'indexed' ? 'info' : 'degraded'}
-                  label={surface.indexingStatus === 'indexed' ? 'Indexed' : 'Indexer pending'}
+                  label={
+                    surface.indexingStatus === 'indexed'
+                      ? i18n.t('keepers.indexed')
+                      : i18n.t('keepers.indexerPending')
+                  }
                 />
               </div>
               <div className="min-w-0">
                 <Link
                   to={`/protocol/contracts/${surface.contractKey}`}
                   className="block truncate font-mono text-xs text-brand-peach hover:underline"
-                  title={`Inspect ${surface.contract} smart contract`}
+                  title={i18n.t('keepers.inspectSmartContract', { contract: surface.contract })}
                 >
                   {surface.contract}
                 </Link>
-                <h3 className="mt-1 text-sm font-semibold">{surface.label}</h3>
+                <h3 className="mt-1 text-sm font-semibold wrap-anywhere">{surface.label}</h3>
               </div>
-              <p className="text-xs leading-5 text-content-secondary">
-                {surface.detectionRule}
-              </p>
+              <p className="text-xs leading-5 text-content-secondary wrap-anywhere">{surface.detectionRule}</p>
             </Panel>
           ))}
         </div>
@@ -524,30 +542,46 @@ export function KeepersPage() {
 
       <section aria-labelledby="keepers-feed-title" className="space-y-4">
         <h2 id="keepers-feed-title" className="text-xl font-semibold">
-          Recent permissionless keeper activity
+          {i18n.t('keepers.recentPermissionlessKeeperActivity')}
         </h2>
         <Panel>
           {activityQuery.isLoading ? (
             <LoadingState rows={4} />
           ) : activityQuery.isError && !awaitingDeploy ? (
             <ErrorState
-              title="Keeper activity unavailable"
-              message={activityQuery.error.message}
+              title={i18n.t('keepers.keeperActivityUnavailable')}
+              message={i18n.error(activityQuery.error)}
               onRetry={() => void activityQuery.refetch()}
             />
           ) : filteredActivity.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-2xl sm:min-w-3xl text-left text-sm">
-                <caption className="sr-only">Recent on-chain permissionless keeper executions</caption>
+                <caption className="sr-only">
+                  {i18n.t('keepers.recentOnChainPermissionlessKeeperExecutions')}
+                </caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-3 py-3 sm:px-4">Time (UTC)</th>
-                    <th scope="col" className="px-3 py-3 sm:px-4">Tx</th>
-                    <th scope="col" className="px-3 py-3 sm:px-4">Role</th>
-                    <th scope="col" className="px-3 py-3 sm:px-4">Keeper</th>
-                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">Latency</th>
-                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">Bounty</th>
-                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">Block</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">
+                      {i18n.t('analytics.timeUtc')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">
+                      {i18n.t('analytics.tx')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">
+                      {i18n.t('analytics.role')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">
+                      {i18n.t('analytics.keeper')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">
+                      {i18n.t('analytics.latency')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">
+                      {i18n.t('keepers.bounty')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">
+                      {i18n.t('analytics.block2')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -557,17 +591,14 @@ export function KeepersPage() {
                       className="border-b border-brand-border/15 last:border-0"
                     >
                       <td className="whitespace-nowrap px-3 py-3 sm:px-4 font-mono text-xs tabular-nums text-content-secondary">
-                        {formatUtc(item.occurredAt)}
+                        {i18n.fmt.formatUtc(item.occurredAt)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 sm:px-4">
-                        <TxHashLink
-                          txHash={item.txHash}
-                          state={{ from: '/keepers', fromLabel: 'Back to Keepers' }}
-                        />
+                        <TxHashLink txHash={item.txHash} state={{ from: '/keepers' }} />
                       </td>
                       <td className="px-3 py-3 sm:px-4">
                         <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary">
-                          {ROLE_LABELS[item.role] ?? item.role}
+                          {getRoleLabels(i18n)[item.role] ?? item.role}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 sm:px-4 font-mono text-xs">
@@ -581,13 +612,15 @@ export function KeepersPage() {
                         </Link>
                       </td>
                       <td className="px-3 py-3 sm:px-4 text-right font-mono text-xs tabular-nums">
-                        {item.latencySeconds !== null ? `${String(item.latencySeconds)}s` : '—'}
+                        {item.latencySeconds !== null
+                          ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(item.latencySeconds) })
+                          : '—'}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 sm:px-4 text-right font-mono text-xs tabular-nums">
-                        {item.bountyAssets ? formatCompactAssets(item.bountyAssets) : '—'}
+                        {item.bountyAssets ? i18n.fmt.formatCompactAssets(item.bountyAssets) : '—'}
                       </td>
                       <td className="px-3 py-3 sm:px-4 text-right font-mono text-xs tabular-nums">
-                        {Number(item.blockNumber).toLocaleString('en-US')}
+                        {i18n.fmt.number(BigInt(item.blockNumber))}
                       </td>
                     </tr>
                   ))}
@@ -596,25 +629,25 @@ export function KeepersPage() {
             </div>
           ) : activityData?.activity.length === 0 ? (
             <EmptyState
-              title="No recent keeper activity"
-              message="The activity feed has no recent transactions."
+              title={i18n.t('keepers.noRecentKeeperActivity')}
+              message={i18n.t('keepers.theActivityFeedHasNoRecent')}
             />
           ) : (
             <EmptyState
               title={
                 activityData
-                  ? 'No matching keeper activity'
-                  : 'Keeper activity stream awaiting backend endpoint'
+                  ? i18n.t('keepers.noMatchingKeeperActivity')
+                  : i18n.t('keepers.keeperActivityStreamAwaitingBackendEndpoint')
               }
               message={
                 activityData
-                  ? 'No recent transactions match your current role or address filter.'
-                  : 'Recent on-chain order fills, LP epoch settlements, TP/SL triggers, liquidations, and oracle updates across all detected keepers will stream here with latency, bounties, and explorer links.'
+                  ? i18n.t('keepers.noRecentTransactionsMatchYourCurrent')
+                  : i18n.t('keepers.recentOnChainOrderFillsLp')
               }
             />
           )}
         </Panel>
       </section>
-    </div>
+    </AnalyticsPage>
   )
 }

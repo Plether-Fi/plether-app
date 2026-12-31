@@ -1,15 +1,8 @@
+import { TimingGauge } from './TimingGauge'
+import { type Messages, useMessages } from '../i18n/liquidation'
 import { Link } from 'react-router-dom'
-import {
-  formatDurationCompact,
-  isConcreteOracleUpdateId,
-  type LiquidationForensics,
-} from '../api'
-import {
-  formatPrice,
-  formatTimeSecondsUtc,
-  formatUtcWithSeconds,
-  shortAddress,
-} from '../utils/format'
+import { isConcreteOracleUpdateId, type LiquidationForensics } from '../api'
+import { shortAddress } from '../utils/format'
 import { CopyButton } from './ActionButtons'
 import { OraclePriceLink } from './OraclePriceLink'
 import { StatusPill, type StatusTone } from './StatusPill'
@@ -26,21 +19,23 @@ export interface LiquidationTimingTimelineProps {
   executorAddress?: string | null
 }
 
-function formatBlock(block: string | null | undefined): string | null {
+function formatBlock(i18n: Messages, block: string | null | undefined): string | null {
   if (!block || !/^\d+$/.test(block)) return null
-  return `#${Number(block).toLocaleString('en-US')}`
+  return `#${i18n.fmt.number(BigInt(block))}`
 }
 
-function formatSignedDelta(seconds: number | null | undefined): string {
+function formatSignedDelta(i18n: Messages, seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds)) return '—'
-  if (seconds === 0) return '0s'
-  return seconds > 0 ? `+${String(seconds)}s` : `${String(seconds)}s`
+  if (seconds === 0) return i18n.t('analytics.period0s')
+  return seconds > 0
+    ? i18n.t('analytics.secondsS', { seconds: i18n.fmt.number(seconds) })
+    : i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(seconds) })
 }
 
-function formatSignedBps(bps: number | null | undefined): string {
+function formatSignedBps(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = bps > 0 ? '+' : ''
-  return `${sign}${bps.toFixed(1)} bps`
+  return i18n.t('analytics.signBpsBps', { sign, bps: i18n.fmt.decimal(bps, 1) })
 }
 
 function parseUnixSeconds(iso: string | null | undefined): number | null {
@@ -49,13 +44,14 @@ function parseUnixSeconds(iso: string | null | undefined): number | null {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null
 }
 
-function formatLeverage(levX100: number | null | undefined): string | null {
+function formatLeverage(i18n: Messages, levX100: number | null | undefined): string | null {
   if (levX100 == null || !Number.isFinite(levX100) || levX100 <= 0) return null
   const value = levX100 / 100
-  return `${value >= 100 ? value.toFixed(1) : value.toFixed(2)}×`
+  return `${value >= 100 ? i18n.fmt.decimal(value, 1) : i18n.fmt.decimal(value, 2)}×`
 }
 
 function stalenessSummary(
+  i18n: Messages,
   lagSeconds: number | null | undefined,
   limitSeconds: number | null | undefined,
   budgetUsedBps: number | null | undefined,
@@ -65,61 +61,82 @@ function stalenessSummary(
   const breachPrefix =
     breachToLiquidationSeconds != null
       ? breachingUpdatesCount === 1
-        ? `Liquidated on the first breaching oracle update (${String(breachToLiquidationSeconds)}s total reaction)`
+        ? i18n.t('liquidation.liquidatedOnTheFirstBreachingOracle', {
+            breachToLiquidationSeconds: i18n.fmt.number(breachToLiquidationSeconds),
+          })
         : breachingUpdatesCount != null && breachingUpdatesCount > 1
-          ? `Position remained liquidatable across ${String(breachingUpdatesCount)} oracle updates (${String(breachToLiquidationSeconds)}s from first breach to confirmation)`
-          : `${String(breachToLiquidationSeconds)}s from first liquidatable oracle mark to on-chain confirmation`
+          ? i18n.t('liquidation.positionRemainedLiquidatableAcrossOracleUpdates', {
+              breachingUpdatesCount: i18n.fmt.number(breachingUpdatesCount),
+              breachToLiquidationSeconds: i18n.fmt.number(breachToLiquidationSeconds),
+            })
+          : i18n.t('liquidation.sFromFirstLiquidatableOracleMark', {
+              breachToLiquidationSeconds: i18n.fmt.number(breachToLiquidationSeconds),
+            })
       : null
 
   if (lagSeconds != null && limitSeconds != null && limitSeconds > 0) {
-    const usedPct =
-      budgetUsedBps != null ? budgetUsedBps / 100 : Math.max(0, (lagSeconds / limitSeconds) * 100)
+    const usedPct = budgetUsedBps != null ? budgetUsedBps / 100 : Math.max(0, (lagSeconds / limitSeconds) * 100)
     const headroom = limitSeconds - lagSeconds
-    const capContext = `Execution quote settled ${String(lagSeconds)}s before block (${String(Math.max(0, headroom))}s headroom under ${String(limitSeconds)}s staleness cap)`
+    const capContext = i18n.t('liquidation.executionQuoteSettledSBeforeBlock', {
+      lagSeconds: i18n.fmt.number(lagSeconds),
+      max: i18n.fmt.number(Math.max(0, headroom)),
+      limitSeconds: i18n.fmt.number(limitSeconds),
+    })
     const fullContext = breachPrefix ? `${breachPrefix} · ${capContext}` : capContext
 
     if (lagSeconds <= limitSeconds * 0.5) {
       return {
         tone: 'live',
-        label: `Fast · ${usedPct.toFixed(0)}% of ${String(limitSeconds)}s cap`,
+        label: i18n.t('liquidation.fastOfSCap', {
+          usedPct: i18n.fmt.percent(usedPct, 0),
+          limitSeconds: i18n.fmt.number(limitSeconds),
+        }),
         context: fullContext,
       }
     }
     if (lagSeconds <= limitSeconds * 0.8) {
       return {
         tone: 'ready',
-        label: `Within cap · ${usedPct.toFixed(0)}% of ${String(limitSeconds)}s`,
+        label: i18n.t('liquidation.withinCapOfS', {
+          usedPct: i18n.fmt.percent(usedPct, 0),
+          limitSeconds: i18n.fmt.number(limitSeconds),
+        }),
         context: fullContext,
       }
     }
     if (lagSeconds <= limitSeconds) {
       return {
         tone: 'degraded',
-        label: `Near cutoff · ${usedPct.toFixed(0)}% of ${String(limitSeconds)}s`,
+        label: i18n.t('liquidation.nearCutoffOfS', {
+          usedPct: i18n.fmt.percent(usedPct, 0),
+          limitSeconds: i18n.fmt.number(limitSeconds),
+        }),
         context: fullContext,
       }
     }
     return {
       tone: 'blocked',
-      label: `${String(lagSeconds)}s lag (> ${String(limitSeconds)}s cap)`,
-      context: `Observed timestamp delta exceeded the current ${String(limitSeconds)}s liquidation staleness policy`,
+      label: i18n.t('liquidation.sLagSCap', {
+        lagSeconds: i18n.fmt.number(lagSeconds),
+        limitSeconds: i18n.fmt.number(limitSeconds),
+      }),
+      context: i18n.t('liquidation.observedTimestampDeltaExceededTheCurrent', {
+        limitSeconds: i18n.fmt.number(limitSeconds),
+      }),
     }
   }
   if (lagSeconds != null) {
     return {
       tone: 'ready',
-      label: `${String(lagSeconds)}s oracle lag`,
+      label: i18n.t('liquidation.sOracleLag', { lagSeconds: i18n.fmt.number(lagSeconds) }),
       context:
-        breachPrefix ??
-        `Oracle quote published ${String(lagSeconds)}s prior to liquidation block confirmation`,
+        breachPrefix ?? i18n.t('liquidation.oracleQuotePublishedSPriorTo', { lagSeconds: i18n.fmt.number(lagSeconds) }),
     }
   }
   return {
     tone: 'unknown',
-    label: 'Permissionless execution',
-    context:
-      breachPrefix ??
-      'Keeper submitted verified Pyth mark directly to CfdEngine without a user order commit',
+    label: i18n.t('liquidation.permissionlessExecution'),
+    context: breachPrefix ?? i18n.t('liquidation.keeperSubmittedVerifiedPythMarkDirectly'),
   }
 }
 
@@ -136,11 +153,10 @@ function StalenessBudgetGauge({
   adverseConfidenceBps: number | null
   adverseConfidenceMultiplierBps: number | null
 }) {
-  const usedPct =
-    budgetUsedBps != null ? budgetUsedBps / 100 : Math.max(0, (lagSeconds / limitSeconds) * 100)
+  const i18n = useMessages()
+  const usedPct = budgetUsedBps != null ? budgetUsedBps / 100 : Math.max(0, (lagSeconds / limitSeconds) * 100)
   const scaleMax = Math.max(limitSeconds, lagSeconds)
-  const pctPos = (seconds: number): number =>
-    Math.max(1.5, Math.min(98.5, (Math.max(0, seconds) / scaleMax) * 100))
+  const pctPos = (seconds: number): number => Math.max(1.5, Math.min(98.5, (Math.max(0, seconds) / scaleMax) * 100))
 
   const pinPos = pctPos(lagSeconds)
   const halfPos = pctPos(limitSeconds * 0.5)
@@ -155,91 +171,86 @@ function StalenessBudgetGauge({
     <div className="space-y-2.5 border-t border-brand-border/20 pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
-          Liquidation Oracle Staleness Budget (PletherOracle Cap: {String(limitSeconds)}s)
+          {i18n.t('liquidation.liquidationOracleStalenessBudgetPletheroracleCap', {
+            limitSeconds: i18n.fmt.number(limitSeconds),
+          })}
         </p>
         <p className="font-mono text-xs tabular-nums text-content-primary">
-          Oracle → Liquidate: <span className="font-semibold">{String(lagSeconds)}s</span>
-          <span className="text-brand-peach"> ({usedPct.toFixed(1)}% of limit)</span>
+          {i18n.t('liquidation.oracleLiquidate')}
+          <span className="font-semibold">{i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(lagSeconds) })}</span>
+          <span className="text-brand-peach">
+            {i18n.t('liquidation.ofLimit', { usedPct: i18n.fmt.percent(usedPct, 1) })}
+          </span>
         </p>
       </div>
 
-      <div className="relative pb-6 pt-5">
+      <TimingGauge
+        callout={i18n.t('liquidation.lagsecondsSUsedpct', {
+          lagSeconds: i18n.fmt.number(lagSeconds),
+          usedPct: i18n.fmt.percent(usedPct, 1),
+        })}
+        pin={pinPos}
+        pinColor={pinBg}
+        ticks={[
+          { key: 'half', pos: halfPos, label: i18n.fmt.unit('seconds', Math.round(limitSeconds * 0.5)) },
+          {
+            key: 'warning', pos: warnPos, color: 'text-brand-yellow',
+            label: i18n.fmt.unit('seconds', Math.round(limitSeconds * 0.8)),
+          },
+          {
+            key: 'cap', pos: capPos, color: 'text-brand-orange',
+            label: i18n.t('liquidation.capS', { limitSeconds: i18n.fmt.number(limitSeconds) }),
+          },
+        ]}
+      >
         <div
-          className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap font-mono text-2xs font-semibold"
-          style={{ left: `${Math.max(10, Math.min(90, pinPos)).toFixed(2)}%` }}
-        >
-          <span className="border border-brand-border/40 bg-app-bg px-1.5 py-0.5 text-content-primary">
-            {String(lagSeconds)}s · {usedPct.toFixed(1)}%
-          </span>
-        </div>
-
-        <div className="relative h-2.5 w-full overflow-hidden border border-brand-border/25 bg-app-bg">
-          <div
-            className="absolute inset-y-0 left-0 bg-positive/25"
-            style={{ width: `${halfPos.toFixed(2)}%` }}
-          />
-          <div
-            className="absolute inset-y-0 bg-brand-yellow/20"
-            style={{
-              left: `${halfPos.toFixed(2)}%`,
-              width: `${Math.max(0, warnPos - halfPos).toFixed(2)}%`,
-            }}
-          />
-          <div
-            className="absolute inset-y-0 bg-brand-orange/25"
-            style={{
-              left: `${warnPos.toFixed(2)}%`,
-              width: `${Math.max(0, capPos - warnPos).toFixed(2)}%`,
-            }}
-          />
-          <div
-            className="absolute inset-y-0 w-px bg-content-tertiary/60"
-            style={{ left: `${halfPos.toFixed(2)}%` }}
-          />
-          <div
-            className="absolute inset-y-0 w-px bg-brand-yellow/70"
-            style={{ left: `${warnPos.toFixed(2)}%` }}
-          />
-        </div>
-
-        <div
-          aria-hidden="true"
-          className={`absolute top-pin-offset size-pin -translate-x-1/2 rounded-full border-2 border-app-bg shadow ${pinBg}`}
-          style={{ left: `${pinPos.toFixed(2)}%` }}
+          className="absolute inset-y-0 left-0 bg-positive/25"
+          style={{ width: `${halfPos.toFixed(2)}%` }}
         />
-
-        <div className="relative mt-1.5 h-4 font-mono text-2xs text-content-tertiary">
-          <span className="absolute left-0">0s</span>
-          <span
-            className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums"
-            style={{ left: `${halfPos.toFixed(2)}%` }}
-          >
-            {Math.round(limitSeconds * 0.5)}s
-          </span>
-          <span
-            className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums text-brand-yellow"
-            style={{ left: `${warnPos.toFixed(2)}%` }}
-          >
-            {Math.round(limitSeconds * 0.8)}s
-          </span>
-          <span className="absolute right-0 whitespace-nowrap tabular-nums text-brand-orange">
-            Cap {String(limitSeconds)}s
-          </span>
-        </div>
-      </div>
+        <div
+          className="absolute inset-y-0 bg-brand-yellow/20"
+          style={{
+            left: `${halfPos.toFixed(2)}%`,
+            width: `${Math.max(0, warnPos - halfPos).toFixed(2)}%`,
+          }}
+        />
+        <div
+          className="absolute inset-y-0 bg-brand-orange/25"
+          style={{
+            left: `${warnPos.toFixed(2)}%`,
+            width: `${Math.max(0, capPos - warnPos).toFixed(2)}%`,
+          }}
+        />
+        <div
+          className="absolute inset-y-0 w-px bg-content-tertiary/60"
+          style={{ left: `${halfPos.toFixed(2)}%` }}
+        />
+        <div
+          className="absolute inset-y-0 w-px bg-brand-yellow/70"
+          style={{ left: `${warnPos.toFixed(2)}%` }}
+        />
+      </TimingGauge>
 
       <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
         <span className="tabular-nums">
           {headroom >= 0
-            ? `${String(headroom)}s headroom before PletherOracle__StalePrice rejection`
-            : `Exceeded current ${String(limitSeconds)}s staleness ceiling by ${String(Math.abs(headroom))}s`}
+            ? i18n.t('liquidation.sHeadroomBeforePletheroracleStalepriceRejection', { headroom: i18n.fmt.number(headroom) })
+            : i18n.t('liquidation.exceededCurrentSStalenessCeilingBy', {
+                limitSeconds: i18n.fmt.number(limitSeconds),
+                headroom: i18n.fmt.number(Math.abs(headroom)),
+              })}
         </span>
         {adverseConfidenceBps != null ? (
           <span className="tabular-nums text-content-secondary">
-            Adverse confidence shift: {adverseConfidenceBps.toFixed(2)} bps
-            {adverseConfidenceMultiplierBps != null
-              ? ` (${(adverseConfidenceMultiplierBps / 10000).toFixed(2)}× mult)`
-              : ''}
+            {i18n.t('liquidation.adverseConfidenceShiftBps', {
+              adverseConfidenceBps: i18n.fmt.decimal(adverseConfidenceBps, 2),
+              state:
+                adverseConfidenceMultiplierBps != null
+                  ? i18n.t('liquidation.mult', {
+                      adverseConfidenceMultiplierBps: i18n.fmt.decimal(adverseConfidenceMultiplierBps / 10000, 2),
+                    })
+                  : '',
+            })}
           </span>
         ) : null}
       </div>
@@ -257,6 +268,7 @@ export function LiquidationTimingTimelinePanel({
   blockNumber,
   executorAddress,
 }: LiquidationTimingTimelineProps) {
+  const i18n = useMessages()
   const { timing, position, feeShare, batch } = liquidation
   const effectiveOracleId = timing.oracleUpdateId ?? oracleUpdateId ?? null
   const effectiveKeeper = feeShare.keeperAddress ?? executorAddress ?? null
@@ -276,6 +288,7 @@ export function LiquidationTimingTimelinePanel({
       breachToExecSecs === 0)
 
   const badge = stalenessSummary(
+    i18n,
     lagSeconds,
     stalenessLimit,
     timing.stalenessBudgetUsedBps,
@@ -287,7 +300,7 @@ export function LiquidationTimingTimelinePanel({
   const oracleMax = timing.oracleMaxPublishTime
   const breachMin = timing.firstBreachMinPublishTime ?? null
   const breachMax = timing.firstBreachMaxPublishTime ?? null
-  const entryLeverageLabel = formatLeverage(position.entryLeverageX100)
+  const entryLeverageLabel = formatLeverage(i18n, position.entryLeverageX100)
 
   const breachUnix = parseUnixSeconds(breachMax)
   const priorSolventUnix = parseUnixSeconds(timing.priorSolventMaxPublishTime)
@@ -340,12 +353,15 @@ export function LiquidationTimingTimelinePanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                Liquidation Execution Timing
+                {i18n.t('liquidation.liquidationExecutionTiming')}
               </p>
               <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-secondary">
                 {batch?.isBatch
-                  ? `Batch #${String((batch.batchIndex ?? 0) + 1)} of ${String(batch.totalItems)}`
-                  : 'Permissionless'}
+                  ? i18n.t('liquidation.batchOf', {
+                      batchIndex: i18n.fmt.number((batch.batchIndex ?? 0) + 1),
+                      totalItems: i18n.fmt.number(batch.totalItems),
+                    })
+                  : i18n.t('analytics.permissionless')}
               </span>
               {side ? (
                 <span
@@ -357,7 +373,7 @@ export function LiquidationTimingTimelinePanel({
                         : 'text-content-tertiary'
                   }`}
                 >
-                  {side}
+                  {i18n.code(side)}
                 </span>
               ) : null}
               {breachCount != null && breachCount > 0 ? (
@@ -369,44 +385,47 @@ export function LiquidationTimingTimelinePanel({
                   }`}
                 >
                   {breachCount === 1
-                    ? '1st breach tick'
-                    : `${String(breachCount)} breach ticks`}
+                    ? i18n.t('liquidation.period1stBreachTick')
+                    : i18n.t('liquidation.breachTicks', { breachCount: breachCount })}
                 </span>
               ) : null}
             </div>
-            <h2
-              id="liquidation-timing-title"
-              className="text-base font-semibold text-content-primary"
-            >
+            <h2 id="liquidation-timing-title" className="text-base font-semibold text-content-primary">
               {hasFirstBreach
-                ? 'First Breach Mark → Execution Mark → Liquidated On-Chain'
-                : 'Position Opened → Oracle Mark Published → Liquidated On-Chain'}
+                ? i18n.t('liquidation.firstBreachMarkExecutionMarkLiquidated')
+                : i18n.t('liquidation.positionOpenedOracleMarkPublishedLiquidated')}
             </h2>
-            {badge.context ? (
-              <p className="text-xs text-content-secondary">{badge.context}</p>
-            ) : null}
+            {badge.context ? <p className="text-xs text-content-secondary">{badge.context}</p> : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {breachToLiqSecs != null ? (
               <span className="border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
-                Reaction {formatDurationCompact(breachToLiqSecs)}
-                {breachToExecSecs != null ? (
-                  <span className="font-normal text-content-secondary">
-                    {' '}
-                    · {isSameBreachUpdate ? 'same tick' : `+${String(breachToExecSecs)}s to mark`}
-                  </span>
-                ) : null}
+                {i18n.rich('liquidation.reaction', {
+                  breachToLiqSecs: i18n.fmt.formatDurationCompact(breachToLiqSecs),
+                  state:
+                    breachToExecSecs != null ? (
+                      <span className="font-normal text-content-secondary">
+                        {' '}
+                        ·{' '}
+                        {isSameBreachUpdate
+                          ? i18n.t('liquidation.sameTick')
+                          : i18n.t('liquidation.sToMark', { breachToExecSecs: i18n.fmt.number(breachToExecSecs) })}
+                      </span>
+                    ) : null,
+                })}
               </span>
             ) : timing.holdDurationSeconds != null ? (
               <span className="border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
-                Held {formatDurationCompact(timing.holdDurationSeconds)}
-                {timing.holdBlocks != null ? (
-                  <span className="font-normal text-content-secondary">
-                    {' '}
-                    · +{timing.holdBlocks.toLocaleString('en-US')} blk
-                  </span>
-                ) : null}
+                {i18n.rich('liquidation.held', {
+                  holdDurationSeconds: i18n.fmt.formatDurationCompact(timing.holdDurationSeconds),
+                  state:
+                    timing.holdBlocks != null ? (
+                      <span className="font-normal text-content-secondary">
+                        {i18n.t('liquidation.holdblocksBlk', { holdBlocks: i18n.fmt.number(timing.holdBlocks) })}
+                      </span>
+                    ) : null,
+                })}
               </span>
             ) : null}
             <StatusPill tone={badge.tone} label={badge.label} />
@@ -414,44 +433,44 @@ export function LiquidationTimingTimelinePanel({
         </div>
 
         {/* 3-Stage Connected Timeline */}
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch">
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-stretch">
           {/* Stage 1: Became Liquidatable (First Breach Oracle Update) — falls back to Position Opened */}
           {hasFirstBreach ? (
             <div className="flex min-w-0 flex-col justify-between border border-brand-peach/35 bg-app-bg/60 p-4">
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-2xs font-bold text-brand-peach">
                       1
                     </span>
-                    <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
-                      Became Liquidatable
+                    <p className="wrap-anywhere font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
+                      {i18n.t('liquidation.becameLiquidatable')}
                     </p>
                   </div>
                   <span className="shrink-0 whitespace-nowrap border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-2xs uppercase text-brand-peach">
                     {timing.firstBreachTriggerKind === 'adverse_confidence'
-                      ? 'Adverse conf.'
-                      : '1st breach'}
+                      ? i18n.t('liquidation.adverseConf')
+                      : i18n.t('liquidation.period1stBreach')}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
+                <p className="mt-2 font-mono text-xs font-semibold tabular-nums text-content-primary">
                   {breachMax
                     ? breachMin && breachMin !== breachMax
-                      ? `${formatTimeSecondsUtc(breachMin)} → ${formatTimeSecondsUtc(breachMax)} UTC`
-                      : formatUtcWithSeconds(breachMax)
-                    : 'Not recorded'}
+                      ? i18n.t('liquidation.breachminBreachmaxUtc', {
+                          breachMin: i18n.fmt.formatTimeSecondsUtc(breachMin),
+                          breachMax: i18n.fmt.formatTimeSecondsUtc(breachMax),
+                        })
+                      : i18n.fmt.formatUtcWithSeconds(breachMax)
+                    : i18n.t('analytics.notRecorded')}
                 </p>
               </div>
               <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="whitespace-nowrap">Breach mark</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="whitespace-nowrap">{i18n.t('liquidation.breachMark')}</span>
                   <span className="whitespace-nowrap tabular-nums">
                     {timing.firstBreachBasketPrice ? (
-                      <OraclePriceLink
-                        updateId={timing.firstBreachOracleUpdateId}
-                        className="font-semibold"
-                      >
-                        {formatPrice(timing.firstBreachBasketPrice)} PLXY
+                      <OraclePriceLink updateId={timing.firstBreachOracleUpdateId} className="font-semibold">
+                        {i18n.fmt.formatPrice(timing.firstBreachBasketPrice)} PLXY
                         {isConcreteOracleUpdateId(timing.firstBreachOracleUpdateId) ? ' →' : ''}
                       </OraclePriceLink>
                     ) : (
@@ -459,25 +478,24 @@ export function LiquidationTimingTimelinePanel({
                     )}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="whitespace-nowrap">Liq. threshold</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="whitespace-nowrap">{i18n.t('liquidation.liqThreshold')}</span>
                   <span className="whitespace-nowrap tabular-nums text-content-secondary">
                     {position.liquidationThresholdPrice
-                      ? `${formatPrice(position.liquidationThresholdPrice)} PLXY`
+                      ? `${i18n.fmt.formatPrice(position.liquidationThresholdPrice)} PLXY`
                       : '—'}
                   </span>
                 </div>
                 {timing.priorSolventBasketPrice ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="whitespace-nowrap">Prior solvent</span>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <span className="whitespace-nowrap">{i18n.t('liquidation.priorSolvent')}</span>
                     <span className="whitespace-nowrap tabular-nums">
-                      <OraclePriceLink
-                        updateId={timing.priorSolventOracleUpdateId}
-                        className="text-positive"
-                      >
-                        {formatPrice(timing.priorSolventBasketPrice)}
+                      <OraclePriceLink updateId={timing.priorSolventOracleUpdateId} className="text-positive">
+                        {i18n.fmt.formatPrice(timing.priorSolventBasketPrice)}
                         {priorSolventDeltaSec != null
-                          ? ` (-${String(priorSolventDeltaSec)}s)`
+                          ? i18n.t('liquidation.priorsolventdeltasecS', {
+                              priorSolventDeltaSec: i18n.fmt.number(priorSolventDeltaSec),
+                            })
                           : ''}
                       </OraclePriceLink>
                     </span>
@@ -488,13 +506,13 @@ export function LiquidationTimingTimelinePanel({
           ) : (
             <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-4">
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-2xs font-bold text-brand-peach">
                       1
                     </span>
-                    <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
-                      Position Opened
+                    <p className="wrap-anywhere font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
+                      {i18n.t('liquidation.positionOpened')}
                     </p>
                   </div>
                   {entryLeverageLabel ? (
@@ -503,28 +521,28 @@ export function LiquidationTimingTimelinePanel({
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
+                <p className="mt-2 font-mono text-xs font-semibold tabular-nums text-content-primary">
                   {timing.positionOpenedAt
-                    ? formatUtcWithSeconds(timing.positionOpenedAt)
-                    : 'Open not indexed'}
+                    ? i18n.fmt.formatUtcWithSeconds(timing.positionOpenedAt)
+                    : i18n.t('liquidation.openNotIndexed')}
                 </p>
               </div>
               <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
-                <div className="flex items-center justify-between gap-2">
-                  <span>Block</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span>{i18n.t('analytics.block2')}</span>
                   <span className="whitespace-nowrap tabular-nums text-content-secondary">
-                    {formatBlock(timing.positionOpenBlock) ?? '—'}
+                    {formatBlock(i18n, timing.positionOpenBlock) ?? '—'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="whitespace-nowrap">Entry mark</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="whitespace-nowrap">{i18n.t('liquidation.entryMark')}</span>
                   <span className="whitespace-nowrap tabular-nums text-content-secondary">
-                    {position.entryPrice ? `${formatPrice(position.entryPrice)} PLXY` : '—'}
+                    {position.entryPrice ? `${i18n.fmt.formatPrice(position.entryPrice)} PLXY` : '—'}
                   </span>
                 </div>
                 {timing.positionOpenTxHash ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="whitespace-nowrap">Origin</span>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <span className="whitespace-nowrap">{i18n.t('liquidation.origin')}</span>
                     <div className="inline-flex items-center gap-1 whitespace-nowrap">
                       <Link
                         to={`/tx/${timing.positionOpenTxHash.toLowerCase()}`}
@@ -532,7 +550,9 @@ export function LiquidationTimingTimelinePanel({
                         title={timing.positionOpenTxHash}
                       >
                         {timing.positionOpenOrderId
-                          ? `Order #${timing.positionOpenOrderId}`
+                          ? i18n.t('analytics.orderPositionopenorderid', {
+                              positionOpenOrderId: timing.positionOpenOrderId,
+                            })
                           : shortAddress(timing.positionOpenTxHash)}
                       </Link>
                       <CopyButton value={timing.positionOpenTxHash} />
@@ -544,23 +564,23 @@ export function LiquidationTimingTimelinePanel({
           )}
 
           {/* Connector 1 → 2 */}
-          <div className="flex flex-row items-center justify-center gap-2 lg:flex-col lg:px-1">
-            <span className="hidden h-px w-4 bg-brand-border/40 lg:block" aria-hidden="true" />
+          <div className="flex flex-row items-center justify-center gap-2 xl:flex-col xl:px-1">
+            <span className="hidden h-px w-4 bg-brand-border/40 xl:block" aria-hidden="true" />
             {hasFirstBreach ? (
               <div className="flex flex-col items-center text-center">
                 <span
                   className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${breachConnectorTone}`}
                 >
-                  {isSameBreachUpdate ? '0s' : formatSignedDelta(breachToExecSecs)}
+                  {isSameBreachUpdate ? i18n.t('analytics.period0s') : formatSignedDelta(i18n, breachToExecSecs)}
                 </span>
                 <span className="mt-1 whitespace-nowrap font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                  {isSameBreachUpdate ? 'Same update' : 'Breach → Exec'}
+                  {isSameBreachUpdate ? i18n.t('liquidation.sameUpdate') : i18n.t('liquidation.breachExec')}
                 </span>
                 {breachCount != null && breachCount > 0 ? (
                   <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
                     {breachCount === 1
-                      ? '1st breach tick'
-                      : `${String(breachCount)} breach ticks`}
+                      ? i18n.t('liquidation.period1stBreachTick')
+                      : i18n.t('liquidation.breachTicks', { breachCount: breachCount })}
                   </span>
                 ) : null}
               </div>
@@ -568,32 +588,34 @@ export function LiquidationTimingTimelinePanel({
               <div className="flex flex-col items-center text-center">
                 <span className="border border-brand-border/40 bg-app-bg px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-content-primary">
                   {timing.holdDurationSeconds != null
-                    ? formatDurationCompact(timing.holdDurationSeconds)
+                    ? i18n.fmt.formatDurationCompact(timing.holdDurationSeconds)
                     : '—'}
                 </span>
                 <span className="mt-1 whitespace-nowrap font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                  Position Held
+                  {i18n.t('liquidation.positionHeld')}
                 </span>
                 {timing.holdBlocks != null ? (
                   <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
-                    +{timing.holdBlocks.toLocaleString('en-US')} blk
+                    {i18n.t('liquidation.holdblocksBlk2', { holdBlocks: i18n.fmt.number(timing.holdBlocks) })}
                   </span>
                 ) : null}
               </div>
             )}
-            <span className="hidden h-px w-4 bg-brand-border/40 lg:block" aria-hidden="true" />
+            <span className="hidden h-px w-4 bg-brand-border/40 xl:block" aria-hidden="true" />
           </div>
 
           {/* Stage 2: Execution Mark Published */}
           <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-4">
             <div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-yellow/50 bg-brand-yellow/15 font-mono text-2xs font-bold text-brand-yellow">
                     2
                   </span>
-                  <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
-                    {hasFirstBreach ? 'Execution Mark Published' : 'Oracle Mark Published'}
+                  <p className="wrap-anywhere font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
+                    {hasFirstBreach
+                      ? i18n.t('liquidation.executionMarkPublished')
+                      : i18n.t('liquidation.oracleMarkPublished')}
                   </p>
                 </div>
                 <span
@@ -603,32 +625,35 @@ export function LiquidationTimingTimelinePanel({
                       : 'border-positive/40 bg-positive/10 text-positive'
                   }`}
                 >
-                  {oracleFrozen ? 'Frozen' : 'Live'}
+                  {oracleFrozen ? i18n.t('analytics.frozen') : i18n.t('analytics.live')}
                 </span>
               </div>
-              <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
+              <p className="mt-2 font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {oracleMax
                   ? oracleMin && oracleMin !== oracleMax
-                    ? `${formatTimeSecondsUtc(oracleMin)} → ${formatTimeSecondsUtc(oracleMax)} UTC`
-                    : formatUtcWithSeconds(oracleMax)
-                  : 'Not recorded'}
+                    ? i18n.t('analytics.oracleminOraclemaxUtc', {
+                        oracleMin: i18n.fmt.formatTimeSecondsUtc(oracleMin),
+                        oracleMax: i18n.fmt.formatTimeSecondsUtc(oracleMax),
+                      })
+                    : i18n.fmt.formatUtcWithSeconds(oracleMax)
+                  : i18n.t('analytics.notRecorded')}
               </p>
             </div>
             <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
-              <div className="flex items-center justify-between gap-2">
-                <span className="whitespace-nowrap">6-feed spread</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="whitespace-nowrap">{i18n.t('analytics.period6FeedSpread')}</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
                   {timing.oracleSpreadSeconds != null
-                    ? `${String(timing.oracleSpreadSeconds)}s`
+                    ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(timing.oracleSpreadSeconds) })
                     : '—'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="whitespace-nowrap">Basket mark</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="whitespace-nowrap">{i18n.t('liquidation.basketMark')}</span>
                 <span className="whitespace-nowrap tabular-nums">
                   {timing.oracleBasketPrice ? (
                     <OraclePriceLink updateId={effectiveOracleId} className="font-semibold">
-                      {formatPrice(timing.oracleBasketPrice)} PLXY
+                      {i18n.fmt.formatPrice(timing.oracleBasketPrice)} PLXY
                       {isConcreteOracleUpdateId(effectiveOracleId) ? ' →' : ''}
                     </OraclePriceLink>
                   ) : (
@@ -637,10 +662,12 @@ export function LiquidationTimingTimelinePanel({
                 </span>
               </div>
               {timing.adverseConfidenceBps != null ? (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="whitespace-nowrap">Adverse conf.</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="whitespace-nowrap">{i18n.t('liquidation.adverseConf')}</span>
                   <span className="whitespace-nowrap tabular-nums text-content-secondary">
-                    {timing.adverseConfidenceBps.toFixed(2)} bps
+                    {i18n.t('liquidation.adverseconfidencebpsBps', {
+                      adverseConfidenceBps: i18n.fmt.decimal(timing.adverseConfidenceBps, 2),
+                    })}
                   </span>
                 </div>
               ) : null}
@@ -648,55 +675,53 @@ export function LiquidationTimingTimelinePanel({
           </div>
 
           {/* Connector 2 → 3 */}
-          <div className="flex flex-row items-center justify-center gap-2 lg:flex-col lg:px-1">
-            <span className="hidden h-px w-4 bg-brand-border/40 lg:block" aria-hidden="true" />
+          <div className="flex flex-row items-center justify-center gap-2 xl:flex-col xl:px-1">
+            <span className="hidden h-px w-4 bg-brand-border/40 xl:block" aria-hidden="true" />
             <div className="flex flex-col items-center text-center">
-              <span
-                className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${lagBadgeTone}`}
-              >
-                {formatSignedDelta(lagSeconds)}
+              <span className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${lagBadgeTone}`}>
+                {formatSignedDelta(i18n, lagSeconds)}
               </span>
               <span className="mt-1 whitespace-nowrap font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                Oracle → Liquidate
+                {i18n.t('liquidation.oracleLiquidate2')}
               </span>
               {stalenessLimit != null ? (
                 <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
-                  Cap {String(stalenessLimit)}s
+                  {i18n.t('liquidation.capStalenesslimitS', { stalenessLimit: i18n.fmt.number(stalenessLimit) })}
                 </span>
               ) : null}
             </div>
-            <span className="hidden h-px w-4 bg-brand-border/40 lg:block" aria-hidden="true" />
+            <span className="hidden h-px w-4 bg-brand-border/40 xl:block" aria-hidden="true" />
           </div>
 
           {/* Stage 3: Liquidated On-Chain */}
           <div className="flex min-w-0 flex-col justify-between border border-brand-orange/30 bg-brand-orange/5 p-4">
             <div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-orange/55 bg-brand-orange/20 font-mono text-2xs font-bold text-brand-orange">
                     3
                   </span>
-                  <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
-                    Liquidated On-Chain
+                  <p className="wrap-anywhere font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
+                    {i18n.t('liquidation.liquidatedOnChain')}
                   </p>
                 </div>
                 <span className="shrink-0 whitespace-nowrap font-mono text-2xs uppercase text-brand-orange">
-                  {batch?.result ?? 'Liquidated'}
+                  {batch?.result ? i18n.code(batch.result) : i18n.t('analytics.liquidated')}
                 </span>
               </div>
-              <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
-                {formatUtcWithSeconds(occurredAt)}
+              <p className="mt-2 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                {i18n.fmt.formatUtcWithSeconds(occurredAt)}
               </p>
             </div>
             <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
-              <div className="flex items-center justify-between gap-2">
-                <span>Block</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span>{i18n.t('analytics.block2')}</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
-                  {formatBlock(blockNumber) ?? '—'}
+                  {formatBlock(i18n, blockNumber) ?? '—'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="whitespace-nowrap">Keeper</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="whitespace-nowrap">{i18n.t('analytics.keeper')}</span>
                 <span className="whitespace-nowrap tabular-nums">
                   {effectiveKeeper ? (
                     <Link
@@ -710,17 +735,13 @@ export function LiquidationTimingTimelinePanel({
                   )}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="whitespace-nowrap">Liq. mark</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="whitespace-nowrap">{i18n.t('liquidation.liqMark')}</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
-                  {executionPrice ? formatPrice(executionPrice) : '—'}
+                  {executionPrice ? i18n.fmt.formatPrice(executionPrice) : '—'}
                   {position.priceMoveBps != null ? (
-                    <span
-                      className={`ml-1 ${
-                        position.priceMoveBps < 0 ? 'text-brand-orange' : 'text-positive'
-                      }`}
-                    >
-                      ({formatSignedBps(position.priceMoveBps)})
+                    <span className={`ml-1 ${position.priceMoveBps < 0 ? 'text-brand-orange' : 'text-positive'}`}>
+                      ({formatSignedBps(i18n, position.priceMoveBps)})
                     </span>
                   ) : null}
                 </span>
@@ -735,17 +756,21 @@ export function LiquidationTimingTimelinePanel({
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="text-brand-yellow">
-                  First breach → Execution mark: {formatSignedDelta(breachToExecSecs)} (
-                  {breachToExecPct.toFixed(0)}%)
+                  {i18n.t('liquidation.firstBreachExecutionMark', {
+                    breachToExecSecs: formatSignedDelta(i18n, breachToExecSecs),
+                    breachToExecPct: i18n.fmt.percent(breachToExecPct, 0),
+                  })}
                 </span>
                 <span className="text-brand-orange">
-                  Execution mark → On-chain: {formatSignedDelta(lagSeconds)} (
-                  {execToLiqPct.toFixed(0)}%)
+                  {i18n.t('liquidation.executionMarkOnChain', {
+                    lagSeconds: formatSignedDelta(i18n, lagSeconds),
+                    execToLiqPct: i18n.fmt.percent(execToLiqPct, 0),
+                  })}
                 </span>
               </div>
               {breachToLiqSecs != null ? (
                 <span className="text-content-tertiary">
-                  Total reaction: {String(breachToLiqSecs)}s
+                  {i18n.t('liquidation.totalReactionS', { breachToLiqSecs: i18n.fmt.number(breachToLiqSecs) })}
                 </span>
               ) : null}
             </div>
@@ -769,18 +794,22 @@ export function LiquidationTimingTimelinePanel({
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="text-brand-yellow">
-                  Publish → Relay ingest: {formatSignedDelta(pubToFetch)} (
-                  {pubToFetchPct.toFixed(0)}%)
+                  {i18n.t('liquidation.publishRelayIngest', {
+                    pubToFetch: formatSignedDelta(i18n, pubToFetch),
+                    pubToFetchPct: i18n.fmt.percent(pubToFetchPct, 0),
+                  })}
                 </span>
                 <span className="text-brand-peach">
-                  Relay ingest → Block inclusion: {formatSignedDelta(fetchToLiq)} (
-                  {fetchToLiqPct.toFixed(0)}%)
+                  {i18n.t('liquidation.relayIngestBlockInclusion', {
+                    fetchToLiq: formatSignedDelta(i18n, fetchToLiq),
+                    fetchToLiqPct: i18n.fmt.percent(fetchToLiqPct, 0),
+                  })}
                 </span>
               </div>
               <span className="text-content-tertiary">
                 {isSameBreachUpdate
-                  ? 'Liquidated on the first breaching oracle update'
-                  : '1s on-chain timestamp resolution'}
+                  ? i18n.t('liquidation.liquidatedOnTheFirstBreachingOracleUpdate')
+                  : i18n.t('liquidation.period1sOnChainTimestampResolution')}
               </span>
             </div>
             <div className="flex h-2 w-full overflow-hidden bg-app-bg">

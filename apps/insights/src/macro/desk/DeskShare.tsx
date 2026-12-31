@@ -1,3 +1,4 @@
+import { useMessages } from '../../i18n/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { macroEventOptions, useMacroManifest } from '../../api/macro'
 import { ShareCardModal } from '../../components/ShareCardModal'
@@ -10,6 +11,7 @@ type Release = Pick<MacroManifestEventSummary, 'slug' | 'catalyst' | 'contentRev
 // Use the same immutable snapshot and query cache as the playbook. A study filter
 // or a custom chart interval must never change the published event card.
 export function DeskShare({ release }: { release: Release }) {
+  const i18n = useMessages()
   const client = useQueryClient()
   const { chainId } = useProtocolContext()
   const { data, isStaleData } = useMacroManifest()
@@ -19,8 +21,8 @@ export function DeskShare({ release }: { release: Release }) {
   if (!manifest?.features.enabled || !summary) return null
   const { exportsEnabled } = manifest.features
   const origin = window.location.origin
-  const disabledReason = !exportsEnabled ? 'Social card exports are temporarily disabled.'
-    : isStaleData ? 'The release schedule could not be refreshed.' : null
+  const disabledReason = !exportsEnabled ? i18n.t('macro.export.disabled')
+    : isStaleData ? i18n.t('macro.theReleaseScheduleCouldNotBe') : null
 
   async function loadCards() {
     if (disabledReason) return []
@@ -39,7 +41,7 @@ export function DeskShare({ release }: { release: Release }) {
   }
 
   return (
-    <ShareCardModal loadMacroCards={loadCards}
+    <ShareCardModal loadMacroCards={loadCards} macroMessages={i18n}
       shareUrl={origin + '/macro/' + slug} disabledReason={disabledReason} />
   )
 }

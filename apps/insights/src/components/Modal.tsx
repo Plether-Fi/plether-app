@@ -1,6 +1,7 @@
 import { memo, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePresence } from '../hooks/usePresence'
+import { useI18n } from '../i18n'
 import {
   getModalLayerZIndex,
   isTopModalLayer,
@@ -59,6 +60,7 @@ export function Modal({
   bodyClassName = 'p-4 sm:p-6',
   inertBackground = true,
 }: ModalProps) {
+  const { t } = useI18n()
   const { mounted, exiting } = usePresence(isOpen, 150)
   const modalId = useId()
   const titleId = useId()
@@ -197,7 +199,7 @@ export function Modal({
         aria-modal={isOpen || undefined}
         aria-busy={busy || undefined}
         aria-labelledby={title && !ariaLabel ? titleId : undefined}
-        aria-label={ariaLabel ?? (title ? undefined : 'Dialog')}
+        aria-label={ariaLabel ?? (title ? undefined : t('shared.dialog'))}
         aria-describedby={subtitle ? subtitleId : undefined}
         tabIndex={-1}
       >

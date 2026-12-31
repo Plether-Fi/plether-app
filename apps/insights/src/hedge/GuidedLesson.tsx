@@ -1,7 +1,8 @@
+import { type Messages, useMessages } from '../i18n/sandbox'
 import { useMemo, useState, type ReactNode } from 'react'
 import { dollar, fxScale, inUnits, isIndexCurrency, type Market } from './basket'
 import { parseSetup } from './form'
-import { color, number, rate, signed, usd } from './format'
+import { color } from './format'
 import { GuidedNumbers } from './GuidedNumbers'
 import { guidedRates } from './guidedRates'
 import { BeforeAfter, Comparison, DollarScenarios, Explanation, Movement, Outcome, RateExplorer, Replay } from './GuidedResults'
@@ -30,23 +31,39 @@ interface LessonProps extends Data {
   restore: () => void
 }
 
-export function GuidedLesson({ profile, retake, advanced, scope, snapshot, personalized, apply, restore, ...data }: LessonProps) {
+export function GuidedLesson({
+  profile,
+  retake,
+  advanced,
+  scope,
+  snapshot,
+  personalized,
+  apply,
+  restore,
+  ...data
+}: LessonProps) {
+  const i18n = useMessages()
   const { markets, lesson } = data
   const mode = profile.goal === 'expenses' ? lesson.mode : lesson.business.mode
   // Exploring the other example keeps the quiz answers and private inputs.
   function showExample(next: Example) {
-    data.explore(profile.goal === 'expenses'
-      ? { ...lesson, mode: next, period: next === 'history' ? 'replay' : 365 }
-      : { ...lesson, business: { ...lesson.business, mode: next } })
+    data.explore(
+      profile.goal === 'expenses'
+        ? { ...lesson, mode: next, period: next === 'history' ? 'replay' : 365 }
+        : { ...lesson, business: { ...lesson.business, mode: next } },
+    )
   }
-  const numbers = <GuidedNumbers profile={profile} lesson={lesson} personalized={personalized} apply={apply} restore={restore} />
-  const description = profile.goal === 'expenses'
-    ? isIndexCurrency(profile.focus)
-      ? 'A short USD hedge can gain value when a weaker dollar makes your bills more expensive.'
-      : profile.focus + ' is outside the six-currency index. Your bills and the hedge can move independently.'
-    : profile.focus === 'prices'
-      ? 'A long USD hedge can help fund a discount when a stronger dollar raises prices for overseas customers.'
-      : 'A long USD hedge can offset lost earnings if a stronger dollar costs you overseas customers.'
+  const numbers = (
+    <GuidedNumbers profile={profile} lesson={lesson} personalized={personalized} apply={apply} restore={restore} />
+  )
+  const description =
+    profile.goal === 'expenses'
+      ? isIndexCurrency(profile.focus)
+        ? i18n.t('sandbox.aShortUsdHedgeCanGain')
+        : i18n.t('sandbox.isOutsideTheSixCurrencyIndex', { focus: profile.focus })
+      : profile.focus === 'prices'
+        ? i18n.t('sandbox.aLongUsdHedgeCanHelp')
+        : i18n.t('sandbox.aLongUsdHedgeCanOffset')
   return (
     <div className="lab lab-intro">
       <GuidedHeader advanced={advanced} description={description} />
@@ -54,26 +71,41 @@ export function GuidedLesson({ profile, retake, advanced, scope, snapshot, perso
         <div className="guide-top">
           <div className="guide-example">
             <label>
-              <select aria-label="Example type" value={mode}
-                onChange={event => { showExample(event.target.value === 'history' ? 'history' : 'stress'); }}>
-                <option value="history">Replay</option>
-                <option value="stress">Simulation</option>
+              <select
+                aria-label={i18n.t('sandbox.exampleType')}
+                value={mode}
+                onChange={event => {
+                  showExample(event.target.value === 'history' ? 'history' : 'stress')
+                }}
+              >
+                <option value="history">{i18n.t('sandbox.replay2')}</option>
+                <option value="stress">{i18n.t('sandbox.simulation')}</option>
               </select>
-              <svg className="size-3" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg>
+              <svg className="size-3" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="m2 4 4 4 4-4" />
+              </svg>
             </label>
-            <span className="guide-eyebrow">{personalized ? 'Your numbers' : 'Sample amounts'}</span>
+            <span className="guide-eyebrow">
+              {personalized ? i18n.t('sandbox.yourNumbers') : i18n.t('sandbox.sampleAmounts')}
+            </span>
           </div>
-          <button type="button" className="guide-link" onClick={retake}>Change answers</button>
+          <button type="button" className="guide-link" onClick={retake}>
+            {i18n.t('sandbox.changeAnswers')}
+          </button>
         </div>
         <RateWarning latest={markets[markets.length - 1].date} />
         <SimulationResults mode={mode}>
-          {profile.goal === 'expenses'
-            ? <SpendingLesson {...data} currency={profile.focus} numbers={numbers} />
-            : <RevenueLesson {...data} focus={profile.focus} numbers={numbers} />}
+          {profile.goal === 'expenses' ? (
+            <SpendingLesson {...data} currency={profile.focus} numbers={numbers} />
+          ) : (
+            <RevenueLesson {...data} focus={profile.focus} numbers={numbers} />
+          )}
         </SimulationResults>
         <div className="guide-footer">
           <StorageNote scope={scope} />
-          <button type="button" className="lab-button lab-export" onClick={advanced}><span className="insights-label">Explore in Advanced mode</span> <span aria-hidden="true">→</span></button>
+          <button type="button" className="lab-button lab-export" onClick={advanced}>
+            <span className="insights-label">{i18n.t('sandbox.exploreInAdvancedMode')}</span> <span aria-hidden="true">→</span>
+          </button>
         </div>
         <RateSource date={markets[markets.length - 1].date} snapshot={snapshot} />
       </div>
@@ -81,11 +113,17 @@ export function GuidedLesson({ profile, retake, advanced, scope, snapshot, perso
   )
 }
 
-const amount = (value: bigint) => usd(value, false, value % dollar ? 2 : 0)
-const euro = (value: bigint) => '€' + number(inUnits(value), 2)
-const months = (value: number) => value < 0.005 ? 'less than 0.01' : number(value, 2)
-const percent = (bps: number) => signed(bps / 100, 0) + '%'
-const quote = (cents: number) => '$' + number(cents / 100, 2)
+function months(i18n: Messages, value: number) {
+  return value < 0.005 ? i18n.t('sandbox.lessThanThreshold', { value: i18n.number(0.01, 2) }) : i18n.number(value, 2)
+}
+
+function percent(i18n: Messages, bps: number) {
+  return i18n.percent(bps / 100, 0, true)
+}
+
+function quote(i18n: Messages, cents: number) {
+  return i18n.usd(BigInt(cents) * 10000n)
+}
 
 // Reflect custom slider stops around the starting rate. Visiting the middle
 // option should preserve both alternatives, including after a drag to zero.
@@ -101,8 +139,8 @@ function useRateSelection(value: number, base: number, initial: number, update: 
 
 // Subtract the balances people see, rounded to the local currency's smallest
 // unit. Keep the simulation and the recovery percentage at full precision.
-function spendingAmounts(point: Valuation, currency: SpendingCurrency, startRate: bigint) {
-  const local = new Intl.NumberFormat('en-US', { style: 'currency', currency })
+function spendingAmounts(i18n: Messages, point: Valuation, currency: SpendingCurrency, startRate: bigint) {
+  const local = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency })
   const units = 10n ** BigInt(local.resolvedOptions().maximumFractionDigits ?? 2)
   const step = dollar / units
   const display = (usdBalance: bigint, fx: bigint) => (usdBalance * fxScale / fx + step / 2n) / step
@@ -116,53 +154,97 @@ function spendingAmounts(point: Valuation, currency: SpendingCurrency, startRate
 
 type SpendingAmounts = ReturnType<typeof spendingAmounts>
 
-function spendingHeadline({ money, start, plain, hedged }: SpendingAmounts, point: Valuation) {
+function spendingHeadline(i18n: Messages, { money, start, plain, hedged }: SpendingAmounts, point: Valuation) {
   if (hedged === null) return null
   const difference = hedged - plain
-  if (difference === 0n) return point.close?.net
-    ? <>Your buying power changes by less than {money(1n)}</>
-    : 'Your buying power stays the same with or without the hedge'
+  if (difference === 0n)
+    return point.close?.net ? (
+      <>{i18n.t('sandbox.yourBuyingPowerChangesByLess', { money: money(1n) })}</>
+    ) : (
+      i18n.t('sandbox.yourBuyingPowerStaysTheSame')
+    )
   if (difference > 0n && hedged <= start) {
-    return <>You recover <strong className="text-positive">{money(difference)}</strong> in buying power</>
+    return (
+      <>
+        {i18n.rich('sandbox.youRecoverInBuyingPower', {
+          strong: <strong className="text-positive">{money(difference)}</strong>,
+        })}
+      </>
+    )
   }
   if (plain > hedged && hedged > start) {
-    return <>You keep <strong className="text-positive">{money(hedged - start)}</strong> of the gain</>
+    return (
+      <>
+        {i18n.rich('sandbox.youKeepOfTheGain', {
+          strong: <strong className="text-positive">{money(hedged - start)}</strong>,
+        })}
+      </>
+    )
   }
-  return <>Your dollars buy <strong className={color(difference)}>{money(difference > 0n ? difference : -difference)} {difference > 0n ? 'more' : 'less'}</strong></>
+  return (
+    <>
+      {i18n.rich('sandbox.yourDollarsBuy', {
+        strong: (
+          <strong className={color(difference)}>
+            {money(difference > 0n ? difference : -difference)}{' '}
+            {difference > 0n ? i18n.t('sandbox.more') : i18n.t('sandbox.less')}
+          </strong>
+        ),
+      })}
+    </>
+  )
 }
 
-function spendingDetail(point: Valuation, amounts: SpendingAmounts, currency: SpendingCurrency, replay: boolean) {
+function spendingDetail(i18n: Messages, point: Valuation, amounts: SpendingAmounts, currency: SpendingCurrency, replay: boolean) {
   const { close } = point
   const { money, start, plain, hedged } = amounts
   if (!close || hedged === null) return null
   // Only the chosen currency moves in a guided stress test. Historical
   // replays also reprice all six basket currencies on each observed date.
   if (!replay && !isIndexCurrency(currency)) {
-    return <>{currency} is outside the dollar index. Moving it alone leaves the index unchanged, so you only pay the {usd(close.cost)} hedge cost.</>
+    return <>{i18n.t('sandbox.isOutsideTheDollarIndexMoving', { currency, usd: i18n.usd(close.cost) })}</>
   }
   if (close.gross > 0n && close.net < 0n) {
-    return <>The hedge earned {usd(close.gross)}, less than the {usd(close.cost)} you paid in costs.</>
+    return <>{i18n.t('sandbox.theHedgeEarnedLessThanThe', { usd: i18n.usd(close.gross), usd2: i18n.usd(close.cost) })}</>
   }
   if (close.gross === 0n) {
-    return <>The index stayed flat. Fees and carrying costs of {usd(close.cost)} reduce what your {amount(point.plain.usd)} can buy.</>
+    return <>{i18n.t('sandbox.theIndexStayedFlatFeesAnd', {
+      usd: i18n.usd(close.cost),
+      amount: i18n.amount(point.plain.usd),
+    })}</>
   }
   if (start < hedged && hedged < plain) {
-    return <>A stronger dollar adds {money(plain - start)} in buying power. The {usd(-close.net)} loss on your hedge takes {money(plain - hedged)} of that gain.</>
+    return <>{i18n.t('sandbox.aStrongerDollarAddsInBuying', {
+      money: money(plain - start),
+      usd: i18n.usd(-close.net),
+      money2: money(plain - hedged),
+    })}</>
   }
   const loss = start - plain
   const remaining = start - hedged
   if (loss > 0n && hedged > plain) {
-    if (remaining === 0n) return <>The hedge offsets the full {money(loss)} drop in buying power after costs.</>
+    if (remaining === 0n) return <>{i18n.t('sandbox.theHedgeOffsetsTheFullDrop', { money: money(loss) })}</>
     return remaining > 0n
-      ? <>After costs, the {usd(close.net)} gain on your hedge cuts your loss from {money(loss)} to {money(remaining)}.</>
-      : <>The hedge offsets the {money(loss)} drop in buying power and leaves you {money(-remaining)} ahead after costs.</>
+      ? <>{i18n.t('sandbox.afterCostsTheGainOnYour', {
+        usd: i18n.usd(close.net),
+        money: money(loss),
+        money2: money(remaining),
+      })}</>
+      : <>{i18n.t('sandbox.theHedgeOffsetsTheDropIn', { money: money(loss), money2: money(-remaining) })}</>
   }
-  if (close.net === 0n) return 'The hedge earned just enough to pay its costs.'
-  if (close.net < 0n) return <>The hedge lost {usd(-close.net)} after costs. That leaves fewer dollars to exchange for {currency}.</>
-  return <>After costs, the hedge adds {usd(close.net)} to the dollars available for your bills.</>
+  if (close.net === 0n) return i18n.t('sandbox.theHedgeEarnedJustEnoughTo')
+  if (close.net < 0n) return <>{i18n.t('sandbox.theHedgeLostAfterCostsThat', { usd: i18n.usd(-close.net), currency })}</>
+  return <>{i18n.t('sandbox.afterCostsTheHedgeAddsTo', { usd: i18n.usd(close.net) })}</>
 }
 
-function SpendingLesson({ currency, lesson, markets, explore, numbers }: Data & { currency: SpendingCurrency; numbers: ReactNode }) {
+function SpendingLesson({
+  currency,
+  lesson,
+  markets,
+  explore,
+  numbers,
+}: Data & { currency: SpendingCurrency; numbers: ReactNode }) {
+  const i18n = useMessages()
   const { setup, scenario, mode } = lesson
   const input = useMemo(() => parseSetup(setup), [setup])
   const latest = markets[markets.length - 1]
@@ -170,114 +252,262 @@ function SpendingLesson({ currency, lesson, markets, explore, numbers }: Data & 
   const selection = useRateSelection(move, 0, spendingMoveBps, next => {
     explore({ ...lesson, scenario: { ...scenario, shocks: { [currency]: next } } })
   })
-  const rates = useMemo(() => input && mode === 'stress'
-    ? guidedRates(0, 2000, 100, value => currency + ' ' + percent(value), value => {
-        const { hedge, outcome } = stressTest(input, latest, { [currency]: value }, scenario.days, false)
-        return { hedge, ...outcome }
-      })
-    : null, [input, mode, latest, currency, scenario.days])
+  const rates = useMemo(
+    () =>
+      input && mode === 'stress'
+        ? guidedRates(
+            0,
+            2000,
+            100,
+            i18n.usd,
+            value => currency + ' ' + percent(i18n, value),
+            value => {
+              const { hedge, outcome } = stressTest(input, latest, { [currency]: value }, scenario.days, false)
+              return { hedge, ...outcome }
+            },
+          )
+        : null,
+    [i18n, input, mode, latest, currency, scenario.days],
+  )
   if (!input) return null
   const review = mode === 'history' ? risingCosts(input, markets) : null
-  if (review && !review.replay) return <p className="lab-pad">There was no increase in {currency} bills in these 30-day windows.</p>
+  if (review && !review.replay) return <p className="lab-pad">{i18n.t('sandbox.thereWasNoIncreaseInBills', { currency })}</p>
   const history = review?.replay ? backtest(input, review.replay, 365) : null
   const stress = rates?.at(move).result
   const hedge = history?.hedge ?? stress?.hedge
   const point = history?.points.at(-1) ?? stress
   if (!point || !hedge) return null
-  const codeRate = (market: Market) => '$' + rate(inUnits(market.rates[currency], fxScale))
+  const codeRate = (market: Market) =>
+    i18n.t('sandbox.chart.dollars', { sign: '', amount: i18n.rate(inUnits(market.rates[currency], fxScale)) })
   const startRate = hedge.start.rates[currency]
-  const amounts = spendingAmounts(point, currency, startRate)
+  const amounts = spendingAmounts(i18n, point, currency, startRate)
   const { money, start, plain, hedged } = amounts
-  const bill = new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2 })
-    .format(inUnits(input.expenses[0].monthly))
+  const bill = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(
+    inUnits(input.expenses[0].monthly),
+  )
   // Both comparisons spend the same starting balance at the closing rate.
   // Express lost buying power in closing dollars to compare it with hedge P&L.
   const rateChange = point.market.rates[currency] - startRate
-  const exposure = input.treasury * rateChange / startRate
+  const exposure = (input.treasury * rateChange) / startRate
   const rise = 100 * inUnits(rateChange, startRate)
   return (
     <section className="guide-grid">
       {rates && !hedge.belowMinimum && <DollarScenarios rates={rates} days={point.days} {...selection} />}
-      <Comparison hedge={hedge} close={point.close} title={`Buying power after ${String(point.days)} days`} exposure={exposure}
-        coverageLabel="of the loss covered" end={history ? point.market.date : undefined}
-        plain={money(plain)} hedged={hedged !== null ? money(hedged) : 'Unknown'}>
-        You start with <strong>{amount(input.treasury)}</strong>, enough to buy <strong>{money(start)}</strong>.{' '}
-        {history
-          ? <>After {point.days} days, the same {currency} bills cost <strong>{rise < 0.005 ? 'less than 0.01' : number(rise, 2)}% more</strong> in dollars. This was the steepest rise we found in the past year.</>
-          : <>Suppose your {currency} bills cost <strong>{move === 0 ? 'the same' : number(Math.abs(move) / 100) + '% ' + (move > 0 ? 'more' : 'less')}</strong> in dollars after {point.days} days.</>}
+      <Comparison
+        hedge={hedge}
+        close={point.close}
+        title={i18n.t('sandbox.buyingPowerAfterDays', { days: i18n.number(point.days) })}
+        exposure={exposure}
+        coverageLabel={i18n.t('sandbox.ofTheLossCovered')}
+        end={history ? point.market.date : undefined}
+        plain={money(plain)}
+        hedged={hedged !== null ? money(hedged) : i18n.t('sandbox.unknown')}
+      >
+        {i18n.rich('sandbox.youStartWithEnoughToBuy', {
+          strong: <strong>{i18n.amount(input.treasury)}</strong>,
+          strong2: <strong>{money(start)}</strong>,
+        })}
+        {history ? (
+          <>
+            {i18n.rich('sandbox.afterDaysTheSameBillsCost', {
+              days: point.days,
+              currency,
+              strong: (
+                <strong>
+                  {i18n.t('sandbox.stateMore', {
+                    state: rise < 0.005
+                      ? i18n.t('sandbox.lessThanThreshold', { value: i18n.percent(0.01, 2) })
+                      : i18n.percent(rise, 2),
+                  })}
+                </strong>
+              ),
+            })}
+          </>
+        ) : (
+          <>
+            {i18n.rich('sandbox.supposeYourBillsCostInDollars', {
+              currency,
+              strong: (
+                <strong>
+                  {move === 0
+                    ? i18n.t('sandbox.theSame')
+                    : i18n.t(move > 0 ? 'sandbox.costMore' : 'sandbox.costLess', {
+                        value: i18n.percent(Math.abs(move) / 100, 0),
+                      })}
+                </strong>
+              ),
+              days: point.days,
+            })}
+          </>
+        )}
       </Comparison>
-      <Outcome hedge={hedge} close={point.close} headline={spendingHeadline(amounts, point)} detail={spendingDetail(point, amounts, currency, !!review)}
-        riskExample={rates?.breach && 'A ' + number(-rates.breach.value / 100) + '% drop in ' + currency} breachDate={history?.breach?.date}>
+      <Outcome
+        hedge={hedge}
+        close={point.close}
+        headline={spendingHeadline(i18n, amounts, point)}
+        detail={spendingDetail(i18n, point, amounts, currency, !!review)}
+        riskExample={rates?.breach && i18n.t('sandbox.aDropIn', { number: i18n.number(-rates.breach.value / 100), currency })}
+        breachDate={history?.breach?.date}
+      >
         {numbers}
       </Outcome>
       <div className="guide-case">
-        {review ? <Replay {...review} risk={currency + ' bills rose in dollar terms'} hedge={hedge} close={point.close}
-          days={point.days} />
-          : rates && <RateExplorer rates={rates} {...selection}
-            label={'Dollar cost of ' + currency} display={percent(move)} low={percent(rates.min)} high={percent(rates.max)}
-            belowMinimum={hedge.belowMinimum} />}
-        <BeforeAfter label={'Cost of 1 ' + currency} before={codeRate(hedge.start)} after={codeRate(point.market)} />
-        <Explanation hedge={hedge} close={point.close} stress={mode === 'stress'}
-          note={point.hedged && !hedge.belowMinimum && <>At {bill} a month, your balance lasts {months(point.plain.months)} months without a hedge and {months(point.hedged.months)} months with it.</>}>
-          This position can gain when the dollar weakens against PLXY’s six currencies.{' '}
-          {!isIndexCurrency(currency) ? <>{currency} is outside that basket. A move in {currency} alone can’t generate a gain, and costs still apply.</>
-            : <>The other five currencies can offset a move in {currency}. If the dollar strengthens, the hedge can lose money.</>}
+        {review ? (
+          <Replay
+            {...review}
+            risk={i18n.t('sandbox.billsRoseInDollarTerms', { currency })}
+            hedge={hedge}
+            close={point.close}
+            days={point.days}
+          />
+        ) : (
+          rates && (
+            <RateExplorer
+              rates={rates}
+              {...selection}
+              label={i18n.t('sandbox.dollarCostOf', { currency })}
+              display={percent(i18n, move)}
+              low={percent(i18n, rates.min)}
+              high={percent(i18n, rates.max)}
+              belowMinimum={hedge.belowMinimum}
+            />
+          )
+        )}
+        <BeforeAfter
+          label={i18n.t('sandbox.costOf1', { currency })}
+          before={codeRate(hedge.start)}
+          after={codeRate(point.market)}
+        />
+        <Explanation
+          hedge={hedge}
+          close={point.close}
+          stress={mode === 'stress'}
+          note={
+            point.hedged &&
+            !hedge.belowMinimum && (
+              <>
+                {i18n.t('sandbox.atAMonthYourBalanceLasts', {
+                  bill,
+                  months: months(i18n, point.plain.months),
+                  months2: months(i18n, point.hedged.months),
+                })}
+              </>
+            )
+          }
+        >
+          {i18n.rich('sandbox.thisPositionCanGainWhenThe', {
+            state: !isIndexCurrency(currency) ? (
+              <>{i18n.t('sandbox.isOutsideThatBasketAMove', { currency, currency2: currency })}</>
+            ) : (
+              <>{i18n.t('sandbox.theOtherFiveCurrenciesCanOffset', { currency })}</>
+            ),
+          })}
         </Explanation>
       </div>
     </section>
   )
 }
 
-function revenueHeadline({ close, discount, lostContribution }: RevenueResult, prices: boolean) {
+function revenueHeadline(i18n: Messages, { close, discount, lostContribution }: RevenueResult, prices: boolean) {
   if (!close) return null
-  if (close.net === 0n) return 'Your hedge breaks even'
-  if (close.net < 0n) return <>The hedge leaves you <strong className="lab-loss">{usd(-close.net)} worse off</strong></>
+  if (close.net === 0n) return i18n.t('sandbox.yourHedgeBreaksEven')
+  if (close.net < 0n) return <>{i18n.rich('sandbox.theHedgeLeavesYou', {
+    strong: <strong className="lab-loss">{i18n.t('sandbox.worseOff', { usd: i18n.usd(-close.net) })}</strong>,
+  })}</>
   const cost = prices ? discount : lostContribution
-  if (!cost) return <>Your hedge gains <strong className="text-positive">{usd(close.net)}</strong></>
+  if (!cost) return <>{i18n.rich('sandbox.yourHedgeGains', {
+    strong: <strong className="text-positive">{i18n.usd(close.net)}</strong>,
+  })}</>
   const covered = close.net < cost ? close.net : cost
-  return <>The hedge covers <strong className="text-positive">{usd(covered)}</strong> {prices ? 'of your discount' : 'in lost earnings'}</>
+  return <>{i18n.rich('sandbox.theHedgeCovers', {
+    strong: <strong className="text-positive">{i18n.usd(covered)}</strong>,
+    state: prices ? i18n.t('sandbox.ofYourDiscount') : i18n.t('sandbox.inLostEarnings'),
+  })}</>
 }
 
-function revenueDetail(result: RevenueResult, prices: boolean, cost: bigint, remaining: bigint) {
+function revenueDetail(i18n: Messages, result: RevenueResult, prices: boolean, cost: bigint, remaining: bigint) {
   const { change, discount, lost, input, cappedPrice, close, renewal } = result
-  if (!renewal.path && change === 0) return 'Rates stayed flat. The only cost is what you pay to open, hold and close the hedge.'
+  if (!renewal.path && change === 0) return i18n.t('sandbox.ratesStayedFlatTheOnlyCost')
   if (!renewal.path && change < 0 && close && close.net < 0n) {
-    return <>A weaker dollar makes your product cheaper in euros. We assume no discount and no lost customers, but the long USD hedge loses money.</>
+    return <>{i18n.t('sandbox.aWeakerDollarMakesYourProduct')}</>
   }
-  if (!discount) return 'The price in euros hasn’t risen, so this example assumes no discount and no lost customers.'
-  if (!prices && !lost) return 'No customers leave at this price, so there are no lost sales to cover.'
-  if (!prices && !cost) return 'Each sale costs as much as it earns. Losing customers leaves earnings unchanged before the hedge.'
-  if (remaining < 0n) return <>After covering {usd(cost)} in {prices ? 'discounts' : 'lost earnings'}, you have {usd(-remaining)} left over.</>
-  if (prices) return <>Each customer saves {amount(input.price - cappedPrice)}. With the hedge, the discount costs you {usd(remaining)} in total after fees.</>
-  return <>If {lost === 1n ? 'one customer leaves' : number(Number(lost)) + ' customers leave'}, you lose {amount(input.price - input.unitCost)} per sale after variable costs. With the hedge, the total loss is {usd(remaining)}.</>
+  if (!discount) return i18n.t('sandbox.thePriceInEurosHasnT')
+  if (!prices && !lost) return i18n.t('sandbox.noCustomersLeaveAtThisPrice')
+  if (!prices && !cost) return i18n.t('sandbox.eachSaleCostsAsMuchAs')
+  if (remaining < 0n) return <>{i18n.t('sandbox.afterCoveringInYouHaveLeft', {
+    usd: i18n.usd(cost),
+    state: prices ? i18n.t('sandbox.discounts') : i18n.t('sandbox.lostEarnings'),
+    usd2: i18n.usd(-remaining),
+  })}</>
+  if (prices) return <>{i18n.t('sandbox.eachCustomerSavesWithTheHedge', {
+    amount: i18n.amount(input.price - cappedPrice),
+    usd: i18n.usd(remaining),
+  })}</>
+  return <>{i18n.t('sandbox.ifYouLosePerSaleAfter', {
+    state: lost === 1n ? i18n.t('sandbox.oneCustomerLeaves') : i18n.t('sandbox.customersLeave', { lost: i18n.number(Number(lost)) }),
+    amount: i18n.amount(input.price - input.unitCost),
+    usd: i18n.usd(remaining),
+  })}</>
 }
 
-function pricingNote({ cappedPrice, entryEUR, input, funding }: RevenueResult) {
-  return <>
-    A {usd(cappedPrice)} invoice keeps the bill at or below {euro(entryEUR)}.{' '}
-    {cappedPrice < input.unitCost
-      ? <>This is {usd(input.unitCost - cappedPrice)} below your cost per customer.</>
-      : <>That leaves {usd(cappedPrice - input.unitCost)} per sale after variable costs.</>}
-    {funding && funding.funded > 0n && funding.remaining > 0n && <> Passing on just the hedge gain lowers the bill to {euro(funding.fundedEUR)}.</>}
-  </>
+function pricingNote(i18n: Messages, { cappedPrice, entryEUR, input, funding }: RevenueResult) {
+  return (
+    <>
+      {i18n.rich('sandbox.aInvoiceKeepsTheBillAt', {
+        usd: i18n.usd(cappedPrice),
+        euro: i18n.euro(entryEUR),
+        state:
+          cappedPrice < input.unitCost ? (
+            <>{i18n.t('sandbox.thisIsBelowYourCostPer', { usd: i18n.usd(input.unitCost - cappedPrice) })}</>
+          ) : (
+            <>{i18n.t('sandbox.thatLeavesPerSaleAfterVariable', { usd: i18n.usd(cappedPrice - input.unitCost) })}</>
+          ),
+        funding: funding && funding.funded > 0n && funding.remaining > 0n && (
+          <>{i18n.t('sandbox.passingOnJustTheHedgeGain', { euro: i18n.euro(funding.fundedEUR) })}</>
+        ),
+      })}
+    </>
+  )
 }
 
 function CustomerExample({ result, prices }: { result: RevenueResult; prices: boolean }) {
+  const i18n = useMessages()
   const { input, renewal, entryEUR, listEUR, discount, cappedPrice, lost } = result
-  const customers = input.customers === 1n ? 'one overseas customer' : number(Number(input.customers)) + ' overseas customers'
-  return <>
-    You charge {customers} <strong>{amount(input.price)}{input.customers > 1n && ' each'}</strong>.{' '}
-    {entryEUR === listEUR
-      ? <>After {renewal.days} days, the bill is still <strong>{euro(entryEUR)}</strong>.</>
-      : <>Over {renewal.days} days, the same bill goes from <strong>{euro(entryEUR)}</strong> to <strong>{euro(listEUR)}</strong>.{renewal.path && ' This was the steepest rise we found in the past year.'}</>}{' '}
-    {discount > 0n && prices && <>You cut the price to <strong>{amount(cappedPrice)}</strong> to keep the euro bill from rising.</>}
-    {discount > 0n && !prices && <>You keep your dollar price and assume {lost
-      ? <><strong>{number(Number(lost))} {lost === 1n ? 'customer' : 'customers'}</strong> won’t renew.</>
-      : 'everyone renews.'}</>}
-  </>
+  return (
+    <>
+    {i18n.rich('sandbox.youCharge', {
+      customers: Number(input.customers),
+      price: <strong>{i18n.amount(input.price)}</strong>,
+      state: entryEUR === listEUR
+      ? <>{i18n.rich('sandbox.afterDaysTheBillIsStill', {
+        days: renewal.days,
+        strong: <strong>{i18n.euro(entryEUR)}</strong>,
+      })}</>
+      : <>{i18n.rich('sandbox.overDaysTheSameBillGoes', {
+        days: renewal.days,
+        strong: <strong>{i18n.euro(entryEUR)}</strong>,
+        strong2: <strong>{i18n.euro(listEUR)}</strong>,
+        path: renewal.path && i18n.t('sandbox.thisWasTheSteepestRiseWe'),
+      })}</>,
+      decision: discount <= 0n ? null : prices
+        ? i18n.rich('sandbox.youCutThePriceToTo', { strong: <strong>{i18n.amount(cappedPrice)}</strong> })
+        : i18n.rich('sandbox.keepPrice', {
+            lost: Number(lost),
+            count: <strong>{i18n.t('sandbox.leavers', { lost: Number(lost) })}</strong>,
+          }),
+    })}
+    </>
+  )
 }
 
-function RevenueLesson({ focus, lesson, markets, explore, numbers }: Data & { focus: 'prices' | 'demand'; numbers: ReactNode }) {
+function RevenueLesson({
+  focus,
+  lesson,
+  markets,
+  explore,
+  numbers,
+}: Data & { focus: 'prices' | 'demand'; numbers: ReactNode }) {
+  const i18n = useMessages()
   const { business } = lesson
   const { setup, stress, days, mode } = business
   const input = useMemo(() => parseRevenue(setup), [setup])
@@ -288,16 +518,32 @@ function RevenueLesson({ focus, lesson, markets, explore, numbers }: Data & { fo
   const selection = useRateSelection(value, base, euroMoveCents, next => {
     explore({ ...lesson, business: { ...business, stress: { ...stress, end: (next / 100).toFixed(4) } } })
   })
-  const rates = useMemo(() => input && mode === 'stress'
-    ? guidedRates(base, 22, 1, cents => '€1 = ' + quote(cents), cents => {
-        const renewal = stressRenewal(latest, { start, end: (cents / 100).toFixed(4), others, frozen }, days)
-        return renewal ? priceRenewal(input, renewal) : null
-      })
-    : null, [input, mode, latest, base, start, others, frozen, days])
+  const rates = useMemo(
+    () =>
+      input && mode === 'stress'
+        ? guidedRates(
+            base,
+            22,
+            1,
+            i18n.usd,
+            cents => i18n.t('sandbox.euroQuote', { quote: quote(i18n, cents) }),
+            cents => {
+              const renewal = stressRenewal(latest, { start, end: (cents / 100).toFixed(4), others, frozen }, days)
+              return renewal ? priceRenewal(input, renewal) : null
+            },
+          )
+        : null,
+    [i18n, input, mode, latest, base, start, others, frozen, days],
+  )
   if (!input) return null
   const report = mode === 'history' ? renewalHistory(input, markets, days) : null
   const result = report ? report.largest : rates?.at(value).result
-  if (!result) return <p className="lab-pad">{report ? 'No euro price increases occurred in these 30-day windows.' : 'This example is outside the PLXY price range.'}</p>
+  if (!result)
+    return (
+      <p className="lab-pad">
+        {report ? i18n.t('sandbox.noEuroPriceIncreasesOccurredIn') : i18n.t('sandbox.thisExampleIsOutsideThePlxy')}
+      </p>
+    )
   const { hedge, close, discount, listEUR, entryEUR, lost, lostContribution } = result
   const prices = focus === 'prices'
   const cost = prices ? discount : lostContribution
@@ -305,32 +551,109 @@ function RevenueLesson({ focus, lesson, markets, explore, numbers }: Data & { fo
   return (
     <section className="guide-grid">
       {rates && !hedge.belowMinimum && <DollarScenarios rates={rates} days={days} {...selection} />}
-      <Comparison hedge={hedge} close={close} exposure={cost} end={report ? result.renewal.end.date : undefined}
-        coverageLabel={prices ? 'of the discount covered' : 'of lost earnings recovered'}
-        title={!cost ? 'Net cost to your business' : prices ? 'Cost of the discount' : 'Lost earnings after variable costs'}
-        plain={usd(cost)} hedged={remaining < 0n ? usd(-remaining) + ' gain' : usd(remaining)}>
+      <Comparison
+        hedge={hedge}
+        close={close}
+        exposure={cost}
+        end={report ? result.renewal.end.date : undefined}
+        coverageLabel={prices ? i18n.t('sandbox.ofTheDiscountCovered') : i18n.t('sandbox.ofLostEarningsRecovered')}
+        title={
+          !cost
+            ? i18n.t('sandbox.netCostToYourBusiness')
+            : prices
+              ? i18n.t('sandbox.costOfTheDiscount')
+              : i18n.t('sandbox.lostEarningsAfterVariableCosts')
+        }
+        plain={i18n.usd(cost)}
+        hedged={remaining < 0n ? i18n.t('sandbox.gain', { usd: i18n.usd(-remaining) }) : i18n.usd(remaining)}
+      >
         <CustomerExample result={result} prices={prices} />
       </Comparison>
-      <Outcome hedge={hedge} close={close} headline={revenueHeadline(result, prices)} detail={revenueDetail(result, prices, cost, remaining)}
-        riskExample={rates?.breach && 'A rise to ' + quote(rates.breach.value) + ' per euro'}
-        breachDate={report && result.risk?.reason ? result.risk.date : undefined}>
+      <Outcome
+        hedge={hedge}
+        close={close}
+        headline={revenueHeadline(i18n, result, prices)}
+        detail={revenueDetail(i18n, result, prices, cost, remaining)}
+        riskExample={rates?.breach && i18n.t('sandbox.aRiseToPerEuro', { quote: quote(i18n, rates.breach.value) })}
+        breachDate={report && result.risk?.reason ? result.risk.date : undefined}
+      >
         {numbers}
       </Outcome>
       <div className="guide-case">
-        {report ? <Replay total={report.results.length} rising={report.weaker} complete={report.complete} helped={report.helped}
-          risk="The euro price rose" hedge={hedge} close={close} days={result.renewal.days} />
-          : rates && <RateExplorer rates={rates} {...selection}
-            label={`Value of €1 after ${String(days)} days`} display={quote(rates.base) + ' → ' + quote(value)}
-            low={quote(rates.min)} high={quote(rates.max)} belowMinimum={hedge.belowMinimum} />}
-        <BeforeAfter label={'What customers pay at ' + amount(input.price)} before={euro(entryEUR)} after={euro(listEUR)} />
-        {!prices && discount > 0n && <Movement label="Customers you might lose" value={input.lostPercent} min={0} max={100} step={1}
-          display={String(input.lostPercent) + '%'} low="None" high="All"
-          change={lostPercent => { explore({ ...lesson, business: { ...business, setup: { ...setup, lostPercent } } }); }} />}
-        <Explanation hedge={hedge} close={close} stress={mode === 'stress'}
-          note={discount > 0n && (prices ? pricingNote(result)
-            : <>Each sale brings in {usd(input.price - input.unitCost)} after {usd(input.unitCost)} in costs.
-              {lost > 0n && <> Losing {lost === 1n ? 'one customer' : number(Number(lost)) + ' customers'} means {usd(result.lostSales)} less in sales.</>}</>)}>
-          A long USD position can gain when the dollar strengthens. PLXY tracks six currencies, so the hedge can still lose money when the euro falls.
+        {report ? (
+          <Replay
+            total={report.results.length}
+            rising={report.weaker}
+            complete={report.complete}
+            helped={report.helped}
+            risk={i18n.t('sandbox.theEuroPriceRose')}
+            hedge={hedge}
+            close={close}
+            days={result.renewal.days}
+          />
+        ) : (
+          rates && (
+            <RateExplorer
+              rates={rates}
+              {...selection}
+              label={i18n.t('sandbox.valueOf1AfterDays', { days: i18n.number(days) })}
+              display={quote(i18n, rates.base) + ' → ' + quote(i18n, value)}
+              low={quote(i18n, rates.min)}
+              high={quote(i18n, rates.max)}
+              belowMinimum={hedge.belowMinimum}
+            />
+          )
+        )}
+        <BeforeAfter
+          label={i18n.t('sandbox.whatCustomersPayAt', { amount: i18n.amount(input.price) })}
+          before={i18n.euro(entryEUR)}
+          after={i18n.euro(listEUR)}
+        />
+        {!prices && discount > 0n && (
+          <Movement
+            label={i18n.t('sandbox.customersYouMightLose')}
+            value={input.lostPercent}
+            min={0}
+            max={100}
+            step={1}
+            display={i18n.percentInput(input.lostPercent)}
+            low={i18n.t('sandbox.none')}
+            high={i18n.t('sandbox.all')}
+            change={lostPercent => {
+              explore({ ...lesson, business: { ...business, setup: { ...setup, lostPercent } } })
+            }}
+          />
+        )}
+        <Explanation
+          hedge={hedge}
+          close={close}
+          stress={mode === 'stress'}
+          note={
+            discount > 0n &&
+            (prices ? (
+              pricingNote(i18n, result)
+            ) : (
+              <>
+                {i18n.rich('sandbox.eachSaleBringsInAfterIn', {
+                  usd: i18n.usd(input.price - input.unitCost),
+                  usd2: i18n.usd(input.unitCost),
+                  lost: lost > 0n && (
+                    <>
+                      {i18n.t('sandbox.losingMeansLessInSales', {
+                        state:
+                          lost === 1n
+                            ? i18n.t('sandbox.oneCustomer')
+                            : i18n.t('sandbox.lostCustomers', { lost: i18n.number(Number(lost)) }),
+                        usd: i18n.usd(result.lostSales),
+                      })}
+                    </>
+                  ),
+                })}
+              </>
+            ))
+          }
+        >
+          {i18n.t('sandbox.aLongUsdPositionCanGain')}
         </Explanation>
       </div>
     </section>

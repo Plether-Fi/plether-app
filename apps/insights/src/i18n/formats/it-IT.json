@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount} mila",
+  "formats.millions": "{amount} mln",
+  "formats.billions": "{amount} mld",
+  "formats.unavailable": "Non disponibile",
+  "formats.justNow": "ora",
+  "formats.secondsAgo": "{count, number} s fa",
+  "formats.minutesAgo": "{count, number} min fa",
+  "formats.hoursAgo": "{count, number} h fa",
+  "formats.daysAgo": "{count, plural, one {# giorno} other {# giorni}} fa"
+}

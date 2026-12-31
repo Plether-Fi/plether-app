@@ -9,6 +9,7 @@ import {
   SAMPLE_MEDIAN_MIN,
 } from './math.ts'
 import { macroCardReturnText } from './macroCardSvg.js'
+import type { GdpEstimate, JointRelease } from './bea.ts'
 import type { MacroCardStory } from './shareStories.ts'
 import type {
   MacroCatalystKey,
@@ -60,7 +61,7 @@ export interface MacroEventViewModel {
   canExportRecap60m: boolean
   canExportRecap90m?: boolean
   markers?: MacroEventMarker[]
-  exportDisabledReason: string | null
+  exportDisabledReason: 'disabled' | 'stale' | 'suspended' | null
   canonicalPath: string
 }
 
@@ -161,13 +162,13 @@ export function buildMacroEventViewModel(options: BuildEventViewModelOptions): M
   const consensusText = formatScaledValue(event.values.consensus?.scaledInt, catalyst)
   const firstActualText = formatScaledValue(event.values.firstActual?.scaledInt, catalyst)
 
-  let exportDisabledReason: string | null = null
+  let exportDisabledReason: MacroEventViewModel['exportDisabledReason'] = null
   if (!exportsEnabled) {
-    exportDisabledReason = 'Social card exports are temporarily disabled.'
+    exportDisabledReason = 'disabled'
   } else if (isPriceStale) {
-    exportDisabledReason = 'Price feed is delayed — export disabled until fresh finalized candles arrive.'
+    exportDisabledReason = 'stale'
   } else if (event.schedulingStatus === 'delayed' || event.schedulingStatus === 'cancelled') {
-    exportDisabledReason = 'Event schedule is suspended — share the canonical status link instead.'
+    exportDisabledReason = 'suspended'
   }
 
   const canExportMatrix =
@@ -241,6 +242,17 @@ export function buildMacroEventViewModel(options: BuildEventViewModelOptions): M
 
 interface ReleaseCard {
   story?: MacroCardStory
+  facts?: {
+    at: string
+    referencePeriod: string
+    companion?: JointRelease
+    gdpEstimate?: GdpEstimate
+    otherOverlap?: boolean
+    actual?: number
+    forecast?: number
+    delta: number | null
+    direction: MacroSurpriseClassification['direction']
+  }
   slug: string
   catalystKey: MacroCatalystKey
   catalystTitle: string

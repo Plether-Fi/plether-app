@@ -13,10 +13,10 @@ describe('individual PLXY position attribution', () => {
     expect(final.fx).toBe(117_000_000n)
     expect(final.fillImpact).toBe(-2_000_000n)
     expect(final.costs).toEqual([
-      { label: 'Execution fees', value: -8_000_000n },
-      { label: 'VPI', value: -4_000_000n },
-      { label: 'Carry', value: -1_750_000n },
-      { label: 'Execution rewards', value: -250_000n },
+      { kind: 'fees', value: -8_000_000n },
+      { kind: 'vpi', value: -4_000_000n },
+      { kind: 'carry', value: -1_750_000n },
+      { kind: 'rewards', value: -250_000n },
     ])
     for (const frame of frames) {
       expect(frame.costs!.reduce((sum, row) => sum + row.value, frame.fx + frame.fillImpact)).toBe(frame.net)
@@ -55,9 +55,9 @@ describe('individual PLXY position attribution', () => {
     const latest = positionAttribution(data).frames.at(-1)!
     expect(latest.action).toBe('Latest mark')
     expect(latest.net).toBe(106_750_003n)
-    expect(latest.costs).toContainEqual({ label: 'Price difference / rounding', value: 3n })
+    expect(latest.costs).toContainEqual({ kind: 'rounding', value: 3n })
     data.markObservedAt = data.events[0].occurredAt
-    expect(positionAttribution(data).warning).toContain('current mark')
+    expect(positionAttribution(data).warning).toBe('mark')
   })
 
   it('preserves unexplained changes and does not count cash and claim moves twice', () => {
@@ -67,7 +67,7 @@ describe('individual PLXY position attribution', () => {
     })
     const last = positionAttribution(data).frames.at(-1)!
     expect(last.net).toBe(101_000_025n)
-    expect(last.costs).toContainEqual({ label: 'Unexplained settlement change', value: 25n })
+    expect(last.costs).toContainEqual({ kind: 'unexplained', value: 25n })
   })
 
   it('uses receipt balances while settlement details are pending without guessing waivers', () => {
@@ -78,7 +78,7 @@ describe('individual PLXY position attribution', () => {
     const last = positionAttribution(data).frames.at(-1)!
     expect(last.net).toBe(101_000_001n)
     expect(last.settlementPending).toBe(true)
-    expect(last.costs).toContainEqual({ label: 'Unexplained settlement change', value: 1n })
+    expect(last.costs).toContainEqual({ kind: 'unexplained', value: 1n })
   })
 
   it('withholds net when a receipt is missing or inconsistent, without hiding FX', () => {
@@ -97,11 +97,11 @@ describe('individual PLXY position attribution', () => {
     a.samples[0].basketPrice = '100000001'
     expect(positionAttribution(data).frames).toHaveLength(2)
     data.events[1].activityType = 'Liquidated'
-    expect(positionAttribution(data).warning).toMatch(/liquidation/)
+    expect(positionAttribution(data).warning).toBe('liquidation')
     data.events[1].activityType = 'Close'
     delete a.fills.exit
     expect(positionAttribution(data).frames).toHaveLength(1)
-    expect(positionAttribution(data).warning).toMatch(/missing/)
+    expect(positionAttribution(data).warning).toBe('missing')
     delete a.fills.entry!.oracle.contributions['CHF/USD']
     expect(positionAttribution(data).frames).toEqual([])
     data.attribution = undefined

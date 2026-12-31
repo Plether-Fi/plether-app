@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount} nghìn",
+  "formats.millions": "{amount} tr",
+  "formats.billions": "{amount} tỷ",
+  "formats.unavailable": "Không có dữ liệu",
+  "formats.justNow": "vừa xong",
+  "formats.secondsAgo": "{count, number} giây trước",
+  "formats.minutesAgo": "{count, number} phút trước",
+  "formats.hoursAgo": "{count, number} giờ trước",
+  "formats.daysAgo": "{count, number} ngày trước"
+}

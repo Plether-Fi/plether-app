@@ -1,7 +1,6 @@
+import { useMessages } from '../i18n/position'
 import { useId, useMemo, useState } from 'react'
 import {
-  classifyLiquidationBuffer,
-  formatLeverageX100,
   rawToDisplayPrice,
   type PositionLifecycleDetail,
   type PositionPricePoint,
@@ -10,12 +9,6 @@ import {
 } from '../api/positions'
 import { chartInspection } from './chartInspection'
 import { useContainerWidth } from '../hooks/useContainerWidth'
-import {
-  formatCompactAssets,
-  formatPrice,
-  formatSignedAssets,
-  formatUtc,
-} from '../utils/format'
 import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, Panel, Pnl } from './ui'
 import { SlidingGroup } from './SlidingGroup'
@@ -43,11 +36,11 @@ function parseUsdg(raw: string): number {
 }
 
 const eventKeys = {
-  open: { label: 'Open / Scale-in', color: 'var(--color-chart-violet)' },
-  margin: { label: 'Add margin', color: 'var(--color-chart-gold)' },
-  close: { label: 'Partial / Close', color: 'var(--color-chart-accent)' },
-  liquidation: { label: 'Liquidated', color: 'var(--color-negative)' },
-}
+  open: { label: 'position.openScaleIn', color: 'var(--color-chart-violet)' },
+  margin: { label: 'analytics.addMargin', color: 'var(--color-chart-gold)' },
+  close: { label: 'position.partialClose2', color: 'var(--color-chart-accent)' },
+  liquidation: { label: 'analytics.liquidated', color: 'var(--color-negative)' },
+} as const
 
 function eventKey(action: string) {
   if (action === 'Open' || action === 'Scale-in') return eventKeys.open
@@ -88,6 +81,7 @@ export function PositionLifecycleChart({
   events,
   protections,
 }: PositionLifecycleChartProps) {
+  const i18n = useMessages()
   const [mode, setMode] = useState<LifecycleChartMode>('price')
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const [chartBoxRef, chartWidth] = useContainerWidth(DEFAULT_WIDTH)
@@ -240,7 +234,7 @@ export function PositionLifecycleChart({
       if (entryDisplay != null) {
         refLines.push({
           y: yOf(entryDisplay),
-          label: `Entry ${entryDisplay.toFixed(4)}`,
+          label: i18n.t('position.entry', { entryDisplay: i18n.fmt.decimal(entryDisplay, 4) }),
           color: 'var(--color-chart-accent)',
           dashed: true,
         })
@@ -248,7 +242,7 @@ export function PositionLifecycleChart({
       if (liqPlotVal != null) {
         refLines.push({
           y: yOf(liqPlotVal),
-          label: `Liq ${liqPlotVal.toFixed(4)}`,
+          label: i18n.t('position.liqLiqplotval', { liqPlotVal: i18n.fmt.decimal(liqPlotVal, 4) }),
           color: 'var(--color-brand-orange)',
           dashed: true,
         })
@@ -256,7 +250,7 @@ export function PositionLifecycleChart({
       if (tpPlotVal != null) {
         refLines.push({
           y: yOf(tpPlotVal),
-          label: `TP ${tpPlotVal.toFixed(4)}`,
+          label: i18n.t('position.tpTpplotval', { tpPlotVal: i18n.fmt.decimal(tpPlotVal, 4) }),
           color: 'var(--color-positive-dark)',
           dashed: true,
         })
@@ -264,7 +258,7 @@ export function PositionLifecycleChart({
       if (slPlotVal != null) {
         refLines.push({
           y: yOf(slPlotVal),
-          label: `SL ${slPlotVal.toFixed(4)}`,
+          label: i18n.t('position.slSlplotval', { slPlotVal: i18n.fmt.decimal(slPlotVal, 4) }),
           color: 'var(--color-chart-gold)',
           dashed: true,
         })
@@ -272,7 +266,7 @@ export function PositionLifecycleChart({
 
       const yTicks = [0, 0.5, 1].map((frac) => {
         const val = padMin + (padMax - padMin) * frac
-        return { y: yOf(val), label: val.toFixed(4) }
+        return { y: yOf(val), label: i18n.fmt.decimal(val, 4) }
       })
 
       const entryY = entryDisplay != null ? yOf(entryDisplay) : null
@@ -331,7 +325,7 @@ export function PositionLifecycleChart({
 
       const yTicks = [padMax, 0, padMin].map((v) => ({
         y: yOf(v),
-        label: `${v > 0 ? '+' : ''}${v.toFixed(0)}`,
+        label: `${v > 0 ? '+' : ''}${i18n.fmt.decimal(v, 0)}`,
       }))
 
       return {
@@ -366,7 +360,7 @@ export function PositionLifecycleChart({
     }
     const yTicks = [ceiling, ceiling / 2, 0].map((v) => ({
       y: yOf(v),
-      label: `${v.toFixed(0)}×`,
+      label: `${i18n.fmt.decimal(v, 0)}×`,
     }))
 
     return {
@@ -380,37 +374,39 @@ export function PositionLifecycleChart({
       zeroY: yOf(0),
       splitBaselineY: null as number | null,
     }
-  }, [series, events, mode, entryDisplay, liqDisplay, mfeDisplay, maeDisplay, tpPrice, slPrice, plotW, plotH])
+  }, [i18n, series, events, mode, entryDisplay, liqDisplay, mfeDisplay, maeDisplay, tpPrice, slPrice, plotW, plotH])
 
   const activeIdx =
-    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < series.length
-      ? hoveredIdx
-      : series.length - 1
+    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < series.length ? hoveredIdx : series.length - 1
   const activePt = series.at(activeIdx)
-  const activeLiqBuf = classifyLiquidationBuffer(activePt?.distanceToLiquidationBps)
+  const activeLiqBuf = i18n.fmt.classifyLiquidationBuffer(activePt?.distanceToLiquidationBps)
 
   return (
     <Panel className="p-4 sm:p-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
         <div>
           <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-            Position Price Path &amp; Risk Trajectory
+            {i18n.t('position.positionPricePathRiskTrajectory')}
           </p>
           <p className="mt-1 text-xs text-content-tertiary">
             {mode === 'price'
-              ? 'Real indexed PLXY oracle mark curve with fill markers, entry level, and liquidation / TP-SL boundaries'
+              ? i18n.t('position.realIndexedPlxyOracleMarkCurve')
               : mode === 'pnl'
-                ? 'Mark-to-market unrealized PnL progression (USDG) over the position lifespan'
-                : 'Effective position leverage (×) across scale-ins, margin additions, and price moves'}
+                ? i18n.t('position.markToMarketUnrealizedPnlProgression', { assetSymbol: i18n.assetSymbol })
+                : i18n.t('position.effectivePositionLeverageAcrossScaleIns')}
           </p>
         </div>
 
-        <SlidingGroup className="flex items-stretch gap-1 sm:shrink-0" role="group" aria-label="Position chart view">
+        <SlidingGroup
+          className="flex max-w-full flex-wrap items-stretch gap-1 lg:shrink-0"
+          role="group"
+          aria-label={i18n.t('position.positionChartView')}
+        >
           {(
             [
-              ['price', 'Price & Levels'],
-              ['pnl', 'Unrealized PnL'],
-              ['leverage', 'Leverage (×)'],
+              ['price', i18n.t('position.priceLevels')],
+              ['pnl', i18n.t('position.unrealizedView')],
+              ['leverage', i18n.t('analytics.leverageAxis')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -421,7 +417,7 @@ export function PositionLifecycleChart({
                 setMode(id)
                 setHoveredIdx(null)
               }}
-              className={`min-h-touch border px-3 py-1.5 text-xs font-semibold transition-colors lg:min-h-control ${
+              className={`min-h-touch min-w-0 flex-auto wrap-anywhere border px-3 py-1.5 text-xs font-semibold transition-colors lg:min-h-control ${
                 mode === id
                   ? 'border-transparent text-brand-peach'
                   : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
@@ -436,36 +432,34 @@ export function PositionLifecycleChart({
       {!chart || !activePt ? (
         <div className="mt-4">
           <EmptyState
-            title="Price path unavailable"
-            message="No historical basket oracle observations overlapped this position window."
+            title={i18n.t('position.pricePathUnavailable')}
+            message={i18n.t('position.noHistoricalBasketOracleObservationsOverlapped')}
           />
         </div>
       ) : (
         <div className="mt-4 space-y-3">
           {/* Calm single-line readout bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/20 bg-app-bg px-4 py-2 text-xs">
-            <span className="font-mono text-content-tertiary">
-              {formatUtc(activePt.occurredAt)}
-            </span>
+            <span className="font-mono text-content-tertiary">{i18n.fmt.formatUtc(activePt.occurredAt)}</span>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono tabular-nums">
               <span>
-                <span className="text-content-tertiary">Mark </span>
+                <span className="text-content-tertiary">{i18n.t('analytics.mark')}</span>
                 <span className="font-semibold text-content-primary">
-                  {formatPrice(activePt.rawPrice)}
+                  {i18n.fmt.formatPrice(activePt.rawPrice)}
                 </span>
               </span>
               <span>
-                <span className="text-content-tertiary">uPnL </span>
+                <span className="text-content-tertiary">{i18n.t('analytics.upnl')}</span>
                 <Pnl value={activePt.unrealizedPnlAssets} className="font-semibold" />
               </span>
               <span>
-                <span className="text-content-tertiary">Lev </span>
+                <span className="text-content-tertiary">{i18n.t('position.lev')}</span>
                 <span className="font-semibold text-chart-accent">
-                  {formatLeverageX100(activePt.leverageX100)}
+                  {i18n.fmt.formatLeverageX100(activePt.leverageX100)}
                 </span>
               </span>
               <span>
-                <span className="text-content-tertiary">Liq buf </span>
+                <span className="text-content-tertiary">{i18n.t('position.liqBuf')}</span>
                 <span className="text-content-primary">{activeLiqBuf.text}</span>
               </span>
             </div>
@@ -489,11 +483,19 @@ export function PositionLifecycleChart({
                   viewBox={`0 0 ${String(chartWidth)} ${String(HEIGHT)}`}
                   style={{ height: `${String(HEIGHT)}px` }}
                   className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
-                  aria-label={`Position ${mode} trajectory chart`}
+                  aria-label={i18n.t('position.positionTrajectoryChart', { mode: i18n.code(mode) })}
                   {...chartInspection({
-                    count: series.length, index: activeIdx, width: chartWidth, select: setHoveredIdx,
-                    xAt: i => chart.coords[i].x,
-                    valueText: `${formatUtc(activePt.occurredAt)}, mark ${formatPrice(activePt.rawPrice)}, unrealized P&L ${formatSignedAssets(activePt.unrealizedPnlAssets)}, leverage ${formatLeverageX100(activePt.leverageX100)}`,
+                    count: series.length,
+                    index: activeIdx,
+                    width: chartWidth,
+                    select: setHoveredIdx,
+                    xAt: (i) => chart.coords[i].x,
+                    valueText: i18n.t('position.markUnrealizedPLLeverage', {
+                      occurredAt: i18n.fmt.formatUtc(activePt.occurredAt),
+                      rawPrice: i18n.fmt.formatPrice(activePt.rawPrice),
+                      unrealizedPnlAssets: i18n.fmt.formatSignedAssets(activePt.unrealizedPnlAssets),
+                      leverageX100: i18n.fmt.formatLeverageX100(activePt.leverageX100),
+                    }),
                   })}
                 >
                   {hasSplit && (
@@ -590,7 +592,7 @@ export function PositionLifecycleChart({
                         strokeWidth={1.75}
                       >
                         <title>
-                          {`${dot.ev.action} @ ${formatPrice(dot.ev.price)} (${formatUtc(dot.ev.occurredAt)})`}
+                          {`${i18n.activity(dot.ev.action)} @ ${i18n.fmt.formatPrice(dot.ev.price)} (${i18n.fmt.formatUtc(dot.ev.occurredAt)})`}
                         </title>
                       </circle>
                     </g>
@@ -636,16 +638,23 @@ export function PositionLifecycleChart({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-content-tertiary">
             {chart.eventDots.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                {Object.values(eventKeys).filter(key => chart.eventDots.some(dot => dot.key === key)).map(key => (
-                  <span key={key.label} className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: key.color }} />
-                    {key.label}
-                  </span>
-                ))}
+                {Object.values(eventKeys)
+                  .filter((key) => chart.eventDots.some((dot) => dot.key === key))
+                  .map((key) => (
+                    <span key={key.label} className="inline-flex items-center gap-1.5">
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: key.color }}
+                      />
+                      {i18n.t(key.label)}
+                    </span>
+                  ))}
               </div>
             )}
             <span className="font-mono">
-              Peak notional {formatCompactAssets(position.peakNotionalAssets)}
+              {i18n.t('position.peakNotional', {
+                peakNotionalAssets: i18n.fmt.formatCompactAssets(position.peakNotionalAssets),
+              })}
             </span>
           </div>
         </div>

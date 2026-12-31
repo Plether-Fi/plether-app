@@ -27,11 +27,18 @@
     "design:tokens": "node scripts/check-design-tokens.mjs && node --test scripts/check-design-tokens.test.mjs",
     "design:consistency": "npm run design:tokens && node scripts/check-design-consistency.mjs",
     "design:check": "npm run lint && npm run design:review --",
-    "design:review": "node scripts/design-review.mjs"
+    "design:review": "node scripts/design-review.mjs",
+    "i18n:extract": "node scripts/i18n.mjs extract",
+    "i18n:check": "node --test scripts/i18n.test.mjs && node scripts/i18n.mjs check",
+    "i18n:review": "node scripts/i18n-review.mjs",
+    "i18n:packet": "node scripts/i18n-packet.mjs",
+    "i18n:smoke": "node scripts/i18n-smoke.mjs",
+    "i18n:rehearse": "npm run i18n:check && node scripts/i18n-smoke.mjs --rehearse"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/uncut-sans": "^5.3.1",
+    "@formatjs/icu-messageformat-parser": "^3.5.23",
     "@privy-io/react-auth": "3.52.1",
     "@privy-io/wagmi": "4.0.20",
     "@resvg/resvg-wasm": "^2.6.2",
@@ -39,6 +46,7 @@
     "posthog-js": "^1.467.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-intl": "^13.0.0",
     "react-router-dom": "^7.18.7",
     "viem": "2.58.14",
     "wagmi": "^3.7.12"

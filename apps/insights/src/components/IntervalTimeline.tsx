@@ -1,3 +1,4 @@
+import { useMessages } from '../i18n/analytics'
 import type { KeyboardEvent, PointerEvent } from 'react'
 
 interface IntervalTimelineProps<T> {
@@ -11,12 +12,21 @@ interface IntervalTimelineProps<T> {
   onClear?: () => void
 }
 
-const stepClass = 'grid size-touch shrink-0 place-items-center border border-brand-border/35 text-base text-interactive enabled:hover:bg-interactive/10 disabled:opacity-40 lg:size-control'
+const stepClass =
+  'grid size-touch shrink-0 place-items-center border border-brand-border/35 text-base text-interactive enabled:hover:bg-interactive/10 disabled:opacity-40 lg:size-control'
 
 /** One hit area for the entire strip. The buttons give touch users precise single-step control. */
 export function IntervalTimeline<T extends { bucketStart: string }>({
-  label, intervals, index, onSelect, describe, color, inspectOnHover, onClear,
+  label,
+  intervals,
+  index,
+  onSelect,
+  describe,
+  color,
+  inspectOnHover,
+  onClear,
 }: IntervalTimelineProps<T>) {
+  const i18n = useMessages()
   const last = intervals.length - 1
   if (last < 0) return null
   const clamp = (value: number) => Math.max(0, Math.min(last, value))
@@ -45,12 +55,14 @@ export function IntervalTimeline<T extends { bucketStart: string }>({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div dir="ltr" className="flex items-center gap-2">
       <button
         type="button"
-        aria-label={`Previous interval, ${label}`}
+        aria-label={i18n.t('analytics.previousInterval', { label })}
         disabled={current === 0}
-        onClick={() => { onSelect(current - 1) }}
+        onClick={() => {
+          onSelect(current - 1)
+        }}
         className={stepClass}
       >
         ←
@@ -93,14 +105,18 @@ export function IntervalTimeline<T extends { bucketStart: string }>({
       </div>
       <button
         type="button"
-        aria-label={`Next interval, ${label}`}
+        aria-label={i18n.t('analytics.nextInterval', { label })}
         disabled={current === last}
-        onClick={() => { onSelect(current + 1) }}
+        onClick={() => {
+          onSelect(current + 1)
+        }}
         className={stepClass}
       >
         →
       </button>
-      <span className="sr-only" role="status">{current + 1} of {intervals.length}. {value}</span>
+      <span className="sr-only" role="status">
+        {i18n.rich('analytics.currentOfCountValue', { current: current + 1, count: intervals.length, value })}
+      </span>
     </div>
   )
 }

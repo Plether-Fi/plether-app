@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { chooseLanguage, LocaleHarness } from '../test/locales'
 import { WalletProvider } from './WalletProvider'
 import { useRegistrationWallet } from './useRegistrationWallet'
 
@@ -202,6 +203,28 @@ describe('Insights Privy wallet provider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
     act(() => { mocks.onError?.(code) })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('translates a retained picker and a connection error without reopening or changing owners', async () => {
+    const show = (picker?: ReactNode) => (
+      <LocaleHarness path="/register">
+        <Provider />
+        {picker}
+      </LocaleHarness>
+    )
+    const view = render(show())
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    const options = mocks.connectExternal.mock.lastCall?.[0] as { description: ReactNode }
+    view.rerender(show(options.description))
+    const email = screen.getByRole('button', { name: 'Log in with Email' })
+    act(() => { mocks.onError?.('client_request_timeout') })
+    await chooseLanguage('de-DE')
+    expect(screen.getByRole('alert')).toHaveTextContent('Die Wallet-Verbindung ist fehlgeschlagen.')
+    expect(screen.getByRole('button', { name: 'Mit E-Mail anmelden' })).toBe(email)
+    expect(screen.getByRole('button', { name: 'Mit Google anmelden' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeInTheDocument()
+    expect(mocks.connectExternal).toHaveBeenCalledOnce()
+    expect(mocks.connect).not.toHaveBeenCalled()
   })
 
   it('retains actionable connection errors', () => {

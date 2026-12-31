@@ -1,19 +1,22 @@
+import { shortHash } from '../i18n/analytics'
+import { useRegistry } from '../i18n/registry'
+import { type Messages, useMessages } from '../i18n/contracts'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { formatEther, isAddress, type Abi, type Address } from 'viem'
+import { isAddress, type Abi, type Address } from 'viem'
 import {
   InsightsApiError,
   PROTOCOL_CORE_GITHUB_REPO,
   formatProtocolParamValue,
   protocolCommitGitHubUrl,
   protocolContractGitHubUrl,
-  shortHash,
   useProtocolManifest,
   type ProtocolContractCategory,
   type ProtocolContractRecord,
   type ProtocolParameterRecord,
 } from '../api'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
@@ -27,7 +30,7 @@ import {
 import { ContractMethodCard } from '../components/contracts/ContractMethodCard'
 import { ContractValueView } from '../components/contracts/ContractValueView'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
-import { inspectContractAbi } from '../contracts/abiUtils'
+import { inspectContractAbi, revertSummary } from '../contracts/abiUtils'
 import { useContractAbi } from '../contracts/registry'
 import {
   getContractPublicClient,
@@ -39,7 +42,7 @@ import {
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
-import { formatAssets, shortAddress } from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 type ContractTabId = 'overview' | 'read' | 'write' | 'logs' | 'events' | 'abi'
@@ -47,12 +50,14 @@ type WriteMethodFilter = 'all' | 'user' | 'admin' | 'payable'
 
 const VALID_TABS: readonly ContractTabId[] = ['overview', 'read', 'write', 'logs', 'events', 'abi']
 
-const CATEGORY_LABEL: Record<ProtocolContractCategory, string> = {
-  core: 'Core',
-  orders: 'Orders',
-  liquidity: 'Liquidity',
-  oracle: 'Oracle & Lenses',
-  safety: 'Safety & Admin',
+function getCategoryLabel(i18n: Messages): Record<ProtocolContractCategory, string> {
+  return {
+    core: i18n.t('analytics.core'),
+    orders: i18n.t('analytics.orders'),
+    liquidity: i18n.t('analytics.liquidity'),
+    oracle: i18n.t('analytics.oracleLenses'),
+    safety: i18n.t('analytics.safetyAdmin'),
+  }
 }
 
 function GitHubIcon({ className = 'h-3 w-3 shrink-0' }: { className?: string }) {
@@ -63,12 +68,15 @@ function GitHubIcon({ className = 'h-3 w-3 shrink-0' }: { className?: string }) 
   )
 }
 
-function formatEthBalance(wei: bigint): string {
-  const eth = Number(formatEther(wei))
-  if (!Number.isFinite(eth)) return `${formatEther(wei)} ETH`
-  if (wei === 0n) return '0 ETH'
-  if (eth < 0.0001) return '<0.0001 ETH'
-  return `${eth.toLocaleString('en-US', { maximumFractionDigits: 4 })} ETH`
+function formatEthBalance(i18n: Messages, wei: bigint): string {
+  if (wei === 0n) return i18n.t('contracts.period0Eth')
+  if (wei < 10n ** 14n) return i18n.t('contracts.00001Eth')
+  const rounded = (wei + 5n * 10n ** 13n) / 10n ** 14n
+  const whole = rounded / 10_000n
+  const fraction = String(rounded % 10_000n)
+    .padStart(4, '0')
+    .replace(/0+$/, '')
+  return i18n.fmt.fixed({ whole, fraction, sign: '' }, 'decimal', true) + ' ETH'
 }
 
 function resolveContractFromManifest(
@@ -99,10 +107,10 @@ function matchContractParameters(
   })
 }
 
-function verifyPill(verified: boolean | null): { tone: StatusTone; label: string } {
-  if (verified === true) return { tone: 'live', label: 'Bytecode Verified' }
-  if (verified === false) return { tone: 'blocked', label: 'Bytecode Mismatch' }
-  return { tone: 'unknown', label: 'Bytecode Unchecked' }
+function verifyPill(i18n: Messages, verified: boolean | null): { tone: StatusTone; label: string } {
+  if (verified === true) return { tone: 'live', label: i18n.t('contracts.bytecodeVerified') }
+  if (verified === false) return { tone: 'blocked', label: i18n.t('contracts.bytecodeMismatch') }
+  return { tone: 'unknown', label: i18n.t('contracts.bytecodeUnchecked') }
 }
 
 function AbiCoverageNotice({
@@ -114,6 +122,8 @@ function AbiCoverageNotice({
   contractName: string
   releaseVersion: string | null
 }) {
+  const i18n = useMessages()
+  const generateAbiCommand = 'npm run contracts:generate-abis -- --bundle /path/to/perps-release.tar.gz'
   if (coverage === 'full') return null
 
   return (
@@ -123,15 +133,18 @@ function AbiCoverageNotice({
     >
       <p className="font-semibold text-content-primary">
         {coverage === 'subset'
-          ? `Showing compiled consumer-subset ABI for ${contractName}`
-          : `Full compiled ABI not yet bundled for ${contractName}`}
+          ? i18n.t('contracts.showingCompiledConsumerSubsetAbiFor', { contractName })
+          : i18n.t('contracts.fullCompiledAbiNotYetBundled', { contractName })}
       </p>
       <p className="mt-1 leading-5 text-content-tertiary">
-        Generate complete public read/write methods, events, and custom errors from the pinned{' '}
-        {releaseVersion ? `Core ${releaseVersion}` : 'Core'} release bundle or Foundry build output:
+        {i18n.t('contracts.generateCompletePublicReadWriteMethods', {
+          state: releaseVersion
+            ? i18n.t('analytics.coreReleaseversion', { releaseVersion })
+            : i18n.t('analytics.core'),
+        })}
       </p>
       <code className="mt-2 block overflow-x-auto border border-brand-border/20 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-brand-peach">
-        npm run contracts:generate-abis -- --bundle /path/to/perps-release.tar.gz
+        {generateAbiCommand}
       </code>
     </div>
   )
@@ -145,6 +158,8 @@ export function ContractDetailPage() {
   const ctx = useProtocolContext()
   const manifestQuery = useProtocolManifest()
   const manifest = manifestQuery.data ?? null
+  const i18n = useMessages(manifest?.network.settlementAssetSymbol)
+  const registry = useRegistry(i18n.assetSymbol)
 
   const contract = useMemo(
     () => (manifest ? resolveContractFromManifest(manifest.contracts, contractId) : null),
@@ -294,19 +309,19 @@ export function ContractDetailPage() {
     const trimmed = simFromInput.trim()
     if (!trimmed) return { address: undefined, error: null }
     if (!isAddress(trimmed, { strict: false })) {
-      return { address: undefined, error: 'Caller (from) must be a valid 0x address' }
+      return { address: undefined, error: i18n.t('contracts.callerFromMustBeAValid') }
     }
     return { address: trimmed, error: null }
-  }, [simFromInput])
+  }, [i18n, simFromInput])
 
   const parsedBlock = useMemo<{ blockNumber?: bigint; error: string | null }>(() => {
     const trimmed = simBlockInput.trim()
     if (!trimmed) return { blockNumber: undefined, error: null }
     if (!/^\d+$/.test(trimmed)) {
-      return { blockNumber: undefined, error: 'Block number must be a positive integer' }
+      return { blockNumber: undefined, error: i18n.t('contracts.blockNumberMustBeAPositive') }
     }
     return { blockNumber: BigInt(trimmed), error: null }
-  }, [simBlockInput])
+  }, [i18n, simBlockInput])
 
   const validContractAddress: Address | null =
     contract?.address && isAddress(contract.address, { strict: false }) ? contract.address : null
@@ -397,49 +412,40 @@ export function ContractDetailPage() {
     : null
   const commitUrl = protocolCommitGitHubUrl(manifest?.release.sourceCommit)
 
-  const badge = contract ? verifyPill(contract.verified) : null
-  const coverage: 'full' | 'subset' | 'missing' = abiQuery.entry
-    ? abiQuery.entry.coverage
-    : 'missing'
+  const badge = contract ? verifyPill(i18n, contract.verified) : null
+  const coverage: 'full' | 'subset' | 'missing' = abiQuery.entry ? abiQuery.entry.coverage : 'missing'
 
-  const bannerTone: StatusTone = manifestQuery.isLoading
-    ? 'unknown'
-    : !contract
-      ? 'stale'
-      : contract.verified === false
-        ? 'blocked'
-        : contract.verified === true
-          ? 'live'
-          : 'unknown'
+  function contractBanner(): { tone: StatusTone; label: string } {
+    if (manifestQuery.isLoading) return { tone: 'unknown', label: i18n.t('contracts.loadingContractDetails') }
+    if (manifestQuery.isError || !manifest) {
+      return { tone: 'blocked', label: i18n.t('analytics.protocolManifestUnavailable') }
+    }
+    if (!contract) return { tone: 'stale', label: i18n.t('contracts.contractNotFoundInActiveManifest') }
+    const name = contract.name
+    if (contract.verified === true) return { tone: 'live', label: i18n.t('contracts.nameBytecodeVerified', { name }) }
+    if (contract.verified === false) {
+      return { tone: 'blocked', label: i18n.t('contracts.bytecodeMismatchDetected', { name }) }
+    }
+    return { tone: 'unknown', label: i18n.t('contracts.pinnedInCore', { name, version: manifest.release.version }) }
+  }
 
-  const bannerLabel = manifestQuery.isLoading
-    ? 'Loading contract details…'
-    : !contract
-      ? 'Contract not found in active manifest'
-      : contract.verified === true
-        ? `${contract.name} · Bytecode verified`
-        : contract.verified === false
-          ? `${contract.name} · Bytecode mismatch detected`
-          : `${contract.name} · Pinned in Core ${manifest?.release.version ?? ''}`
-
+  const banner = contractBanner()
   const isEndpointMissing =
-    manifestQuery.isError &&
-    manifestQuery.error instanceof InsightsApiError &&
-    manifestQuery.error.status === 404
+    manifestQuery.isError && manifestQuery.error instanceof InsightsApiError && manifestQuery.error.status === 404
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-6 sm:space-y-8">
       <PageBreadcrumbBar
         items={[
-          { label: 'System', to: '/protocol' },
-          { label: 'Protocol & Contracts', to: '/protocol#contracts' },
-          { label: contract ? contract.name : contractId || 'Contract' },
+          { label: i18n.t('analytics.system'), to: '/protocol' },
+          { label: i18n.t('contracts.protocolContracts'), to: '/protocol#contracts' },
+          { label: contract ? contract.name : contractId || i18n.t('analytics.contract') },
         ]}
         rightSlot={
           manifest && manifest.contracts.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="contract-switcher" className="sr-only">
-                Switch contract
+                {i18n.t('contracts.switchContract')}
               </label>
               <select
                 id="contract-switcher"
@@ -452,30 +458,33 @@ export function ContractDetailPage() {
                 }}
                 className="min-h-touch max-w-60 lg:min-h-control border border-brand-border/35 bg-app-bg px-2.5 font-mono text-xs text-content-primary focus:border-brand-peach focus:outline-none"
               >
-                {!contract ? <option value="">Jump to contract…</option> : null}
+                {!contract ? <option value="">{i18n.t('contracts.jumpToContract')}</option> : null}
                 {manifest.contracts.map((item) => (
                   <option key={item.key} value={item.key}>
-                    {item.name} ({CATEGORY_LABEL[item.category]})
+                    {item.name} ({getCategoryLabel(i18n)[item.category]})
                   </option>
                 ))}
               </select>
-              <BreadcrumbActionLink to="/protocol#contracts">All Contracts</BreadcrumbActionLink>
+              <BreadcrumbActionLink to="/protocol#contracts">
+                {i18n.t('contracts.allContracts')}
+              </BreadcrumbActionLink>
             </div>
           ) : (
-            <BreadcrumbActionLink to="/protocol#contracts">All Contracts</BreadcrumbActionLink>
+            <BreadcrumbActionLink to="/protocol#contracts">{i18n.t('contracts.allContracts')}</BreadcrumbActionLink>
           )
         }
       />
 
       <DataFreshnessBanner
+        loading={manifestQuery.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={manifest?.network.releaseVersion ?? ctx.releaseVersion}
         blockNumber={manifest?.verifiedAtBlock ?? ctx.blockNumber}
         observedAt={manifest?.observedAt ?? ctx.observedAt}
-        tone={bannerTone}
-        statusLabel={bannerLabel}
-        note="Live on-chain reads & dry-run simulations via public RPC — no transaction signing"
+        tone={banner.tone}
+        statusLabel={banner.label}
+        note={i18n.t('contracts.liveOnChainReadsDryRun')}
       />
 
       {manifestQuery.isLoading ? (
@@ -484,41 +493,41 @@ export function ContractDetailPage() {
         </Panel>
       ) : isEndpointMissing ? (
         <Panel className="p-6">
-          <h1 className="text-xl font-semibold">Protocol manifest unavailable</h1>
+          <h1 className="text-xl font-semibold">{i18n.t('analytics.protocolManifestUnavailable')}</h1>
           <p className="mt-2 text-sm text-content-secondary">
-            Connected backend does not serve{' '}
-            <code className="font-mono text-xs">/api/insights/v1/protocol/manifest</code> yet.
+            {i18n.rich('contracts.connectedBackendDoesNotServeYet', {
+              code: <code className="font-mono text-xs">{'/api/insights/v1/protocol/manifest'}</code>,
+            })}
           </p>
         </Panel>
       ) : manifestQuery.isError || !manifest ? (
         <ErrorState
-          title="Unable to load contract registry"
-          message="Could not fetch the active protocol manifest. Please try again in a moment."
+          title={i18n.t('contracts.unableToLoadContractRegistry')}
+          message={i18n.error(manifestQuery.error, i18n.t('contracts.couldNotFetchTheActiveProtocol'))}
           onRetry={() => void manifestQuery.refetch()}
         />
       ) : !contract ? (
         <Panel className="space-y-4 p-6">
           <div>
-            <h1 className="text-xl font-semibold">Contract not found in active manifest</h1>
+            <h1 className="text-xl font-semibold">{i18n.t('contracts.contractNotFoundInActiveManifest')}</h1>
             <p className="mt-2 max-w-2xl text-sm text-content-secondary">
-              No contract matching{' '}
-              <code className="font-mono text-xs text-brand-peach">{contractId}</code> was found in
-              Core {manifest.network.releaseVersion} on {chain.name}.
+              {i18n.rich('contracts.noContractMatchingWasFoundIn', {
+                code: <code className="font-mono text-xs text-brand-peach">{contractId}</code>,
+                releaseVersion: manifest.network.releaseVersion,
+                name: chain.name,
+              })}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 text-sm font-semibold">
-            <Link
-              to="/protocol#contracts"
-              className="border primary-action px-4 py-1.5"
-            >
-              Browse all {String(manifest.contracts.length)} verified contracts
+            <Link to="/protocol#contracts" className="border primary-action px-4 py-1.5">
+              {i18n.t('contracts.browseAllVerifiedContracts', { count: manifest.contracts.length })}
             </Link>
             {isAddress(contractId) ? (
               <Link
                 to={`/wallets/${contractId.toLowerCase()}`}
                 className="border border-brand-border/35 px-4 py-1.5 text-content-secondary hover:border-brand-peach hover:text-brand-peach"
               >
-                Inspect as Trading Account →
+                {i18n.t('contracts.inspectAsTradingAccount')}
               </Link>
             ) : null}
           </div>
@@ -532,7 +541,7 @@ export function ContractDetailPage() {
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    {CATEGORY_LABEL[contract.category]} Contract
+                    {i18n.t('contracts.contract', { categoryLabel: getCategoryLabel(i18n)[contract.category] })}
                   </span>
                   {badge ? <StatusPill tone={badge.tone} label={badge.label} /> : null}
                   <StatusPill
@@ -545,32 +554,28 @@ export function ContractDetailPage() {
                     }
                     label={
                       coverage === 'full'
-                        ? 'Full ABI'
+                        ? i18n.t('contracts.fullAbi')
                         : coverage === 'subset'
-                          ? 'Subset ABI'
-                          : 'ABI Pending'
+                          ? i18n.t('contracts.subsetAbi')
+                          : i18n.t('contracts.abiPending')
                     }
                   />
                 </div>
-                <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {contract.name}
-                </h1>
-                <p className="max-w-3xl text-sm leading-6 text-content-secondary">
-                  {contract.role}
-                </p>
+                <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">{contract.name}</h1>
+                <p className="max-w-3xl text-sm leading-6 text-content-secondary">{registry.role(contract)}</p>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5 font-mono text-xs">
                   <span className="break-all border border-brand-border/25 bg-surface-panel px-2.5 py-1 text-content-primary">
                     {contract.address}
                   </span>
                   <CopyButton
                     value={contract.address}
-                    ariaLabel={`Copy ${contract.name} address`}
+                    ariaLabel={i18n.t('contracts.copyAddress', { name: contract.name })}
                   />
                   <ArbiscanButton
                     kind="address"
                     value={contract.address}
                     chainId={chain.chainId}
-                    label={`Inspect ${contract.name} on ${chain.explorerName}`}
+                    label={i18n.t('contracts.inspectOn', { name: contract.name, explorerName: chain.explorerName })}
                   />
                   {github ? (
                     <a
@@ -578,10 +583,14 @@ export function ContractDetailPage() {
                       target="_blank"
                       rel="noreferrer"
                       className="action-target gap-1.5 border border-brand-border/35 bg-app-bg px-2 font-mono text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/70 hover:bg-surface-panel hover:text-brand-peach"
-                      title={`View ${github.path} in ${PROTOCOL_CORE_GITHUB_REPO}@${github.ref.slice(0, 8)}`}
+                      title={i18n.t('analytics.viewIn', {
+                        path: github.path,
+                        protocolCoreGithubRepo: PROTOCOL_CORE_GITHUB_REPO,
+                        ref: github.ref.slice(0, 8),
+                      })}
                     >
                       <GitHubIcon />
-                      <span>Source on GitHub ↗</span>
+                      <span>{i18n.t('contracts.sourceOnGithub')}</span>
                     </a>
                   ) : null}
                 </div>
@@ -593,67 +602,75 @@ export function ContractDetailPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Panel className="p-4">
               <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
-                {manifest.network.settlementAssetSymbol} Balance
+                {i18n.t('contracts.balance', {
+                  settlementAssetSymbol: manifest.network.settlementAssetSymbol,
+                })}
               </p>
               <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-content-primary">
-                {contract.usdgBalanceAssets != null
-                  ? formatAssets(contract.usdgBalanceAssets)
-                  : '—'}
+                {contract.usdgBalanceAssets != null ? i18n.fmt.formatAssets(contract.usdgBalanceAssets) : '—'}
               </p>
               <p className="mt-1 font-mono text-xs text-content-tertiary">
-                Manifest block #{Number(manifest.verifiedAtBlock).toLocaleString('en-US')}
+                {i18n.t('contracts.manifestBlock', {
+                  verifiedAtBlock: i18n.fmt.number(BigInt(manifest.verifiedAtBlock)),
+                })}
               </p>
             </Panel>
 
             <Panel className="p-4">
               <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
-                Native ETH Balance
+                {i18n.t('contracts.nativeEthBalance')}
               </p>
               <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-content-primary">
                 {ethBalanceQuery.isLoading
-                  ? 'Loading…'
+                  ? i18n.t('contracts.loading')
                   : ethBalanceQuery.data != null
-                    ? formatEthBalance(ethBalanceQuery.data)
-                    : 'Unavailable'}
+                    ? formatEthBalance(i18n, ethBalanceQuery.data)
+                    : i18n.t('analytics.unit.unavailable')}
               </p>
               <p className="mt-1 font-mono text-xs text-content-tertiary">
-                Live via eth_getBalance
+                {i18n.t('contracts.liveViaEthGetbalance')}
               </p>
             </Panel>
 
             <Panel className="p-4">
               <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
-                Public Interface
+                {i18n.t('contracts.publicInterface')}
               </p>
               <p className="mt-1.5 font-mono text-sm font-semibold text-content-primary">
                 {abi.length > 0
-                  ? `${String(inspected.readFunctions.length)} Read · ${String(inspected.writeFunctions.length)} Write`
-                  : 'ABI pending'}
+                  ? i18n.t('contracts.readWrite', {
+                      count: i18n.fmt.number(inspected.readFunctions.length),
+                      count2: i18n.fmt.number(inspected.writeFunctions.length),
+                    })
+                  : i18n.t('contracts.abiPending2')}
               </p>
               <p className="mt-1 font-mono text-xs text-content-tertiary">
                 {abi.length > 0
-                  ? `${String(inspected.events.length)} Events · ${String(inspected.errors.length)} Custom Errors`
-                  : 'Run contracts:generate-abis'}
+                  ? i18n.t('contracts.eventsCustomErrors', {
+                      count: i18n.fmt.number(inspected.events.length),
+                      count2: i18n.fmt.number(inspected.errors.length),
+                    })
+                  : i18n.t('contracts.runContractsGenerateAbis')}
               </p>
             </Panel>
 
             <Panel className="p-4">
               <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
-                Pinned Runtime Hash
+                {i18n.t('contracts.pinnedRuntimeHash')}
               </p>
               <div className="mt-1.5 flex items-center gap-1.5 font-mono text-sm font-semibold text-content-primary">
-                <span title={contract.expectedCodeHash}>
-                  {shortHash(contract.expectedCodeHash)}
-                </span>
+                <span title={contract.expectedCodeHash}>{shortHash(contract.expectedCodeHash, i18n)}</span>
                 <CopyButton
                   value={contract.expectedCodeHash}
-                  ariaLabel="Copy expected runtime code hash"
+                  ariaLabel={i18n.t('contracts.copyExpectedRuntimeCodeHash')}
                 />
               </div>
               <p className="mt-1 font-mono text-xs text-content-tertiary">
                 {manifest.release.deploymentBlock
-                  ? `Deployed blk #${Number(manifest.release.deploymentBlock).toLocaleString('en-US')}`
-                  : `Core ${manifest.network.releaseVersion}`}
+                  ? i18n.t('contracts.deployedBlk', {
+                      deploymentBlock: i18n.fmt.number(BigInt(manifest.release.deploymentBlock)),
+                    })
+                  : i18n.t('analytics.coreReleaseversion', { releaseVersion: manifest.network.releaseVersion })}
               </p>
             </Panel>
           </div>
@@ -668,24 +685,24 @@ export function ContractDetailPage() {
           <div className="border-b border-brand-border/25">
             <SlidingGroup
               as="nav"
-              aria-label="Contract detail sections"
+              aria-label={i18n.t('contracts.contractDetailSections')}
               role="tablist"
               className="grid grid-cols-2 gap-1.5 pb-3 xs:flex xs:flex-wrap"
             >
               {(
                 [
-                  { id: 'overview', label: 'Overview & State', count: null },
-                  { id: 'read', label: 'Read Contract', count: inspected.readFunctions.length },
+                  { id: 'overview', label: i18n.t('contracts.overviewState'), count: null },
+                  { id: 'read', label: i18n.t('contracts.readContract'), count: inspected.readFunctions.length },
                   {
                     id: 'write',
-                    label: 'Write Simulator',
+                    label: i18n.t('contracts.writeSimulator'),
                     count: inspected.writeFunctions.length,
                   },
-                  { id: 'logs', label: 'Event Logs', count: null },
-                  { id: 'events', label: 'Declared Events', count: inspected.events.length },
+                  { id: 'logs', label: i18n.t('contracts.eventLogs'), count: null },
+                  { id: 'events', label: i18n.t('contracts.declaredEvents'), count: inspected.events.length },
                   {
                     id: 'abi',
-                    label: 'ABI & Selectors',
+                    label: i18n.t('contracts.abiSelectors'),
                     count:
                       inspected.readFunctions.length +
                       inspected.writeFunctions.length +
@@ -713,7 +730,7 @@ export function ContractDetailPage() {
                   >
                     {tab.label}
                     {tab.count !== null ? (
-                      <span className="ml-1.5 font-mono">{String(tab.count)}</span>
+                      <span className="ml-1.5 font-mono">{i18n.fmt.number(tab.count)}</span>
                     ) : null}
                   </button>
                 )
@@ -729,25 +746,33 @@ export function ContractDetailPage() {
                 <section aria-labelledby="contract-natspec-title" className="space-y-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 id="contract-natspec-title" className="text-xl font-semibold">
-                      Contract Specification
+                      {i18n.t('contracts.contractSpecification')}
                     </h2>
                     <span className="font-mono text-xs text-content-tertiary">
-                      NatSpec · Non-upgradeable
+                      {i18n.t('contracts.natspecNonUpgradeable')}
                     </span>
                   </div>
                   <Panel className="space-y-2.5 p-5">
                     {contractDocs.title ? (
-                      <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
+                      <p
+                        lang="en"
+                        dir="ltr"
+                        className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail"
+                      >
                         {contractDocs.title}
                       </p>
                     ) : null}
                     {contractDocs.notice ? (
-                      <p className="text-sm leading-6 text-content-primary">
+                      <p lang="en" dir="ltr" className="text-sm leading-6 text-content-primary">
                         {contractDocs.notice}
                       </p>
                     ) : null}
                     {contractDocs.details ? (
-                      <p className="border-t border-brand-border/15 pt-2.5 text-xs leading-6 text-content-secondary">
+                      <p
+                        lang="en"
+                        dir="ltr"
+                        className="border-t border-brand-border/15 pt-2.5 text-xs leading-6 text-content-secondary"
+                      >
                         {contractDocs.details}
                       </p>
                     ) : null}
@@ -760,14 +785,13 @@ export function ContractDetailPage() {
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
                     <h2 id="contract-live-state-title" className="text-xl font-semibold">
-                      Live On-Chain State{' '}
+                      {i18n.t('contracts.liveOnChainState')}
                       <span className="ml-1 font-mono text-xs font-normal text-content-tertiary">
-                        ({String(zeroArgFunctions.length)} zero-arg getters)
+                        {i18n.t('contracts.zeroArgGetters', { count: zeroArgFunctions.length })}
                       </span>
                     </h2>
                     <p className="mt-0.5 text-xs text-content-tertiary">
-                      Batched directly via Multicall3 against {chain.name} public RPC. Click any
-                      linked protocol address to jump to that contract.
+                      {i18n.t('contracts.batchedDirectlyViaMulticall3AgainstPublic', { name: chain.name })}
                     </p>
                   </div>
                   <div className="flex w-full items-center gap-2 xs:w-auto">
@@ -778,8 +802,8 @@ export function ContractDetailPage() {
                         onChange={(e) => {
                           setStateSearch(e.target.value)
                         }}
-                        placeholder="Filter getters…"
-                        aria-label="Filter zero-arg getters"
+                        placeholder={i18n.t('contracts.filterGetters')}
+                        aria-label={i18n.t('contracts.filterZeroArgGetters')}
                         className="min-h-touch lg:min-h-control min-w-0 flex-1 border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                       />
                     ) : null}
@@ -790,7 +814,9 @@ export function ContractDetailPage() {
                         onClick={() => void zeroArgQuery.refetch()}
                         className="min-h-touch lg:min-h-control border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs font-semibold text-content-secondary hover:border-brand-peach hover:text-brand-peach disabled:opacity-50"
                       >
-                        {zeroArgQuery.isFetching ? 'Refreshing…' : 'Refresh state'}
+                        {zeroArgQuery.isFetching
+                          ? i18n.t('contracts.refreshing')
+                          : i18n.t('contracts.refreshState')}
                       </button>
                     ) : null}
                   </div>
@@ -801,21 +827,21 @@ export function ContractDetailPage() {
                     <EmptyState
                       title={
                         abi.length === 0
-                          ? 'No bundled ABI getters yet'
-                          : 'No zero-argument view functions'
+                          ? i18n.t('contracts.noBundledAbiGettersYet')
+                          : i18n.t('contracts.noZeroArgumentViewFunctions')
                       }
                       message={
                         abi.length === 0
-                          ? 'Sync the full ABI bundle to auto-read all public getters on this contract.'
-                          : 'All read methods on this contract require input arguments — open the Read Contract tab to query them.'
+                          ? i18n.t('contracts.syncTheFullAbiBundleTo')
+                          : i18n.t('contracts.allReadMethodsOnThisContract')
                       }
                     />
                   ) : zeroArgQuery.isLoading ? (
                     <LoadingState rows={4} />
                   ) : filteredZeroArgFunctions.length === 0 ? (
                     <EmptyState
-                      title="No matching getters"
-                      message="Try clearing your filter query."
+                      title={i18n.t('contracts.noMatchingGetters')}
+                      message={i18n.t('contracts.tryClearingYourFilterQuery')}
                     />
                   ) : (
                     <dl className="divide-y divide-brand-border/15">
@@ -837,10 +863,10 @@ export function ContractDetailPage() {
                                 </span>
                               </div>
                               <p className="mt-0.5 font-mono text-2xs text-content-tertiary">
-                                → {fn.outputs.map((o) => o.type).join(', ') || 'void'}
+                                → {fn.outputs.map((o) => o.type).join(', ') || i18n.t('contracts.void')}
                               </p>
                               {getterNotice ? (
-                                <p className="mt-1 text-xs leading-4 text-content-tertiary">
+                                <p lang="en" dir="ltr" className="mt-1 text-xs leading-4 text-content-tertiary">
                                   {getterNotice}
                                 </p>
                               ) : null}
@@ -848,7 +874,7 @@ export function ContractDetailPage() {
                             <dd className="min-w-0">
                               {!result ? (
                                 <span className="font-mono text-xs text-content-tertiary">
-                                  Unavailable
+                                  {i18n.t('analytics.unit.unavailable')}
                                 </span>
                               ) : result.status === 'success' ? (
                                 <ContractValueView
@@ -858,7 +884,7 @@ export function ContractDetailPage() {
                                 />
                               ) : (
                                 <span className="font-mono text-xs text-brand-orange">
-                                  Reverted: {result.error.summary}
+                                  {i18n.t('contracts.reverted', { summary: revertSummary(i18n, result.error) })}
                                 </span>
                               )}
                             </dd>
@@ -876,18 +902,20 @@ export function ContractDetailPage() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
                       <h2 id="contract-params-title" className="text-xl font-semibold">
-                        Protocol Risk Parameters ({String(ownedParameters.length)})
+                        {i18n.t('contracts.protocolRiskParameters', { count: i18n.fmt.number(ownedParameters.length) })}
                       </h2>
                       <p className="mt-0.5 text-xs text-content-tertiary">
-                        Live parameters owned by {contract.name} compared to Core{' '}
-                        {manifest.network.releaseVersion} defaults
+                        {i18n.t('contracts.liveParametersOwnedByComparedTo', {
+                          name: contract.name,
+                          releaseVersion: manifest.network.releaseVersion,
+                        })}
                       </p>
                     </div>
                     <Link
                       to="/protocol"
                       className="font-mono text-xs font-semibold text-brand-peach hover:underline"
                     >
-                      All protocol parameters →
+                      {i18n.t('contracts.allProtocolParameters')}
                     </Link>
                   </div>
                   <Panel>
@@ -895,28 +923,36 @@ export function ContractDetailPage() {
                       <table className="w-full min-w-2xl text-left text-xs">
                         <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                           <tr>
-                            <th scope="col" className="px-4 py-2.5">Parameter</th>
-                            <th scope="col" className="px-4 py-2.5">Live Value</th>
-                            <th scope="col" className="px-4 py-2.5">Manifest Default</th>
-                            <th scope="col" className="px-4 py-2.5 text-right">Status</th>
+                            <th scope="col" className="px-4 py-2.5">
+                              {i18n.t('analytics.parameter')}
+                            </th>
+                            <th scope="col" className="px-4 py-2.5">
+                              {i18n.t('contracts.liveValue')}
+                            </th>
+                            <th scope="col" className="px-4 py-2.5">
+                              {i18n.t('contracts.manifestDefault')}
+                            </th>
+                            <th scope="col" className="px-4 py-2.5 text-right">
+                              {i18n.t('analytics.status')}
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-brand-border/15">
                           {ownedParameters.map((param) => (
                             <tr key={param.key} className="hover:bg-app-bg/35">
                               <td className="px-4 py-3">
-                                <p className="font-semibold text-content-primary">{param.label}</p>
+                                <p className="font-semibold text-content-primary">{registry.name(param)}</p>
                                 <p className="mt-0.5 text-xs text-content-tertiary">
-                                  {param.description}
+                                  {registry.description(param)}
                                 </p>
                               </td>
                               <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold text-content-primary">
-                                {formatProtocolParamValue(param.liveValue, param.unit)}
+                                {formatProtocolParamValue(param.liveValue, param.unit, i18n)}
                               </td>
                               <td className="whitespace-nowrap px-4 py-3 font-mono text-content-secondary">
                                 {param.manifestDefault != null
-                                  ? formatProtocolParamValue(param.manifestDefault, param.unit)
-                                  : 'On-chain only'}
+                                  ? formatProtocolParamValue(param.manifestDefault, param.unit, i18n)
+                                  : i18n.t('contracts.onChainOnly')}
                               </td>
                               <td className="whitespace-nowrap px-4 py-3 text-right">
                                 <StatusPill
@@ -929,12 +965,12 @@ export function ContractDetailPage() {
                                   }
                                   label={
                                     param.status === 'match'
-                                      ? 'Match'
+                                      ? i18n.t('analytics.match')
                                       : param.status === 'drifted'
-                                        ? 'Drifted'
+                                        ? i18n.t('analytics.drifted')
                                         : param.status === 'live_only'
-                                          ? 'On-chain'
-                                          : 'Unavailable'
+                                          ? i18n.t('analytics.onChain')
+                                          : i18n.t('analytics.unit.unavailable')
                                   }
                                 />
                               </td>
@@ -950,12 +986,12 @@ export function ContractDetailPage() {
               {/* Bytecode & Release Provenance */}
               <section aria-labelledby="contract-provenance-title" className="space-y-3">
                 <h2 id="contract-provenance-title" className="text-xl font-semibold">
-                  Bytecode Verification &amp; Release Provenance
+                  {i18n.t('contracts.bytecodeVerificationReleaseProvenance')}
                 </h2>
                 <Panel className="p-5">
                   <dl className="divide-y divide-brand-border/15 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <dt className="text-content-secondary">Manifest contract key</dt>
+                      <dt className="text-content-secondary">{i18n.t('contracts.manifestContractKey')}</dt>
                       <dd className="flex flex-wrap gap-x-2 gap-y-1 wrap-anywhere font-mono font-semibold text-content-primary">
                         {contract.key}
                         {abiQuery.entry?.artifactName ? (
@@ -967,37 +1003,42 @@ export function ContractDetailPage() {
                     </div>
                     {compilerInfo?.runtimeBytecodeBytes ? (
                       <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                        <dt className="text-content-secondary">Runtime bytecode size (EIP-170)</dt>
+                        <dt className="text-content-secondary">{i18n.t('contracts.runtimeBytecodeSizeEip170')}</dt>
                         <dd className="font-mono text-content-primary">
-                          {compilerInfo.runtimeBytecodeBytes.toLocaleString('en-US')} / 24,576 bytes{' '}
+                          {i18n.t('contracts.24576Bytes', {
+                            runtimeBytecodeBytes: i18n.fmt.number(compilerInfo.runtimeBytecodeBytes),
+                          })}
                           <span className="text-content-tertiary">
-                            ({((compilerInfo.runtimeBytecodeBytes / 24_576) * 100).toFixed(1)}%)
+                            ({i18n.fmt.percent((compilerInfo.runtimeBytecodeBytes / 24_576) * 100, 1)})
                           </span>
                         </dd>
                       </div>
                     ) : null}
                     {compilerInfo?.compilerVersion ? (
                       <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                        <dt className="text-content-secondary">Solidity compiler &amp; settings</dt>
+                        <dt className="text-content-secondary">{i18n.t('contracts.solidityCompilerSettings')}</dt>
                         <dd className="font-mono text-content-primary">
-                          solc {compilerInfo.compilerVersion}
-                          {compilerInfo.evmVersion ? ` · ${compilerInfo.evmVersion}` : ''}
-                          {compilerInfo.viaIR ? ' · viaIR' : ''}
-                          {compilerInfo.optimizerRuns != null
-                            ? ` · ${String(compilerInfo.optimizerRuns)} runs`
-                            : ''}
+                          {i18n.t('contracts.solc', {
+                            compilerVersion: compilerInfo.compilerVersion,
+                            state: compilerInfo.evmVersion ? ` · ${compilerInfo.evmVersion}` : '',
+                            state2: compilerInfo.viaIR ? i18n.t('contracts.viair') : '',
+                            state3:
+                              compilerInfo.optimizerRuns != null
+                                ? i18n.t('contracts.runs', { optimizerRuns: i18n.fmt.number(compilerInfo.optimizerRuns) })
+                                : '',
+                          })}
                         </dd>
                       </div>
                     ) : null}
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <dt className="text-content-secondary">Expected runtime code hash</dt>
+                      <dt className="text-content-secondary">{i18n.t('contracts.expectedRuntimeCodeHash')}</dt>
                       <dd className="inline-flex items-center gap-1.5 font-mono text-content-primary">
                         <span className="break-all">{contract.expectedCodeHash}</span>
                         <CopyButton value={contract.expectedCodeHash} />
                       </dd>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <dt className="text-content-secondary">Live on-chain code hash</dt>
+                      <dt className="text-content-secondary">{i18n.t('contracts.liveOnChainCodeHash')}</dt>
                       <dd className="inline-flex items-center gap-1.5 font-mono">
                         {contract.actualCodeHash ? (
                           <>
@@ -1013,21 +1054,25 @@ export function ContractDetailPage() {
                             <CopyButton value={contract.actualCodeHash} />
                           </>
                         ) : (
-                          <span className="text-content-tertiary">Unchecked</span>
+                          <span className="text-content-tertiary">{i18n.t('analytics.unchecked')}</span>
                         )}
                       </dd>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <dt className="text-content-secondary">Release &amp; deployment block</dt>
+                      <dt className="text-content-secondary">{i18n.t('contracts.releaseDeploymentBlock')}</dt>
                       <dd className="font-mono text-content-primary">
-                        Core {manifest.release.version ?? manifest.network.releaseVersion}
-                        {manifest.release.deploymentBlock
-                          ? ` · Block #${Number(manifest.release.deploymentBlock).toLocaleString('en-US')}`
-                          : ''}
+                        {i18n.t('contracts.core', {
+                          version: manifest.release.version ?? manifest.network.releaseVersion,
+                          state: manifest.release.deploymentBlock
+                            ? i18n.t('contracts.block', {
+                                deploymentBlock: i18n.fmt.number(BigInt(manifest.release.deploymentBlock)),
+                              })
+                            : '',
+                        })}
                       </dd>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <dt className="text-content-secondary">Solidity source</dt>
+                      <dt className="text-content-secondary">{i18n.t('contracts.soliditySource')}</dt>
                       <dd className="font-mono">
                         {github ? (
                           <a
@@ -1040,12 +1085,12 @@ export function ContractDetailPage() {
                             <span className="wrap-anywhere">{github.path}&nbsp;↗</span>
                           </a>
                         ) : (
-                          <span className="text-content-tertiary">External / unmapped</span>
+                          <span className="text-content-tertiary">{i18n.t('contracts.externalUnmapped')}</span>
                         )}
                       </dd>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <dt className="text-content-secondary">Source commit &amp; Forge compiler</dt>
+                      <dt className="text-content-secondary">{i18n.t('contracts.sourceCommitForgeCompiler')}</dt>
                       <dd className="inline-flex flex-wrap items-center gap-2 font-mono text-content-primary">
                         {manifest.release.sourceCommit ? (
                           commitUrl ? (
@@ -1065,7 +1110,7 @@ export function ContractDetailPage() {
                         )}
                         {manifest.release.forgeVersion ? (
                           <span className="text-content-tertiary">
-                            · Forge {manifest.release.forgeVersion}
+                            {i18n.t('contracts.forge', { forgeVersion: manifest.release.forgeVersion })}
                           </span>
                         ) : null}
                       </dd>
@@ -1082,12 +1127,15 @@ export function ContractDetailPage() {
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 id="read-contract-title" className="text-xl font-semibold">
-                    Read Contract ({String(inspected.readFunctions.length)})
+                    {i18n.t('contracts.readContractCount', { count: i18n.fmt.number(inspected.readFunctions.length) })}
                   </h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    Execute read-only <code className="font-mono">view</code> /{' '}
-                    <code className="font-mono">pure</code> methods directly against {chain.name}{' '}
-                    via <code className="font-mono">eth_call</code>
+                    {i18n.rich('contracts.executeReadOnlyMethodsDirectlyAgainst', {
+                      code: <code className="font-mono">{'view'}</code>,
+                      code2: <code className="font-mono">{'pure'}</code>,
+                      name: chain.name,
+                      code3: <code className="font-mono">{'eth_call'}</code>,
+                    })}
                   </p>
                 </div>
 
@@ -1098,8 +1146,8 @@ export function ContractDetailPage() {
                     onChange={(e) => {
                       setReadSearch(e.target.value)
                     }}
-                    placeholder="Filter method or 0x…"
-                    aria-label="Filter read methods"
+                    placeholder={i18n.t('contracts.filterMethodOr0x')}
+                    aria-label={i18n.t('contracts.filterReadMethods')}
                     className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
                   />
                   <button
@@ -1111,7 +1159,7 @@ export function ContractDetailPage() {
                     }}
                     className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
-                    Expand all
+                    {i18n.t('analytics.expandAll')}
                   </button>
                   <button
                     type="button"
@@ -1120,7 +1168,7 @@ export function ContractDetailPage() {
                     }}
                     className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
-                    Collapse all
+                    {i18n.t('contracts.collapseAll')}
                   </button>
                 </div>
               </div>
@@ -1128,11 +1176,10 @@ export function ContractDetailPage() {
               {/* Optional call overrides */}
               <Panel className="grid gap-3 p-4 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label
-                    htmlFor="read-from-input"
-                    className="font-mono text-xs text-content-tertiary"
-                  >
-                    Optional caller (<code className="font-mono">from</code>)
+                  <label htmlFor="read-from-input" className="font-mono text-xs text-content-tertiary">
+                    {i18n.rich('contracts.optionalCaller', {
+                      code: <code className="font-mono">{'from'}</code>,
+                    })}
                   </label>
                   <input
                     id="read-from-input"
@@ -1141,7 +1188,7 @@ export function ContractDetailPage() {
                     onChange={(e) => {
                       setSimFromInput(e.target.value)
                     }}
-                    placeholder="0x… (defaults to zero address)"
+                    placeholder={i18n.t('contracts.period0xDefaultsToZeroAddress')}
                     spellCheck={false}
                     className="min-h-touch lg:min-h-control w-full border border-brand-border/30 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
@@ -1150,11 +1197,8 @@ export function ContractDetailPage() {
                   ) : null}
                 </div>
                 <div className="space-y-1">
-                  <label
-                    htmlFor="read-block-input"
-                    className="font-mono text-xs text-content-tertiary"
-                  >
-                    Optional block number (latest if empty)
+                  <label htmlFor="read-block-input" className="font-mono text-xs text-content-tertiary">
+                    {i18n.t('contracts.optionalBlockNumberLatestIfEmpty')}
                   </label>
                   <input
                     id="read-block-input"
@@ -1163,7 +1207,7 @@ export function ContractDetailPage() {
                     onChange={(e) => {
                       setSimBlockInput(e.target.value)
                     }}
-                    placeholder={`latest (e.g. ${manifest.verifiedAtBlock})`}
+                    placeholder={i18n.t('contracts.latestEG', { verifiedAtBlock: manifest.verifiedAtBlock })}
                     className="min-h-touch lg:min-h-control w-full border border-brand-border/30 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
                   {parsedBlock.error ? (
@@ -1177,13 +1221,13 @@ export function ContractDetailPage() {
                   <EmptyState
                     title={
                       inspected.readFunctions.length === 0
-                        ? 'No read methods in bundled ABI'
-                        : 'No matching read methods'
+                        ? i18n.t('contracts.noReadMethodsInBundledAbi')
+                        : i18n.t('contracts.noMatchingReadMethods')
                     }
                     message={
                       inspected.readFunctions.length === 0
-                        ? 'Generate the full ABI bundle from plether-core to inspect all read methods.'
-                        : 'Try clearing your search query.'
+                        ? i18n.t('contracts.generateTheFullAbiBundleFrom')
+                        : i18n.t('contracts.tryClearingYourSearchQuery')
                     }
                   />
                 </Panel>
@@ -1222,14 +1266,16 @@ export function ContractDetailPage() {
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 id="write-sim-title" className="text-xl font-semibold">
-                    Write Simulator &amp; Calldata Builder (
-                    {String(inspected.writeFunctions.length)})
+                    {i18n.t('contracts.writeSimulatorCalldataBuilder', {
+                      count: i18n.fmt.number(inspected.writeFunctions.length),
+                    })}
                   </h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
-                    Dry-run state-changing methods via <code className="font-mono">eth_call</code>{' '}
-                    and <code className="font-mono">eth_estimateGas</code> as any caller address,
-                    decode cross-contract custom errors, and export raw calldata,{' '}
-                    <code className="font-mono">cast send</code>, or Safe Tx JSON.
+                    {i18n.rich('contracts.dryRunStateChangingMethodsVia', {
+                      code: <code className="font-mono">{'eth_call'}</code>,
+                      code2: <code className="font-mono">{'eth_estimateGas'}</code>,
+                      code3: <code className="font-mono">{'cast send'}</code>,
+                    })}
                   </p>
                 </div>
               </div>
@@ -1239,8 +1285,9 @@ export function ContractDetailPage() {
                 role="note"
               >
                 <span>
-                  <strong>Simulation only (non-custodial):</strong> Plether Insights never requests
-                  signatures or broadcasts live write transactions from this page.
+                  {i18n.rich('contracts.pletherInsightsNeverRequestsSignaturesOr', {
+                    strong: <strong>{i18n.t('contracts.simulationOnlyNonCustodial')}</strong>,
+                  })}
                 </span>
               </div>
 
@@ -1252,7 +1299,9 @@ export function ContractDetailPage() {
                       htmlFor="sim-from-input"
                       className="font-mono text-xs font-semibold text-content-primary"
                     >
-                      Simulate as (<code className="font-mono">from</code>)
+                      {i18n.rich('contracts.simulateAs', {
+                        code: <code className="font-mono">{'from'}</code>,
+                      })}
                     </label>
                     <div className="flex items-center gap-1">
                       <button
@@ -1262,7 +1311,7 @@ export function ContractDetailPage() {
                         }}
                         className="min-h-touch lg:min-h-control border border-brand-border/25 bg-app-bg px-2 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-brand-peach"
                       >
-                        Zero addr
+                        {i18n.t('contracts.zeroAddr')}
                       </button>
                       <button
                         type="button"
@@ -1271,7 +1320,7 @@ export function ContractDetailPage() {
                         }}
                         className="min-h-touch lg:min-h-control border border-brand-border/25 bg-app-bg px-2 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-brand-peach"
                       >
-                        Self ({shortAddress(contract.address)})
+                        {i18n.t('contracts.self', { address: shortAddress(contract.address) })}
                       </button>
                     </div>
                   </div>
@@ -1282,7 +1331,7 @@ export function ContractDetailPage() {
                     onChange={(e) => {
                       setSimFromInput(e.target.value)
                     }}
-                    placeholder="0x… caller address"
+                    placeholder={i18n.t('contracts.period0xCallerAddress')}
                     spellCheck={false}
                     className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
@@ -1292,11 +1341,8 @@ export function ContractDetailPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label
-                    htmlFor="sim-block-input"
-                    className="font-mono text-xs font-semibold text-content-primary"
-                  >
-                    Block tag / number
+                  <label htmlFor="sim-block-input" className="font-mono text-xs font-semibold text-content-primary">
+                    {i18n.t('contracts.blockTagNumber')}
                   </label>
                   <input
                     id="sim-block-input"
@@ -1305,7 +1351,7 @@ export function ContractDetailPage() {
                     onChange={(e) => {
                       setSimBlockInput(e.target.value)
                     }}
-                    placeholder={`latest (e.g. ${manifest.verifiedAtBlock})`}
+                    placeholder={i18n.t('contracts.latestEG', { verifiedAtBlock: manifest.verifiedAtBlock })}
                     className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
                   {parsedBlock.error ? (
@@ -1316,13 +1362,17 @@ export function ContractDetailPage() {
 
               {/* Filter & search bar */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Write method filters">
+                <SlidingGroup
+                  className="flex flex-wrap gap-1.5"
+                  role="group"
+                  aria-label={i18n.t('contracts.writeMethodFilters')}
+                >
                   {(
                     [
-                      { id: 'all', label: 'All' },
-                      { id: 'user', label: 'User / Keeper' },
-                      { id: 'admin', label: 'Admin / Config' },
-                      { id: 'payable', label: 'Payable' },
+                      { id: 'all', label: i18n.t('analytics.all') },
+                      { id: 'user', label: i18n.t('contracts.userKeeper') },
+                      { id: 'admin', label: i18n.t('contracts.adminConfig') },
+                      { id: 'payable', label: i18n.t('contracts.payable') },
                     ] as const
                   ).map((item) => {
                     const active = writeFilter === item.id
@@ -1353,8 +1403,8 @@ export function ContractDetailPage() {
                     onChange={(e) => {
                       setWriteSearch(e.target.value)
                     }}
-                    placeholder="Filter method or 0x…"
-                    aria-label="Filter write methods"
+                    placeholder={i18n.t('contracts.filterMethodOr0x')}
+                    aria-label={i18n.t('contracts.filterWriteMethods')}
                     className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
                   />
                   <button
@@ -1366,7 +1416,7 @@ export function ContractDetailPage() {
                     }}
                     className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
-                    Expand all
+                    {i18n.t('analytics.expandAll')}
                   </button>
                   <button
                     type="button"
@@ -1375,7 +1425,7 @@ export function ContractDetailPage() {
                     }}
                     className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
-                    Collapse all
+                    {i18n.t('contracts.collapseAll')}
                   </button>
                 </div>
               </div>
@@ -1385,13 +1435,13 @@ export function ContractDetailPage() {
                   <EmptyState
                     title={
                       inspected.writeFunctions.length === 0
-                        ? 'No state-changing methods in bundled ABI'
-                        : 'No matching write methods'
+                        ? i18n.t('contracts.noStateChangingMethodsInBundled')
+                        : i18n.t('contracts.noMatchingWriteMethods')
                     }
                     message={
                       inspected.writeFunctions.length === 0
-                        ? 'This contract is either read-only (such as a lens/quoter) or its full ABI has not been synced yet.'
-                        : 'Try clearing your filter or switching method category.'
+                        ? i18n.t('contracts.thisContractIsEitherReadOnly')
+                        : i18n.t('contracts.tryClearingYourFilterOrSwitching')
                     }
                   />
                 </Panel>
@@ -1465,8 +1515,8 @@ export function ContractDetailPage() {
               ) : (
                 <Panel>
                   <EmptyState
-                    title={`ABI not yet bundled for ${contract.name}`}
-                    message="Run npm run contracts:generate-abis with the pinned plether-core release bundle or Foundry artifacts to include this contract's full JSON ABI and selector table."
+                    title={i18n.t('contracts.abiNotYetBundledFor', { name: contract.name })}
+                    message={i18n.t('contracts.runNpmRunContractsGenerateAbis')}
                   />
                 </Panel>
               )}
@@ -1474,6 +1524,6 @@ export function ContractDetailPage() {
           ) : null}
         </>
       )}
-    </div>
+    </AnalyticsPage>
   )
 }

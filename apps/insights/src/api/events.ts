@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { LiquidityNetworkMeta } from './liquidity'
 import type { ApiErrorBody } from './types'
 
@@ -48,7 +48,7 @@ async function fetchEventsJson<T>(path: string, signal?: AbortSignal): Promise<T
 
   if (!response.ok) {
     const message = parsed.error?.message ?? `Request failed (${String(response.status)})`
-    throw new InsightsApiError(message, response.status, parsed.error?.code)
+    throw new InsightsApiError(message, response.status, parsed.error?.code, retryAfterSeconds(response))
   }
 
   return (parsed.data ?? parsed) as T

@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount} rb",
+  "formats.millions": "{amount} jt",
+  "formats.billions": "{amount} miliar",
+  "formats.unavailable": "Tidak tersedia",
+  "formats.justNow": "baru saja",
+  "formats.secondsAgo": "{count, number} dtk lalu",
+  "formats.minutesAgo": "{count, number} mnt lalu",
+  "formats.hoursAgo": "{count, number} jam lalu",
+  "formats.daysAgo": "{count, number} hari lalu"
+}

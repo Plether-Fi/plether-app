@@ -1,20 +1,8 @@
+import { type Messages, useMessages } from '../i18n/execution'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { InsightsApiError } from '../api/client'
-import {
-  formatDurationCompact,
-  formatLeverageX100,
-  formatPositionBpsPercent,
-  type FadDangerStatus,
-  type FadPositionRiskRecord,
-  type MarketFadRiskResponse,
-} from '../api/positions'
-import {
-  formatCompactAssets,
-  formatPrice,
-  formatSignedAssets,
-  formatUtc,
-} from '../utils/format'
+import { type FadDangerStatus, type FadPositionRiskRecord, type MarketFadRiskResponse } from '../api/positions'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TraderIdentity } from './TraderIdentity'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
@@ -30,18 +18,18 @@ export interface FadLiquidationWatchlistSectionProps {
   onRetry?: () => void
 }
 
-function dangerPillMeta(status: FadDangerStatus): { tone: StatusTone; label: string } {
+function dangerPillMeta(i18n: Messages, status: FadDangerStatus): { tone: StatusTone; label: string } {
   switch (status) {
     case 'liquidatable_now':
-      return { tone: 'blocked', label: 'Liquidatable Now' }
+      return { tone: 'blocked', label: i18n.t('analytics.liquidatableNow') }
     case 'would_liquidate_at_fad':
-      return { tone: 'blocked', label: 'Would Liquidate' }
+      return { tone: 'blocked', label: i18n.t('execution.wouldLiquidate') }
     case 'critical':
-      return { tone: 'degraded', label: 'Critical ≤0.5%' }
+      return { tone: 'degraded', label: i18n.t('execution.critical05') }
     case 'at_risk':
-      return { tone: 'degraded', label: 'At Risk ≤1.5%' }
+      return { tone: 'degraded', label: i18n.t('execution.atRisk15') }
     case 'safe':
-      return { tone: 'live', label: 'Safe' }
+      return { tone: 'live', label: i18n.t('analytics.risk.safe') }
   }
 }
 
@@ -51,8 +39,8 @@ function parseAssetsNum(raw: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0
 }
 
-function formatBpsPct(bps: number): string {
-  return `${(bps / 100).toFixed(2)}%`
+function formatBpsPct(i18n: Messages, bps: number): string {
+  return i18n.fmt.percent(bps / 100, 2)
 }
 
 function matchesFilter(pos: FadPositionRiskRecord, filter: DangerFilter): boolean {
@@ -79,6 +67,7 @@ export function FadLiquidationWatchlistSection({
   error,
   onRetry,
 }: FadLiquidationWatchlistSectionProps) {
+  const i18n = useMessages()
   const [filter, setFilter] = useState<DangerFilter>('endangered')
   const [search, setSearch] = useState('')
 
@@ -122,19 +111,23 @@ export function FadLiquidationWatchlistSection({
   const countdownLabel = cal
     ? cal.fadWindow
       ? cal.currentFadEndsAtUtc
-        ? `FAD Active · Ends ${formatUtc(cal.currentFadEndsAtUtc)}`
-        : 'FAD Window Active'
+        ? i18n.t('execution.fadActiveEnds', {
+            currentFadEndsAtUtc: i18n.fmt.formatUtc(cal.currentFadEndsAtUtc),
+          })
+        : i18n.t('execution.fadWindowActive')
       : cal.secondsUntilNextFad != null
-        ? `Next FAD in ${formatDurationCompact(cal.secondsUntilNextFad)}`
-        : 'Schedule pending'
-    : 'Loading schedule'
+        ? i18n.t('analytics.nextFadIn', {
+            secondsUntilNextFad: i18n.fmt.formatDurationCompact(cal.secondsUntilNextFad),
+          })
+        : i18n.t('execution.schedulePending')
+    : i18n.t('execution.loadingSchedule')
 
   const filterTabs: { id: DangerFilter; label: string; count: number }[] = [
-    { id: 'endangered', label: 'Endangered', count: summary?.endangeredCount ?? 0 },
-    { id: 'would_liquidate', label: 'Would Liquidate', count: immediateCount },
-    { id: 'critical', label: 'Critical ≤0.5%', count: summary?.criticalCount ?? 0 },
-    { id: 'at_risk', label: 'At Risk ≤1.5%', count: summary?.atRiskCount ?? 0 },
-    { id: 'all', label: 'All Open', count: summary?.totalOpenPositions ?? 0 },
+    { id: 'endangered', label: i18n.t('execution.endangered'), count: summary?.endangeredCount ?? 0 },
+    { id: 'would_liquidate', label: i18n.t('execution.wouldLiquidate'), count: immediateCount },
+    { id: 'critical', label: i18n.t('execution.critical05'), count: summary?.criticalCount ?? 0 },
+    { id: 'at_risk', label: i18n.t('execution.atRisk15'), count: summary?.atRiskCount ?? 0 },
+    { id: 'all', label: i18n.t('execution.allOpen'), count: summary?.totalOpenPositions ?? 0 },
   ]
 
   return (
@@ -142,15 +135,18 @@ export function FadLiquidationWatchlistSection({
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2 id="fad-watchlist-title" className="text-xl font-semibold">
-            Next FAD Liquidation Danger Watchlist
+            {i18n.t('execution.nextFadLiquidationDangerWatchlist')}
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
-            Live on-chain position stress test against Friday Afternoon Deleverage (FAD) margin
-            step-up
-            {thresholds
-              ? ` (${formatBpsPct(thresholds.maintenanceMarginBps)} → ${formatBpsPct(thresholds.fadMarginBps)} · max ${formatLeverageX100(thresholds.maxFadLeverageX100)} eff. lev)`
-              : ''}
-            , including projected carry accrual to FAD start
+            {i18n.t('execution.liveOnChainPositionStressTest', {
+              state: thresholds
+                ? i18n.t('execution.maxEffLev', {
+                    maintenanceMarginBps: formatBpsPct(i18n, thresholds.maintenanceMarginBps),
+                    fadMarginBps: formatBpsPct(i18n, thresholds.fadMarginBps),
+                    maxFadLeverageX100: i18n.fmt.formatLeverageX100(thresholds.maxFadLeverageX100),
+                  })
+                : '',
+            })}
           </p>
         </div>
         {cal ? (
@@ -161,16 +157,18 @@ export function FadLiquidationWatchlistSection({
             />
             {thresholds ? (
               <span className="border border-brand-peach/35 bg-brand-peach/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-peach">
-                {formatBpsPct(thresholds.maintenanceMarginBps)} →{' '}
-                {formatBpsPct(thresholds.fadMarginBps)} ·{' '}
-                {formatLeverageX100(thresholds.maxFadLeverageX100)} max lev
+                {i18n.t('execution.maxLev', {
+                  maintenanceMarginBps: formatBpsPct(i18n, thresholds.maintenanceMarginBps),
+                  fadMarginBps: formatBpsPct(i18n, thresholds.fadMarginBps),
+                  maxFadLeverageX100: i18n.fmt.formatLeverageX100(thresholds.maxFadLeverageX100),
+                })}
               </span>
             ) : null}
             <Link
               to="/oracle#fx-calendar"
               className="font-mono text-xs font-semibold text-brand-peach hover:underline"
             >
-              FX freeze calendar →
+              {i18n.t('execution.fxFreezeCalendar')}
             </Link>
           </div>
         ) : null}
@@ -182,21 +180,32 @@ export function FadLiquidationWatchlistSection({
         </Panel>
       ) : isError || !data || !cal || !thresholds || !summary ? (
         <ErrorState
-          title="FAD liquidation watchlist unavailable"
-          message={error?.message ?? 'Could not evaluate open positions against FAD margin rules.'}
+          title={i18n.t('execution.fadLiquidationWatchlistUnavailable')}
+          message={i18n.error(error, i18n.t('execution.couldNotEvaluateOpenPositionsAgainst'))}
           onRetry={onRetry}
         />
       ) : data.positions.length === 0 ? (
         <Panel className="space-y-2 p-5">
-          <h3 className="text-base font-semibold">No positions assessed for FAD</h3>
-          <p className="text-sm text-content-secondary">
-            The latest FAD scan returned no positions to test. Liquidation risk and margin top-ups
-            are unknown.
-          </p>
+          <h3 className="text-base font-semibold">{i18n.t('execution.noPositionsAssessedForFad')}</h3>
+          <p className="text-sm text-content-secondary">{i18n.t('execution.theLatestFadScanReturnedNo')}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-content-tertiary">
-            <span>Accounts scanned {data.accountsScanned.toLocaleString('en-US')}</span>
-            {cal.nextFadStartsAtUtc ? <span>Next FAD {formatUtc(cal.nextFadStartsAtUtc)}</span> : null}
-            {cal.nextFreezeStartsAtUtc ? <span>Freeze {formatUtc(cal.nextFreezeStartsAtUtc)}</span> : null}
+            <span>
+              {i18n.t('execution.accountsScanned', { accountsScanned: i18n.fmt.number(data.accountsScanned) })}
+            </span>
+            {cal.nextFadStartsAtUtc ? (
+              <span>
+                {i18n.t('execution.nextFad', {
+                  nextFadStartsAtUtc: i18n.fmt.formatUtc(cal.nextFadStartsAtUtc),
+                })}
+              </span>
+            ) : null}
+            {cal.nextFreezeStartsAtUtc ? (
+              <span>
+                {i18n.t('execution.freeze', {
+                  nextFreezeStartsAtUtc: i18n.fmt.formatUtc(cal.nextFreezeStartsAtUtc),
+                })}
+              </span>
+            ) : null}
           </div>
         </Panel>
       ) : (
@@ -207,11 +216,13 @@ export function FadLiquidationWatchlistSection({
             <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                  Would Liquidate at FAD
+                  {i18n.t('analytics.wouldLiquidateAtFad')}
                 </p>
                 <span className="font-mono text-xs tabular-nums text-content-tertiary">
-                  Mark {formatPrice(data.markPrice)} · Carry {formatBpsPct(thresholds.baseCarryBps)}{' '}
-                  APR
+                  {i18n.t('execution.markCarryApr', {
+                    markPrice: i18n.fmt.formatPrice(data.markPrice),
+                    baseCarryBps: formatBpsPct(i18n, thresholds.baseCarryBps),
+                  })}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -220,31 +231,34 @@ export function FadLiquidationWatchlistSection({
                     immediateCount > 0 ? 'text-brand-orange' : 'text-positive'
                   }`}
                 >
-                  {String(immediateCount)} position{immediateCount === 1 ? '' : 's'}
+                  {i18n.t('execution.immediateRiskCount', { immediateCount })}
                 </span>
                 <span className="font-mono text-sm font-semibold tabular-nums text-content-secondary">
-                  {formatCompactAssets(summary.immediateLiquidationNotionalAssets)} notional
-                  {summary.liquidatableNowCount > 0
-                    ? ` (${String(summary.liquidatableNowCount)} now)`
-                    : ''}
+                  {i18n.t('execution.immediateliquidationnotionalassetsNotionalState', {
+                    immediateLiquidationNotionalAssets: i18n.fmt.formatCompactAssets(
+                      summary.immediateLiquidationNotionalAssets,
+                    ),
+                    state:
+                      summary.liquidatableNowCount > 0
+                        ? i18n.t('execution.liquidatablenowcountNow', {
+                            liquidatableNowCount: i18n.fmt.number(summary.liquidatableNowCount),
+                          })
+                        : '',
+                  })}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-xs tabular-nums text-content-tertiary">
                 <span>
-                  <strong
-                    className={
-                      summary.endangeredCount > 0 ? 'text-brand-yellow' : 'text-positive'
-                    }
-                  >
-                    {String(summary.endangeredCount)} / {String(summary.totalOpenPositions)}
-                  </strong>{' '}
-                  open endangered (&le;1.5% buf)
+                  <strong className={summary.endangeredCount > 0 ? 'text-brand-yellow' : 'text-positive'}>
+                    {i18n.fmt.number(summary.endangeredCount)} / {i18n.fmt.number(summary.totalOpenPositions)}
+                  </strong>
+                  {i18n.t('execution.openEndangered15Buf')}
                 </span>
                 <span>
                   <strong className="text-content-primary">
-                    {formatCompactAssets(summary.totalEndangeredNotionalAssets)}
-                  </strong>{' '}
-                  total endangered OI
+                    {i18n.fmt.formatCompactAssets(summary.totalEndangeredNotionalAssets)}
+                  </strong>
+                  {i18n.t('execution.totalEndangeredOi')}
                 </span>
               </div>
             </div>
@@ -254,20 +268,29 @@ export function FadLiquidationWatchlistSection({
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
                   <span className="text-content-tertiary">
-                    Cascade Skew ({immediateTotalNum > 0 ? 'Immediate liqs' : 'Endangered OI'})
+                    {i18n.t('execution.cascadeSkew', {
+                      state:
+                        immediateTotalNum > 0
+                          ? i18n.t('execution.immediateLiqs')
+                          : i18n.t('execution.endangeredOi'),
+                    })}
                   </span>
                   {skewTotalNum > 0 ? (
                     <span className="tabular-nums">
                       <strong className="text-positive">
-                        L {formatCompactAssets(String(Math.round(skewLongNum)))}
+                        {i18n.t('execution.lSkewlongnum', {
+                          skewLongNum: i18n.fmt.formatCompactAssets(String(Math.round(skewLongNum))),
+                        })}
                       </strong>
                       <span className="mx-1.5 text-content-tertiary">·</span>
                       <strong className="text-brand-orange">
-                        S {formatCompactAssets(String(Math.round(skewShortNum)))}
+                        {i18n.t('execution.sSkewshortnum', {
+                          skewShortNum: i18n.fmt.formatCompactAssets(String(Math.round(skewShortNum))),
+                        })}
                       </strong>
                     </span>
                   ) : (
-                    <span className="text-positive">Zero cascade exposure</span>
+                    <span className="text-positive">{i18n.t('execution.zeroCascadeExposure')}</span>
                   )}
                 </div>
                 <div className="flex h-2 w-full overflow-hidden border border-brand-border/20 bg-app-bg">
@@ -294,17 +317,19 @@ export function FadLiquidationWatchlistSection({
 
               <dl className="divide-y divide-brand-border/15 border-t border-brand-border/15 font-mono text-xs">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                  <dt className="text-content-tertiary">Total margin top-up needed</dt>
+                  <dt className="text-content-tertiary">{i18n.t('execution.totalMarginTopUpNeeded')}</dt>
                   <dd className="font-semibold tabular-nums text-brand-peach">
-                    {formatCompactAssets(summary.totalMarginTopUpNeededAssets)}
+                    {i18n.fmt.formatCompactAssets(summary.totalMarginTopUpNeededAssets)}
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 pt-2">
-                  <dt className="text-content-tertiary">Next FAD start / freeze</dt>
+                  <dt className="text-content-tertiary">{i18n.t('execution.nextFadStartFreeze')}</dt>
                   <dd className="tabular-nums text-content-primary">
-                    {cal.nextFadStartsAtUtc ? formatUtc(cal.nextFadStartsAtUtc) : '—'}
+                    {cal.nextFadStartsAtUtc ? i18n.fmt.formatUtc(cal.nextFadStartsAtUtc) : '—'}
                     {cal.nextFreezeStartsAtUtc
-                      ? ` → freeze ${formatUtc(cal.nextFreezeStartsAtUtc)}`
+                      ? i18n.t('execution.freezeNextfreezestartsatutc', {
+                          nextFreezeStartsAtUtc: i18n.fmt.formatUtc(cal.nextFreezeStartsAtUtc),
+                        })
                       : ''}
                   </dd>
                 </div>
@@ -318,7 +343,7 @@ export function FadLiquidationWatchlistSection({
               indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
               className="flex flex-wrap items-center gap-1.5"
               role="tablist"
-              aria-label="Filter FAD watchlist"
+              aria-label={i18n.t('execution.filterFadWatchlist')}
             >
               {filterTabs.map((tab) => {
                 const active = filter === tab.id
@@ -337,7 +362,7 @@ export function FadLiquidationWatchlistSection({
                         : 'border-brand-border/25 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
-                    {tab.label} ({String(tab.count)})
+                    {tab.label} ({i18n.fmt.number(tab.count)})
                   </button>
                 )
               })}
@@ -350,8 +375,8 @@ export function FadLiquidationWatchlistSection({
                 onChange={(e) => {
                   setSearch(e.target.value)
                 }}
-                placeholder="Filter wallet or @handle…"
-                aria-label="Filter FAD watchlist by wallet or Discord handle"
+                placeholder={i18n.t('analytics.filterWalletOrHandle')}
+                aria-label={i18n.t('execution.filterFadWatchlistByWalletOr')}
                 className="w-56 border border-brand-border/30 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none max-lg:min-h-touch"
               />
             </div>
@@ -363,44 +388,51 @@ export function FadLiquidationWatchlistSection({
               <EmptyState
                 title={
                   filter === 'endangered' && !search.trim()
-                    ? 'All open positions clear the FAD margin requirement'
-                    : 'No matching positions for current filter'
+                    ? i18n.t('execution.allOpenPositionsClearTheFad')
+                    : i18n.t('analytics.noMatchingPositionsForCurrentFilter')
                 }
                 message={
                   filter === 'endangered' && !search.trim()
-                    ? `Every one of the ${String(summary.totalOpenPositions)} active open position${summary.totalOpenPositions === 1 ? '' : 's'} has >1.50% buffer above the ${formatBpsPct(thresholds.fadMarginBps)} FAD maintenance threshold.`
-                    : 'Try switching to "All Open" or clearing your search filter.'
+                    ? i18n.t('execution.allPositionsAtRisk', {
+                        totalOpenPositions: summary.totalOpenPositions,
+                        fadMarginBps: formatBpsPct(i18n, thresholds.fadMarginBps),
+                      })
+                    : i18n.t('execution.trySwitchingToAllOpenOr')
                 }
               />
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-4xl text-left text-sm">
-                <caption className="sr-only">
-                  Open perpetual positions ranked by FAD liquidation risk
-                </caption>
+                <caption className="sr-only">{i18n.t('execution.openPerpetualPositionsRankedByFad')}</caption>
                 <thead className="border-b border-brand-border/25 bg-app-bg/50 text-xs font-medium text-content-secondary">
                   <tr>
-                    <th scope="col" className="whitespace-nowrap py-3 pl-5 pr-3">Trader</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3">Side &amp; Notional</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Eff. Lev</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">
-                      Equity at FAD / Req
+                    <th scope="col" className="whitespace-nowrap py-3 pl-5 pr-3">
+                      {i18n.t('analytics.trader')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3">
+                      {i18n.t('execution.sideNotional')}
                     </th>
                     <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">
-                      FAD Liq &amp; Buffer
+                      {i18n.t('execution.effLev')}
                     </th>
                     <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">
-                      Required Action
+                      {i18n.t('execution.equityAtFadReq')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">
+                      {i18n.t('execution.fadLiqBuffer')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">
+                      {i18n.t('execution.requiredAction')}
                     </th>
                     <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-5 text-right">
-                      Danger Tier
+                      {i18n.t('execution.dangerTier')}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredPositions.map((pos) => {
-                    const pill = dangerPillMeta(pos.dangerStatus)
+                    const pill = dangerPillMeta(i18n, pos.dangerStatus)
                     const overMaxFadLev = pos.effectiveLeverageX100 > thresholds.maxFadLeverageX100
                     const needsTopUp = parseAssetsNum(pos.marginNeededToSurviveAssets) > 0
                     const carryNum = parseAssetsNum(pos.projectedCarryToFadAssets)
@@ -429,10 +461,10 @@ export function FadLiquidationWatchlistSection({
                                 : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                             }`}
                           >
-                            {pos.side}
+                            {i18n.code(pos.side)}
                           </span>
                           <span className="font-semibold text-content-primary">
-                            {formatCompactAssets(pos.notionalAssets)}
+                            {i18n.fmt.formatCompactAssets(pos.notionalAssets)}
                           </span>
                         </td>
                         <td
@@ -440,24 +472,28 @@ export function FadLiquidationWatchlistSection({
                             overMaxFadLev ? 'text-brand-orange' : 'text-content-primary'
                           }`}
                         >
-                          {formatLeverageX100(pos.effectiveLeverageX100)}
+                          {i18n.fmt.formatLeverageX100(pos.effectiveLeverageX100)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
                           <div className="font-semibold text-content-primary">
-                            {formatCompactAssets(pos.projectedEquityAtFadAssets)}{' '}
+                            {i18n.fmt.formatCompactAssets(pos.projectedEquityAtFadAssets)}{' '}
                             <span className="font-normal text-content-tertiary">
-                              / {formatCompactAssets(pos.fadRequiredMarginAssets)}
+                              / {i18n.fmt.formatCompactAssets(pos.fadRequiredMarginAssets)}
                             </span>
                           </div>
                           {carryNum > 0 ? (
                             <div className="text-2xs text-content-tertiary">
-                              incl. −{formatCompactAssets(pos.projectedCarryToFadAssets)} carry
+                              {i18n.t('execution.inclCarry', {
+                                projectedCarryToFadAssets: i18n.fmt.formatCompactAssets(
+                                  pos.projectedCarryToFadAssets,
+                                ),
+                              })}
                             </div>
                           ) : null}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
                           <div className="font-semibold text-content-primary">
-                            {pos.fadLiquidationPrice ? formatPrice(pos.fadLiquidationPrice) : '—'}
+                            {pos.fadLiquidationPrice ? i18n.fmt.formatPrice(pos.fadLiquidationPrice) : '—'}
                           </div>
                           <div
                             className={`text-xs ${
@@ -471,18 +507,28 @@ export function FadLiquidationWatchlistSection({
                             }`}
                           >
                             {pos.distanceToFadLiquidationBps != null
-                              ? `${formatPositionBpsPercent(pos.distanceToFadLiquidationBps)} away`
-                              : 'No liq price'}
+                              ? i18n.t('execution.away', {
+                                  distanceToFadLiquidationBps: i18n.fmt.formatPositionBpsPercent(
+                                    pos.distanceToFadLiquidationBps,
+                                  ),
+                                })
+                              : i18n.t('execution.noLiqPrice')}
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
                           {needsTopUp ? (
                             <span className="font-semibold text-brand-orange">
-                              Add &ge; {formatCompactAssets(pos.marginNeededToSurviveAssets)}
+                              {i18n.t('execution.addMarginneededtosurviveassets', {
+                                marginNeededToSurviveAssets: i18n.fmt.formatCompactAssets(
+                                  pos.marginNeededToSurviveAssets,
+                                ),
+                              })}
                             </span>
                           ) : (
                             <span className="text-positive">
-                              {formatSignedAssets(pos.fadMarginBufferAssets)} buf
+                              {i18n.t('execution.fadmarginbufferassetsBuf', {
+                                fadMarginBufferAssets: i18n.fmt.formatSignedAssets(pos.fadMarginBufferAssets),
+                              })}
                             </span>
                           )}
                         </td>

@@ -1,14 +1,11 @@
+import { maskLabels } from '../i18n/liquidity/masks'
+import { type Messages, useMessages } from '../i18n/liquidity'
 import { useState } from 'react'
 import { InsightsApiError } from '../api/client'
-import {
-  formatPoolBpsPercent,
-  type LiquiditySolvencyResponse,
-} from '../api/liquidity'
-import { formatDurationCompact } from '../api/positions'
+import { type LiquiditySolvencyResponse } from '../api/liquidity'
 import { ContractLink } from './ContractLink'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
-import { formatCompactAssets, formatSignedAssets } from '../utils/format'
 
 export interface PoolSolvencySectionProps {
   data: LiquiditySolvencyResponse | undefined
@@ -24,26 +21,26 @@ function parseAssetsNum(raw: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0
 }
 
-function formatCoverageMultiple(bps: number | null | undefined): string {
+function formatCoverageMultiple(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const mult = bps / 10_000
-  if (mult >= 100) return `${mult.toFixed(0)}×`
-  return `${mult.toFixed(2)}×`
+  if (mult >= 100) return `${i18n.fmt.decimal(mult, 0)}×`
+  return `${i18n.fmt.decimal(mult, 2)}×`
 }
 
-function formatBpsRate(bps: number | null | undefined, digits = 2): string {
+function formatBpsRate(i18n: Messages, bps: number | null | undefined, digits = 2): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
-  return `${(bps / 100).toFixed(digits)}%`
+  return i18n.fmt.percent(bps / 100, digits)
 }
 
-function formatSharesCompact(raw: string | null | undefined): string {
+function formatSharesCompact(i18n: Messages, raw: string | null | undefined): string {
   if (!raw || !/^\d+$/.test(raw)) return '—'
   const val = Number(raw) / 1e9
   if (!Number.isFinite(val)) return '—'
   if (val === 0) return '0'
-  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`
-  if (val >= 1_000) return `${(val / 1_000).toFixed(2)}k`
-  return val.toFixed(2)
+  if (val >= 1_000_000) return i18n.t('liquidity.valM', { val: i18n.fmt.decimal(val / 1_000_000, 2) })
+  if (val >= 1_000) return i18n.t('liquidity.valK', { val: i18n.fmt.decimal(val / 1_000, 2) })
+  return i18n.fmt.decimal(val, 2)
 }
 
 function ParityAuditRow({
@@ -57,9 +54,14 @@ function ParityAuditRow({
   primary: string
   secondary: string
 }) {
-  const tone: StatusTone =
-    passed === true ? 'live' : passed === false ? 'blocked' : 'unknown'
-  const label = passed === true ? 'Verified' : passed === false ? 'Mismatch' : 'Unavailable'
+  const i18n = useMessages()
+  const tone: StatusTone = passed === true ? 'live' : passed === false ? 'blocked' : 'unknown'
+  const label =
+    passed === true
+      ? i18n.t('analytics.verified')
+      : passed === false
+        ? i18n.t('analytics.mismatch')
+        : i18n.t('analytics.unit.unavailable')
   const glyph = passed === true ? '✓' : passed === false ? '✕' : '○'
   const glyphClass =
     passed === true
@@ -70,7 +72,7 @@ function ParityAuditRow({
 
   return (
     <li
-      className={`flex flex-col justify-between gap-3 px-5 py-3 sm:flex-row sm:items-center ${
+      className={`flex flex-col justify-between gap-3 px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center ${
         passed === false ? 'bg-brand-orange/[0.05]' : ''
       }`}
     >
@@ -86,7 +88,7 @@ function ParityAuditRow({
           <p className="mt-0.5 font-mono text-xs tabular-nums text-content-secondary">{primary}</p>
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         <span className="font-mono text-xs tabular-nums text-content-tertiary">
           {secondary}
         </span>
@@ -114,30 +116,25 @@ function engineNotionalToAssetAtoms(raw: bigint | null): bigint | null {
   return raw / ENGINE_NOTIONAL_TO_ASSET_ATOMS_DIVISOR
 }
 
-function formatPlxySizeCompact(raw18: bigint | null): string {
+function formatPlxySizeCompact(i18n: Messages, raw18: bigint | null): string {
   if (raw18 == null) return '—'
   const val = Number(raw18) / 1e18
   if (!Number.isFinite(val)) return '—'
-  if (val === 0) return '0 PLXY'
-  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M PLXY`
-  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k PLXY`
-  return `${val.toFixed(2)} PLXY`
+  if (val === 0) return i18n.t('liquidity.period0Plxy')
+  if (val >= 1_000_000) return i18n.t('liquidity.mPlxy', { val: i18n.fmt.decimal(val / 1_000_000, 2) })
+  if (val >= 1_000) return i18n.t('liquidity.kPlxy', { val: i18n.fmt.decimal(val / 1_000, 1) })
+  return `${i18n.fmt.decimal(val, 2)} PLXY`
 }
 
-function formatLotsCompact(raw: bigint | null): string {
+function formatLotsCompact(i18n: Messages, raw: bigint | null): string {
   if (raw == null) return '—'
   const val = Number(raw)
   if (!Number.isFinite(val)) return '—'
-  return `${val.toLocaleString('en-US')} lots`
+  return i18n.t('liquidity.lots', { val: i18n.fmt.number(val) })
 }
 
-export function PoolSolvencySection({
-  data,
-  isLoading,
-  isError,
-  error,
-  onRetry,
-}: PoolSolvencySectionProps) {
+export function PoolSolvencySection({ data, isLoading, isError, error, onRetry }: PoolSolvencySectionProps) {
+  const i18n = useMessages()
   const [navLedgerOpen, setNavLedgerOpen] = useState(false)
   const awaitingDeploy = error instanceof InsightsApiError && error.status === 404
 
@@ -170,16 +167,16 @@ export function PoolSolvencySection({
           : 'unknown'
 
   const overallLabel = isDegraded
-    ? 'Degraded Mode'
+    ? i18n.t('analytics.degradedMode')
     : terminalDeficit > 0
-      ? 'Terminal Deficit'
+      ? i18n.t('liquidity.terminalDeficit')
       : hasCriticalFaults || hasCustodyIssue
-        ? 'Custody Alert'
+        ? i18n.t('liquidity.custodyAlert')
         : isSeniorImpaired
-          ? 'Senior Impaired'
+          ? i18n.t('liquidity.seniorImpaired')
           : solv
-            ? 'Solvency Healthy'
-            : 'Loading'
+            ? i18n.t('liquidity.solvencyHealthy')
+            : i18n.t('liquidity.loading')
 
   const poolTotalNum = Math.max(0, parseAssetsNum(solv?.poolTotalAssets))
   const maxLiabNum = Math.max(0, parseAssetsNum(solv?.maxDirectionalLiabilityAssets))
@@ -204,34 +201,31 @@ export function PoolSolvencySection({
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2 id="pool-solvency-title" className="text-xl font-semibold">
-            Protocol Solvency, LP Waterfall &amp; Custody Parity
+            {i18n.t('liquidity.protocolSolvencyLpWaterfallCustodyParity')}
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
-            Atomic on-chain snapshot from{' '}
+            {i18n.t('liquidity.atomicOnChainSnapshotFrom')}
             <ContractLink contractId="cfdEngine" className="text-brand-peach hover:underline">
-              CfdEngine
+              {'CfdEngine'}
             </ContractLink>
             ,{' '}
             <ContractLink contractId="housePool" className="text-brand-peach hover:underline">
-              HousePool
+              {'HousePool'}
             </ContractLink>
             ,{' '}
             <ContractLink contractId="seniorVault" className="text-brand-peach hover:underline">
-              SeniorVault
+              {'SeniorVault'}
             </ContractLink>
             /
             <ContractLink contractId="juniorVault" className="text-brand-peach hover:underline">
-              JuniorVault
+              {'JuniorVault'}
             </ContractLink>{' '}
             &amp;{' '}
-            <ContractLink
-              contractId="settlementMonitorLens"
-              className="text-brand-peach hover:underline"
-            >
-              SettlementMonitorLens
+            <ContractLink contractId="settlementMonitorLens" className="text-brand-peach hover:underline">
+              {'SettlementMonitorLens'}
             </ContractLink>
             {data?.observedBlock
-              ? ` at block ${Number(data.observedBlock).toLocaleString('en-US')}`
+              ? i18n.t('liquidity.atBlock', { observedBlock: i18n.fmt.number(BigInt(data.observedBlock)) })
               : ''}
           </p>
         </div>
@@ -242,24 +236,32 @@ export function PoolSolvencySection({
               tone={terminalDeficit > 0 ? 'blocked' : 'live'}
               label={
                 terminalDeficit > 0
-                  ? `Deficit ${formatCompactAssets(solv.terminalDeficitAssets)}`
-                  : 'Terminal Deficit: 0'
+                  ? i18n.t('liquidity.deficit', {
+                      terminalDeficitAssets: i18n.fmt.formatCompactAssets(solv.terminalDeficitAssets),
+                    })
+                  : i18n.t('liquidity.terminalDeficit0')
               }
             />
             <StatusPill
               tone={isSeniorImpaired ? 'degraded' : 'live'}
-              label={isSeniorImpaired ? 'Senior Impaired' : 'Senior Unimpaired'}
+              label={isSeniorImpaired ? i18n.t('liquidity.seniorImpaired') : i18n.t('liquidity.seniorUnimpaired')}
             />
             <StatusPill
               tone={solv.canIncreaseRisk === false ? 'degraded' : 'live'}
               label={
-                solv.canIncreaseRisk === false ? 'Risk Increase Blocked' : 'Risk Increase Allowed'
+                solv.canIncreaseRisk === false
+                  ? i18n.t('liquidity.riskIncreaseBlocked')
+                  : i18n.t('liquidity.riskIncreaseAllowed')
               }
             />
             {policy?.pendingPoolConfigTimelockActive ? (
               <StatusPill
                 tone="degraded"
-                label={`Config Timelock · ${formatDurationCompact(policy.secondsUntilPoolConfigActivation)}`}
+                label={i18n.t('liquidity.configTimelock', {
+                  secondsUntilPoolConfigActivation: i18n.fmt.formatDurationCompact(
+                    policy.secondsUntilPoolConfigActivation,
+                  ),
+                })}
               />
             ) : null}
           </div>
@@ -272,8 +274,8 @@ export function PoolSolvencySection({
         </Panel>
       ) : isError || !data || !solv || !wf || !policy ? (
         <ErrorState
-          title="Protocol solvency telemetry unavailable"
-          message={error?.message ?? 'Live solvency Multicall3 snapshot could not be loaded.'}
+          title={i18n.t('liquidity.protocolSolvencyTelemetryUnavailable')}
+          message={i18n.error(error, i18n.t('liquidity.liveSolvencyMulticall3SnapshotCouldNot'))}
           onRetry={onRetry}
         />
       ) : (
@@ -285,11 +287,13 @@ export function PoolSolvencySection({
               <div className="space-y-3 lg:col-span-5 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    Solvency Coverage
+                    {i18n.t('analytics.solvencyCoverage')}
                   </p>
                   <span className="font-mono text-xs text-content-tertiary">
-                    Book v{solv.bookVersion != null ? String(solv.bookVersion) : '—'} ·{' '}
-                    {solv.hasOpenPositions ? 'Open OI' : 'Flat'}
+                    {i18n.t('liquidity.bookV', {
+                      state: solv.bookVersion != null ? String(solv.bookVersion) : '—',
+                      state2: solv.hasOpenPositions ? i18n.t('liquidity.openOi') : i18n.t('analytics.flat'),
+                    })}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -300,31 +304,33 @@ export function PoolSolvencySection({
                         : 'text-positive'
                     }`}
                   >
-                    {maxLiabNum === 0 ? '∞' : formatCoverageMultiple(solv.solvencyCoverageBps)}
+                    {maxLiabNum === 0 ? '∞' : formatCoverageMultiple(i18n, solv.solvencyCoverageBps)}
                   </span>
                   <span className="font-mono text-xs tabular-nums text-content-secondary">
                     {maxLiabNum === 0
-                      ? 'No open directional liability'
-                      : `${formatPoolBpsPercent(solv.solvencyCoverageBps, 0)} of worst-case liability`}
+                      ? i18n.t('liquidity.noOpenDirectionalLiability')
+                      : i18n.t('liquidity.ofWorstCaseLiability', {
+                          solvencyCoverageBps: i18n.fmt.formatPoolBpsPercent(solv.solvencyCoverageBps, 0),
+                        })}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-xs tabular-nums text-content-tertiary">
                   <span>
-                    Pool{' '}
+                    {i18n.t('liquidity.pool2')}
                     <strong className="text-content-primary">
-                      {formatCompactAssets(solv.poolTotalAssets)}
+                      {i18n.fmt.formatCompactAssets(solv.poolTotalAssets)}
                     </strong>
                   </span>
                   <span>
-                    Excess{' '}
+                    {i18n.t('liquidity.excess')}
                     <strong className="text-content-primary">
-                      {formatCompactAssets(solv.excessAssets)}
+                      {i18n.fmt.formatCompactAssets(solv.excessAssets)}
                     </strong>
                   </span>
                   <span>
-                    Eff. Solvency{' '}
+                    {i18n.t('liquidity.effSolvency')}
                     <strong className="text-content-primary">
-                      {formatCompactAssets(solv.effectiveSolvencyAssets)}
+                      {i18n.fmt.formatCompactAssets(solv.effectiveSolvencyAssets)}
                     </strong>
                   </span>
                 </div>
@@ -335,44 +341,56 @@ export function PoolSolvencySection({
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
                     <span className="text-content-secondary">
-                      Worst-Case Liability vs. Pool Backing
+                      {i18n.t('liquidity.worstCaseLiabilityVsPoolBacking')}
                     </span>
                     <span className="tabular-nums text-content-tertiary">
-                      Max Liab{' '}
-                      <strong className="text-brand-peach">
-                        {formatCompactAssets(solv.maxDirectionalLiabilityAssets)}
-                      </strong>{' '}
-                      · Claims{' '}
-                      <strong className="text-content-primary">
-                        {formatCompactAssets(solv.totalTraderClaimsAssets)}
-                      </strong>{' '}
-                      · Headroom {headroomPct.toFixed(1)}%
+                      {i18n.rich('liquidity.maxLiabClaimsHeadroom', {
+                        strong: (
+                          <strong className="text-brand-peach">
+                            {i18n.fmt.formatCompactAssets(solv.maxDirectionalLiabilityAssets)}
+                          </strong>
+                        ),
+                        strong2: (
+                          <strong className="text-content-primary">
+                            {i18n.fmt.formatCompactAssets(solv.totalTraderClaimsAssets)}
+                          </strong>
+                        ),
+                        headroomPct: i18n.fmt.percent(headroomPct, 1),
+                      })}
                     </span>
                   </div>
                   <div
                     className="flex h-2.5 w-full overflow-hidden border border-brand-border/25 bg-app-bg"
                     role="img"
-                    aria-label="HousePool worst-case liability envelope breakdown"
+                    aria-label={i18n.t('liquidity.housepoolWorstCaseLiabilityEnvelopeBreakdown')}
                   >
                     {liabPct > 0 ? (
                       <div
                         className="h-full bg-brand-peach"
                         style={{ width: `${liabPct.toFixed(2)}%` }}
-                        title={`Max Directional Liability: ${formatCompactAssets(solv.maxDirectionalLiabilityAssets)}`}
+                        title={i18n.t('liquidity.maxDirectionalLiability', {
+                          maxDirectionalLiabilityAssets: i18n.fmt.formatCompactAssets(
+                            solv.maxDirectionalLiabilityAssets,
+                          ),
+                        })}
                       />
                     ) : null}
                     {claimsPct > 0 ? (
                       <div
                         className="h-full bg-chart-violet"
                         style={{ width: `${claimsPct.toFixed(2)}%` }}
-                        title={`Senior Trader Claims: ${formatCompactAssets(solv.totalTraderClaimsAssets)}`}
+                        title={i18n.t('liquidity.seniorTraderClaims', {
+                          totalTraderClaimsAssets: i18n.fmt.formatCompactAssets(solv.totalTraderClaimsAssets),
+                        })}
                       />
                     ) : null}
                     {headroomPct > 0 ? (
                       <div
                         className="h-full bg-positive/60"
                         style={{ width: `${headroomPct.toFixed(2)}%` }}
-                        title={`Unencumbered Solvency Headroom: ${headroomPct.toFixed(1)}%`}
+                        title={i18n.t('liquidity.unencumberedSolvencyHeadroom', {
+                          headroomPct: i18n.fmt.percent(headroomPct, 1),
+                        })}
                       />
                     ) : null}
                   </div>
@@ -380,35 +398,42 @@ export function PoolSolvencySection({
 
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
-                    <span className="text-content-secondary">Settlement Cash Availability</span>
+                    <span className="text-content-secondary">{i18n.t('liquidity.settlementCashAvailability')}</span>
                     <span className="tabular-nums text-content-tertiary">
-                      Free{' '}
-                      <strong className="text-positive">
-                        {formatCompactAssets(solv.freeSettlementAssets)}
-                      </strong>{' '}
-                      ({formatPoolBpsPercent(solv.freeLiquidityShareBps, 1)}) · Reserved{' '}
+                      {i18n.rich('liquidity.freeReserved', {
+                        strong: (
+                          <strong className="text-positive">
+                            {i18n.fmt.formatCompactAssets(solv.freeSettlementAssets)}
+                          </strong>
+                        ),
+                        freeLiquidityShareBps: i18n.fmt.formatPoolBpsPercent(solv.freeLiquidityShareBps, 1),
+                      })}
                       <strong className="text-content-primary">
-                        {formatCompactAssets(solv.withdrawalReserveAssets)}
+                        {i18n.fmt.formatCompactAssets(solv.withdrawalReserveAssets)}
                       </strong>
                     </span>
                   </div>
                   <div
                     className="flex h-2.5 w-full overflow-hidden border border-brand-border/25 bg-app-bg"
                     role="img"
-                    aria-label="HousePool free settlement cash versus reserve"
+                    aria-label={i18n.t('liquidity.housepoolFreeSettlementCashVersusReserve')}
                   >
                     {freePct > 0 ? (
                       <div
                         className="h-full bg-positive/75"
                         style={{ width: `${freePct.toFixed(2)}%` }}
-                        title={`Free Settlement Cash: ${formatCompactAssets(solv.freeSettlementAssets)}`}
+                        title={i18n.t('liquidity.freeSettlementCash', {
+                          freeSettlementAssets: i18n.fmt.formatCompactAssets(solv.freeSettlementAssets),
+                        })}
                       />
                     ) : null}
                     {reservePct > 0 ? (
                       <div
                         className="h-full bg-brand-yellow/65"
                         style={{ width: `${reservePct.toFixed(2)}%` }}
-                        title={`Engine & Withdrawal Reserves: ${formatCompactAssets(solv.withdrawalReserveAssets)}`}
+                        title={i18n.t('liquidity.engineWithdrawalReserves', {
+                          withdrawalReserveAssets: i18n.fmt.formatCompactAssets(solv.withdrawalReserveAssets),
+                        })}
                       />
                     ) : null}
                   </div>
@@ -422,39 +447,31 @@ export function PoolSolvencySection({
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-brand-border/20 px-5 py-3">
               <div>
                 <h3 className="text-sm font-semibold text-content-primary">
-                  LP Waterfall, Withdrawal Headroom &amp; Fee Policy
+                  {i18n.t('liquidity.lpWaterfallWithdrawalHeadroomFeePolicy')}
                 </h3>
                 <p className="mt-0.5 text-xs text-content-tertiary">
-                  Live tranche principals, instant withdrawal headroom, VPI balance, and LP rates
+                  {i18n.t('liquidity.liveTranchePrincipalsInstantWithdrawalHeadroom')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-content-tertiary">
                 <span>
-                  Ordinary Deposits:{' '}
-                  <strong
-                    className={
-                      solv.canAcceptOrdinaryDeposits ? 'text-positive' : 'text-brand-yellow'
-                    }
-                  >
+                  {i18n.t('liquidity.ordinaryDeposits')}
+                  <strong className={solv.canAcceptOrdinaryDeposits ? 'text-positive' : 'text-brand-yellow'}>
                     {solv.canAcceptOrdinaryDeposits === true
-                      ? 'Open'
+                      ? i18n.t('analytics.status.available')
                       : solv.canAcceptOrdinaryDeposits === false
-                        ? 'Restricted'
+                        ? i18n.t('liquidity.restricted')
                         : '—'}
                   </strong>
                 </span>
                 <span>·</span>
                 <span>
-                  Senior Reservations:{' '}
-                  <strong
-                    className={
-                      solv.seniorReservationsWithinLimits ? 'text-positive' : 'text-brand-orange'
-                    }
-                  >
+                  {i18n.t('liquidity.seniorReservations')}
+                  <strong className={solv.seniorReservationsWithinLimits ? 'text-positive' : 'text-brand-orange'}>
                     {solv.seniorReservationsWithinLimits === true
-                      ? 'Within Limits'
+                      ? i18n.t('liquidity.withinLimits')
                       : solv.seniorReservationsWithinLimits === false
-                        ? 'Exceeded'
+                        ? i18n.t('liquidity.exceeded')
                         : '—'}
                   </strong>
                 </span>
@@ -464,10 +481,10 @@ export function PoolSolvencySection({
             <div className="grid lg:grid-cols-2 lg:divide-x lg:divide-brand-border/20">
               <dl className="divide-y divide-brand-border/15 px-5 py-2 font-mono text-xs">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Senior Principal vs. HWM</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.seniorPrincipalVsHwm')}</dt>
                   <dd className="text-right tabular-nums">
                     <strong className="text-content-primary">
-                      {formatCompactAssets(wf.seniorPrincipalAssets)}
+                      {i18n.fmt.formatCompactAssets(wf.seniorPrincipalAssets)}
                     </strong>{' '}
                     <span
                       className={
@@ -476,37 +493,41 @@ export function PoolSolvencySection({
                           : 'text-positive'
                       }
                     >
-                      ({formatPoolBpsPercent(wf.seniorHwmCoverageBps, 2)} of{' '}
-                      {formatCompactAssets(wf.seniorHighWaterMarkAssets)})
+                      {i18n.t('liquidity.seniorhwmcoveragebpsOfSeniorhighwatermarkassets', {
+                        seniorHwmCoverageBps: i18n.fmt.formatPoolBpsPercent(wf.seniorHwmCoverageBps, 2),
+                        seniorHighWaterMarkAssets: i18n.fmt.formatCompactAssets(wf.seniorHighWaterMarkAssets),
+                      })}
                     </span>
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Max Senior Withdraw</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.maxSeniorWithdraw')}</dt>
                   <dd className="font-semibold tabular-nums text-content-primary">
-                    {formatCompactAssets(wf.maxSeniorWithdrawAssets)}
+                    {i18n.fmt.formatCompactAssets(wf.maxSeniorWithdrawAssets)}
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Junior Principal (First-Loss)</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.juniorPrincipalFirstLoss')}</dt>
                   <dd className="font-semibold tabular-nums text-content-primary">
-                    {formatCompactAssets(wf.juniorPrincipalAssets)}
+                    {i18n.fmt.formatCompactAssets(wf.juniorPrincipalAssets)}
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Max Junior Withdraw</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.maxJuniorWithdraw')}</dt>
                   <dd className="font-semibold tabular-nums text-content-primary">
-                    {formatCompactAssets(wf.maxJuniorWithdrawAssets)}
+                    {i18n.fmt.formatCompactAssets(wf.maxJuniorWithdrawAssets)}
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Senior Deposit Capacity</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.seniorDepositCapacity')}</dt>
                   <dd className="text-right tabular-nums">
                     <strong className="text-brand-peach">
-                      {formatCompactAssets(wf.seniorDepositCapacityAssets)}
+                      {i18n.fmt.formatCompactAssets(wf.seniorDepositCapacityAssets)}
                     </strong>{' '}
                     <span className="text-content-tertiary">
-                      (res. {formatCompactAssets(wf.reservedSeniorDepositAssets)})
+                      {i18n.t('liquidity.resReservedseniordepositassets', {
+                        reservedSeniorDepositAssets: i18n.fmt.formatCompactAssets(wf.reservedSeniorDepositAssets),
+                      })}
                     </span>
                   </dd>
                 </div>
@@ -514,7 +535,7 @@ export function PoolSolvencySection({
 
               <dl className="divide-y divide-brand-border/15 border-t border-brand-border/20 px-5 py-2 font-mono text-xs lg:border-t-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Terminal LP Price Delta</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.terminalLpPriceDelta')}</dt>
                   <dd
                     className={`font-semibold tabular-nums ${
                       terminalDeltaNum > 0
@@ -525,60 +546,66 @@ export function PoolSolvencySection({
                     }`}
                   >
                     {solv.terminalLpPriceDeltaAssets != null
-                      ? formatSignedAssets(solv.terminalLpPriceDeltaAssets)
+                      ? i18n.fmt.formatSignedAssets(solv.terminalLpPriceDeltaAssets)
                       : '—'}
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Net VPI Pool Balance</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.netVpiPoolBalance')}</dt>
                   <dd className="text-right tabular-nums">
                     <strong className={netVpiNum >= 0 ? 'text-positive' : 'text-brand-yellow'}>
-                      {wf.netVpiAccruedAssets != null
-                        ? formatSignedAssets(wf.netVpiAccruedAssets)
-                        : '—'}
+                      {wf.netVpiAccruedAssets != null ? i18n.fmt.formatSignedAssets(wf.netVpiAccruedAssets) : '—'}
                     </strong>{' '}
                     <span className="text-content-tertiary">
-                      (+{formatCompactAssets(wf.positiveVpiAssets)} / −
-                      {formatCompactAssets(wf.negativeVpiAssets)})
+                      (+{i18n.fmt.formatCompactAssets(wf.positiveVpiAssets)} / −
+                      {i18n.fmt.formatCompactAssets(wf.negativeVpiAssets)})
                     </span>
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Pending Trading Revenue</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.pendingTradingRevenue')}</dt>
                   <dd className="text-right tabular-nums">
                     <strong className="text-content-primary">
-                      {formatCompactAssets(wf.pendingTradingRevenueAssets)}
+                      {i18n.fmt.formatCompactAssets(wf.pendingTradingRevenueAssets)}
                     </strong>{' '}
                     <span className="text-content-tertiary">
-                      · Recap {formatCompactAssets(wf.pendingRecapitalizationAssets)} · Unassigned{' '}
-                      {formatCompactAssets(wf.unassignedAssets)}
+                      {i18n.t('liquidity.recapUnassigned', {
+                        pendingRecapitalizationAssets: i18n.fmt.formatCompactAssets(
+                          wf.pendingRecapitalizationAssets,
+                        ),
+                        unassignedAssets: i18n.fmt.formatCompactAssets(wf.unassignedAssets),
+                      })}
                     </span>
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Senior Coupon &amp; Frozen LP Fees</dt>
+                  <dt className="text-content-tertiary">{i18n.t('liquidity.seniorCouponFrozenLpFees')}</dt>
                   <dd className="text-right tabular-nums">
                     <strong className="text-content-primary">
-                      {formatBpsRate(policy.seniorRateBps)} Senior APR
+                      {i18n.t('liquidity.seniorApr', { seniorRateBps: formatBpsRate(i18n, policy.seniorRateBps) })}
                     </strong>{' '}
                     <span className="text-content-tertiary">
-                      · Sen {formatBpsRate(policy.seniorFrozenLpFeeBps)} · Jun{' '}
-                      {formatBpsRate(policy.juniorFrozenLpFeeBps)}
+                      {i18n.t('liquidity.senJun', {
+                        seniorFrozenLpFeeBps: formatBpsRate(i18n, policy.seniorFrozenLpFeeBps),
+                        juniorFrozenLpFeeBps: formatBpsRate(i18n, policy.juniorFrozenLpFeeBps),
+                      })}
                     </span>
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                  <dt className="text-content-tertiary">Pool Config Timelock</dt>
+                  <dt className="text-content-tertiary">{i18n.t('analytics.poolConfigTimelock')}</dt>
                   <dd
                     className={`font-semibold tabular-nums ${
-                      policy.pendingPoolConfigTimelockActive
-                        ? 'text-brand-yellow'
-                        : 'text-content-secondary'
+                      policy.pendingPoolConfigTimelockActive ? 'text-brand-yellow' : 'text-content-secondary'
                     }`}
                   >
                     {policy.pendingPoolConfigTimelockActive
-                      ? `Pending change in ${formatDurationCompact(policy.secondsUntilPoolConfigActivation)}`
-                      : 'No pending change'}
+                      ? i18n.t('liquidity.pendingChangeIn', {
+                          secondsUntilPoolConfigActivation: i18n.fmt.formatDurationCompact(
+                            policy.secondsUntilPoolConfigActivation,
+                          ),
+                        })
+                      : i18n.t('analytics.noPendingChange')}
                   </dd>
                 </div>
               </dl>
@@ -590,30 +617,30 @@ export function PoolSolvencySection({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/20 px-5 py-3">
               <div className="min-w-0 wrap-anywhere">
                 <h3 className="text-sm font-semibold text-content-primary">
-                  Live Custody &amp; Invariant Parity Audit
+                  {i18n.t('liquidity.liveCustodyInvariantParityAudit')}
                 </h3>
                 <p className="mt-0.5 text-xs text-content-tertiary">
-                  Direct verification from{' '}
+                  {i18n.t('liquidity.directVerificationFrom')}
                   <ContractLink
                     contractId="settlementMonitorLens"
                     tab="read"
                     className="font-mono text-xs text-brand-peach hover:underline"
                   >
-                    SettlementMonitorLens.getSettlementHealth()
-                  </ContractLink>{' '}
-                  comparing ERC-20 custody, tranche escrows, and{' '}
+                    {'SettlementMonitorLens.getSettlementHealth()'}
+                  </ContractLink>
+                  {i18n.t('liquidity.comparingErc20CustodyTrancheEscrows')}
                   <ContractLink
                     contractId="terminalNavBookV2"
                     className="font-mono text-xs text-brand-peach hover:underline"
                   >
-                    TerminalNavBookV2
+                    {'TerminalNavBookV2'}
                   </ContractLink>{' '}
                   ↔{' '}
                   <ContractLink
                     contractId="cfdEngine"
                     className="font-mono text-xs text-brand-peach hover:underline"
                   >
-                    CfdEngine
+                    {'CfdEngine'}
                   </ContractLink>
                 </p>
               </div>
@@ -626,7 +653,7 @@ export function PoolSolvencySection({
                         ? 'blocked'
                         : 'degraded'
                   }
-                  label={`Health: ${audit.healthState}`}
+                  label={i18n.t('liquidity.health', { healthState: i18n.code(audit.healthState) })}
                 />
               ) : null}
             </div>
@@ -635,31 +662,53 @@ export function PoolSolvencySection({
               <>
                 <ul
                   className="divide-y divide-brand-border/15"
-                  aria-label="Live custody and invariant parity checks"
+                  aria-label={i18n.t('liquidity.liveCustodyAndInvariantParityChecks')}
                 >
                   <ParityAuditRow
-                    title="Pool ERC-20 Custody Parity"
+                    title={i18n.t('liquidity.poolErc20CustodyParity')}
                     passed={audit.custodyBalanced}
-                    primary={`Raw ${formatCompactAssets(audit.pool.rawAssets)} vs. Accounted ${formatCompactAssets(audit.pool.accountedAssets)}`}
-                    secondary={`Deficit ${formatCompactAssets(audit.pool.custodyDeficitAssets)} · Surplus ${formatCompactAssets(audit.pool.custodySurplusAssets)}`}
+                    primary={i18n.t('liquidity.rawVsAccounted', {
+                      rawAssets: i18n.fmt.formatCompactAssets(audit.pool.rawAssets),
+                      accountedAssets: i18n.fmt.formatCompactAssets(audit.pool.accountedAssets),
+                    })}
+                    secondary={i18n.t('liquidity.deficitSurplus', {
+                      custodyDeficitAssets: i18n.fmt.formatCompactAssets(audit.pool.custodyDeficitAssets),
+                      custodySurplusAssets: i18n.fmt.formatCompactAssets(audit.pool.custodySurplusAssets),
+                    })}
                   />
                   <ParityAuditRow
-                    title="Senior Vault Escrows"
+                    title={i18n.t('liquidity.seniorVaultEscrows')}
                     passed={audit.seniorEscrowBalanced}
-                    primary={`Assets ${formatCompactAssets(audit.escrowAudit.senior.actualAssetEscrow)} / ${formatCompactAssets(audit.escrowAudit.senior.requiredAssetEscrow)}`}
-                    secondary={`Pending dep ${formatCompactAssets(data.vaultEscrows.senior.pendingDepositAssets)} · Claim sh ${formatSharesCompact(data.vaultEscrows.senior.depositClaimShares)}`}
+                    primary={i18n.t('liquidity.assets', {
+                      actualAssetEscrow: i18n.fmt.formatCompactAssets(audit.escrowAudit.senior.actualAssetEscrow),
+                      requiredAssetEscrow: i18n.fmt.formatCompactAssets(
+                        audit.escrowAudit.senior.requiredAssetEscrow,
+                      ),
+                    })}
+                    secondary={i18n.t('liquidity.pendingDepClaimSh', {
+                      pendingDepositAssets: i18n.fmt.formatCompactAssets(
+                        data.vaultEscrows.senior.pendingDepositAssets,
+                      ),
+                      depositClaimShares: formatSharesCompact(i18n, data.vaultEscrows.senior.depositClaimShares),
+                    })}
                   />
                   <ParityAuditRow
-                    title="Junior Vault Escrows"
+                    title={i18n.t('liquidity.juniorVaultEscrows')}
                     passed={audit.juniorEscrowBalanced}
-                    primary={`Assets ${formatCompactAssets(audit.escrowAudit.junior.actualAssetEscrow)} / ${formatCompactAssets(audit.escrowAudit.junior.requiredAssetEscrow)}`}
-                    secondary={`Pending dep ${formatCompactAssets(data.vaultEscrows.junior.pendingDepositAssets)} · Claim sh ${formatSharesCompact(data.vaultEscrows.junior.depositClaimShares)}`}
+                    primary={i18n.t('liquidity.assets', {
+                      actualAssetEscrow: i18n.fmt.formatCompactAssets(audit.escrowAudit.junior.actualAssetEscrow),
+                      requiredAssetEscrow: i18n.fmt.formatCompactAssets(
+                        audit.escrowAudit.junior.requiredAssetEscrow,
+                      ),
+                    })}
+                    secondary={i18n.t('liquidity.pendingDepClaimSh', {
+                      pendingDepositAssets: i18n.fmt.formatCompactAssets(
+                        data.vaultEscrows.junior.pendingDepositAssets,
+                      ),
+                      depositClaimShares: formatSharesCompact(i18n, data.vaultEscrows.junior.depositClaimShares),
+                    })}
                   />
-                  <li
-                    className={
-                      audit.navBookCapMatchesEngine === false ? 'bg-brand-orange/[0.05]' : ''
-                    }
-                  >
+                  <li className={audit.navBookCapMatchesEngine === false ? 'bg-brand-orange/[0.05]' : ''}>
                     <div className="flex flex-col justify-between gap-3 px-5 py-3 lg:flex-row lg:items-center">
                       <div className="flex min-w-0 items-start gap-3">
                         <span
@@ -680,18 +729,22 @@ export function PoolSolvencySection({
                         </span>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-content-primary">
-                            TerminalNavBookV2 ↔ CfdEngine Parity
+                            {i18n.t('liquidity.terminalnavbookv2CfdengineParity')}
                           </p>
                           <p className="mt-0.5 font-mono text-xs tabular-nums text-content-secondary">
-                            {String(audit.navBookParity.bookActiveCurveCount)} active curves · Cap{' '}
-                            {(Number(audit.navBookParity.bookCapPrice) / 1e8).toFixed(2)}
+                            {i18n.t('liquidity.activeCurvesCap', {
+                              bookActiveCurveCount: audit.navBookParity.bookActiveCurveCount,
+                              bookCapPrice: i18n.fmt.decimal(Number(audit.navBookParity.bookCapPrice) / 1e8, 2),
+                            })}
                           </p>
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-3 lg:justify-end">
                         <span className="font-mono text-xs tabular-nums text-content-tertiary">
-                          Critical faults: {String(audit.criticalFaults.activeBits.length)} · Dep
-                          errors: {String(audit.dependencyFailures.activeBits.length)}
+                          {i18n.t('liquidity.criticalFaultsDepErrors', {
+                            count: i18n.fmt.number(audit.criticalFaults.activeBits.length),
+                            count2: i18n.fmt.number(audit.dependencyFailures.activeBits.length),
+                          })}
                         </span>
                         <button
                           type="button"
@@ -702,7 +755,9 @@ export function PoolSolvencySection({
                           aria-controls="nav-book-invariant-ledger"
                           className="min-h-touch border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs font-medium text-interactive transition-colors hover:border-interactive/50 hover:bg-interactive/10 lg:min-h-control"
                         >
-                          {navLedgerOpen ? 'Hide book ledger ▴' : 'Inspect book ledger ▾'}
+                          {navLedgerOpen
+                            ? i18n.t('liquidity.hideBookLedger')
+                            : i18n.t('liquidity.inspectBookLedger')}
                         </button>
                         <StatusPill
                           tone={
@@ -714,10 +769,10 @@ export function PoolSolvencySection({
                           }
                           label={
                             audit.navBookCapMatchesEngine === true
-                              ? 'Verified'
+                              ? i18n.t('analytics.verified')
                               : audit.navBookCapMatchesEngine === false
-                                ? 'Mismatch'
-                                : 'Unavailable'
+                                ? i18n.t('analytics.mismatch')
+                                : i18n.t('analytics.unit.unavailable')
                           }
                         />
                       </div>
@@ -764,11 +819,13 @@ export function PoolSolvencySection({
                             >
                               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                                 <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                                  Book ↔ Engine Invariant Ledger
+                                  {i18n.t('liquidity.bookEngineInvariantLedger')}
                                 </p>
                                 <span className="font-mono text-xs text-content-tertiary tabular-nums">
-                                  Book v{solv.bookVersion != null ? String(solv.bookVersion) : '—'}{' '}
-                                  · Quantum {formatPlxySizeCompact(quantum)} / lot
+                                  {i18n.t('liquidity.bookVQuantumLot', {
+                                    state: solv.bookVersion != null ? String(solv.bookVersion) : '—',
+                                    quantum: formatPlxySizeCompact(i18n, quantum),
+                                  })}
                                 </span>
                               </div>
 
@@ -776,22 +833,22 @@ export function PoolSolvencySection({
                                 <table className="w-full text-left font-mono text-xs tabular-nums">
                                   <thead>
                                     <tr className="border-b border-brand-border/20 text-2xs uppercase tracking-wider text-content-tertiary">
-                                      <th className="pb-2 pr-4 font-medium">Invariant</th>
-                                      <th className="pb-2 pr-4 font-medium">TerminalNavBookV2</th>
-                                      <th className="pb-2 pr-4 font-medium">CfdEngine</th>
-                                      <th className="pb-2 text-right font-medium">Parity</th>
+                                      <th className="pb-2 pr-4 font-medium">{i18n.t('liquidity.invariant')}</th>
+                                      <th className="pb-2 pr-4 font-medium">{'TerminalNavBookV2'}</th>
+                                      <th className="pb-2 pr-4 font-medium">{'CfdEngine'}</th>
+                                      <th className="pb-2 text-right font-medium">{i18n.t('liquidity.parity')}</th>
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-brand-border/15">
                                     <tr>
                                       <td className="py-2 pr-4 text-content-secondary">
-                                        Display Cap Price
+                                        {i18n.t('liquidity.displayCapPrice')}
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {(Number(p.bookCapPrice) / 1e8).toFixed(2)} PLXY
+                                        {i18n.fmt.decimal(Number(p.bookCapPrice) / 1e8, 2)} PLXY
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {(Number(p.engineCapPrice) / 1e8).toFixed(2)} PLXY
+                                        {i18n.fmt.decimal(Number(p.engineCapPrice) / 1e8, 2)} PLXY
                                       </td>
                                       <td className="py-2 text-right">
                                         <span
@@ -804,28 +861,30 @@ export function PoolSolvencySection({
                                           }
                                         >
                                           {audit.navBookCapMatchesEngine === true
-                                            ? '✓ Match'
+                                            ? i18n.t('liquidity.match')
                                             : audit.navBookCapMatchesEngine === false
-                                              ? '✕ Mismatch'
+                                              ? i18n.t('liquidity.mismatch')
                                               : '—'}
                                         </span>
                                       </td>
                                     </tr>
                                     <tr>
                                       <td className="py-2 pr-4 text-content-secondary">
-                                        Open Lots vs. Gross OI
+                                        {i18n.t('liquidity.openLotsVsGrossOi')}
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {formatLotsCompact(bookLots)}{' '}
+                                        {formatLotsCompact(i18n, bookLots)}{' '}
                                         <span className="text-content-tertiary">
-                                          ({formatPlxySizeCompact(bookSizeFromLots)})
+                                          ({formatPlxySizeCompact(i18n, bookSizeFromLots)})
                                         </span>
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {formatPlxySizeCompact(engGrossOi)}{' '}
+                                        {formatPlxySizeCompact(i18n, engGrossOi)}{' '}
                                         <span className="text-content-tertiary">
-                                          ({formatPlxySizeCompact(engLongOi)} L +{' '}
-                                          {formatPlxySizeCompact(engShortOi)} S)
+                                          {i18n.t('liquidity.lS', {
+                                            engLongOi: formatPlxySizeCompact(i18n, engLongOi),
+                                            engShortOi: formatPlxySizeCompact(i18n, engShortOi),
+                                          })}
                                         </span>
                                       </td>
                                       <td className="py-2 text-right">
@@ -839,34 +898,35 @@ export function PoolSolvencySection({
                                           }
                                         >
                                           {lotsMatch === true
-                                            ? '✓ Match'
+                                            ? i18n.t('liquidity.match')
                                             : lotsMatch === false
-                                              ? '✕ Mismatch'
+                                              ? i18n.t('liquidity.mismatch')
                                               : '—'}
                                         </span>
                                       </td>
                                     </tr>
                                     <tr>
                                       <td className="py-2 pr-4 text-content-secondary">
-                                        Entry Cost Basis
+                                        {i18n.t('liquidity.entryCostBasis')}
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {formatCompactAssets(p.bookTotalEntryCostAssetAtoms)}
+                                        {i18n.fmt.formatCompactAssets(p.bookTotalEntryCostAssetAtoms)}
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
                                         {engTotalNotional != null
-                                          ? formatCompactAssets(engTotalNotional.toString())
+                                          ? i18n.fmt.formatCompactAssets(engTotalNotional.toString())
                                           : '—'}{' '}
                                         <span className="text-content-tertiary">
-                                          (
-                                          {engLongNotional != null
-                                            ? formatCompactAssets(engLongNotional.toString())
-                                            : '—'}{' '}
-                                          L +{' '}
-                                          {engShortNotional != null
-                                            ? formatCompactAssets(engShortNotional.toString())
-                                            : '—'}{' '}
-                                          S)
+                                          {i18n.t('liquidity.stateLState2S', {
+                                            state:
+                                              engLongNotional != null
+                                                ? i18n.fmt.formatCompactAssets(engLongNotional.toString())
+                                                : '—',
+                                            state2:
+                                              engShortNotional != null
+                                                ? i18n.fmt.formatCompactAssets(engShortNotional.toString())
+                                                : '—',
+                                          })}
                                         </span>
                                       </td>
                                       <td className="py-2 text-right">
@@ -880,29 +940,34 @@ export function PoolSolvencySection({
                                           }
                                         >
                                           {entryMatch === true
-                                            ? '✓ Match'
+                                            ? i18n.t('liquidity.match')
                                             : entryMatch === false
-                                              ? '✕ Mismatch'
+                                              ? i18n.t('liquidity.mismatch')
                                               : '—'}
                                         </span>
                                       </td>
                                     </tr>
                                     <tr>
                                       <td className="py-2 pr-4 text-content-secondary">
-                                        Effective Cap &amp; Curves
+                                        {i18n.t('liquidity.effectiveCapCurves')}
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {formatCompactAssets(p.bookTotalEffectiveCapAssetAtoms)}{' '}
+                                        {i18n.fmt.formatCompactAssets(p.bookTotalEffectiveCapAssetAtoms)}{' '}
                                         <span className="text-content-tertiary">
-                                          ({String(p.bookActiveCurveCount)} active curves)
+                                          {i18n.t('liquidity.activeCurves', {
+                                            bookActiveCurveCount: p.bookActiveCurveCount,
+                                          })}
                                         </span>
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        Max liab{' '}
-                                        {formatCompactAssets(solv.maxDirectionalLiabilityAssets)}
+                                        {i18n.t('liquidity.maxLiab', {
+                                          maxDirectionalLiabilityAssets: i18n.fmt.formatCompactAssets(
+                                            solv.maxDirectionalLiabilityAssets,
+                                          ),
+                                        })}
                                       </td>
                                       <td className="py-2 text-right text-content-secondary">
-                                        Bounded
+                                        {i18n.t('liquidity.bounded')}
                                       </td>
                                     </tr>
                                   </tbody>
@@ -915,13 +980,12 @@ export function PoolSolvencySection({
                   </li>
                 </ul>
 
-                {(audit.criticalFaults.labels && audit.criticalFaults.labels.length > 0) ||
-                (audit.dependencyFailures.labels && audit.dependencyFailures.labels.length > 0) ? (
+                {hasCriticalFaults || audit.dependencyFailures.activeBits.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-2 border-t border-brand-border/20 bg-brand-orange/[0.04] px-5 py-3">
                     <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-orange">
-                      Active Monitor Flags:
+                      {i18n.t('liquidity.activeMonitorFlags')}
                     </span>
-                    {(audit.criticalFaults.labels ?? []).map((label) => (
+                    {maskLabels(i18n, 'criticalFault', audit.criticalFaults).map((label) => (
                       <span
                         key={`crit-${label}`}
                         className="border border-brand-orange/45 bg-brand-orange/15 px-2 py-0.5 font-mono text-xs font-semibold text-brand-orange"
@@ -929,12 +993,12 @@ export function PoolSolvencySection({
                         {label}
                       </span>
                     ))}
-                    {(audit.dependencyFailures.labels ?? []).map((label) => (
+                    {maskLabels(i18n, 'dependencyFailure', audit.dependencyFailures).map((label) => (
                       <span
                         key={`dep-${label}`}
                         className="border border-brand-yellow/45 bg-brand-yellow/15 px-2 py-0.5 font-mono text-xs font-semibold text-brand-yellow"
                       >
-                        Dep: {label}
+                        {i18n.rich('liquidity.depLabel', { label })}
                       </span>
                     ))}
                   </div>
@@ -943,8 +1007,8 @@ export function PoolSolvencySection({
             ) : (
               <div className="p-5">
                 <EmptyState
-                  title="SettlementMonitorLens health audit unavailable"
-                  message="getSettlementHealth() did not return a snapshot on this block."
+                  title={i18n.t('liquidity.settlementmonitorlensHealthAuditUnavailable')}
+                  message={i18n.t('liquidity.getsettlementhealthDidNotReturnASnapshot')}
                 />
               </div>
             )}

@@ -65,6 +65,23 @@ describe('Insights API client', () => {
     expect(wallet.eligibilityReasons).toEqual([])
   })
 
+  it('retains organizer text, raw counts and structured reasons for rendering after a language switch', async () => {
+    const address = '0x1111111111111111111111111111111111111111'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      competition: { ...competition, minActiveDays: 7 },
+      wallet: {
+        address, activeDays: 3, liquidations: 0, eligibilityStatus: 'ineligible',
+        meetsProfitRequirement: false, meetsActiveDaysRequirement: false,
+        eligibilityReason: 'Organizer note', eligibilityReasons: ['Organizer note'],
+      },
+      activity: [],
+    })))
+    const { wallet } = await getWallet(competition.slug, address)
+    expect(wallet.eligibilityReasons).toEqual([
+      'Organizer note', { code: 'below_threshold' }, { code: 'active_days', activeDays: 3, minimumDays: 7 },
+    ])
+  })
+
   it('normalizes the current competition envelope', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ competition }), { status: 200 })))
     await expect(getCurrentCompetition()).resolves.toEqual(competition)

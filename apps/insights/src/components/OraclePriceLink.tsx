@@ -1,3 +1,4 @@
+import { useMessages } from '../i18n/analytics'
 import type { ReactNode } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { isConcreteOracleUpdateId, oracleUpdatePath } from '../api'
@@ -36,6 +37,7 @@ export function OraclePriceLink({
   allowLatestFallback = false,
   title,
 }: OraclePriceLinkProps) {
+  const i18n = useMessages()
   const inRouter = useInRouterContext()
   const trimmedId = updateId?.trim()
   const concreteId = isConcreteOracleUpdateId(trimmedId) ? trimmedId : null
@@ -54,13 +56,9 @@ export function OraclePriceLink({
   const resolvedTitle =
     title ??
     (concreteId !== null
-      ? `Inspect oracle publication #${concreteId}`
-      : 'Inspect latest oracle publication')
-  const mergedClass = [
-    BASE_LINK_CLASS,
-    preserveColor ? '' : DEFAULT_COLOR_CLASS,
-    className ?? '',
-  ]
+      ? i18n.t('analytics.inspectOraclePublication', { concreteId })
+      : i18n.t('analytics.inspectLatestOraclePublication'))
+  const mergedClass = [BASE_LINK_CLASS, preserveColor ? '' : DEFAULT_COLOR_CLASS, className ?? '']
     .filter(Boolean)
     .join(' ')
 

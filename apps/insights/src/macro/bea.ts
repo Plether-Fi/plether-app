@@ -103,8 +103,8 @@ export function beaWorkbooks(report: BeaReport, companion?: JointRelease) {
   const gdp = report.kind === 'gdp' ? report : companion?.catalyst === 'gdp' ? companion : null
   if (!gdp) return []
   const workbook = (section: 1 | 2) => ({
+    section,
     url: nipaWorkbook(gdp.referencePeriod, gdp.estimate, report.publishedAt, section),
-    label: section === 1 ? 'GDP tables' : 'PCE tables',
   })
   return report.kind === 'gdp' ? [workbook(1), workbook(2)] : [workbook(2)]
 }

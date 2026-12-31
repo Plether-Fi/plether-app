@@ -1,0 +1,11 @@
+{
+  "formats.thousands": "{amount} Tsd.",
+  "formats.millions": "{amount} Mio.",
+  "formats.billions": "{amount} Mrd.",
+  "formats.unavailable": "Nicht verfügbar",
+  "formats.justNow": "gerade eben",
+  "formats.secondsAgo": "vor {count, number} Sek.",
+  "formats.minutesAgo": "vor {count, number} Min.",
+  "formats.hoursAgo": "vor {count, number} Std.",
+  "formats.daysAgo": "vor {count, plural, one {# Tag} other {# Tagen}}"
+}

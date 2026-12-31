@@ -1,4 +1,4 @@
-import { formatBasketImpactBps } from '../utils/uncertainty'
+import { useMessages } from '../i18n/oracle'
 
 interface UncertaintyBandCellProps {
   confidenceBps: number | null | undefined
@@ -16,6 +16,7 @@ export function UncertaintyBandCell({
   basketCapBps,
   basketExceeded = false,
 }: UncertaintyBandCellProps) {
+  const i18n = useMessages()
   if (confidenceBps == null || !Number.isFinite(confidenceBps)) {
     return (
       <div className="font-mono text-xs tabular-nums">
@@ -31,8 +32,8 @@ export function UncertaintyBandCell({
     basketExceeded || (hasImpact && basketCapBps > 0 && basketImpactBps > basketCapBps)
   const isFeedWide = !impactCapExceeded && refRatio >= 0.7
   const bandWidthPct = Math.min(100, Math.max(refRatio * 100, 6))
-  const formattedBps = `±${clampedBps.toFixed(1)} bps`
-  const formattedImpact = hasImpact ? formatBasketImpactBps(basketImpactBps) : null
+  const formattedBps = i18n.t('oracle.clampedbpsBps', { clampedBps: i18n.fmt.decimal(clampedBps, 1) })
+  const formattedImpact = hasImpact ? i18n.fmt.formatBasketImpactBps(basketImpactBps) : null
 
   const valueColorClass = impactCapExceeded
     ? 'font-semibold text-negative'
@@ -40,23 +41,19 @@ export function UncertaintyBandCell({
       ? 'font-semibold text-warning'
       : 'font-semibold text-content-primary'
 
-  const bandColorClass = impactCapExceeded
-    ? 'bg-negative'
-    : isFeedWide
-      ? 'bg-warning'
-      : 'bg-neutral-info'
+  const bandColorClass = impactCapExceeded ? 'bg-negative' : isFeedWide ? 'bg-warning' : 'bg-neutral-info'
 
-  const trackBorderClass = impactCapExceeded
-    ? 'border-negative/60'
-    : 'border-brand-border/35'
+  const trackBorderClass = impactCapExceeded ? 'border-negative/60' : 'border-brand-border/35'
 
-  const sublineColorClass = impactCapExceeded
-    ? 'text-negative'
-    : 'text-content-tertiary'
+  const sublineColorClass = impactCapExceeded ? 'text-negative' : 'text-content-tertiary'
 
   const meterLabel = formattedImpact
-    ? `Feed uncertainty ${formattedBps} (${formattedImpact} weighted impact toward ±${String(basketCapBps)} bps basket cap; narrower is tighter)`
-    : `Feed uncertainty ${formattedBps} (scaled against ±${String(basketCapBps)} bps basket cap; narrower is tighter)`
+    ? i18n.t('oracle.feedUncertaintyWeightedImpactTowardBps', {
+        formattedBps,
+        formattedImpact,
+        basketCapBps: i18n.fmt.number(basketCapBps),
+      })
+    : i18n.t('oracle.feedUncertaintyScaledAgainstBpsBasket', { formattedBps, basketCapBps: i18n.fmt.number(basketCapBps) })
 
   return (
     <div className="font-mono text-xs tabular-nums">
@@ -91,7 +88,7 @@ export function UncertaintyBandCell({
       </div>
       {formattedImpact ? (
         <div className={`mt-0.5 whitespace-nowrap text-xs ${sublineColorClass}`}>
-          Basket: {formattedImpact}
+          {i18n.t('oracle.basketFormattedimpact', { formattedImpact })}
         </div>
       ) : null}
     </div>

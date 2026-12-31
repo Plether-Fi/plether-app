@@ -1,22 +1,14 @@
+import { useMessages } from '../i18n/transaction'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  formatDurationCompact,
-  formatSharePriceWad,
   isConcreteOracleUpdateId,
   type FinalizedOrderRecord,
   type ProtocolEventRecord,
   type TransactionBatchSummary,
   type TxLpSettlementRecord,
 } from '../api'
-import {
-  formatAssets,
-  formatCompactAssets,
-  formatPrice,
-  formatSignedAssets,
-  formatUtc,
-  shortAddress,
-} from '../utils/format'
+import { shortAddress } from '../utils/format'
 import { eventBadgeClass, summarizeEventPayload } from '../utils/onchainEvents'
 import { AddressAvatar } from './AddressAvatar'
 import { OraclePriceLink } from './OraclePriceLink'
@@ -45,6 +37,7 @@ export function BatchFinalizationPanel({
   excludeExternalKeys?: ReadonlySet<string>
   onInspectOrder?: (orderId: string) => void
 }) {
+  const i18n = useMessages()
   if (finalizedOrders.length === 0) return null
 
   const isBatch = finalizedOrders.length > 1
@@ -59,20 +52,25 @@ export function BatchFinalizationPanel({
         <div>
           <h2 id="tx-batch-title" className="text-xl font-semibold text-content-primary">
             {isBatch
-              ? `Batch finalization manifest (${String(finalizedOrders.length)} orders)`
-              : 'Order finalization manifest'}
+              ? i18n.t('transaction.batchFinalizationManifestOrders', { count: finalizedOrders.length })
+              : i18n.t('transaction.orderFinalizationManifest')}
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
-            Protocol-level OrderRouter finalization trace, commit-to-finalize latency, and Pyth
-            oracle settlement window
+            {i18n.t('transaction.protocolLevelOrderrouterFinalizationTraceCommit')}
           </p>
         </div>
         <StatusPill
           tone={nonExecuted === 0 ? 'ready' : executed > 0 ? 'degraded' : 'blocked'}
           label={
             nonExecuted === 0
-              ? `${String(executed)}/${String(finalizedOrders.length)} executed`
-              : `${String(executed)} executed · ${String(nonExecuted)} non-filled`
+              ? i18n.t('transaction.executed', {
+                  executed: i18n.fmt.number(executed),
+                  count: i18n.fmt.number(finalizedOrders.length),
+                })
+              : i18n.t('transaction.executedNonFilled', {
+                  executed: i18n.fmt.number(executed),
+                  nonExecuted: i18n.fmt.number(nonExecuted),
+                })
           }
         />
       </div>
@@ -80,37 +78,46 @@ export function BatchFinalizationPanel({
       {batchSummary ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Panel className="p-4">
-            <p className="text-xs text-content-tertiary">Orders &amp; accounts</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.ordersAccounts')}</p>
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
-              {batchSummary.executedOrders}/{batchSummary.totalOrders} executed
+              {i18n.t('transaction.executedordersTotalordersExecuted', {
+                executedOrders: batchSummary.executedOrders,
+                totalOrders: batchSummary.totalOrders,
+              })}
             </p>
             <p className="mt-1 font-mono text-xs text-content-secondary">
-              {batchSummary.uniqueAccounts}{' '}
-              {batchSummary.uniqueAccounts === 1 ? 'account' : 'accounts'} ·{' '}
-              {batchSummary.failedOrExpiredOrders} expired/failed
+              {i18n.t('transaction.affectedAccounts', {
+                uniqueAccounts: batchSummary.uniqueAccounts,
+                failedOrExpiredOrders: batchSummary.failedOrExpiredOrders,
+              })}
             </p>
           </Panel>
 
           <Panel className="p-4">
-            <p className="text-xs text-content-tertiary">Commit → Finalize latency</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.commitFinalizeLatency')}</p>
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
               {batchSummary.medianLatencySeconds != null
-                ? `${String(batchSummary.medianLatencySeconds)}s p50`
+                ? i18n.t('transaction.sP50', {
+                    medianLatencySeconds: i18n.fmt.number(batchSummary.medianLatencySeconds),
+                  })
                 : '—'}
             </p>
             <p className="mt-1 font-mono text-xs text-content-secondary">
               {batchSummary.minLatencySeconds != null && batchSummary.maxLatencySeconds != null
-                ? `min ${String(batchSummary.minLatencySeconds)}s · max ${String(batchSummary.maxLatencySeconds)}s`
-                : 'No commit timestamp recorded'}
+                ? i18n.t('transaction.minSMaxS', {
+                    minLatencySeconds: i18n.fmt.number(batchSummary.minLatencySeconds),
+                    maxLatencySeconds: i18n.fmt.number(batchSummary.maxLatencySeconds),
+                  })
+                : i18n.t('transaction.noCommitTimestampRecorded')}
             </p>
           </Panel>
 
           <Panel className="p-4">
-            <p className="text-xs text-content-tertiary">Pyth oracle settlement</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.pythOracleSettlement')}</p>
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
               {batchSummary.oraclePrice ? (
                 <OraclePriceLink updateId={batchSummary.oracleUpdateId}>
-                  {formatPrice(batchSummary.oraclePrice)}
+                  {i18n.fmt.formatPrice(batchSummary.oraclePrice)}
                   {isConcreteOracleUpdateId(batchSummary.oracleUpdateId) ? ' →' : ''}
                 </OraclePriceLink>
               ) : (
@@ -118,22 +125,26 @@ export function BatchFinalizationPanel({
               )}
             </p>
             <p className="mt-1 font-mono text-xs text-content-secondary">
-              {batchSummary.oracleFrozen ? 'Oracle frozen' : 'Live mark'}
+              {batchSummary.oracleFrozen ? i18n.t('analytics.oracleFrozen') : i18n.t('transaction.liveMark')}
               {batchSummary.oracleSpreadSeconds != null
-                ? ` · ${String(batchSummary.oracleSpreadSeconds)}s feed spread`
+                ? i18n.t('transaction.sFeedSpread', {
+                    oracleSpreadSeconds: i18n.fmt.number(batchSummary.oracleSpreadSeconds),
+                  })
                 : ''}
             </p>
           </Panel>
 
           <Panel className="p-4">
-            <p className="text-xs text-content-tertiary">Batch VPI collected</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.batchVpiCollected')}</p>
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
-              {formatCompactAssets(batchSummary.totalVpiAssets)}
+              {i18n.fmt.formatCompactAssets(batchSummary.totalVpiAssets)}
             </p>
             <p className="mt-1 font-mono text-xs text-content-secondary">
               {batchSummary.oracleMaxPublishTime
-                ? `Oracle ${formatUtc(batchSummary.oracleMaxPublishTime)}`
-                : 'Protocol VPI across finalized orders'}
+                ? i18n.t('transaction.oracleOraclemaxpublishtime', {
+                    oracleMaxPublishTime: i18n.fmt.formatUtc(batchSummary.oracleMaxPublishTime),
+                  })
+                : i18n.t('transaction.protocolVpiAcrossFinalizedOrders')}
             </p>
           </Panel>
         </div>
@@ -143,14 +154,30 @@ export function BatchFinalizationPanel({
         <table className="w-full min-w-4xl text-left text-xs">
           <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
             <tr>
-              <th scope="col" className="px-4 py-3">Order</th>
-              <th scope="col" className="px-4 py-3">Account</th>
-              <th scope="col" className="px-4 py-3">Side</th>
-              <th scope="col" className="px-4 py-3">Outcome</th>
-              <th scope="col" className="px-4 py-3">Commit → Finalize</th>
-              <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Exec / Oracle price</th>
-              <th scope="col" className="px-4 py-3 text-right">VPI</th>
-              <th scope="col" className="px-4 py-3">Notes / Action</th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.order')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.account')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.side')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.outcome')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('transaction.commitFinalize')}
+              </th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                {i18n.t('transaction.execOraclePrice')}
+              </th>
+              <th scope="col" className="px-4 py-3 text-right">
+                {i18n.t('transaction.vpi')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('transaction.notesAction')}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-brand-border/15">
@@ -189,7 +216,7 @@ export function BatchFinalizationPanel({
                               : 'text-content-secondary'
                         }
                       >
-                        {order.side}
+                        {i18n.code(order.side)}
                       </span>
                     ) : (
                       '—'
@@ -198,38 +225,41 @@ export function BatchFinalizationPanel({
                   <td className="px-4 py-3">
                     <StatusPill
                       tone={orderStatusTone(order.terminalStatus)}
-                      label={order.terminalStatus}
+                      label={i18n.code(order.terminalStatus)}
                     />
                   </td>
                   <td className="px-4 py-3 font-mono tabular-nums">
                     <div>
-                      {order.latencySeconds != null ? `${String(order.latencySeconds)}s` : '—'}
+                      {order.latencySeconds != null
+                        ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(order.latencySeconds) })
+                        : '—'}
                       {order.latencyBlocks != null
-                        ? ` · +${String(order.latencyBlocks)} blk (~${Math.round(order.latencyBlocks * 250).toLocaleString('en-US')} ms)`
+                        ? i18n.t('transaction.blkMs', {
+                            latencyBlocks: i18n.fmt.number(order.latencyBlocks),
+                            latencyBlocks2: i18n.fmt.number(Math.round(order.latencyBlocks * 250)),
+                          })
                         : ''}
                     </div>
                     {order.commitTxHash ? (
                       <div className="mt-1 flex items-center gap-1.5 text-xs text-content-tertiary">
-                        <span>Commit</span>
+                        <span>{i18n.t('transaction.commit')}</span>
                         <TxHashLink txHash={order.commitTxHash} className="text-xs" />
                       </div>
                     ) : null}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums">
-                    <div>{order.executionPrice ? formatPrice(order.executionPrice) : '—'}</div>
+                    <div>{order.executionPrice ? i18n.fmt.formatPrice(order.executionPrice) : '—'}</div>
                     {order.oraclePrice ? (
                       <div className="mt-0.5 text-xs text-content-tertiary">
-                        Oracle{' '}
-                        <OraclePriceLink
-                          updateId={order.oracleUpdateId ?? batchSummary?.oracleUpdateId}
-                        >
-                          {formatPrice(order.oraclePrice)}
+                        {i18n.t('transaction.oracle')}
+                        <OraclePriceLink updateId={order.oracleUpdateId ?? batchSummary?.oracleUpdateId}>
+                          {i18n.fmt.formatPrice(order.oraclePrice)}
                         </OraclePriceLink>
                       </div>
                     ) : null}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-content-secondary">
-                    {order.vpiAssets ? formatCompactAssets(order.vpiAssets) : '—'}
+                    {order.vpiAssets ? i18n.fmt.formatCompactAssets(order.vpiAssets) : '—'}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -246,8 +276,10 @@ export function BatchFinalizationPanel({
                           }}
                           title={
                             isSelected
-                              ? 'Currently inspecting this fill — click to jump to breakdown above'
-                              : `Switch execution breakdown above to Order #${order.orderId}`
+                              ? i18n.t('transaction.currentlyInspectingThisFillClickTo')
+                              : i18n.t('transaction.switchExecutionBreakdownAboveToOrder', {
+                                  orderId: order.orderId,
+                                })
                           }
                           className={`min-h-touch cursor-pointer whitespace-nowrap border px-2 py-0.5 text-xs font-semibold transition-colors lg:min-h-control ${
                             isSelected
@@ -255,7 +287,7 @@ export function BatchFinalizationPanel({
                               : 'border-brand-border/35 text-brand-peach hover:border-brand-peach hover:bg-brand-peach/10'
                           }`}
                         >
-                          {isSelected ? 'Viewing ↑' : 'Inspect fill'}
+                          {isSelected ? i18n.t('transaction.viewing') : i18n.t('transaction.inspectFill')}
                         </button>
                       ) : null}
                     </div>
@@ -271,85 +303,88 @@ export function BatchFinalizationPanel({
 }
 
 export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlementRecord }) {
+  const i18n = useMessages()
   const flags: string[] = []
-  if (settlement.seniorBacklog) flags.push('Senior backlog')
-  if (settlement.juniorBacklog) flags.push('Junior backlog')
-  if (settlement.entriesDeferred) flags.push('Entries deferred')
+  if (settlement.seniorBacklog) flags.push(i18n.t('analytics.seniorBacklog'))
+  if (settlement.juniorBacklog) flags.push(i18n.t('analytics.juniorBacklog'))
+  if (settlement.entriesDeferred) flags.push(i18n.t('analytics.entriesDeferred'))
 
   const snap = settlement.vaultSnapshot ?? null
-  const seniorSharePct =
-    snap?.seniorShareBps != null ? `${(snap.seniorShareBps / 100).toFixed(1)}%` : null
+  const seniorSharePct = snap?.seniorShareBps != null ? i18n.fmt.percent(snap.seniorShareBps / 100, 1) : null
   const juniorSharePct =
-    snap?.seniorShareBps != null ? `${((10000 - snap.seniorShareBps) / 100).toFixed(1)}%` : null
+    snap?.seniorShareBps != null ? i18n.fmt.percent((10000 - snap.seniorShareBps) / 100, 1) : null
 
   return (
     <section aria-labelledby="tx-lp-settlement-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="tx-lp-settlement-title" className="text-xl font-semibold text-content-primary">
-            LP Epoch Settlement (#{settlement.epoch.toLocaleString('en-US')})
+            {i18n.t('transaction.lpEpochSettlementEpoch', { epoch: i18n.fmt.number(settlement.epoch) })}
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
-            HousePool epoch clearing flows, settlement latency, backlog status, and post-epoch
-            tranche NAV
+            {i18n.t('transaction.housepoolEpochClearingFlowsSettlementLatency')}
           </p>
         </div>
         <Link
           to={`/liquidity/epochs/${String(settlement.epoch)}`}
           className="font-mono text-xs font-semibold text-brand-peach hover:underline"
         >
-          Open Epoch #{settlement.epoch.toLocaleString('en-US')} →
+          {i18n.t('transaction.openEpoch', { epoch: i18n.fmt.number(settlement.epoch) })}
         </Link>
       </div>
 
       <Panel className="overflow-hidden">
         <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="text-xs text-content-tertiary">Epoch &amp; status</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.epochStatus')}</p>
             <p className="mt-1 font-mono text-base font-bold text-content-primary">
-              #{settlement.epoch.toLocaleString('en-US')}
+              #{i18n.fmt.number(settlement.epoch)}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <StatusPill
                 tone={settlement.status === 'confirmed_success' ? 'ready' : 'degraded'}
-                label={settlement.status}
+                label={i18n.code(settlement.status)}
               />
               {settlement.confirmationDepth != null ? (
                 <span className="font-mono text-xs text-content-tertiary">
-                  {String(settlement.confirmationDepth)} conf
+                  {i18n.t('transaction.conf', { confirmationDepth: i18n.fmt.number(settlement.confirmationDepth) })}
                 </span>
               ) : null}
             </div>
           </div>
 
           <div>
-            <p className="text-xs text-content-tertiary">Senior flows (dep / red)</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.seniorFlowsDepRed')}</p>
             <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-              {formatCompactAssets(settlement.seniorDepositAssets)} /{' '}
-              {formatCompactAssets(settlement.seniorRedeemAssets)}
+              {i18n.fmt.formatCompactAssets(settlement.seniorDepositAssets)} /{' '}
+              {i18n.fmt.formatCompactAssets(settlement.seniorRedeemAssets)}
             </p>
             {settlement.netSeniorFlowAssets != null ? (
               <p className="mt-1 font-mono text-xs text-content-secondary">
-                Net {formatSignedAssets(settlement.netSeniorFlowAssets)}
+                {i18n.t('transaction.netNetseniorflowassets', {
+                  netSeniorFlowAssets: i18n.fmt.formatSignedAssets(settlement.netSeniorFlowAssets),
+                })}
               </p>
             ) : null}
           </div>
 
           <div>
-            <p className="text-xs text-content-tertiary">Junior flows (dep / red)</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.juniorFlowsDepRed')}</p>
             <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-              {formatCompactAssets(settlement.juniorDepositAssets)} /{' '}
-              {formatCompactAssets(settlement.juniorRedeemAssets)}
+              {i18n.fmt.formatCompactAssets(settlement.juniorDepositAssets)} /{' '}
+              {i18n.fmt.formatCompactAssets(settlement.juniorRedeemAssets)}
             </p>
             {settlement.netJuniorFlowAssets != null ? (
               <p className="mt-1 font-mono text-xs text-content-secondary">
-                Net {formatSignedAssets(settlement.netJuniorFlowAssets)}
+                {i18n.t('transaction.netNetjuniorflowassets', {
+                  netJuniorFlowAssets: i18n.fmt.formatSignedAssets(settlement.netJuniorFlowAssets),
+                })}
               </p>
             ) : null}
           </div>
 
           <div>
-            <p className="text-xs text-content-tertiary">Net capital &amp; flags</p>
+            <p className="text-xs text-content-tertiary">{i18n.t('transaction.netCapitalFlags')}</p>
             <p
               className={`mt-1 font-mono text-sm font-bold tabular-nums ${
                 settlement.netTotalFlowAssets?.startsWith('-')
@@ -360,15 +395,17 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
               }`}
             >
               {settlement.netTotalFlowAssets != null
-                ? formatSignedAssets(settlement.netTotalFlowAssets)
+                ? i18n.fmt.formatSignedAssets(settlement.netTotalFlowAssets)
                 : flags.length > 0
                   ? flags.join(' · ')
-                  : 'Clean settlement'}
+                  : i18n.t('transaction.cleanSettlement')}
             </p>
             <p className="mt-1 font-mono text-xs text-content-secondary">
-              {flags.length > 0 ? flags.join(' · ') : 'Clean settlement'}
+              {flags.length > 0 ? flags.join(' · ') : i18n.t('transaction.cleanSettlement')}
               {settlement.totalGrossFlowAssets != null
-                ? ` · ${formatCompactAssets(settlement.totalGrossFlowAssets)} gross`
+                ? i18n.t('transaction.gross', {
+                    totalGrossFlowAssets: i18n.fmt.formatCompactAssets(settlement.totalGrossFlowAssets),
+                  })
                 : ''}
             </p>
           </div>
@@ -380,7 +417,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
         settlement.signerAddress ? (
           <div className="grid gap-4 border-t border-brand-border/20 bg-app-bg/35 px-5 py-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <span className="text-content-tertiary">Settlement Keeper</span>
+              <span className="text-content-tertiary">{i18n.t('transaction.settlementKeeper')}</span>
               <div className="mt-1 font-mono">
                 {settlement.signerAddress ? (
                   <Link
@@ -396,22 +433,22 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
               </div>
             </div>
             <div>
-              <span className="text-content-tertiary">Prepared At</span>
+              <span className="text-content-tertiary">{i18n.t('transaction.preparedAt')}</span>
               <div className="mt-1 font-mono text-content-primary">
-                {settlement.createdAt ? formatUtc(settlement.createdAt) : '—'}
+                {settlement.createdAt ? i18n.fmt.formatUtc(settlement.createdAt) : '—'}
               </div>
             </div>
             <div>
-              <span className="text-content-tertiary">Confirmed At</span>
+              <span className="text-content-tertiary">{i18n.t('transaction.confirmedAt')}</span>
               <div className="mt-1 font-mono text-content-primary">
-                {settlement.confirmedAt ? formatUtc(settlement.confirmedAt) : '—'}
+                {settlement.confirmedAt ? i18n.fmt.formatUtc(settlement.confirmedAt) : '—'}
               </div>
             </div>
             <div>
-              <span className="text-content-tertiary">Prepare → Confirm Latency</span>
+              <span className="text-content-tertiary">{i18n.t('transaction.prepareConfirmLatency')}</span>
               <div className="mt-1 font-mono font-semibold text-content-primary">
                 {settlement.settlementLatencySeconds != null
-                  ? formatDurationCompact(settlement.settlementLatencySeconds)
+                  ? i18n.fmt.formatDurationCompact(settlement.settlementLatencySeconds)
                   : '—'}
               </div>
             </div>
@@ -424,63 +461,73 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-content-primary">
-                HousePool Tranche State at Settlement
+                {i18n.t('transaction.housepoolTrancheStateAtSettlement')}
               </h3>
               <p className="text-xs text-content-tertiary">
-                Vault snapshot at block #{Number(snap.blockNumber).toLocaleString('en-US')} (
-                {formatUtc(snap.observedAt)})
+                {i18n.t('transaction.vaultSnapshotAtBlock', {
+                  blockNumber: i18n.fmt.number(BigInt(snap.blockNumber)),
+                  observedAt: i18n.fmt.formatUtc(snap.observedAt),
+                })}
               </p>
             </div>
             <StatusPill
               tone={snap.markFresh ? 'ready' : 'degraded'}
-              label={snap.markFresh ? 'Fresh oracle mark' : 'Stale mark'}
+              label={snap.markFresh ? i18n.t('transaction.freshOracleMark') : i18n.t('transaction.staleMark')}
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="border border-brand-border/25 bg-app-bg/60 p-4">
               <p className="text-xs uppercase tracking-label text-content-tertiary">
-                Total Pool TVL
+                {i18n.t('transaction.totalPoolTvl')}
               </p>
               <p className="mt-1 font-mono text-base font-bold tabular-nums text-content-primary">
-                {formatAssets(snap.totalPoolAssets)}
+                {i18n.fmt.formatAssets(snap.totalPoolAssets)}
               </p>
               <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                 {seniorSharePct && juniorSharePct
-                  ? `${seniorSharePct} Sr / ${juniorSharePct} Jr`
-                  : 'Combined Senior + Junior'}
+                  ? i18n.t('transaction.srJr', { seniorSharePct, juniorSharePct })
+                  : i18n.t('transaction.combinedSeniorJunior')}
               </p>
             </div>
             <div className="border border-brand-border/25 bg-app-bg/60 p-4">
               <p className="text-xs uppercase tracking-label text-content-tertiary">
-                Senior Tranche TVL
+                {i18n.t('transaction.seniorTrancheTvl')}
               </p>
               <p className="mt-1 font-mono text-base font-bold tabular-nums text-chart-gold">
-                {formatAssets(snap.seniorTotalAssets)}
+                {i18n.fmt.formatAssets(snap.seniorTotalAssets)}
               </p>
               <p className="mt-0.5 font-mono text-xs text-content-tertiary">
-                Share price {formatSharePriceWad(snap.seniorSharePriceWad)}
+                {i18n.t('transaction.sharePrice', {
+                  seniorSharePriceWad: i18n.fmt.formatSharePriceWad(snap.seniorSharePriceWad),
+                })}
               </p>
             </div>
             <div className="border border-brand-border/25 bg-app-bg/60 p-4">
               <p className="text-xs uppercase tracking-label text-content-tertiary">
-                Junior Tranche TVL
+                {i18n.t('transaction.juniorTrancheTvl')}
               </p>
               <p className="mt-1 font-mono text-base font-bold tabular-nums text-chart-accent">
-                {formatAssets(snap.juniorTotalAssets)}
+                {i18n.fmt.formatAssets(snap.juniorTotalAssets)}
               </p>
               <p className="mt-0.5 font-mono text-xs text-content-tertiary">
-                Share price {formatSharePriceWad(snap.juniorSharePriceWad)}
+                {i18n.t('transaction.sharePriceJuniorsharepricewad', {
+                  juniorSharePriceWad: i18n.fmt.formatSharePriceWad(snap.juniorSharePriceWad),
+                })}
               </p>
             </div>
             <div className="border border-brand-border/25 bg-app-bg/60 p-4">
               <p className="text-xs uppercase tracking-label text-content-tertiary">
-                Tranche Share Prices
+                {i18n.t('transaction.trancheSharePrices')}
               </p>
               <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
-                Sr: {formatSharePriceWad(snap.seniorSharePriceWad)}
+                {i18n.t('transaction.srSeniorsharepricewad', {
+                  seniorSharePriceWad: i18n.fmt.formatSharePriceWad(snap.seniorSharePriceWad),
+                })}
               </p>
               <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
-                Jr: {formatSharePriceWad(snap.juniorSharePriceWad)}
+                {i18n.t('transaction.jrJuniorsharepricewad', {
+                  juniorSharePriceWad: i18n.fmt.formatSharePriceWad(snap.juniorSharePriceWad),
+                })}
               </p>
             </div>
           </div>
@@ -497,6 +544,7 @@ export function ProtocolEventTracePanel({
   chainId?: number | null | undefined
   excludeExternalKeys?: ReadonlySet<string>
 }) {
+  const i18n = useMessages()
   const [expandedLog, setExpandedLog] = useState<number | null>(null)
   if (protocolEvents.length === 0) return null
 
@@ -504,22 +552,34 @@ export function ProtocolEventTracePanel({
     <section aria-labelledby="tx-protocol-events-title" className="space-y-3">
       <div>
         <h2 id="tx-protocol-events-title" className="text-xl font-semibold text-content-primary">
-          On-chain protocol event trace ({protocolEvents.length})
+          {i18n.t('transaction.onChainProtocolEventTrace', { count: protocolEvents.length })}
         </h2>
         <p className="mt-0.5 text-xs text-content-tertiary">
-          Ordered contract logs emitted inside this transaction by log index
+          {i18n.t('transaction.orderedContractLogsEmittedInsideThis')}
         </p>
       </div>
       <Panel className="overflow-x-auto">
         <table className="w-full min-w-3xl text-left text-xs">
           <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
             <tr>
-              <th scope="col" className="whitespace-nowrap px-4 py-3">Log #</th>
-              <th scope="col" className="px-4 py-3">Event</th>
-              <th scope="col" className="px-4 py-3">Contract</th>
-              <th scope="col" className="px-4 py-3">Account</th>
-              <th scope="col" className="px-4 py-3">Order</th>
-              <th scope="col" className="px-4 py-3">Decoded data</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3">
+                {i18n.t('transaction.log')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.event')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.contract')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.account')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.order')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                {i18n.t('analytics.decodedData')}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-brand-border/15">
@@ -571,7 +631,7 @@ export function ProtocolEventTracePanel({
                         }}
                         className="min-h-touch min-w-touch shrink-0 text-xs font-semibold text-brand-peach hover:underline lg:min-h-control lg:min-w-control"
                       >
-                        {isExpanded ? 'Hide JSON' : 'JSON'}
+                        {isExpanded ? i18n.t('analytics.hideJson') : i18n.t('analytics.json')}
                       </button>
                     </div>
                     {isExpanded ? (

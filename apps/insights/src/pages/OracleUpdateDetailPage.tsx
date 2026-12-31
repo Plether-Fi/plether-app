@@ -1,16 +1,13 @@
+import { admissionCheck } from '../i18n/oracle/checks'
+import { type Messages, useMessages } from '../i18n/oracle'
 import { Link, useParams } from 'react-router-dom'
-import {
-  InsightsApiError,
-  formatPlxyQuantity,
-  isValidOracleUpdateId,
-  oracleFeedPath,
-  useOracleUpdateDetail,
-} from '../api'
+import { InsightsApiError, isValidOracleUpdateId, oracleFeedPath, useOracleUpdateDetail } from '../api'
+import { AnalyticsPage } from '../components/AnalyticsPage'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OracleBasketPieChart } from '../components/OracleBasketPieChart'
 import { OraclePriceLink } from '../components/OraclePriceLink'
-import { oracleUpdateCard, updateStatus as statusLabel } from '../share/markets'
+import { oracleUpdateCard } from '../share/markets'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
@@ -19,18 +16,8 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { currencyColor } from '../utils/currencyColor'
-import {
-  computeAggregateBasketUncertaintyBps,
-  computeComponentBasketImpactBps,
-  formatCapShare,
-} from '../utils/uncertainty'
-import {
-  formatAssets,
-  formatPrice,
-  formatTimeSecondsUtc,
-  formatUtcWithSeconds,
-  shortAddress,
-} from '../utils/format'
+import { computeAggregateBasketUncertaintyBps, computeComponentBasketImpactBps } from '../utils/uncertainty'
+import { shortAddress } from '../utils/format'
 
 function statusTone(status: string | undefined): StatusTone {
   if (status === 'admitted') return 'live'
@@ -53,43 +40,43 @@ function checkGlyph(status: string): string {
   return '○'
 }
 
-function sourceLabel(source: string): string {
-  if (source === 'backend_hermes_latest_v2') return 'Latest Stream (Hermes v2)'
-  if (source === 'backend_hermes') return 'Latest Stream (Legacy)'
-  if (source.includes('reveal')) return 'Reveal Backfill'
+function sourceLabel(i18n: Messages, source: string): string {
+  if (source === 'backend_hermes_latest_v2') return i18n.t('oracle.latestStreamHermesV2')
+  if (source === 'backend_hermes') return i18n.t('oracle.latestStreamLegacy')
+  if (source.includes('reveal')) return i18n.t('oracle.revealBackfill')
   return source
 }
 
-function formatEightDec(raw: string | null | undefined, digits = 5): string {
+function formatEightDec(i18n: Messages, raw: string | null | undefined, digits = 5): string {
   if (!raw || !/^\d+$/.test(raw)) return '—'
   const num = Number(raw) / 1e8
   if (!Number.isFinite(num)) return '—'
-  return num.toFixed(digits)
+  return i18n.fmt.decimal(num, digits)
 }
 
-function formatRawPythPrice(raw: string, exponent: number | null): string {
+function formatRawPythPrice(i18n: Messages, raw: string, exponent: number | null): string {
   if (!/^-?\d+$/.test(raw)) return raw
   if (exponent == null || exponent === 0) return raw
   const num = Number(raw) * 10 ** exponent
   if (!Number.isFinite(num)) return raw
-  return num.toFixed(Math.min(6, Math.max(2, Math.abs(exponent))))
+  return i18n.fmt.decimal(num, Math.min(6, Math.max(2, Math.abs(exponent))))
 }
 
-function formatSignedBps(bps: number | null | undefined): string {
+function formatSignedBps(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = bps > 0 ? '+' : ''
-  return `${sign}${bps.toFixed(1)} bps`
+  return i18n.t('analytics.signBpsBps', { sign, bps: i18n.fmt.decimal(bps, 1) })
 }
 
-function formatAbsPercentFromBps(bps: number | null | undefined): string {
+function formatAbsPercentFromBps(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
-  return `${(Math.abs(bps) / 100).toFixed(2)}%`
+  return i18n.fmt.percent(Math.abs(bps) / 100, 2)
 }
 
-function formatSignedPercentFromBps(bps: number | null | undefined): string {
+function formatSignedPercentFromBps(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = bps > 0 ? '+' : ''
-  return `${sign}${(bps / 100).toFixed(2)}%`
+  return `${sign}${i18n.fmt.percent(bps / 100, 2)}`
 }
 
 function shortFeedId(feedId: string): string {
@@ -103,9 +90,9 @@ export function OracleUpdateDetailPage() {
   const isValid = isValidOracleUpdateId(id)
   const detailQuery = useOracleUpdateDetail(id)
   const data = detailQuery.data
+  const i18n = useMessages(data?.network.settlementAssetSymbol)
 
-  const isNotFound =
-    detailQuery.error instanceof InsightsApiError && detailQuery.error.status === 404
+  const isNotFound = detailQuery.error instanceof InsightsApiError && detailQuery.error.status === 404
 
   const chainId = data?.network.chainId ?? protocol.chainId
   const chain = resolvePerpsChain(chainId)
@@ -122,23 +109,31 @@ export function OracleUpdateDetailPage() {
           : 'unknown'
 
   const bannerLabel = !isValid
-    ? 'Invalid oracle update identifier'
+    ? i18n.t('oracle.invalidOracleUpdateIdentifier')
     : isNotFound
-      ? 'Oracle update not found'
+      ? i18n.t('oracle.oracleUpdateNotFound')
       : detailQuery.isError
-        ? 'Oracle update telemetry unavailable'
+        ? i18n.t('oracle.oracleUpdateTelemetryUnavailable')
         : data
-          ? `Oracle Update #${data.update.id} · ${statusLabel(data.update.status)}`
-          : 'Loading oracle price update'
+          ? i18n.t('oracle.oracleUpdate', {
+              id: data.update.id,
+              state:
+                data.update.status === 'admitted'
+                  ? i18n.t('oracle.admitted')
+                  : data.update.status === 'warning'
+                    ? i18n.t('oracle.spreadWarning')
+                    : data.update.status === 'degraded'
+                      ? i18n.t('oracle.guardAlert')
+                      : data.update.status === 'rejected'
+                        ? i18n.t('oracle.rejected')
+                        : i18n.t('analytics.unknown'),
+            })
+          : i18n.t('oracle.loadingOraclePriceUpdate')
 
   const maxConfLimit = data?.thresholds.maxConfidenceRatioBps ?? 50
-  const aggregateBasketUncertaintyBps = data
-    ? computeAggregateBasketUncertaintyBps(data.components)
-    : null
+  const aggregateBasketUncertaintyBps = data ? computeAggregateBasketUncertaintyBps(data.components) : null
   const basketUncertaintyExceeded =
-    aggregateBasketUncertaintyBps != null &&
-    maxConfLimit > 0 &&
-    aggregateBasketUncertaintyBps > maxConfLimit
+    aggregateBasketUncertaintyBps != null && maxConfLimit > 0 && aggregateBasketUncertaintyBps > maxConfLimit
   const basketUncertaintyElevated =
     !basketUncertaintyExceeded &&
     aggregateBasketUncertaintyBps != null &&
@@ -146,22 +141,33 @@ export function OracleUpdateDetailPage() {
     aggregateBasketUncertaintyBps >= maxConfLimit * 0.7
   const adverseMultText =
     data?.thresholds.adverseConfidenceMultiplierBps != null
-      ? `${(data.thresholds.adverseConfidenceMultiplierBps / 10000).toFixed(2)}x adverse mult`
+      ? i18n.t('oracle.xAdverseMult', {
+          adverseConfidenceMultiplierBps: i18n.fmt.decimal(
+            data.thresholds.adverseConfidenceMultiplierBps / 10000,
+            2,
+          ),
+        })
       : null
   const shareCard = oracleUpdateCard(data)
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <AnalyticsPage assetSymbol={i18n.assetSymbol} className="space-y-6 sm:space-y-8">
       <PageBreadcrumbBar
         items={[
-          { label: 'Markets', to: '/execution' },
-          { label: 'Oracle', to: '/oracle' },
-          { label: data ? `Update #${data.update.id}` : id === 'latest' ? 'Latest Update' : `Update #${id}` },
+          { label: i18n.t('analytics.markets'), to: '/execution' },
+          { label: i18n.t('analytics.oracle'), to: '/oracle' },
+          {
+            label: data
+              ? i18n.t('oracle.updateId', { id: data.update.id })
+              : id === 'latest'
+                ? i18n.t('oracle.latestUpdate2')
+                : i18n.t('oracle.updateId', { id }),
+          },
         ]}
         rightSlot={
           data ? (
             <nav
-              aria-label="Adjacent oracle updates"
+              aria-label={i18n.t('oracle.adjacentOracleUpdates')}
               className="flex flex-wrap items-center gap-1.5 font-mono text-xs"
             >
               {data.navigation.previousId ? (
@@ -169,11 +175,11 @@ export function OracleUpdateDetailPage() {
                   to={`/oracle/updates/${data.navigation.previousId}`}
                   className="action-target border border-brand-border/35 bg-surface-panel px-2 py-1 text-content-secondary transition-colors hover:border-brand-peach/60 hover:text-brand-peach"
                 >
-                  ← Prev #{data.navigation.previousId}
+                  {i18n.t('oracle.prev', { previousId: data.navigation.previousId })}
                 </Link>
               ) : (
                 <span className="border border-brand-border/20 px-2 py-1 text-content-tertiary opacity-50">
-                  ← Prev
+                  {i18n.t('analytics.prev')}
                 </span>
               )}
 
@@ -183,18 +189,18 @@ export function OracleUpdateDetailPage() {
                     to={`/oracle/updates/${data.navigation.nextId}`}
                     className="action-target border border-brand-border/35 bg-surface-panel px-2 py-1 text-content-secondary transition-colors hover:border-brand-peach/60 hover:text-brand-peach"
                   >
-                    Next #{data.navigation.nextId} →
+                    {i18n.t('oracle.next', { nextId: data.navigation.nextId })}
                   </Link>
                   <Link
                     to="/oracle/updates/latest"
                     className="action-target border border-brand-peach/45 bg-brand-peach/10 px-2 py-1 font-semibold text-brand-peach transition-colors hover:bg-brand-peach/20"
                   >
-                    Latest
+                    {i18n.t('analytics.latest')}
                   </Link>
                 </>
               ) : (
                 <span className="border border-neutral-info/40 bg-neutral-info/10 px-2 py-1 font-semibold text-neutral-info">
-                  Latest update
+                  {i18n.t('oracle.latestUpdate3')}
                 </span>
               )}
             </nav>
@@ -203,6 +209,7 @@ export function OracleUpdateDetailPage() {
       />
 
       <DataFreshnessBanner
+        loading={detailQuery.isLoading}
         tone={bannerTone}
         statusLabel={bannerLabel}
         networkName={chain.name}
@@ -210,14 +217,14 @@ export function OracleUpdateDetailPage() {
         releaseVersion={releaseVersion}
         blockNumber={null}
         observedAt={data?.observedAt ?? protocol.observedAt}
-        note="Signed 6-currency Pyth Hermes FX basket snapshot & component weight forensics"
+        note={i18n.t('oracle.signed6CurrencyPythHermesFx')}
       />
 
       {!isValid ? (
         <ErrorState
           pageHeading
-          title="Invalid oracle update ID"
-          message={`"${id}" is not a valid oracle update payload ID. Use a positive integer ID or "latest".`}
+          title={i18n.t('oracle.invalidOracleUpdateId')}
+          message={i18n.t('oracle.isNotAValidOracleUpdate', { id })}
         />
       ) : detailQuery.isLoading ? (
         <Panel>
@@ -227,29 +234,29 @@ export function OracleUpdateDetailPage() {
         <Panel className="p-6">
           <EmptyState
             pageHeading
-            title={`Oracle update #${id} was not found`}
-            message="This payload ID does not exist in the admitted Pyth basket ledger on this network. Inspect the latest admitted update or return to Oracle Health."
+            title={i18n.t('oracle.oracleUpdateWasNotFound', { id })}
+            message={i18n.t('oracle.thisPayloadIdDoesNotExist')}
           />
           <div className="mt-4 flex justify-center gap-3 font-mono text-xs">
             <Link
               to="/oracle/updates/latest"
               className="action-target border border-brand-peach/50 bg-brand-peach/15 px-3 py-1.5 font-semibold text-brand-peach hover:bg-brand-peach/25"
             >
-              Open Latest Update →
+              {i18n.t('oracle.openLatestUpdate')}
             </Link>
             <Link
               to="/oracle"
               className="action-target border border-brand-border/35 px-3 py-1.5 text-content-secondary hover:text-content-primary"
             >
-              Oracle Health
+              {i18n.t('oracle.oracleHealth')}
             </Link>
           </div>
         </Panel>
       ) : detailQuery.isError ? (
         <ErrorState
           pageHeading
-          title="Unable to load oracle price update"
-          message={detailQuery.error.message}
+          title={i18n.t('oracle.unableToLoadOraclePriceUpdate')}
+          message={i18n.error(detailQuery.error)}
           onRetry={() => void detailQuery.refetch()}
         />
       ) : data ? (
@@ -258,20 +265,32 @@ export function OracleUpdateDetailPage() {
             <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                  Oracle Price Update · Payload #{data.update.id}
+                  {i18n.t('oracle.oraclePriceUpdatePayload', { id: data.update.id })}
                 </p>
                 <StatusPill
                   tone={statusTone(data.update.status)}
-                  label={statusLabel(data.update.status)}
+                  label={
+                    data.update.status === 'admitted'
+                      ? i18n.t('oracle.admitted')
+                      : data.update.status === 'warning'
+                        ? i18n.t('oracle.spreadWarning')
+                        : data.update.status === 'degraded'
+                          ? i18n.t('oracle.guardAlert')
+                          : data.update.status === 'rejected'
+                            ? i18n.t('oracle.rejected')
+                            : i18n.t('analytics.unknown')
+                  }
                 />
                 <span className="border border-brand-border/30 bg-surface-panel px-2 py-0.5 font-mono text-xs text-content-secondary">
-                  {sourceLabel(data.update.source)}
+                  {sourceLabel(i18n, data.update.source)}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-baseline gap-3">
                 <h1 className="font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
-                  {data.update.basketPrice ? `${formatPrice(data.update.basketPrice)} PLXY` : 'PLXY —'}
+                  {data.update.basketPrice
+                    ? `${i18n.fmt.formatPrice(data.update.basketPrice)} PLXY`
+                    : i18n.t('oracle.plxy')}
                 </h1>
                 {data.update.displayDeltaBps != null ? (
                   <span
@@ -283,38 +302,43 @@ export function OracleUpdateDetailPage() {
                           : 'border-brand-border/30 bg-surface-panel text-content-secondary'
                     }`}
                   >
-                    {formatSignedBps(data.update.displayDeltaBps)} vs prev
+                    {i18n.t('oracle.vsPrev', {
+                      displayDeltaBps: formatSignedBps(i18n, data.update.displayDeltaBps),
+                    })}
                   </span>
                 ) : null}
               </div>
 
               <p className="max-w-3xl text-sm text-content-secondary">
-                Atomic 6-currency Pyth Hermes basket payload admitted into the Plether oracle ledger
-                (publish window{' '}
-                <span className="font-mono text-xs text-content-primary">
-                  {formatTimeSecondsUtc(data.update.minPublishTime)} →{' '}
-                  {formatTimeSecondsUtc(data.update.maxPublishTime)} UTC
-                </span>
-                , {String(data.update.vaaCount)} signed VAA payload
-                {data.update.vaaCount === 1 ? '' : 's'}).
+                {i18n.rich('oracle.atomic6CurrencyPythHermesBasket', {
+                  value: (
+                    <span className="font-mono text-xs text-content-primary">
+                      {i18n.fmt.formatTimeSecondsUtc(data.update.minPublishTime)} →{' '}
+                      {i18n.fmt.formatTimeSecondsUtc(data.update.maxPublishTime)} UTC
+                    </span>
+                  ),
+                  vaaCount: data.update.vaaCount,
+                })}
               </p>
             </div>
 
             <div className="flex shrink-0 flex-col items-start gap-2.5 sm:items-end">
               {shareCard && (
-                <ShareCardModal cards={[{ id: 'oracle-update', label: 'Oracle update', data: shareCard }]} />
+                <ShareCardModal
+                  cards={[{ id: 'oracle-update', label: i18n.t('oracle.oracleUpdate2'), data: shareCard }]}
+                />
               )}
               <div className="space-y-1 font-mono text-xs text-content-tertiary sm:text-right">
                 <p>
-                  Published:{' '}
+                  {i18n.t('oracle.published2')}
                   <strong className="font-medium text-content-secondary">
-                    {formatUtcWithSeconds(data.update.maxPublishTime)}
+                    {i18n.fmt.formatUtcWithSeconds(data.update.maxPublishTime)}
                   </strong>
                 </p>
                 <p>
-                  Ingested:{' '}
+                  {i18n.t('oracle.ingested')}
                   <strong className="font-medium text-content-secondary">
-                    {formatUtcWithSeconds(data.update.fetchedAt)}
+                    {i18n.fmt.formatUtcWithSeconds(data.update.fetchedAt)}
                   </strong>
                 </p>
               </div>
@@ -326,7 +350,7 @@ export function OracleUpdateDetailPage() {
             <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                  PLXY Display Mark
+                  {i18n.t('oracle.plxyDisplayMark')}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-3">
                   <p
@@ -338,14 +362,18 @@ export function OracleUpdateDetailPage() {
                           : 'text-content-primary'
                     }`}
                   >
-                    {data.update.basketPrice ? formatPrice(data.update.basketPrice) : 'Unavailable'}
+                    {data.update.basketPrice
+                      ? i18n.fmt.formatPrice(data.update.basketPrice)
+                      : i18n.t('analytics.unit.unavailable')}
                   </p>
                   {data.update.displayChange24hBps != null ? (
                     <span
                       title={
                         data.update.reference24hBasketPrice
-                          ? `24h change (ref ${formatPrice(data.update.reference24hBasketPrice)})`
-                          : '24h change'
+                          ? i18n.t('oracle.period24hChangeRef', {
+                              reference24hBasketPrice: i18n.fmt.formatPrice(data.update.reference24hBasketPrice),
+                            })
+                          : i18n.t('oracle.period24hChange')
                       }
                       className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                         data.update.displayChange24hBps > 0
@@ -355,27 +383,26 @@ export function OracleUpdateDetailPage() {
                             : 'border-brand-border/30 bg-surface-panel text-content-secondary'
                       }`}
                     >
-                      {data.update.displayChange24hBps > 0
-                        ? '▲ '
-                        : data.update.displayChange24hBps < 0
-                          ? '▼ '
-                          : ''}
-                      {formatAbsPercentFromBps(data.update.displayChange24hBps)}
+                      {data.update.displayChange24hBps > 0 ? '▲ ' : data.update.displayChange24hBps < 0 ? '▼ ' : ''}
+                      {formatAbsPercentFromBps(i18n, data.update.displayChange24hBps)}
                     </span>
                   ) : null}
                 </div>
                 <p className="mt-1 font-mono text-xs text-content-tertiary">
                   {data.update.basketPrice
-                    ? `Raw basket ${formatEightDec(data.update.basketPrice)} · Cap ${formatEightDec(data.update.displayPriceCap, 2)}`
-                    : 'Raw basket unavailable'}
+                    ? i18n.t('oracle.rawBasketCap', {
+                        basketPrice: formatEightDec(i18n, data.update.basketPrice),
+                        displayPriceCap: formatEightDec(i18n, data.update.displayPriceCap, 2),
+                      })
+                    : i18n.t('oracle.rawBasketUnavailable')}
                   {data.update.reference24hBasketPrice && data.update.reference24hId ? (
                     <>
-                      {' · 24h ref '}
+                      {i18n.t('oracle.24hRef')}
                       <Link
                         to={`/oracle/updates/${data.update.reference24hId}`}
                         className="text-brand-peach hover:underline"
                       >
-                        {formatPrice(data.update.reference24hBasketPrice)} (#{data.update.reference24hId})
+                        {i18n.fmt.formatPrice(data.update.reference24hBasketPrice)} (#{data.update.reference24hId})
                       </Link>
                     </>
                   ) : null}
@@ -385,7 +412,7 @@ export function OracleUpdateDetailPage() {
               <div className="space-y-3 lg:col-span-6">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
-                    <span className="text-content-tertiary">6-Feed Publish Spread</span>
+                    <span className="text-content-tertiary">{i18n.t('oracle.period6FeedPublishSpread')}</span>
                     <span
                       className={`font-semibold tabular-nums ${
                         data.update.spreadSeconds > data.thresholds.maxComponentDivergenceSeconds
@@ -393,11 +420,15 @@ export function OracleUpdateDetailPage() {
                           : 'text-neutral-info'
                       }`}
                     >
-                      {String(data.update.spreadSeconds)}s /{' '}
-                      {String(data.thresholds.maxComponentDivergenceSeconds)}s
+                      {i18n.t('oracle.sS', {
+                        spreadSeconds: i18n.fmt.number(data.update.spreadSeconds),
+                        maxComponentDivergenceSeconds: i18n.fmt.number(data.thresholds.maxComponentDivergenceSeconds),
+                      })}
                       <span className="ml-2 font-normal text-content-tertiary">
-                        · lag {String(data.update.lagSeconds)}s · {String(data.update.vaaCount)} VAA
-                        {data.update.vaaCount === 1 ? '' : 's'}
+                        {i18n.t('oracle.updateLagAndVaas', {
+                          lagSeconds: i18n.fmt.number(data.update.lagSeconds),
+                          vaaCount: data.update.vaaCount,
+                        })}
                       </span>
                     </span>
                   </div>
@@ -430,8 +461,8 @@ export function OracleUpdateDetailPage() {
                   <div>
                     <dt className="text-content-tertiary">
                       {aggregateBasketUncertaintyBps != null
-                        ? 'Basket Uncertainty (±)'
-                        : 'Peak Feed Uncertainty (±)'}
+                        ? i18n.t('oracle.basketUncertainty')
+                        : i18n.t('oracle.peakFeedUncertainty')}
                     </dt>
                     <dd
                       className={`mt-0.5 text-base font-bold tabular-nums ${
@@ -448,27 +479,39 @@ export function OracleUpdateDetailPage() {
                       }`}
                     >
                       {aggregateBasketUncertaintyBps != null
-                        ? `±${aggregateBasketUncertaintyBps.toFixed(1)} bps`
+                        ? i18n.t('oracle.aggregatebasketuncertaintybpsBps', {
+                            aggregateBasketUncertaintyBps: i18n.fmt.decimal(aggregateBasketUncertaintyBps, 1),
+                          })
                         : data.update.maxComponentConfidenceBps != null
-                          ? `±${data.update.maxComponentConfidenceBps.toFixed(1)} bps`
-                          : 'Unavailable'}
+                          ? i18n.t('oracle.maxcomponentconfidencebpsBps', {
+                              maxComponentConfidenceBps: i18n.fmt.decimal(data.update.maxComponentConfidenceBps, 1),
+                            })
+                          : i18n.t('analytics.unit.unavailable')}
                     </dd>
                     <dd className="text-xs text-content-tertiary">
                       {aggregateBasketUncertaintyBps != null && maxConfLimit > 0
-                        ? `${formatCapShare((aggregateBasketUncertaintyBps / maxConfLimit) * 100)} of ±${String(maxConfLimit)} bps basket cap`
-                        : `Basket cap ±${String(maxConfLimit)} bps`}
+                        ? i18n.t('oracle.ofBpsBasketCap', {
+                            aggregateBasketUncertaintyBps: i18n.fmt.formatCapShare(
+                              (aggregateBasketUncertaintyBps / maxConfLimit) * 100,
+                            ),
+                            maxConfLimit: i18n.fmt.number(maxConfLimit),
+                          })
+                        : i18n.t('oracle.basketCapBps', { maxConfLimit: i18n.fmt.number(maxConfLimit) })}
                       {adverseMultText ? ` · ${adverseMultText}` : ''}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-content-tertiary">Orders Settled on Update</dt>
+                    <dt className="text-content-tertiary">{i18n.t('oracle.ordersSettledOnUpdate')}</dt>
                     <dd className="mt-0.5 text-base font-bold tabular-nums text-content-primary">
-                      {data.settledOrders.length.toLocaleString('en-US')}
+                      {i18n.fmt.number(data.settledOrders.length)}
                     </dd>
                     <dd className="text-xs text-content-tertiary">
                       {data.settledOrders.length > 0
-                        ? `Matched on (${formatTimeSecondsUtc(data.update.minPublishTime)}–${formatTimeSecondsUtc(data.update.maxPublishTime)})`
-                        : 'No orders finalized on this tick'}
+                        ? i18n.t('oracle.matchedOn', {
+                            minPublishTime: i18n.fmt.formatTimeSecondsUtc(data.update.minPublishTime),
+                            maxPublishTime: i18n.fmt.formatTimeSecondsUtc(data.update.maxPublishTime),
+                          })
+                        : i18n.t('oracle.noOrdersFinalizedOnThisTick')}
                     </dd>
                   </div>
                 </dl>
@@ -477,7 +520,7 @@ export function OracleUpdateDetailPage() {
           </Panel>
 
           <section
-            aria-label="Basket weights pie chart and value-guard verification"
+            aria-label={i18n.t('oracle.basketWeightsPieChartAndValue')}
             className="grid gap-6 lg:grid-cols-12"
           >
             <Panel className="min-w-0 lg:col-span-7">
@@ -492,15 +535,17 @@ export function OracleUpdateDetailPage() {
               <Panel className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-semibold text-content-primary">
-                    Basket Transform &amp; Verification
+                    {i18n.t('oracle.basketTransformVerification')}
                   </h2>
                   {data.update.reconstructionDiffRaw != null ? (
                     <StatusPill
                       tone={data.update.reconstructionDiffRaw <= 6 ? 'live' : 'degraded'}
                       label={
                         data.update.reconstructionDiffRaw === 0
-                          ? 'Exact sum match'
-                          : `±${String(data.update.reconstructionDiffRaw)} raw diff`
+                          ? i18n.t('oracle.exactSumMatch')
+                          : i18n.t('oracle.rawDiff', {
+                              reconstructionDiffRaw: String(data.update.reconstructionDiffRaw),
+                            })
                       }
                     />
                   ) : null}
@@ -508,40 +553,44 @@ export function OracleUpdateDetailPage() {
 
                 <div className="mt-3 border border-brand-border/20 bg-surface-canvas/70 px-3 py-2.5 font-mono text-xs text-content-secondary">
                   <div className="text-xs uppercase tracking-kicker text-content-tertiary">
-                    Immutable v1 Display Formula
+                    {i18n.t('oracle.immutableV1DisplayFormula')}
                   </div>
                   <div className="mt-1 text-content-primary">
-                    PLXY = {formatEightDec(data.update.displayPriceCap, 5)} −{' '}
-                    {formatEightDec(data.update.basketPrice)} ={' '}
-                    <span className="font-semibold text-content-primary">
-                      {formatPrice(data.update.basketPrice)}
-                    </span>
+                    {i18n.rich('oracle.plxyDisplaypricecapBasketpriceValue', {
+                      displayPriceCap: formatEightDec(i18n, data.update.displayPriceCap, 5),
+                      basketPrice: formatEightDec(i18n, data.update.basketPrice),
+                      value: (
+                        <span className="font-semibold text-content-primary">
+                          {i18n.fmt.formatPrice(data.update.basketPrice)}
+                        </span>
+                      ),
+                    })}
                   </div>
                 </div>
 
-                <dl className="mt-3 grid grid-cols-2 gap-3 font-mono text-xs">
+                <dl className="mt-3 grid grid-cols-1 gap-3 font-mono text-xs wrap-anywhere xs:grid-cols-2">
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-xs text-content-tertiary">Stored raw basket</dt>
+                    <dt className="text-xs text-content-tertiary">{i18n.t('oracle.storedRawBasket')}</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-primary">
-                      {formatEightDec(data.update.basketPrice)}
+                      {formatEightDec(i18n, data.update.basketPrice)}
                     </dd>
                   </div>
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-xs text-content-tertiary">Σ 6-FX contributions</dt>
+                    <dt className="text-xs text-content-tertiary">{i18n.t('oracle.6FxContributions')}</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-primary">
-                      {formatEightDec(data.update.reconstructedBasketPrice)}
+                      {formatEightDec(i18n, data.update.reconstructedBasketPrice)}
                     </dd>
                   </div>
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-xs text-content-tertiary">Previous PLXY</dt>
+                    <dt className="text-xs text-content-tertiary">{i18n.t('oracle.previousPlxy')}</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-secondary">
                       {data.update.previousBasketPrice ? (
                         data.navigation.previousId ? (
                           <OraclePriceLink updateId={data.navigation.previousId}>
-                            {formatPrice(data.update.previousBasketPrice)}
+                            {i18n.fmt.formatPrice(data.update.previousBasketPrice)}
                           </OraclePriceLink>
                         ) : (
-                          formatPrice(data.update.previousBasketPrice)
+                          i18n.fmt.formatPrice(data.update.previousBasketPrice)
                         )
                       ) : (
                         '—'
@@ -549,9 +598,9 @@ export function OracleUpdateDetailPage() {
                     </dd>
                   </div>
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-xs text-content-tertiary">Target weight sum</dt>
+                    <dt className="text-xs text-content-tertiary">{i18n.t('oracle.targetWeightSum')}</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-secondary">
-                      {(data.update.totalTargetWeightBps / 100).toFixed(2)}%
+                      {i18n.fmt.percent(data.update.totalTargetWeightBps / 100, 2)}
                     </dd>
                   </div>
                 </dl>
@@ -560,49 +609,52 @@ export function OracleUpdateDetailPage() {
               <Panel>
                 <div className="flex items-center justify-between border-b border-brand-border/20 px-4 py-3 sm:px-5">
                   <h2 className="text-base font-semibold text-content-primary">
-                    Snapshot Guard Checks
+                    {i18n.t('oracle.snapshotGuardChecks')}
                   </h2>
                   <span className="font-mono text-xs text-content-tertiary">
-                    {data.admissionChecks.filter((c) => c.status === 'passed').length}/
-                    {data.admissionChecks.length} passed
+                    {i18n.t('oracle.passed', {
+                      count: data.admissionChecks.filter((c) => c.status === 'passed').length,
+                      count2: data.admissionChecks.length,
+                    })}
                   </span>
                 </div>
-                <ul className="divide-y divide-brand-border/15" aria-label="Snapshot admission checks">
-                  {data.admissionChecks.map((check) => (
-                    <li
-                      key={check.key}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-5"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-xs font-bold ${
-                            check.status === 'passed'
-                              ? 'border-positive/50 bg-positive/15 text-positive'
-                              : check.status === 'warning'
-                                ? 'border-warning/55 bg-warning/15 text-warning'
-                                : check.status === 'failed'
-                                  ? 'border-negative/60 bg-negative/15 text-negative'
-                                  : 'border-brand-border/35 text-content-tertiary'
-                          }`}
-                        >
-                          {checkGlyph(check.status)}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-content-primary">
-                            {check.label}
-                          </div>
-                          <div className="font-mono text-xs text-content-tertiary">
-                            {check.threshold}
+                <ul
+                  className="divide-y divide-brand-border/15"
+                  aria-label={i18n.t('oracle.snapshotAdmissionChecks')}
+                >
+                  {data.admissionChecks
+                    .map((item) => admissionCheck(i18n, item, data))
+                    .map((check) => (
+                      <li
+                        key={check.key}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-xs font-bold ${
+                              check.status === 'passed'
+                                ? 'border-positive/50 bg-positive/15 text-positive'
+                                : check.status === 'warning'
+                                  ? 'border-warning/55 bg-warning/15 text-warning'
+                                  : check.status === 'failed'
+                                    ? 'border-negative/60 bg-negative/15 text-negative'
+                                    : 'border-brand-border/35 text-content-tertiary'
+                            }`}
+                          >
+                            {checkGlyph(check.status)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-content-primary">{check.label}</div>
+                            <div className="font-mono text-xs text-content-tertiary">{check.threshold}</div>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2 font-mono text-xs">
-                        <span className="text-content-primary">{check.currentValue}</span>
-                        <StatusPill tone={checkTone(check.status)} label={check.status} />
-                      </div>
-                    </li>
-                  ))}
+                        <div className="flex shrink-0 items-center gap-2 font-mono text-xs">
+                          <span className="text-content-primary">{check.currentValue}</span>
+                          <StatusPill tone={checkTone(check.status)} label={i18n.code(check.status)} />
+                        </div>
+                      </li>
+                    ))}
                 </ul>
               </Panel>
             </div>
@@ -612,19 +664,23 @@ export function OracleUpdateDetailPage() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h2 id="update-components-title" className="text-xl font-semibold">
-                  6-Feed Pyth FX Component Breakdown
+                  {i18n.t('oracle.period6FeedPythFxComponentBreakdown')}
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
-                  Signed Pyth price points, inverted FX normalization, base-price drift, basket
-                  value contribution, and per-feed ± uncertainty (weighted sum vs ±
-                  {String(maxConfLimit)} bps basket cap)
+                  {i18n.t('oracle.signedPythPricePointsInvertedFx', { maxConfLimit: i18n.fmt.number(maxConfLimit) })}
                 </p>
               </div>
               <span className="font-mono text-xs text-content-tertiary">
-                {aggregateBasketUncertaintyBps != null
-                  ? `Basket ±${aggregateBasketUncertaintyBps.toFixed(1)} / ±${String(maxConfLimit)} bps cap · `
-                  : ''}
-                {String(data.components.length)} / 6 feeds persisted
+                {i18n.t('oracle.6FeedsPersisted', {
+                  state:
+                    aggregateBasketUncertaintyBps != null
+                      ? i18n.t('oracle.basketBpsCap', {
+                          aggregateBasketUncertaintyBps: i18n.fmt.decimal(aggregateBasketUncertaintyBps, 1),
+                          maxConfLimit: i18n.fmt.number(maxConfLimit),
+                        })
+                      : '',
+                  count: i18n.fmt.number(data.components.length),
+                })}
               </span>
             </div>
 
@@ -633,25 +689,43 @@ export function OracleUpdateDetailPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-5xl text-left text-sm">
                     <caption className="sr-only">
-                      Signed Pyth FX component prices and weights for oracle update #{data.update.id}
+                      {i18n.t('oracle.signedPythFxComponentPricesAnd', { id: data.update.id })}
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-4 py-3">Pair</th>
-                        <th scope="col" className="px-4 py-3">Pyth Feed</th>
-                        <th scope="col" className="px-4 py-3 text-right">Target / Eff Share</th>
-                        <th scope="col" className="px-4 py-3 text-right">Normalized FX</th>
-                        <th scope="col" className="px-4 py-3 text-right">vs Base</th>
-                        <th scope="col" className="px-4 py-3 text-right">Contribution</th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('oracle.pair')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('oracle.pythFeed')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('oracle.targetEffShare')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('oracle.normalizedFx')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('oracle.vsBase2')}
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          {i18n.t('analytics.contribution')}
+                        </th>
                         <th
                           scope="col"
                           className="px-4 py-3"
-                          title={`Pyth ± confidence interval per feed and its weighted contribution toward the aggregate ±${String(maxConfLimit)} bps basket cap (narrower is tighter)`}
+                          title={i18n.t('oracle.pythConfidenceIntervalPerFeedAnd', {
+                            maxConfLimit: i18n.fmt.number(maxConfLimit),
+                          })}
                         >
-                          Uncertainty (±)
+                          {i18n.t('oracle.uncertainty')}
                         </th>
-                        <th scope="col" className="px-4 py-3">Publish Time</th>
-                        <th scope="col" className="px-4 py-3">Pyth Feed ID</th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('oracle.publishTime')}
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          {i18n.t('oracle.pythFeedId')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -681,31 +755,32 @@ export function OracleUpdateDetailPage() {
                             <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                               <div>
                                 {comp.feedSymbol}
-                                {comp.inverted ? ' (inv)' : ''}
+                                {comp.inverted ? i18n.t('oracle.inv') : ''}
                               </div>
                               <div className="text-xs text-content-tertiary">
-                                Raw: {formatRawPythPrice(comp.rawPrice, comp.exponent)}
+                                {i18n.t('oracle.rawRawprice', {
+                                  rawPrice: formatRawPythPrice(i18n, comp.rawPrice, comp.exponent),
+                                })}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               <div className="font-semibold text-content-primary">
                                 {comp.effectiveShareBps != null
-                                  ? `${(comp.effectiveShareBps / 100).toFixed(2)}%`
+                                  ? i18n.fmt.percent(comp.effectiveShareBps / 100, 2)
                                   : '—'}
                               </div>
                               <div className="text-xs text-content-tertiary">
-                                Target:{' '}
-                                {comp.weightBps != null
-                                  ? `${(comp.weightBps / 100).toFixed(1)}%`
-                                  : '—'}
+                                {i18n.t('oracle.targetState', {
+                                  state: comp.weightBps != null ? i18n.fmt.percent(comp.weightBps / 100, 1) : '—',
+                                })}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               <div className="font-semibold text-content-primary">
-                                {formatEightDec(comp.price)}
+                                {formatEightDec(i18n, comp.price)}
                               </div>
                               <div className="text-xs text-content-tertiary">
-                                Base: {formatEightDec(comp.basePrice)}
+                                {i18n.t('oracle.base', { basePrice: formatEightDec(i18n, comp.basePrice) })}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums">
@@ -720,11 +795,11 @@ export function OracleUpdateDetailPage() {
                                     : 'text-content-tertiary'
                                 }
                               >
-                                {formatSignedPercentFromBps(comp.changeFromBaseBps)}
+                                {formatSignedPercentFromBps(i18n, comp.changeFromBaseBps)}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
-                              {formatEightDec(comp.contribution)}
+                              {formatEightDec(i18n, comp.contribution)}
                             </td>
                             <td className="px-4 py-3">
                               <UncertaintyBandCell
@@ -739,24 +814,27 @@ export function OracleUpdateDetailPage() {
                             </td>
                             <td className="px-4 py-3 font-mono text-xs tabular-nums">
                               <div className="text-content-secondary">
-                                {formatTimeSecondsUtc(comp.publishTime)}
+                                {i18n.fmt.formatTimeSecondsUtc(comp.publishTime)}
                               </div>
                               <div
                                 className={`text-xs ${
-                                  driftExceeded
-                                    ? 'font-semibold text-negative'
-                                    : 'text-content-tertiary'
+                                  driftExceeded ? 'font-semibold text-negative' : 'text-content-tertiary'
                                 }`}
                               >
                                 {comp.driftFromMinSeconds != null
-                                  ? `+${String(comp.driftFromMinSeconds)}s drift`
+                                  ? i18n.t('oracle.sDrift', {
+                                      driftFromMinSeconds: i18n.fmt.number(comp.driftFromMinSeconds),
+                                    })
                                   : '—'}
                               </div>
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                               <Link
                                 to={oracleFeedPath(comp.feedId)}
-                                title={`Inspect ${comp.feedSymbol} Pyth feed (${comp.feedId})`}
+                                title={i18n.t('oracle.inspectPythFeed', {
+                                  feedSymbol: comp.feedSymbol,
+                                  feedId: comp.feedId,
+                                })}
                                 className="text-brand-peach hover:underline"
                               >
                                 {shortFeedId(comp.feedId)}
@@ -770,8 +848,8 @@ export function OracleUpdateDetailPage() {
                 </div>
               ) : (
                 <EmptyState
-                  title="Component prices unavailable"
-                  message="This historical payload row did not store component FX snapshots."
+                  title={i18n.t('oracle.componentPricesUnavailable')}
+                  message={i18n.t('oracle.thisHistoricalPayloadRowDidNot')}
                 />
               )}
             </Panel>
@@ -784,27 +862,29 @@ export function OracleUpdateDetailPage() {
             const summaryParts: string[] = []
             if (hasOrders) {
               summaryParts.push(
-                `${data.settledOrders.length.toLocaleString('en-US')} order${data.settledOrders.length === 1 ? '' : 's'}`,
+                i18n.t('oracle.orderCount', { count: data.settledOrders.length }),
               )
             }
             if (hasLiquidations) {
               summaryParts.push(
-                `${settledLiquidations.length.toLocaleString('en-US')} liquidation${settledLiquidations.length === 1 ? '' : 's'}`,
+                i18n.t('oracle.liquidationCount', { count: settledLiquidations.length }),
               )
             }
-            const summaryLabel = summaryParts.length > 0 ? summaryParts.join(' · ') : '0 executions'
+            const summaryLabel =
+              summaryParts.length > 0 ? summaryParts.join(' · ') : i18n.t('oracle.period0Executions')
 
             return (
               <section aria-labelledby="update-orders-title" className="space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
                     <h2 id="update-orders-title" className="text-xl font-semibold">
-                      Orders &amp; Liquidations Settled With This Price Update
+                      {i18n.t('oracle.ordersLiquidationsSettledWithThisPrice')}
                     </h2>
                     <p className="mt-1 text-xs text-content-tertiary">
-                      Perps orders and permissionless liquidations executed on-chain using this
-                      exact Pyth publish window ({formatTimeSecondsUtc(data.update.minPublishTime)}{' '}
-                      → {formatTimeSecondsUtc(data.update.maxPublishTime)} UTC)
+                      {i18n.t('oracle.perpsOrdersAndPermissionlessLiquidationsExecuted', {
+                        minPublishTime: i18n.fmt.formatTimeSecondsUtc(data.update.minPublishTime),
+                        maxPublishTime: i18n.fmt.formatTimeSecondsUtc(data.update.maxPublishTime),
+                      })}
                     </p>
                   </div>
                   <span className="font-mono text-xs text-content-tertiary">{summaryLabel}</span>
@@ -814,25 +894,41 @@ export function OracleUpdateDetailPage() {
                   <Panel>
                     <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2.5 flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                        On-chain Liquidations ({settledLiquidations.length})
+                        {i18n.t('oracle.onChainLiquidations', { count: settledLiquidations.length })}
                       </span>
-                      <StatusPill tone="blocked" label="Permissionless liquidation" />
+                      <StatusPill tone="blocked" label={i18n.t('oracle.permissionlessLiquidation')} />
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-3xl text-left text-sm">
                         <caption className="sr-only">
-                          Liquidations settled with oracle price update #{data.update.id}
+                          {i18n.t('oracle.liquidationsSettledWithOraclePriceUpdate', { id: data.update.id })}
                         </caption>
                         <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                           <tr>
-                            <th scope="col" className="px-4 py-3">Event</th>
-                            <th scope="col" className="px-4 py-3">Account</th>
-                            <th scope="col" className="px-4 py-3">Side</th>
-                            <th scope="col" className="px-4 py-3 text-right">Size Liquidated</th>
-                            <th scope="col" className="px-4 py-3 text-right">Liquidation Price</th>
-                            <th scope="col" className="px-4 py-3 text-right">Keeper Bounty</th>
-                            <th scope="col" className="px-4 py-3">Executed (UTC)</th>
-                            <th scope="col" className="px-4 py-3">Transaction</th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.event')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.account')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.side')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-right">
+                              {i18n.t('oracle.sizeLiquidated')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-right">
+                              {i18n.t('analytics.liquidationPrice')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-right">
+                              {i18n.t('analytics.keeperBounty')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('oracle.executedUtc')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.transaction')}
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -842,12 +938,9 @@ export function OracleUpdateDetailPage() {
                             const isShort = sideLower === 'short' || sideLower === 'bear'
                             const eventId = `${liq.txHash}:${String(liq.logIndex)}`
                             return (
-                              <tr
-                                key={eventId}
-                                className="border-b border-brand-border/15 last:border-0"
-                              >
+                              <tr key={eventId} className="border-b border-brand-border/15 last:border-0">
                                 <td className="px-4 py-3">
-                                  <StatusPill tone="blocked" label="Liquidated" />
+                                  <StatusPill tone="blocked" label={i18n.t('analytics.liquidated')} />
                                 </td>
                                 <td className="px-4 py-3 font-mono text-xs">
                                   <Link
@@ -867,24 +960,22 @@ export function OracleUpdateDetailPage() {
                                           : 'text-content-secondary'
                                     }
                                   >
-                                    {liq.side ?? '—'}
+                                    {i18n.code(liq.side ?? '—')}
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
-                                  {liq.sizeDelta ? formatPlxyQuantity(liq.sizeDelta) : '—'}
+                                  {liq.sizeDelta ? i18n.fmt.formatPlxyQuantity(liq.sizeDelta) : '—'}
                                 </td>
                                 <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
                                   {liq.liquidationPrice
-                                    ? `${formatPrice(liq.liquidationPrice)} PLXY`
+                                    ? `${i18n.fmt.formatPrice(liq.liquidationPrice)} PLXY`
                                     : '—'}
                                 </td>
                                 <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
-                                  {liq.keeperBountyAssets
-                                    ? formatAssets(liq.keeperBountyAssets)
-                                    : '—'}
+                                  {liq.keeperBountyAssets ? i18n.fmt.formatAssets(liq.keeperBountyAssets) : '—'}
                                 </td>
                                 <td className="px-4 py-3 font-mono text-xs text-content-secondary">
-                                  {formatUtcWithSeconds(liq.occurredAt)}
+                                  {i18n.fmt.formatUtcWithSeconds(liq.occurredAt)}
                                 </td>
                                 <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                                   <TxHashLink txHash={liq.txHash} eventId={eventId} />
@@ -903,25 +994,41 @@ export function OracleUpdateDetailPage() {
                     {hasLiquidations ? (
                       <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2.5">
                         <span className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                          Orders Finalized ({data.settledOrders.length})
+                          {i18n.t('oracle.ordersFinalized', { count: data.settledOrders.length })}
                         </span>
                       </div>
                     ) : null}
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-3xl text-left text-sm">
                         <caption className="sr-only">
-                          Perps orders settled with oracle price update #{data.update.id}
+                          {i18n.t('oracle.perpsOrdersSettledWithOraclePrice', { id: data.update.id })}
                         </caption>
                         <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                           <tr>
-                            <th scope="col" className="px-4 py-3">Order</th>
-                            <th scope="col" className="px-4 py-3">Trader</th>
-                            <th scope="col" className="px-4 py-3">Side</th>
-                            <th scope="col" className="px-4 py-3">Status</th>
-                            <th scope="col" className="px-4 py-3 text-right">Execution Price</th>
-                            <th scope="col" className="px-4 py-3 text-right">Oracle Mark</th>
-                            <th scope="col" className="px-4 py-3">Finalized (UTC)</th>
-                            <th scope="col" className="px-4 py-3">Transaction</th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.order')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.trader')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.side')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.status')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-right">
+                              {i18n.t('analytics.executionPrice')}
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-right">
+                              {i18n.t('oracle.oracleMark')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('oracle.finalizedUtc')}
+                            </th>
+                            <th scope="col" className="px-4 py-3">
+                              {i18n.t('analytics.transaction')}
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -959,28 +1066,28 @@ export function OracleUpdateDetailPage() {
                                           : 'text-content-secondary'
                                     }
                                   >
-                                    {order.side ?? '—'}
+                                    {i18n.code(order.side ?? '—')}
                                   </span>
                                 </td>
                                 <td className="px-4 py-3">
                                   <StatusPill
                                     tone={order.status === 'Executed' ? 'live' : 'degraded'}
-                                    label={order.status}
+                                    label={i18n.code(order.status)}
                                   />
                                 </td>
                                 <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
                                   {order.executionPrice
-                                    ? `${formatPrice(order.executionPrice)} PLXY`
+                                    ? `${i18n.fmt.formatPrice(order.executionPrice)} PLXY`
                                     : '—'}
                                 </td>
                                 <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                                   {order.executionOraclePrice
-                                    ? `${formatPrice(order.executionOraclePrice)} PLXY`
+                                    ? `${i18n.fmt.formatPrice(order.executionOraclePrice)} PLXY`
                                     : '—'}
                                 </td>
                                 <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                                   {order.terminalTimestamp
-                                    ? formatUtcWithSeconds(order.terminalTimestamp)
+                                    ? i18n.fmt.formatUtcWithSeconds(order.terminalTimestamp)
                                     : '—'}
                                 </td>
                                 <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
@@ -1002,8 +1109,8 @@ export function OracleUpdateDetailPage() {
                 {!hasOrders && !hasLiquidations ? (
                   <Panel>
                     <EmptyState
-                      title="No orders or liquidations settled on this oracle update"
-                      message="BasketWorker continuously caches admitted Pyth updates every few seconds; executions appear here when an on-chain order finalization or liquidation consumed this exact publish window."
+                      title={i18n.t('oracle.noOrdersOrLiquidationsSettledOn')}
+                      message={i18n.t('oracle.basketworkerContinuouslyCachesAdmittedPythUpdates')}
                     />
                   </Panel>
                 ) : null}
@@ -1012,6 +1119,6 @@ export function OracleUpdateDetailPage() {
           })()}
         </>
       ) : null}
-    </div>
+    </AnalyticsPage>
   )
 }

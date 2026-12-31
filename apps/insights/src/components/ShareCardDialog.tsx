@@ -1,3 +1,5 @@
+import type { Messages as MacroMessages } from '../i18n/macro'
+import { type Messages, useMessages } from '../i18n/sharing'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useContext, useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { trackInteraction } from '../analytics/client'
@@ -6,13 +8,15 @@ import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useShareReferral, type ShareReferralOptions } from '../hooks/useShareReferral'
 import { CARD_STYLES, type ShareCardStyle } from '../share/style'
 import { amount } from '../share/format'
-import { formatUtc } from '../utils/format'
+import { isTranslation } from '../i18n/locales'
+import { cardLabel } from '../i18n/sharing/presentation'
+import { useRegistry } from '../i18n/registry'
 import './share-card.css'
 import {
   appendReferralToShareUrl,
   buildShareCardSvg,
   buildShareTweetUrl,
-  cardText,
+  shareCardCopy,
   shareCardUrl,
   renderShareCardPng,
   shareCardFilename,
@@ -27,6 +31,7 @@ import { SlidingGroup } from './SlidingGroup'
 
 interface ShareCardDialogProps extends ShareReferralOptions {
   cards: ShareCardOption[]
+  macroMessages?: MacroMessages
   initialCardId?: string
   initialStyle: ShareCardStyle
   shareUrl?: string
@@ -70,7 +75,16 @@ function ConnectedShareCardDialog(props: ShareCardDialogProps) {
 }
 
 function CardDialog({
-  cards: displayCards, initialCardId, initialStyle, shareUrl, shareOrigin, disabledReason, isOpen, onClose, ...referralOptions
+  cards: displayCards,
+  macroMessages,
+  initialCardId,
+  initialStyle,
+  shareUrl,
+  shareOrigin,
+  disabledReason,
+  isOpen,
+  onClose,
+  ...referralOptions
 }: ShareCardDialogProps) {
   const panelId = useId()
   const referral = useShareReferral(referralOptions)
@@ -79,7 +93,11 @@ function CardDialog({
   const [selectedId, setSelectedId] = useState<string>()
   const [closeId, setCloseId] = useState<string>()
   const [busy, setBusy] = useState<'download' | 'copy' | 'link' | 'share' | null>(null)
-  const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null)
+  const [feedback, setFeedback] = useState<{
+    id?: Parameters<Messages['t']>[0]
+    value?: string
+    error?: boolean
+  } | null>(null)
 
   function close() {
     referral.reset()
@@ -92,13 +110,26 @@ function CardDialog({
 
   const activeCard =
     displayCards.find((card) => card.id === (selectedId ?? initialCardId)) ?? displayCards.at(0)
+  const i18n = useMessages(activeCard && 'assetSymbol' in activeCard.data ? activeCard.data.assetSymbol : undefined)
 
   const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
   const canRefer = activeCard && !isMacro && !disabledReason && activeCard.data.kind !== 'return_only'
   const referralCode = canRefer ? referral.code : null
+  // Only the presentation changes. URLs, filenames and referral eligibility
+  // always use the original frozen card. Pseudolocales are for UI review only.
+  const language = useMemo(() => {
+    if (!isTranslation(i18n.locale)) return undefined
+    return macroMessages ? { ...i18n, macro: macroMessages } : i18n
+  }, [i18n, macroMessages])
+  const registry = useRegistry(i18n.assetSymbol)
+  const artwork = useMemo(() => {
+    const data = activeCard?.data
+    if (!language || data?.kind !== 'protocol_timelock' || !data.parameterKey) return data
+    return { ...data, parameterName: registry.name({ key: data.parameterKey, label: data.parameterName }) }
+  }, [activeCard, language, registry])
   const svg = useMemo(
-    () => isOpen && activeCard && !disabledReason ? buildShareCardSvg(activeCard.data, { style, referralCode }) : '',
-    [isOpen, activeCard, disabledReason, style, referralCode],
+    () => isOpen && artwork && !disabledReason ? buildShareCardSvg(artwork, { style, referralCode, i18n: language }) : '',
+    [isOpen, artwork, disabledReason, style, referralCode, language],
   )
   const previewSrc = useMemo(() => (svg ? svgToDataUrl(svg) : ''), [svg])
 
@@ -116,9 +147,11 @@ function CardDialog({
 
   const cardUrl = disabledReason || !activeCard ? shareUrl : shareCardUrl(activeCard.data, pageOrigin, style)
   const resolvedShareUrl = cardUrl && appendReferralToShareUrl(cardUrl, referralCode)
-  const tweetUrl = activeCard && resolvedShareUrl ? buildShareTweetUrl(activeCard.data, resolvedShareUrl) : null
-  const caption = activeCard ? cardText(activeCard.data) : ''
-  const notice = activeCard && linkNotice(activeCard, Boolean(resolvedShareUrl))
+  const { description, caption } = useMemo(() => artwork && isOpen
+    ? shareCardCopy(artwork, language)
+    : { description: '', caption: '' }, [artwork, isOpen, language])
+  const tweetUrl = activeCard && resolvedShareUrl ? buildShareTweetUrl(activeCard.data, resolvedShareUrl, caption) : null
+  const notice = activeCard && linkNotice(i18n, activeCard, Boolean(resolvedShareUrl))
 
   function choose(id: string) {
     setSelectedId(id)
@@ -133,12 +166,16 @@ function CardDialog({
     try {
       if ('clipboard' in navigator && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(resolvedShareUrl)
-        setFeedback({ message: referralCode ? 'Copied share link with referral code ' + referralCode : 'Link copied' })
+        setFeedback(
+          referralCode
+            ? { id: 'sharing.copiedShareLinkWithReferralCode', value: referralCode }
+            : { id: 'sharing.linkCopied' },
+        )
       } else {
-        setFeedback({ message: resolvedShareUrl })
+        setFeedback({ value: resolvedShareUrl })
       }
     } catch {
-      setFeedback({ message: 'Copy link manually · ' + resolvedShareUrl, error: true })
+      setFeedback({ id: 'sharing.copyLinkManually', value: resolvedShareUrl, error: true })
     } finally {
       setBusy(null)
     }
@@ -158,9 +195,9 @@ function CardDialog({
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
-      setFeedback({ message: 'Downloaded high-res PNG (2400×1260)' })
+      setFeedback({ id: 'sharing.downloadedHighResPng24001260' })
     } catch {
-      setFeedback({ message: 'Could not export PNG in this browser', error: true })
+      setFeedback({ id: 'sharing.couldNotExportPngInThis', error: true })
     } finally {
       setBusy(null)
     }
@@ -176,22 +213,39 @@ function CardDialog({
     try {
       // Safari needs the write to start during the tap, before the canvas resolves.
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderShareCardPng(svg) })])
-      setFeedback({ message: 'Copied PNG image to clipboard' })
+      setFeedback({ id: 'sharing.copiedPngImageToClipboard' })
     } catch {
-      setFeedback({ message: 'Clipboard image copy blocked. Use Download PNG.', error: true })
+      setFeedback({ id: 'sharing.clipboardImageCopyBlockedUseDownload', error: true })
     } finally {
       setBusy(null)
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={close} title={isMacro ? 'Share event' : 'Share card'} size="xl"
-      busy={busy !== null} bodyClassName="p-4 sm:p-6"
+    <Modal
+      isOpen={isOpen}
+      onClose={close}
+      title={isMacro ? i18n.t('sharing.shareEvent') : i18n.t('sharing.shareCard')}
+      size="xl"
+      busy={busy !== null}
+      bodyClassName="p-4 sm:p-6"
       headerActions={
-        <button type="button" aria-label="Close" disabled={busy !== null} onClick={close}
-          className="-my-2 inline-flex min-h-touch items-center justify-center gap-2 text-sm text-content-secondary hover:text-content-primary">
-          Close
-          <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+        <button
+          type="button"
+          aria-label={i18n.t('analytics.close')}
+          disabled={busy !== null}
+          onClick={close}
+          className="-my-2 inline-flex min-h-touch items-center justify-center gap-2 text-sm text-content-secondary hover:text-content-primary"
+        >
+          {i18n.t('analytics.close')}
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
             <path d="M2 2l12 12M14 2 2 14" />
           </svg>
         </button>
@@ -201,8 +255,12 @@ function CardDialog({
         {!disabledReason && (hasPicker || parameters || closes.length > 1) && (
           <div className="share-card-choices min-w-0 space-y-2">
             {hasPicker && (
-              <SlidingGroup role="tablist" aria-label="Choose share card type" data-count={tabs.length}
-                className="flex flex-wrap border border-brand-border/30 bg-app-bg p-0.5">
+              <SlidingGroup
+                role="tablist"
+                aria-label={i18n.t('sharing.chooseShareCardType')}
+                data-count={tabs.length}
+                className="flex flex-wrap border border-brand-border/30 bg-app-bg p-0.5"
+              >
                 {tabs.map((card, index) => {
                   const selected = card.id === activeCard?.id
                   return (
@@ -216,7 +274,7 @@ function CardDialog({
                       onClick={() => { choose(card.id) }}
                       className="min-h-touch flex-1 cursor-pointer px-2 py-1 text-center text-sm font-semibold text-balance text-content-secondary hover:text-content-primary aria-selected:text-interactive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive"
                     >
-                      {card.label}
+                      {cardLabel(i18n, card)}
                     </button>
                   )
                 })}
@@ -224,11 +282,20 @@ function CardDialog({
             )}
             {(parameters || (activeCard?.data.kind === 'trade' && closes.length > 1)) && (
               <label className="block min-w-0 text-sm font-semibold text-content-secondary">
-                {parameters ? 'Parameter' : 'Close receipt'}
-                <select value={activeCard?.id} onChange={event => { choose(event.target.value) }} disabled={busy !== null}
-                  className="mt-1 block min-h-touch w-full min-w-0 truncate border border-brand-border/40 bg-app-bg px-2 py-2 text-base font-medium text-content-primary">
-                  {(parameters ? displayCards : closes).map(card =>
-                    <option key={card.id} value={card.id}>{choiceLabel(card)}</option>)}
+                {parameters ? i18n.t('analytics.parameter') : i18n.t('sharing.closeReceipt')}
+                <select
+                  value={activeCard?.id}
+                  onChange={(event) => {
+                    choose(event.target.value)
+                  }}
+                  disabled={busy !== null}
+                  className="mt-1 block min-h-touch w-full min-w-0 truncate border border-brand-border/40 bg-app-bg px-2 py-2 text-base font-medium text-content-primary"
+                >
+                  {(parameters ? displayCards : closes).map((card) => (
+                    <option key={card.id} value={card.id}>
+                      {choiceLabel(i18n, card, registry)}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
@@ -236,89 +303,167 @@ function CardDialog({
         )}
         {disabledReason ? (
           <div role="status" className="space-y-2 border border-warning/40 p-4 text-sm">
-            <p className="font-semibold text-warning">Image export temporarily disabled</p>
+            <p className="font-semibold text-warning">{i18n.t('sharing.imageExportTemporarilyDisabled')}</p>
             <p className="text-content-secondary">{disabledReason}</p>
             <p className="break-all font-mono text-xs text-content-primary">{resolvedShareUrl}</p>
           </div>
-        ) : activeCard && (
-          <div ref={preview} id={panelId} role={hasPicker ? 'tabpanel' : undefined}
-            aria-labelledby={hasPicker ? panelId + '-' + activeCard.id : undefined}
-            className="share-card-preview w-full overflow-hidden border border-brand-border/20 bg-app-bg-deep">
-            <img src={previewSrc} alt={referralCode ? caption + ' · Referral code ' + referralCode : caption} width={1200} height={630} className="block aspect-[1200/630] w-full" />
-          </div>
+        ) : (
+          activeCard && (
+            <div
+              ref={preview}
+              id={panelId}
+              role={hasPicker ? 'tabpanel' : undefined}
+              aria-labelledby={hasPicker ? panelId + '-' + activeCard.id : undefined}
+              className="share-card-preview w-full overflow-hidden border border-brand-border/20 bg-app-bg-deep"
+            >
+              <img
+                src={previewSrc}
+                lang={language?.locale ?? 'en'}
+                dir="ltr"
+                alt={referralCode ? description + i18n.t('sharing.referralCode') + referralCode : description}
+                width={1200}
+                height={630}
+                className="block aspect-[1200/630] w-full"
+              />
+            </div>
+          )
         )}
 
         <div className="share-card-actions min-w-0 space-y-3">
           {!disabledReason && activeCard && (
             <>
-              <SlidingGroup role="group" aria-label="Card style"
-                className="share-card-styles grid grid-cols-2 border border-brand-border/30 bg-app-bg p-0.5 sm:w-fit">
+              <SlidingGroup
+                role="group"
+                aria-label={i18n.t('sharing.cardStyle')}
+                className="share-card-styles grid grid-cols-2 border border-brand-border/30 bg-app-bg p-0.5 sm:w-fit"
+              >
                 {CARD_STYLES.map((option, index) => (
-                  <button type="button" key={option} aria-pressed={option === style} disabled={busy !== null}
-                    onKeyDown={event => { navigateCards(event, index, CARD_STYLES.length) }}
-                    onClick={() => { setSelectedStyle(option); setFeedback(null) }}
-                    className="flex min-h-touch cursor-pointer items-center justify-center gap-2 px-2 text-sm font-semibold text-content-secondary hover:text-content-primary aria-pressed:text-interactive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive sm:px-4">
-                    <span aria-hidden="true" className={'size-4 shrink-0 border border-content-secondary ' +
-                      (option === 'orange' ? 'bg-share-orange' : 'bg-share-plum')} />
-                    {option === 'orange' ? 'Orange' : 'Plum'}
+                  <button
+                    type="button"
+                    key={option}
+                    aria-pressed={option === style}
+                    disabled={busy !== null}
+                    onKeyDown={(event) => {
+                      navigateCards(event, index, CARD_STYLES.length)
+                    }}
+                    onClick={() => {
+                      setSelectedStyle(option)
+                      setFeedback(null)
+                    }}
+                    className="flex min-h-touch cursor-pointer items-center justify-center gap-2 px-2 text-sm font-semibold text-content-secondary hover:text-content-primary aria-pressed:text-interactive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive sm:px-4"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={
+                        'size-4 shrink-0 border border-content-secondary ' +
+                        (option === 'orange' ? 'bg-share-orange' : 'bg-share-plum')
+                      }
+                    />
+                    {option === 'orange' ? i18n.t('sharing.orange') : i18n.t('sharing.plum')}
                   </button>
                 ))}
               </SlidingGroup>
-              {tweetUrl && <p className="break-words text-sm leading-5 text-content-primary">{caption}</p>}
-              {notice && <p role="status" className="text-sm leading-5 text-content-secondary">{notice}</p>}
+              {tweetUrl && (
+                <p className="break-words text-sm leading-5 text-content-primary"
+                  lang={language?.locale ?? 'en'} dir="ltr">
+                  {caption}
+                </p>
+              )}
+              {language && resolvedShareUrl && (
+                <p className="text-sm leading-5 text-content-secondary">{i18n.t('sharing.card.linkPreview')}</p>
+              )}
+              {notice && (
+                <p role="status" className="text-sm leading-5 text-content-secondary">
+                  {notice}
+                </p>
+              )}
               {canRefer && (
-                <ShareCardReferral referral={referral} url={resolvedShareUrl} busy={busy !== null}
-                  onChange={() => { setFeedback(null) }} onClose={close} />
+                <ShareCardReferral
+                  referral={referral}
+                  url={resolvedShareUrl}
+                  busy={busy !== null}
+                  onChange={() => {
+                    setFeedback(null)
+                  }}
+                  onClose={close}
+                />
               )}
             </>
           )}
           <div className="share-card-buttons grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {!disabledReason && activeCard && (
               <>
-                <button type="button" disabled={busy !== null}
+                <button
+                  type="button"
+                  disabled={busy !== null}
                   onClick={() => {
                     trackInteraction('share', 'download_image')
                     void handleDownloadPng()
                   }}
-                  className={actionStyle + ' primary-action'}>
-                  {busy === 'download' ? 'Exporting…' : 'Download PNG'}
+                  className={actionStyle + ' primary-action'}
+                >
+                  {busy === 'download' ? i18n.t('sharing.exporting') : i18n.t('sharing.downloadPng')}
                 </button>
-                <button type="button" disabled={busy !== null}
+                <button
+                  type="button"
+                  disabled={busy !== null}
                   onClick={() => {
                     trackInteraction('share', 'copy_image')
                     void handleCopyImage()
                   }}
-                  className={secondaryStyle}>
-                  {busy === 'copy' ? 'Copying…' : 'Copy image'}
+                  className={secondaryStyle}
+                >
+                  {busy === 'copy' ? i18n.t('sharing.copying') : i18n.t('sharing.copyImage')}
                 </button>
-                <ShareImage svg={svg} filename={shareCardFilename(activeCard.data, style)} disabled={busy !== null}
-                  onBegin={() => { setBusy('share'); setFeedback(null) }}
-                  onEnd={failed => {
+                <ShareImage
+                  svg={svg}
+                  filename={shareCardFilename(activeCard.data, style)}
+                  disabled={busy !== null}
+                  onBegin={() => {
+                    setBusy('share')
+                    setFeedback(null)
+                  }}
+                  onEnd={(failed) => {
                     setBusy(null)
-                    if (failed) setFeedback({ message: 'Image sharing unavailable. Use Download PNG.', error: true })
-                  }} />
+                    if (failed) setFeedback({ id: 'sharing.imageSharingUnavailableUseDownloadPng', error: true })
+                  }}
+                />
               </>
             )}
             {resolvedShareUrl && (
-              <button type="button" disabled={busy !== null}
+              <button
+                type="button"
+                disabled={busy !== null}
                 onClick={() => {
                   trackInteraction('share', 'copy_link')
                   void handleCopyCanonicalLink()
                 }}
-                className={secondaryStyle}>
-                {busy === 'link' ? 'Copying…' : 'Copy link'}
+                className={secondaryStyle}
+              >
+                {busy === 'link' ? i18n.t('sharing.copying') : i18n.t('sharing.copyLink')}
               </button>
             )}
             {tweetUrl && !disabledReason && (
-              <a href={tweetUrl} target="_blank" rel="noreferrer" className={secondaryStyle}
-                onClick={() => { trackInteraction('share', 'post_on_x') }}>
-                Post link on X ↗
+              <a
+                href={tweetUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={secondaryStyle}
+                onClick={() => {
+                  trackInteraction('share', 'post_on_x')
+                }}
+              >
+                {i18n.t('sharing.postLinkOnX')}
               </a>
             )}
           </div>
           {feedback && (
-            <p role="status" className={`break-all text-sm font-medium ${feedback.error ? 'text-warning' : 'text-positive'}`}>
-              {feedback.message}
+            <p
+              role="status"
+              className={`break-all text-sm font-medium ${feedback.error ? 'text-warning' : 'text-positive'}`}
+            >
+              {feedback.id && i18n.t(feedback.id)}
+              {feedback.value && <bdi dir="ltr">{feedback.value}</bdi>}
             </p>
           )}
         </div>
@@ -327,25 +472,46 @@ function CardDialog({
   )
 }
 
-const actionStyle = 'inline-flex min-h-touch flex-1 items-center justify-center whitespace-nowrap border px-2 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
-const secondaryStyle = actionStyle + ' border-brand-border/40 bg-app-bg text-content-primary hover:border-interactive hover:text-interactive'
+const actionStyle =
+  'inline-flex min-h-touch flex-1 items-center justify-center border px-2 py-1 text-center text-sm leading-4 font-semibold text-balance transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+const secondaryStyle =
+  actionStyle +
+  ' border-brand-border/40 bg-app-bg text-content-primary hover:border-interactive hover:text-interactive'
 
-function choiceLabel({ label, data }: ShareCardOption) {
-  if (data.kind === 'protocol_timelock') return label + ' · ' + data.contractName
+function choiceLabel(i18n: Messages, { label, data }: ShareCardOption, registry: ReturnType<typeof useRegistry>) {
+  if (data.kind === 'protocol_timelock') {
+    const name = data.parameterKey ? registry.name({ key: data.parameterKey, label: data.parameterName }) : label
+    return name + ' · ' + data.contractName
+  }
   if (data.kind !== 'trade') return label
-  return [formatUtc(data.occurredAt), data.action + ' ' + (data.side ?? ''), amount(data.realizedPnlAssets, data.assetSymbol, true),
-    data.txHash?.slice(0, 8), data.logIndex != null && 'Log ' + data.logIndex].filter(Boolean).join(' · ')
+  return [
+    i18n.fmt.formatUtc(data.occurredAt),
+    (data.action === 'Close fill' ? i18n.t('sharing.closeFill') : i18n.code(data.action)) + ' ' + i18n.code(data.side ?? ''),
+    i18n.locale === 'en'
+      ? amount(data.realizedPnlAssets, data.assetSymbol, true)
+      : i18n.fmt.formatSignedAssets(data.realizedPnlAssets, data.assetSymbol),
+    data.txHash?.slice(0, 8),
+    data.logIndex != null && i18n.t('sharing.log') + data.logIndex,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
-function linkNotice({ data, imageOnly }: ShareCardOption, hasLink: boolean) {
-  if (data.kind === 'return_only') return 'Image only. This card omits the wallet, balance and transaction link.'
-  if (imageOnly) return 'Copy or download this live image. Links show the event until prices are archived.'
-  if (!hasLink) return 'Image only. There is no verified link for this selection.'
-  if (data.kind === 'protocol_timelock') return 'The preview expires when the verified block changes. Save the image to keep these values.'
-  if (data.kind === 'account' || data.kind === 'position' || data.kind === 'trading_summary' ||
-    data.kind === 'liquidity_efficiency' || (data.kind === 'division' && data.provisional) ||
-    (data.kind === 'position_lifecycle' && data.status === 'open') || (data.kind === 'oracle_price' && data.view !== 'update')) {
-    return 'Links follow live data. Save the image to keep this snapshot.'
+function linkNotice(i18n: Messages, { data, imageOnly }: ShareCardOption, hasLink: boolean) {
+  if (data.kind === 'return_only') return i18n.t('sharing.imageOnlyThisCardOmitsThe')
+  if (imageOnly) return i18n.t('sharing.copyOrDownloadThisLiveImage')
+  if (!hasLink) return i18n.t('sharing.imageOnlyThereIsNoVerified')
+  if (data.kind === 'protocol_timelock') return i18n.t('sharing.thePreviewExpiresWhenTheVerified')
+  if (
+    data.kind === 'account' ||
+    data.kind === 'position' ||
+    data.kind === 'trading_summary' ||
+    data.kind === 'liquidity_efficiency' ||
+    (data.kind === 'division' && data.provisional) ||
+    (data.kind === 'position_lifecycle' && data.status === 'open') ||
+    (data.kind === 'oracle_price' && data.view !== 'update')
+  ) {
+    return i18n.t('sharing.linksFollowLiveDataSaveThe')
   }
   return null
 }
@@ -359,6 +525,7 @@ function ShareImage({ svg, filename, disabled, onBegin, onEnd }: {
   onBegin: () => void
   onEnd: (failed: boolean) => void
 }) {
+  const i18n = useMessages()
   const [ready, setReady] = useState<{ svg: string; file: File }>()
   useEffect(() => {
     if (!svg || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return
@@ -383,8 +550,15 @@ function ShareImage({ svg, filename, disabled, onBegin, onEnd }: {
   }
 
   return (
-    <button type="button" disabled={disabled} className={secondaryStyle} onClick={() => { void shareFile(ready.file) }}>
-      Share image
+    <button
+      type="button"
+      disabled={disabled}
+      className={secondaryStyle}
+      onClick={() => {
+        void shareFile(ready.file)
+      }}
+    >
+      {i18n.t('sharing.shareImage')}
     </button>
   )
 }

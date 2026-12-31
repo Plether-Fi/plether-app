@@ -1,12 +1,11 @@
+import { SourceLanguage } from './SourceLanguage'
+import { type Messages, useMessages } from '../i18n/macro'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { formatUtc } from '../utils/format'
-import { dateLabel, eventTime, eventTitle, symbol, timeLabel } from './desk/format'
+import { eventTime, symbol } from './desk/format'
 import { seriesLink } from './desk/selection'
-import { estimateNames } from './bea'
 import { EventMeta } from './EventBrief'
 import { MacroCountdown } from './MacroCountdown'
-import { formatReferencePeriod, formatScaledValue } from './math'
 import type { MacroEventSnapshot, MacroManifestEventSummary } from './types'
 import type { MacroEventViewModel } from './viewModel'
 
@@ -15,14 +14,18 @@ export function EventNavigation({ snapshot, next, share }: {
   next?: MacroManifestEventSummary
   share: ReactNode
 }) {
+  const i18n = useMessages()
   const { key } = snapshot.catalyst
   return (
-    <nav className="md-release-nav" aria-label="Release navigation">
-      <Link to={seriesLink(key)} className="md-link">← Events</Link>
-      <Link to={'/macro/' + key}>{symbol(key)} history</Link>
+    <nav className="md-release-nav" aria-label={i18n.t('macro.releaseNavigation')}>
+      <Link to={seriesLink(key)} className="md-link">{i18n.t('macro.events')}</Link>
+      <Link to={'/macro/' + key}>{i18n.t('macro.history', { symbol: symbol(key) })}</Link>
       {next && (
         <Link className="md-next" to={'/macro/' + next.slug}>
-          Next {symbol(next.catalyst)}<span> · {dateLabel(eventTime(next))}</span> →
+          {i18n.rich('macro.nextSymbolValue', {
+            symbol: symbol(next.catalyst),
+            value: <span> · {i18n.dateLabel(eventTime(next))}</span>,
+          })}
         </Link>
       )}
       {share}
@@ -30,31 +33,39 @@ export function EventNavigation({ snapshot, next, share }: {
   )
 }
 
-function phaseLabel(vm: MacroEventViewModel) {
-  if (vm.schedulingStatus === 'cancelled') return 'Cancelled'
-  if (vm.schedulingStatus === 'delayed') return 'Delayed'
-  if (vm.phase === 'live_waiting') return 'Live · Waiting for release'
-  if (vm.phase === 'live_reaction') return 'Live · Reaction'
-  if (vm.phase === 'recap') return vm.metrics ? 'Replay' : 'Released'
-  return 'Upcoming'
+function phaseLabel(i18n: Messages, vm: MacroEventViewModel) {
+  if (vm.schedulingStatus === 'cancelled') return i18n.t('macro.cancelled')
+  if (vm.schedulingStatus === 'delayed') return i18n.t('macro.delayed')
+  if (vm.phase === 'live_waiting') return i18n.t('macro.liveWaitingForRelease2')
+  if (vm.phase === 'live_reaction') return i18n.t('macro.liveReaction')
+  if (vm.phase === 'recap') return vm.metrics ? i18n.t('macro.replay') : i18n.t('macro.released')
+  return i18n.t('macro.upcoming')
 }
 
-function localTime(iso: string) {
+function localTime(i18n: Messages, iso: string) {
   const date = new Date(iso)
   const changesDate = date.getDate() !== date.getUTCDate()
-  return date.toLocaleString('en-GB', {
+  return i18n.fmt.date(date, {
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     ...(changesDate && { day: 'numeric', month: 'short' }),
     hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
   })
 }
 
-export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
+export function EventHeader({
+  snapshot,
+  vm,
+  offset,
+  onBoundary,
+  unavailable,
+}: {
   snapshot: MacroEventSnapshot
   vm: MacroEventViewModel
   offset: number
   unavailable: boolean
   onBoundary: (now: number) => void
 }) {
+  const i18n = useMessages()
   const { event, catalyst } = snapshot
   const { sessionWindow, schedulingStatus: status, overlappingReleases } = event
   const correction = event.values.corrections.at(-1)
@@ -64,75 +75,161 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
   const sessionTime = !suspended && sessionWindow
   const action = snapshot.policyAction ?? event.policyAction
   const historical = vm.phase === 'recap'
-  const periodKind = event.gdpEstimate ? estimateNames[event.gdpEstimate] + ' estimate' : catalyst.category === 'central_bank' ? 'meeting' : 'report'
+  const periodKind = event.gdpEstimate ? i18n.t(`macro.bea.estimate.${event.gdpEstimate}`)
+    : catalyst.category === 'central_bank' ? i18n.t('macro.periodMeeting') : i18n.t('macro.periodReport')
   const note = (!!vm.scheduleNotice || event.scheduleHistory.length > 0) && (
     <>
-      {vm.scheduleNotice && <p>{vm.scheduleNotice}</p>}
-      {event.scheduleHistory.length > 0 && <p>Originally {formatUtc(event.originalScheduledAt)}</p>}
+      {vm.scheduleNotice && (
+        <p>
+          <span lang="en" dir="ltr">
+            {vm.scheduleNotice}
+          </span>
+        </p>
+      )}
+      {event.scheduleHistory.length > 0 && (
+        <p>
+          {i18n.t('macro.originally', {
+            originalScheduledAt: i18n.fmt.formatUtc(event.originalScheduledAt),
+          })}
+        </p>
+      )}
     </>
   )
+  const delta = i18n.scaled(vm.surprise.deltaScaledInt, catalyst, { asDelta: true })
   const figures = (
     <dl className="md-print">
       <div>
-        <dt>{event.gdpEstimate ? event.gdpEstimate === 'advance' ? 'Prior quarter' : 'Prior estimate' : 'Previous'}</dt>
-        <dd>{vm.previousText ?? '—'}</dd>
+        <dt>{i18n.t(event.gdpEstimate ? event.gdpEstimate === 'advance'
+          ? 'macro.bea.priorQuarter' : 'macro.bea.priorEstimate' : 'macro.previous')}</dt>
+        <dd>{i18n.scaled(event.values.previousAsKnown?.scaledInt, catalyst) ?? '—'}</dd>
       </div>
       <div>
-        <dt>Forecast</dt>
-        <dd>{vm.consensusText ?? (historical ? '—' : <small>Pending</small>)}</dd>
+        <dt>{i18n.t('macro.forecast')}</dt>
+        <dd>
+          {i18n.scaled(event.values.consensus?.scaledInt, catalyst) ??
+            (historical ? '—' : <small>{i18n.t('macro.pending')}</small>)}
+        </dd>
       </div>
       <div>
-        <dt>{event.gdpEstimate ? 'GDP · ann.' : event.catalyst === 'pce' ? 'PCE · m/m' : 'Actual'}</dt>
-        <dd>{vm.firstActualText ?? (status === 'cancelled' || (historical && (!event.liveEnabled || !vm.awaitingOfficialResult))
-          ? '—' : <small>Pending</small>)}</dd>
+        <dt>{i18n.t(event.gdpEstimate ? 'macro.bea.gdpAnn' : event.catalyst === 'pce' ? 'macro.bea.pceMonth' : 'macro.actual')}</dt>
+        <dd>
+          {i18n.scaled(event.values.firstActual?.scaledInt, catalyst) ??
+            (status === 'cancelled' || (historical && (!event.liveEnabled || !vm.awaitingOfficialResult)) ? (
+              '—'
+            ) : (
+              <small>{i18n.t('macro.pending')}</small>
+            ))}
+        </dd>
       </div>
     </dl>
   )
   return (
     <header className="md-release-head">
       <div className="md-release-title">
-        <h1>{eventTitle(catalyst)}</h1>
+        <h1>{i18n.eventTitle(catalyst)}</h1>
         <span className={suspended || unavailable ? 'md-warning' : vm.isLiveWindow ? 'md-up' : 'md-muted'} role="status">
-          {unavailable ? 'Release window' : phaseLabel(vm)}
+          {unavailable ? i18n.t('macro.releaseWindow') : phaseLabel(i18n, vm)}
         </span>
       </div>
-      <EventMeta key={event.slug} catalyst={catalyst} figures={figures} note={note}
-        showNote={status === 'rescheduled' || suspended}>
+      <EventMeta
+        key={event.slug}
+        catalyst={catalyst}
+        figures={figures}
+        note={note}
+        showNote={status === 'rescheduled' || suspended}
+      >
         <strong>
-          {hasTime ? <time dateTime={hasTime}>{dateLabel(hasTime, true)} · {timeLabel(hasTime)} UTC</time>
-            : sessionTime
-              ? dateLabel(sessionTime.startAt, true) + ' · ' + timeLabel(sessionTime.startAt) + '–' + timeLabel(sessionTime.endAt) + ' UTC'
-              : suspended ? 'Originally ' + formatUtc(event.originalScheduledAt) : 'Time to be confirmed'}
+          {hasTime ? (
+            <time dateTime={hasTime}>
+              {i18n.dateLabel(hasTime, true)} · {i18n.timeLabel(hasTime)} UTC
+            </time>
+          ) : sessionTime ? (
+            i18n.t('macro.datelabelTimelabelTimelabel2Utc', {
+              dateLabel: i18n.dateLabel(sessionTime.startAt, true),
+              timeLabel: i18n.timeLabel(sessionTime.startAt),
+              timeLabel2: i18n.timeLabel(sessionTime.endAt),
+            })
+          ) : suspended ? (
+            i18n.t('macro.originally', {
+              originalScheduledAt: i18n.fmt.formatUtc(event.originalScheduledAt),
+            })
+          ) : (
+            i18n.t('macro.timeToBeConfirmed')
+          )}
         </strong>
-        {hasTime && <span className="md-local">Local · {localTime(hasTime)}</span>}
+        {hasTime && <span className="md-local">{i18n.t('macro.local', { localTime: localTime(i18n, hasTime) })}</span>}
         {hasTime && !historical && (!unavailable || vm.phase === 'live_waiting') && (
-          <MacroCountdown effectiveAt={hasTime} schedulingStatus={status} timingPrecision={event.timingPrecision}
-            windowPostMinutes={catalyst.windowPostMinutes} serverClockOffsetMs={offset} onPhaseBoundary={onBoundary} compact />
+          <MacroCountdown
+            effectiveAt={hasTime}
+            schedulingStatus={status}
+            timingPrecision={event.timingPrecision}
+            windowPostMinutes={catalyst.windowPostMinutes}
+            serverClockOffsetMs={offset}
+            onPhaseBoundary={onBoundary}
+            compact
+          />
         )}
         <span className="md-period">
-          <span className="sr-only">{vm.referencePeriodLabel} {periodKind}</span>
-          <span aria-hidden="true">{formatReferencePeriod(event.referencePeriod, 'short')} <span className="md-period-kind">{periodKind}</span></span>
+          <span className="sr-only">
+            {i18n.period(event.referencePeriod)} {periodKind}
+          </span>
+          <span aria-hidden="true">
+            {i18n.period(event.referencePeriod, 'short')} <span className="md-period-kind">{periodKind}</span>
+          </span>
         </span>
       </EventMeta>
 
-      {(action != null || vm.surprise.direction !== 'unclassified' || overlappingReleases.length > 0 ||
-        companions.length > 0 || event.values.revisions.length > 0) && (
+      {(action != null ||
+        vm.surprise.direction !== 'unclassified' ||
+        overlappingReleases.length > 0 ||
+        companions.length > 0 ||
+        event.values.revisions.length > 0) && (
         <div className="md-companions">
-          {action && <b className="capitalize">{action}</b>}
+          {action && <b className="capitalize">{i18n.t(`macro.policyAction.${action}`)}</b>}
           {vm.surprise.direction !== 'unclassified' && (
-            <b>{vm.surprise.label}{vm.surprise.formattedDelta && ' · ' + vm.surprise.formattedDelta}
-              {vm.surprise.formattedDelta && (event.catalyst === 'cpi' || event.catalyst === 'ppi' || event.catalyst === 'pce' || event.catalyst === 'gdp') && ' vs forecast'}</b>
+            <b>
+              {i18n.surprise(catalyst.key, vm.surprise.direction)}
+              {delta && ' · ' + delta}
+              {delta && ['cpi', 'ppi', 'pce', 'gdp'].includes(event.catalyst) && i18n.t('macro.vsForecast')}
+            </b>
           )}
-          {overlappingReleases.length > 0 && <span className="md-warning">Overlap · {overlappingReleases.join(', ')}</span>}
-          {companions.map(item => <span key={item.label}>{item.label} <strong>{item.value}</strong></span>)}
+          {overlappingReleases.length > 0 && (
+            <span className="md-warning">
+              {i18n.t('macro.overlap', { overlappingReleases: overlappingReleases.join(', ') })}
+            </span>
+          )}
+          {companions.map(item => {
+            const value = i18n.secondaryValue(item.value)
+            return (
+              <span key={item.label}>
+                <span lang="en" dir="ltr">
+                  {item.label}
+                </span>{' '}
+                {value ? (
+                  <strong>{value}</strong>
+                ) : (
+                  <strong lang="en" dir="ltr">
+                    {item.value}
+                  </strong>
+                )}
+              </span>
+            )
+          })}
           {event.values.revisions.map(revision => (
-            <span key={revision.revisedAt}>Revised {dateLabel(revision.revisedAt, true)} <strong>{formatScaledValue(revision.scaledInt, catalyst)}</strong></span>
+            <span key={revision.revisedAt}>
+              {i18n.t('macro.revised', { dateLabel: i18n.dateLabel(revision.revisedAt, true) })}
+              <strong>{i18n.scaled(revision.scaledInt, catalyst)}</strong>
+            </span>
           ))}
         </div>
       )}
       {correction && (
         <p role="status" className="md-warning">
-          <strong>Correction (rev {correction.revision})</strong> · {correction.summary} — {correction.reason} ({formatUtc(correction.correctedAt)})
+          <strong>{i18n.t('macro.correctionRev', { revision: correction.revision })}</strong> ·{' '}
+          <span lang="en" dir="ltr">
+            {correction.summary} — {correction.reason}
+          </span>{' '}
+          <SourceLanguage /> ({i18n.fmt.formatUtc(correction.correctedAt)})
         </p>
       )}
     </header>
@@ -140,33 +237,61 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
 }
 
 export function EventSources({ snapshot }: { snapshot: MacroEventSnapshot }) {
+  const i18n = useMessages()
   const { catalyst, event, cohort } = snapshot
   const { firstActual, consensus } = event.values
   const brief = catalyst.eventBrief
   const source = firstActual ? { label: firstActual.sourceLabel, url: firstActual.sourceUrl } : event.scheduleSource
   return (
     <div className="md-sources md-event-sources">
-      <a className="md-link action-target" href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a>
+      <a className="md-link action-target" href={source.url} target="_blank" rel="noopener noreferrer" lang="en" dir="ltr">
+        {source.label} ↗
+      </a>
       <details>
-        <summary>Data and sources</summary>
-        {brief && brief.companionReleases.length > 0 && <p>Related releases · {brief.companionReleases.join(', ')}</p>}
-        <p>{catalyst.consensusPolicy}</p>
+        <summary>{i18n.t('macro.dataAndSources')}</summary>
+        {brief && brief.companionReleases.length > 0 && (
+          <p>{i18n.t('macro.relatedReleases', { companionReleases: brief.companionReleases.join(', ') })}</p>
+        )}
+        <p lang="en" dir="ltr">
+          {catalyst.consensusPolicy}
+        </p>
+        <SourceLanguage />
         {consensus && (
-          <p>Recorded forecast · {consensus.pollDefinition}{' '}
-            <a className="md-link" href={consensus.sourceUrl} target="_blank" rel="noopener noreferrer">{consensus.sourceLabel} ↗</a>
-            {consensus.vintageAt && <> · As of {formatUtc(consensus.vintageAt)}</>}
-            {!consensus.publishedAt && <> · Source publication time unavailable</>}
+          <p>
+            {i18n.rich('macro.recordedForecast', {
+              value: (
+                <span lang="en" dir="ltr">
+                  {consensus.pollDefinition}
+                </span>
+              ),
+              link: (
+                <a className="md-link" href={consensus.sourceUrl} target="_blank" rel="noopener noreferrer" lang="en" dir="ltr">
+                  {consensus.sourceLabel} ↗
+                </a>
+              ),
+              vintageAt: consensus.vintageAt && (
+                <>{i18n.t('macro.asOf', { vintageAt: i18n.fmt.formatUtc(consensus.vintageAt) })}</>
+              ),
+              value2: !consensus.publishedAt && <>{i18n.t('macro.sourcePublicationTimeUnavailable')}</>,
+            })}
           </p>
         )}
-        {event.effectiveAt && <p>Local time · {localTime(event.effectiveAt)}</p>}
+        {event.effectiveAt && <p>{i18n.t('macro.localTime', { localTime: localTime(i18n, event.effectiveAt) })}</p>}
         {event.timingPrecision !== 'day_only' && (
           <p>
-            {cohort.eligiblePriceCount} of {cohort.totalPriors} prior releases have an eligible 15-minute move.
-            {' '}{cohort.eligibleSurpriseCount} have a recorded forecast and actual.
-            {' '}Comparisons require complete minute closes through the selected end. Medians require five observations.
+            {i18n.t('macro.ofPriorReleasesHaveAnEligible', {
+              eligiblePriceCount: cohort.eligiblePriceCount,
+              totalPriors: cohort.totalPriors,
+              eligibleSurpriseCount: cohort.eligibleSurpriseCount,
+            })}
           </p>
         )}
-        <p>Revision {event.contentRevision} · Checked {formatUtc(event.checkedAt)}</p>
+        <p>
+          {i18n.t('macro.revisionChecked', {
+            contentRevision: event.contentRevision,
+            checkedAt: i18n.fmt.formatUtc(event.checkedAt),
+          })}
+        </p>
       </details>
     </div>
   )

@@ -123,12 +123,18 @@ describe('LpPositionValueChart', () => {
     expect(screen.getByRole('heading', { name: 'Attributed LP shares value' })).toBeInTheDocument()
     expect(screen.getByText('+500.00 USDG (+5.00%)')).toBeInTheDocument()
     expect(screen.getByText('if held 7D')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Attributed LP shares value chart over 7d' })).toBeInTheDocument()
+    const valueChart = screen.getByRole('slider', { name: 'Attributed LP shares value chart over 7d' })
+    fireEvent.keyDown(valueChart, { key: 'Home' })
+    expect(valueChart).toHaveAttribute('aria-valuenow', '0')
+    expect(valueChart).toHaveAttribute('aria-valuetext', expect.stringContaining('10,000.00 USDG'))
 
     // Switch to Share Price mode
     fireEvent.click(screen.getByRole('button', { name: 'Share Price' }))
     expect(screen.getByRole('heading', { name: 'Junior Vault share price' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Junior Vault share price chart over 7d' })).toBeInTheDocument()
+    const priceChart = screen.getByRole('slider', { name: 'Junior Vault share price chart over 7d' })
+    fireEvent.keyDown(priceChart, { key: 'End' })
+    expect(priceChart).toHaveAttribute('aria-valuenow', '2')
+    expect(priceChart).toHaveAttribute('aria-valuetext', expect.stringContaining('1.0500 USDG'))
 
     // Switch timeframe
     fireEvent.click(screen.getByRole('button', { name: '30D' }))

@@ -39,10 +39,14 @@ const checkTheme: Story['play'] = async ({ canvasElement, args }) => {
   const view = within(canvasElement)
   const header = within(view.getByRole('banner'))
   const name = args.theme === 'ivory' ? 'Switch to Plum theme' : 'Switch to Ivory theme'
+  const menu = header.getByRole('button', { name: /^(Settings|Open navigation menu)$/ })
+  await expect(header.queryByRole('button', { name })).not.toBeInTheDocument()
+  await expect(menu.getBoundingClientRect().left).toBeGreaterThan(header.getByRole('search').getBoundingClientRect().right)
+  await fireEvent.click(menu)
   const toggle = header.getByRole('button', { name })
   await expect(toggle).toBeVisible()
   await expect(view.getAllByRole('button', { name: /Switch to .* theme/ })).toHaveLength(1)
-  await expect(toggle.getBoundingClientRect().left).toBeGreaterThan(header.getByRole('search').getBoundingClientRect().right)
+  await fireEvent.click(menu)
   if (args.example === 'Advanced') return
   await expect(view.getByRole('button', { name: 'Advanced mode' })).toBeVisible()
   if (args.example === 'Quiz') return
@@ -81,9 +85,12 @@ export const SwitchThemes: Story = {
     const slider = view.getByRole('slider', { name: 'Dollar cost of EUR' })
     await fireEvent.change(slider, { target: { value: '700' } })
     const header = within(view.getByRole('banner'))
+    const menu = header.getByRole('button', { name: /^(Settings|Open navigation menu)$/ })
+    await fireEvent.click(menu)
     const toggle = header.getByRole('button', { name: 'Switch to Ivory theme' })
     await fireEvent.click(toggle)
     await expect(toggle).toHaveAccessibleName('Switch to Plum theme')
+    await fireEvent.click(menu)
     await expect(view.getByRole('slider', { name: 'Dollar cost of EUR' })).toHaveValue('700')
     await expect(view.getByRole('button', { name: /EUR \+7%/ })).toHaveAttribute('aria-pressed', 'true')
   },

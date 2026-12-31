@@ -1,7 +1,7 @@
+import { useMessages } from '../i18n/liquidity'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { LpSettlementRecord, ReturnReportAudit } from '../api'
-import { formatCompactAssets, formatUtc } from '../utils/format'
 import {
   classifyReportBlock,
   classifySettlementBlock,
@@ -32,25 +32,27 @@ export function SettlementContinuityStrip({
   settlements: LpSettlementRecord[]
   reports?: ReturnReportAudit[]
 }) {
+  const i18n = useMessages()
   const mode = settlements.length > 0 ? 'settlements' : reports && reports.length > 0 ? 'reports' : 'empty'
 
   const blocks: ContinuityBlock[] =
     mode === 'settlements'
       ? [...settlements].reverse().map((row) => {
           const flags: string[] = []
-          if (row.seniorBacklog) flags.push('Senior backlog')
-          if (row.juniorBacklog) flags.push('Junior backlog')
-          if (row.entriesDeferred) flags.push('Deferred')
-          if (row.replacementCount > 0) flags.push(`Replaced ×${String(row.replacementCount)}`)
+          if (row.seniorBacklog) flags.push(i18n.t('analytics.seniorBacklog'))
+          if (row.juniorBacklog) flags.push(i18n.t('analytics.juniorBacklog'))
+          if (row.entriesDeferred) flags.push(i18n.t('liquidity.deferred'))
+          if (row.replacementCount > 0)
+            flags.push(i18n.t('liquidity.replaced', { replacementCount: i18n.fmt.number(row.replacementCount) }))
           const latency =
             row.confirmationLatencySeconds != null
-              ? `${String(row.confirmationLatencySeconds)}s`
+              ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(row.confirmationLatencySeconds) })
               : '—'
           return {
             id: `${String(row.epoch)}-${row.txHash ?? row.createdAt}`,
-            label: `Epoch #${row.epoch.toLocaleString('en-US')}`,
+            label: i18n.t('liquidity.epochEpoch', { epoch: i18n.fmt.number(row.epoch) }),
             level: classifySettlementBlock(row),
-            detail: `${row.status} · ${latency}${flags.length > 0 ? ` · ${flags.join(', ')}` : ' · Clean'}`,
+            detail: `${i18n.code(row.status)} · ${latency}${flags.length > 0 ? ` · ${flags.join(', ')}` : i18n.t('liquidity.clean2')}`,
             timestamp: row.confirmedAt ?? row.createdAt,
             epoch: row.epoch,
           }
@@ -60,11 +62,17 @@ export function SettlementContinuityStrip({
             const exact = rep.unexplainedUsdg === '0' || rep.unexplainedPp === 0
             return {
               id: `${rep.startBlockNumber}-${rep.endBlockNumber}`,
-              label: `Blocks ${Number(rep.startBlockNumber).toLocaleString('en-US')}→${Number(rep.endBlockNumber).toLocaleString('en-US')}`,
+              label: i18n.t('liquidity.blocksStartblocknumberEndblocknumber', {
+                startBlockNumber: i18n.fmt.number(BigInt(rep.startBlockNumber)),
+                endBlockNumber: i18n.fmt.number(BigInt(rep.endBlockNumber)),
+              }),
               level: classifyReportBlock(rep),
               detail: exact
-                ? `Schema v${String(rep.schemaVersion)} · Exact (0.00 residual)`
-                : `Schema v${String(rep.schemaVersion)} · Residual ${formatCompactAssets(rep.unexplainedUsdg)}`,
+                ? i18n.t('liquidity.schemaVExact000Residual', { schemaVersion: String(rep.schemaVersion) })
+                : i18n.t('liquidity.schemaVResidual', {
+                    schemaVersion: String(rep.schemaVersion),
+                    unexplainedUsdg: i18n.fmt.formatCompactAssets(rep.unexplainedUsdg),
+                  }),
               timestamp: rep.updatedAt,
             }
           })
@@ -83,25 +91,29 @@ export function SettlementContinuityStrip({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-kicker text-content-secondary">
-            {mode === 'settlements' ? 'Epoch settlement continuity' : 'Attribution report continuity'}
+            {mode === 'settlements'
+              ? i18n.t('liquidity.epochSettlementContinuity')
+              : i18n.t('liquidity.attributionReportContinuity')}
           </span>
           <span className="font-mono text-xs text-content-tertiary">
-            ({blocks.length} recent {mode === 'settlements' ? 'epochs' : 'reports'})
+            {i18n.t(mode === 'settlements' ? 'liquidity.recentEpochs' : 'liquidity.recentReports', {
+              count: blocks.length,
+            })}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums">
           <span className="inline-flex items-center gap-1.5 text-positive">
             <span className="h-2 w-2 rounded-full bg-positive" aria-hidden="true" />
-            {clearCount} clear
+            {i18n.t('liquidity.clear', { clearCount })}
           </span>
           <span className="inline-flex items-center gap-1.5 text-brand-yellow">
             <span className="h-2 w-2 rounded-full bg-brand-yellow" aria-hidden="true" />
-            {warnCount} warn
+            {i18n.t('liquidity.warn', { warnCount })}
           </span>
           <span className="inline-flex items-center gap-1.5 text-brand-orange">
             <span className="h-2 w-2 rounded-full bg-brand-orange" aria-hidden="true" />
-            {blockedCount} blocked
+            {i18n.t('liquidity.blocked', { blockedCount })}
           </span>
         </div>
       </div>
@@ -111,8 +123,16 @@ export function SettlementContinuityStrip({
         role="group"
         aria-label={
           mode === 'settlements'
-            ? `Epoch settlement continuity: ${String(clearCount)} clear, ${String(warnCount)} warnings, ${String(blockedCount)} blocked`
-            : `Attribution report continuity: ${String(clearCount)} clear, ${String(warnCount)} warnings, ${String(blockedCount)} blocked`
+            ? i18n.t('liquidity.epochSettlementContinuityClearWarningsBlocked', {
+                clearCount: i18n.fmt.number(clearCount),
+                warnCount: i18n.fmt.number(warnCount),
+                blockedCount: i18n.fmt.number(blockedCount),
+              })
+            : i18n.t('liquidity.attributionReportContinuityClearWarningsBlocked', {
+                clearCount: i18n.fmt.number(clearCount),
+                warnCount: i18n.fmt.number(warnCount),
+                blockedCount: i18n.fmt.number(blockedCount),
+              })
         }
       >
         {blocks.map((block) => {
@@ -161,15 +181,14 @@ export function SettlementContinuityStrip({
           <span className="text-content-tertiary">·</span>
           <span className="text-content-secondary">{activeBlock.detail}</span>
         </div>
-        <span className="font-mono text-xs text-content-tertiary">
-          {formatUtc(activeBlock.timestamp)}
-        </span>
+        <span className="font-mono text-xs text-content-tertiary">{i18n.fmt.formatUtc(activeBlock.timestamp)}</span>
       </div>
     </div>
   )
 }
 
 export function ResidualAccuracyMeter({ report }: { report: ReturnReportAudit }) {
+  const i18n = useMessages()
   const accuracy = computeResidualAccuracy(report)
 
   if (!accuracy.available) {
@@ -182,22 +201,24 @@ export function ResidualAccuracyMeter({ report }: { report: ReturnReportAudit })
     <div className="min-w-44 space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         {accuracy.exact ? (
-          <StatusPill tone="ready" label="Exact (0.00)" />
+          <StatusPill tone="ready" label={i18n.t('liquidity.exact000')} />
         ) : (
           <StatusPill
             tone={residualSevere ? 'blocked' : 'degraded'}
-            label={formatCompactAssets(report.unexplainedUsdg)}
+            label={i18n.fmt.formatCompactAssets(report.unexplainedUsdg)}
           />
         )}
         <span className="font-mono text-xs tabular-nums text-content-secondary">
-          {accuracy.attributedPct != null ? `${accuracy.attributedPct.toFixed(2)}%` : '—'}
+          {accuracy.attributedPct != null ? i18n.fmt.percent(accuracy.attributedPct, 2) : '—'}
         </span>
       </div>
 
       <div
         className="flex h-1.5 w-full overflow-hidden bg-app-bg ring-1 ring-inset ring-brand-border/20"
         role="meter"
-        aria-label={`Attribution accuracy: ${accuracy.attributedPct != null ? accuracy.attributedPct.toFixed(2) : '0'}% attributed`}
+        aria-label={i18n.t('liquidity.attributionAccuracyAttributed', {
+          state: accuracy.attributedPct != null ? i18n.fmt.decimal(accuracy.attributedPct, 2) : '0',
+        })}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={accuracy.attributedPct != null ? Math.round(accuracy.attributedPct) : 0}

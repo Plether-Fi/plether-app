@@ -197,13 +197,280 @@ Missing receipts leave net P&L unavailable. Pending settlement explanations and
 unexplained differences remain visible. Missing fill prices stop replay at the
 last verified point, including before a liquidation without a matching order.
 
+## Internationalization
+
+The [implementation plan](../../docs/plans/insights-internationalization.md)
+now covers shared navigation, search, consent, page titles, Overview (`/`),
+Weekly Results (`/results`), read-only analytics, Divisions, identity flows,
+FX Sandbox and Macro.
+
+| Area | Localized reports |
+| --- | --- |
+| Markets | Execution, Oracle health, individual updates and feeds |
+| Accounts and trades | Wallet tabs, position replay and transaction receipts |
+| Liquidity | Operations, settlement epochs and Treasury |
+| System | Protocol, contract inspector, Keepers, Trading Accounts, Sponsored and Infra, including keeper and account details |
+| Divisions | Live standings, trader pages, published badges, historical weeks and methodology |
+| Identity | Discord and wallet registration, Insights sign-in controls, referrals and affiliate links |
+| Competition archive | September leaderboard, rules and individual competition wallets |
+| FX Sandbox | Quiz, guided lessons, spending and revenue models, shocks, history and downloads |
+| Macro | Release calendar, risk scanner, eight series, event replays, comparisons, joint PCE and GDP releases and methodology |
+
+Chart readouts, accessible labels, share dialogs, exported images and
+suggested post text follow the selected language. Public link previews
+and command-line renders stay in English.
+Contract names, ABI arguments, event identifiers, raw diagnostics and source
+documents retain their original text. Macro labels original English material,
+including statements, corrections and published summaries. External sign-in
+screens, verification widgets and legal documents follow their providers’
+language settings.
+
+The [release settings](src/i18n/release.json) enable English and all 11
+[translations](src/i18n/translations.json) in the normal build. On a first
+visit, Insights uses the first supported language in the browser's preference
+list. Open the Settings gear on desktop or the navigation menu on mobile
+and look for the globe above the theme switch to change the language.
+
+| Selector name | Locale | Browser language matches |
+| --- | --- | --- |
+| English | `en` | `en` and regional English variants |
+| Deutsch | `de-DE` | `de`, `de-DE` |
+| Español | `es-ES` | `es`, `es-ES` |
+| Français | `fr-FR` | `fr`, `fr-FR` |
+| Português (Brasil) | `pt-BR` | `pt`, `pt-BR` |
+| 日本語 | `ja-JP` | `ja`, `ja-JP` |
+| 한국어 | `ko-KR` | `ko`, `ko-KR` |
+| 简体中文 | `zh-CN` | `zh`, `zh-CN` |
+| Türkçe | `tr-TR` | `tr`, `tr-TR` |
+| Tiếng Việt | `vi-VN` | `vi`, `vi-VN` |
+| Bahasa Indonesia | `id-ID` | `id`, `id-ID` |
+| Italiano | `it-IT` | `it`, `it-IT` |
+
+The browser stores explicit choices under `plether.insights.locale.v1`, with
+tab and memory fallbacks. “Use browser language” clears the override. Only
+enabled languages and their listed aliases match, in browser order. Other
+regions such as `es-MX`, `fr-CA` and `pt-PT` fall through to the next supported
+preference. Simplified Chinese matches `zh` and `zh-CN` only. A request for
+`zh-TW` or `zh-Hant` continues to the next preference. Disabled and invalid
+choices are ignored. English is the final fallback. Language never enters
+an API parameter, shared link or query key.
+
+Run `npm run dev` from `apps/insights` after `npm ci` to try the enabled
+languages. For layout checks, `VITE_INSIGHTS_I18N_PILOT=true npm run dev`
+also exposes disabled candidates, expanded English (`en-XA`) and the
+right-to-left preview (`ar-XB`). The flag has no effect on static builds.
+
+### Adding or reviewing messages
+
+1. Add matching IDs to `src/i18n/<feature>/en.json` and the adjacent
+   `<locale>.json` file for every [registered translation](src/i18n/translations.json).
+   The English catalogs define the TypeScript IDs. Use `useI18n()` for the shell,
+   `useCatalog(messages)` for a single feature or the feature's `useMessages()`
+   for feature-specific formatting. Use `t` for ICU messages, `rich` for React
+   slots and `fmt` for values. Keep amounts in raw units until display.
+   Pass percentage points to `fmt.percent` and basis points
+   to `fmt.formatRoi`. Provide surrounding context and screenshots for reviewers.
+2. Keep PLXY, USDG, chain names, addresses and IDs intact. Distinguish weekly
+   return on adjusted equity from net P&L. Preserve charge and rebate signs,
+   missing values, settlement units and UTC observation times.
+3. Run `npm run i18n:extract` to see additions, removals and changed source IDs.
+   Review all translations of changed messages before accepting an English edit with
+   `node scripts/i18n.mjs review <id> [<id> ...]`. Commit the updated
+   `src/i18n/source-hashes.json` with the catalogs. This tracks source changes
+   separately from final language approval. For each enabled language affected
+   by the edit, follow the [review and release steps](#language-release-and-rollback)
+   to update its catalog digest. An English edit affects all translations.
+4. Import the English catalog from the lazy feature. Register its route and
+   shared dependencies in [catalog.ts](src/i18n/catalog.ts). Add an example
+   for each new route, lazy page or redirect to [i18n-routes.json](scripts/i18n-routes.json).
+   Use a concrete URL for every dynamic segment. `npm run i18n:check` discovers
+   catalogs and follows imports from `main.tsx` to check browser components.
+   The [route tests](src/i18n/RouteCoverage.test.ts) exercise titles, shared
+   messages and feature coverage in every translation against those examples.
+
+To add a language, register its regional tag, native name, direction and
+browser alias in `translations.json`. Add a matching entry in `release.json`
+with `enabled` set to `false` and `reviewedCatalog` set to `null`. Supply one
+complete JSON file per feature. Run `npm run i18n:check`, test the locale’s
+numeric formats and review both themes before requesting approval.
+
+For analytics, pass the response's settlement symbol to the page's
+`useMessages(symbol)` and `AnalyticsPage`. Nested controls inherit the unit.
+Keep query data and filter values in their original form. Resolve labels and
+helper text during render, using the stable code or registry key. Use
+`i18n.activity(value)` for trade events and chart points, and `i18n.code(value)`
+for statuses and position directions. In German, an opening trade is
+“Eröffnung” and an open position is “Offen”. Pass the current messages into
+pure presentation helpers and include them in memo dependencies. The
+[card renderer](src/share/render.ts) accepts the same message binding.
+Without that binding, the Worker and CLI render in English.
+
+For Divisions, keep tier IDs, ranks, week cursors, Discord handles and
+referral codes unchanged. Translate tier names at display time. Separate
+provisional live ranks from published badges. Only Arbitrum One mainnet
+trades count toward current weekly rankings. Use USDG for external cash
+flows. The archived Sepolia standings retain their historical scoring
+assets. The September competition uses `mock USDC` for trading balances
+and `USDC` for cash prizes. A manual fee-share approval applies only to
+the named competition and wallet.
+
+For registration, send the original `challenge.message` to the wallet.
+Referral generation signs the exact text from
+[`buildReferralCodeGenerationMessage`](src/api/referrals.ts). Translate the
+surrounding instructions and store error codes until render. A language
+switch must preserve the current challenge, verification token, consent
+choices and selected wallet. A wallet change invalidates a pending signature.
+
+For FX Sandbox, [parse each field](src/hedge/input.ts) in the language
+used to start the edit. English, Simplified Chinese, Japanese and Korean
+use `1,234.50`. Brazilian Portuguese, German, Spanish, Turkish, Vietnamese,
+Indonesian and Italian use `1.234,50`. French uses `1 234,50`. All represent
+`1234500000n` in six-decimal units. French also accepts correctly grouped
+pasted amounts with regular or nonbreaking spaces. An unfinished draft
+keeps its text and separators through a language change. Finish the edit
+using those separators or clear it to start in the new language.
+Committed amounts reformat on blur. The model uses stable scenario IDs
+and canonical decimal strings. Both [CSV formats](src/hedge/export.ts)
+retain the original English headers, unit names, breach reasons and
+decimal points.
+
+Check Simplified Chinese, Japanese and Korean line breaks and local fonts
+in both themes at phone widths. These three languages retain K, M and B
+for compact trading amounts. Macro payrolls use 千 or 천 for thousands of
+jobs. Check month labels for 月 or 월. Check Vietnamese tone marks with
+local fallback fonts. In Turkish the percent sign precedes the
+number and follows any sign, as in `-%0,25`. Indonesian clocks use dots.
+A Tokyo session at `11.30–13.30 JST` spans `02.30–04.30 UTC`.
+
+For Macro, keep URL parameters such as `breakdown=dots` and `limit=0.15`
+independent of labels. Use [Macro formatters](src/i18n/macro/format.ts) for
+scaled values and display dates. A day-only BoJ decision has a Tokyo session
+window and no confirmed decision minute. Keep the UTC and JST labels distinct.
+Mark original English passages with `lang="en"` and `dir="ltr"` and show the
+[language notice](src/macro/SourceLanguage.tsx) alongside them. The publisher,
+snapshot validators and public preview renderers do not use UI translations.
+
+### Reviewing the pilot
+
+Set `locale` to the candidate under review. The interactive review and
+packet commands default to German when `--locale` is omitted.
+
+```sh
+locale=es-ES
+npm run i18n:review -- --locale "$locale"
+npm run design:review -- / /results /keepers /oracle --locale "$locale"
+npm run design:review -- / /results /keepers /oracle --locale en-XA
+npm run design:review -- / /results /keepers /oracle --locale ar-XB
+
+wallet=0x0000000000000000000000000000000000000001
+npm run design:review -- /divisions "/divisions/wallets/$wallet" /methodology \
+  /register /referrals /archive/september-2026 /archive/september-2026/methodology \
+  "/competitions/testnet-trading-2026-09/wallets/$wallet" --locale "$locale"
+npm run design:review -- /sandbox "/sandbox?goal=revenue" /macro /macro/risk-scanner \
+  /macro/methodology /macro/nfp /macro/cpi /macro/ppi /macro/fomc /macro/ecb /macro/boj \
+  /macro/nfp-2026-12-04 /macro/boj-2027-01-22 --locale "$locale"
+```
+
+These commands use local fixtures. The interactive review covers switching
+on a filtered historical week, a failed download and retry, cached results,
+an empty week, reload, the mobile drawer, 404 and navigation to Overview.
+It also follows a single synthetic close through Execution, the wallet's
+Trades tab, the transaction receipt and the position replay. Check the gross
+gain, VPI rebate, receipt balance change and lifetime net result separately.
+The replay's share dialog should show the same gain in the selected
+language on both card styles. Check the visible labels, SVG title, image
+description and suggested post together. A copied URL has an English
+preview even when the image is translated.
+
+The same review exercises a tier filter, a pinned badge, both Divisions
+share previews, keyboard navigation between referral tabs, legacy redirects
+and an archive search by address. The
+[registration](src/pages/DivisionsRegistrationPage.test.tsx) and
+[referral](src/pages/ReferralsPage.test.tsx) tests use simulated providers
+to check signed bytes, pending actions, wallet changes and recovery without
+external submissions.
+
+The [Sandbox review](scripts/i18n-sandbox-review.mjs) starts on a legacy
+`/hedge` link, switches during an edit, checks chart inspection and compares
+downloaded CSV bytes. The [Macro review](scripts/i18n-macro-review.mjs)
+follows a risk threshold into a replay, checks the Fed dot plot, reverses
+an ECB date pair, switches BoJ windows and sorts the calendar. It compares
+both card styles, the caption and the social link in English and the
+selected language. Both reviews use local data. Run
+`npm run macro:check -- --verify-built` after building to verify the publication.
+
+Open the captures in `test-results/design/pilot-<locale>/` (`pilot/` for German)
+and `test-results/design/fixtures-<locale>/` alongside the normal
+[`design:check` review](#validation).
+
+### Language release and rollback
+
+Prepare the review from `apps/insights`. Install Chromium with
+`npx playwright install --only-shell chromium` if it is missing. Build the
+Macro fixtures first on a fresh checkout.
+
+```sh
+npm run build
+npm run i18n:smoke
+npm run i18n:rehearse
+for locale in de-DE es-ES fr-FR pt-BR ja-JP ko-KR zh-CN tr-TR vi-VN id-ID it-IT; do
+  npm run i18n:review -- --locale "$locale"
+  npm run design:review -- --locale "$locale"
+  npm run i18n:packet -- --locale "$locale"
+done
+```
+
+- **Review one candidate at a time.** Open `test-results/design/<locale>-review.html`
+  locally. Each packet includes all English messages and their translations,
+  route context, a glossary drawn from the catalog and available screenshot
+  pairs. The packet reads matching fixture reports from the candidate’s
+  design review, interactive pilot and optional `release-<locale>/` directory
+  under `test-results/design/`. Additional local fixture captures can use the same
+  `report.json` format as `design:review`. The packet omits flagged captures
+  and those from other catalog revisions. Keep the images beside the HTML.
+  Review every route, including both Macro detail branches, redirects and
+  the unknown page. Check the [release criteria](../../docs/plans/insights-internationalization.md#translation-and-release-checks)
+  and record fluent review plus domain approval of monetary inputs, risk,
+  settlement, consent and signing instructions in the release change.
+- **Exercise both builds.** `i18n:rehearse` writes English-only and all-candidate
+  static builds under `test-results/` without changing `dist` or the allowlist.
+  The [smoke test](scripts/i18n-smoke.mjs) checks saved, detected, disabled
+  and unsupported choices, the gear and mobile menus, reload, glyphs,
+  deep links and recovery from a blocked catalog. It also checks that only
+  the chosen language is fetched and that switching back reuses cached
+  files. Compare gzip sizes and request counts in
+  `test-results/design/i18n-release.json`.
+- **Enable only after approval.** Copy the reviewed packet’s SHA-256 into
+  `reviewedCatalog` and set `enabled` to `true` for that locale alone in
+  [release.json](src/i18n/release.json). The digest covers sorted message IDs
+  and the English and translated text. A translation edit changes that
+  language’s digest. An English edit changes every digest. The build
+  checks the recorded revision for each enabled language. Human review
+  remains a separate decision.
+  Rerun `npm run i18n:check`, `npm test`, `npm run design:check`, `npm run build`,
+  `npm run macro:check -- --verify-built` and `npm run i18n:smoke`. Run
+  `npm run test:storybook` in `apps/frontend` for shared previews.
+- **Verify publication.** Use the manual [Insights deployment](../../.github/workflows/deploy-insights.yml)
+  from `master` through the GitHub CLI. Check Sepolia before mainnet. The
+  workflow tests the built files before publishing, then checks the exact
+  entry script, page titles, headings and language behavior on the custom
+  domain. To repeat with the corresponding `dist`, use
+  `npm run i18n:smoke -- --origin https://insights.sepolia.plether.com`
+  or the mainnet origin `https://insights.plether.com`. Remote checks use fresh
+  browser contexts and allow only same-origin GET and HEAD requests.
+- **Roll back.** If the language changes financial meaning, breaks signing
+  or makes a route unusable, set `enabled` to `false`, rebuild and republish.
+  A saved preference for the disabled language then falls through to the next
+  supported browser language or English. Recheck the deployed links.
+  No URL, storage or data migration is needed.
+
 ## Insights themes
 
-Use the sun or moon at the top right of the header on any Insights page to
-switch between Plum (the default) and Ivory. The setting is shared across
-routes, dialogs and charts. The browser remembers it under
-`plether.insights.theme.v1`. Until a new choice is saved, the existing
-`plether.insights.hedge.theme.v1` preference is honored. An existing `white`
+Open the navigation menu on smaller screens or the Settings gear on desktop.
+Use the sun or moon there to switch between Plum (the default) and Ivory.
+The setting is shared across routes, dialogs and charts. The browser remembers
+it under `plether.insights.theme.v1`. Until a new choice is saved, the
+existing `plether.insights.hedge.theme.v1` preference is honored. A `white`
 preference opens Ivory on the first paint. New choices use `plum` or `ivory`.
 
 ## Social share cards
@@ -214,6 +481,34 @@ The card style is independent of the interface theme. Switching between cards
 keeps the selected style until the dialog closes. Shared Insights links with
 `style=plum` reopen in Plum and use the same style for their link preview.
 Image-only cards stay private to the export.
+
+The [shared frame](src/share/frame.ts) uses the media kit's 54 px mark,
+18 px gap and 199 px wordmark. Keep [the inline paths](src/share/brandArtwork.ts)
+in sync with `public/logomark.svg`, `public/logotype.svg` and
+`public/insights-logotype.svg`. The [artwork tests](src/utils/shareCard.test.ts)
+compare the paths with the original assets. Inlining lets browser exports,
+Open Graph previews and the command-line renderers use the same artwork
+without loading images or relying on a font for the brand.
+
+The dialog renders the selected observation in the current language.
+Download, Copy image and Share image use the same SVG as the preview.
+The image description and the suggested X post use the same localized
+figures, units and UTC dates. A long translated receipt can omit the
+trader label and holding time from the post. Its image description keeps
+both. A return-only image omits account details, the timestamp, referrals
+and public links.
+
+Keep raw values and stable identifiers in the card data. Translate labels
+in [sharing](src/i18n/sharing/en.json) or [Macro](src/i18n/macro/en.json)
+at render time. Macro history lines have one intentional line break beside
+the count. Keep the two lines together as a sentence in the caption.
+Use [the card tests](src/i18n/ShareCards.test.tsx) and the
+[browser checks](scripts/i18n-share-review.mjs) to compare both styles.
+
+Links retain the card, style and any eligible referral. The recipient’s
+language preference controls the app. Public link metadata and crawler
+images use English. Share the image file to preserve its language.
+The two layout pseudolocales also use English artwork.
 
 Both command-line renderers default to Orange and accept `--style orange`
 or `--style plum`.

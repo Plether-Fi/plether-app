@@ -13,7 +13,7 @@ describe('executed trade reconciliation', () => {
     const result = deriveTradeBreakdown(waiverExecution, 'Close')!
     expect(result.fee).toBe(1105091433n)
     expect(result.effectiveFee).toBe(222311115n)
-    expect(result.lines).toContainEqual({ label: 'Fee waived', value: 882780318n })
+    expect(result.lines).toContainEqual({ kind: 'feeWaived', value: 882780318n })
     expect(result.actual).toBe(-7200207038n)
     expect(result.unexplained).toBe(0n)
     expect(result.lines.reduce((sum, row) => sum + row.value, 0n)).toBe(result.actual)
@@ -24,13 +24,13 @@ describe('executed trade reconciliation', () => {
     expect(result.vpi).toBe(-1755484993n)
     expect(result.netRebate).toBe(889031888n)
     expect(result.actual).toBe(5474976305n)
-    expect(result.notice).toBe('Fee deducted from rebate')
+    expect(result.notice).toBe('netRebate')
     expect(result.lines.reduce((sum, row) => sum + row.value, 0n)).toBe(result.actual)
   })
   it('does not claim a fee-specific waiver without collection evidence', () => {
     const e = clone(waiverExecution)
     delete e.settlements[0].protocolFeeCollectedAssets
-    expect(deriveTradeBreakdown(e, 'Close')!.lines).toContainEqual({ label: 'Charges waived', value: 882780318n })
+    expect(deriveTradeBreakdown(e, 'Close')!.lines).toContainEqual({ kind: 'chargesWaived', value: 882780318n })
     expect(deriveTradeBreakdown(e, 'Close')!.effectiveFee).toBeNull()
   })
   it('keeps receipt amounts available while settlement evidence is pending', () => {
@@ -38,7 +38,7 @@ describe('executed trade reconciliation', () => {
     const result = deriveTradeBreakdown(e, 'Close')!
     expect(result.fee).toBe(1105091433n)
     expect(result.unexplained).toBe(882780318n)
-    expect(result.lines.some(line => line.label === 'Fee waived')).toBe(false)
+    expect(result.lines.some(line => line.kind === 'feeWaived')).toBe(false)
   })
   it('does not label costs withheld from price profit as waived', () => {
     const e = clone(); e.settlements = []
@@ -53,7 +53,7 @@ describe('executed trade reconciliation', () => {
     Object.assign(e.receipt, { realizedPnlAssets: '0', vpiAssets: '1000000', executionFeeAssets: '400000', carryAssets: '10000',
       executionBountyAssets: '200000', preSettlementBalanceAssets: '1000000000', postSettlementBalanceAssets: '998390000' })
     const result = deriveTradeBreakdown(e, type)!
-    expect(result.lines.some(line => line.label === 'Directional realized P&L')).toBe(false)
+    expect(result.lines.some(line => line.kind === 'directional')).toBe(false)
     expect(result.actual).toBe(-1610000n)
     expect(result.unexplained).toBe(0n)
   })
@@ -85,12 +85,12 @@ describe('executed trade reconciliation', () => {
     const e = clone()
     e.settlements[0].recoveredAssets = '0'; e.settlements[0].waivedAssets = '889031888'
     e.receipt.postSettlementBalanceAssets = (BigInt(e.receipt.postSettlementBalanceAssets) - 889031888n).toString()
-    expect(deriveTradeBreakdown(e, 'Close')!.lines).toContainEqual({ label: 'Rebate not paid', value: -889031888n })
+    expect(deriveTradeBreakdown(e, 'Close')!.lines).toContainEqual({ kind: 'unpaid', value: -889031888n })
     expect(deriveTradeBreakdown(e, 'Close')!.unexplained).toBe(0n)
   })
   it('preserves unknown adjustments without guessing their cause', () => {
     const e = clone(); e.receipt.postSettlementBalanceAssets = (BigInt(e.receipt.postSettlementBalanceAssets) + 100n).toString()
-    expect(deriveTradeBreakdown(e, 'Close')!.lines).toContainEqual({ label: 'Other settlement adjustment', value: 100n })
+    expect(deriveTradeBreakdown(e, 'Close')!.lines).toContainEqual({ kind: 'adjustment', value: 100n })
   })
   it('rejects missing, malformed, or unsupported evidence', () => {
     expect(deriveTradeBreakdown(null, 'Close')).toBeNull()

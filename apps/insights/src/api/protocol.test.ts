@@ -1,15 +1,12 @@
+import { shortHash } from '../i18n/analytics'
+import { parameterImpactHint, resolveParameterRange, deriveProtocolHealthBanner, deriveProtocolStateSummary } from '../i18n/protocol/presentation'
 import { describe, expect, it } from 'vitest'
 import {
   PROTOCOL_CONTRACT_SOURCE_PATHS,
-  deriveProtocolHealthBanner,
-  deriveProtocolStateSummary,
   formatProtocolParamValue,
-  parameterImpactHint,
   protocolCommitGitHubUrl,
   protocolContractGitHubUrl,
   protocolTreeGitHubUrl,
-  resolveParameterRange,
-  shortHash,
   type ProtocolManifestResponse,
   type ProtocolParameterRecord,
 } from './protocol'

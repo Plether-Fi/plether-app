@@ -1,11 +1,15 @@
 import { cap, fxScale, inUnits, priceScale } from './basket'
 import { ecbPage, indexCurrencies } from './reference'
 import type { RevenueResult } from './revenue'
-import { unit } from './format'
+import type { Health } from './position'
 import { runwayDays, version, type Hedge, type Valuation } from './simulation'
 
 // All text fields are fixed labels, validated ISO dates or currency codes.
 // Convert integer asset amounts to decimal strings without locale separators.
+function breachReason(risk: Health | null | undefined) {
+  return risk?.reason === 'carry' ? 'Uncovered carry' : risk?.reason === 'maintenance' ? 'Maintenance margin' : ''
+}
+
 function asset(value?: bigint) {
   if (value === undefined) return ''
   const raw = (value < 0n ? -value : value).toString().padStart(7, '0')
@@ -34,10 +38,10 @@ export function simulationCsv(hedge: Hedge, points: Valuation[], mode: 'history'
       ...input.expenses.map(e => asset(e.monthly)),
       asset(hedge.target), asset(hedge.notional), hedge.lots, asset(hedge.deposit),
       inUnits(cap - start.raw, priceScale).toFixed(8), inUnits(cap - market.raw, priceScale).toFixed(8), asset(point.monthly),
-      unit(hedge, 'power'), plain.power.toFixed(6), hedged?.power.toFixed(6), plain.months.toFixed(6), hedged?.months.toFixed(6), runwayDays(point)?.toFixed(6),
+      input.expenses.length === 1 ? input.expenses[0].currency : 'start USD', plain.power.toFixed(6), hedged?.power.toFixed(6), plain.months.toFixed(6), hedged?.months.toFixed(6), runwayDays(point)?.toFixed(6),
       asset(close?.gross), asset(close?.carry), asset(close?.fees), asset(hedge.reward), asset(close?.vpi), asset(close?.confidence), asset(close?.frozenSpread), asset(close?.net),
       !close ? 'margin breach' : hedge.belowMinimum ? 'below minimum' : hedge.lots ? 'modeled' : 'no position',
-      risk?.days, asset(risk?.buffer), risk?.reason,
+      risk?.days, asset(risk?.buffer), breachReason(risk),
       ...(mode === 'stress' ? codes.map(code => inUnits(start.rates[code], fxScale).toFixed(12)) : []),
       ...codes.map(code => inUnits(market.rates[code], fxScale).toFixed(12)),
     ].join(',')
@@ -80,7 +84,7 @@ export function revenueCsv(results: RevenueResult[], selected: RevenueResult) {
       asset(close?.gross), asset(close?.carry), asset(close?.fees), asset(hedge.reward), asset(close?.vpi),
       asset(close?.confidence), asset(close?.frozenSpread), asset(close?.net),
       !close ? 'margin breach' : hedge.belowMinimum ? 'below minimum' : hedge.lots ? 'modeled' : 'no position',
-      risk?.days, asset(risk?.buffer), risk?.reason,
+      risk?.days, asset(risk?.buffer), breachReason(risk),
       ...indexCurrencies.map(code => inUnits(start.rates[code], fxScale).toFixed(12)),
       ...indexCurrencies.map(code => inUnits(end.rates[code], fxScale).toFixed(12)),
     ].join(',')

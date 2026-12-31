@@ -1,0 +1,46 @@
+{
+  "de-DE": {
+    "enabled": true,
+    "reviewedCatalog": "62f6c421ad53d5208ad540b3009194f99ac9d98dbe18ef97bdd403969ac2743e"
+  },
+  "es-ES": {
+    "enabled": true,
+    "reviewedCatalog": "44cdc8169c9608ad97c81d3dc2967dbeb27772e0133d5bad270b71ae882fa563"
+  },
+  "fr-FR": {
+    "enabled": true,
+    "reviewedCatalog": "c192528f7c56a661e8175d6395236ea8ac9b14ab8f4742e58e85fafb41b5f06f"
+  },
+  "pt-BR": {
+    "enabled": true,
+    "reviewedCatalog": "1ad1f5f5669fd14f2b5638b1e2e558dabf7a5ec80de74a0c9d3a6a5a96cf946e"
+  },
+  "ja-JP": {
+    "enabled": true,
+    "reviewedCatalog": "3c93b422b39e9ff5c7b79310cc3b4d13f9deb841b24aff850952fe8f8f5259f7"
+  },
+  "ko-KR": {
+    "enabled": true,
+    "reviewedCatalog": "8dd89d62c5ecc68d6c422fa50d99c74fdf017b8a10e5e25d06327a99c0bbbf24"
+  },
+  "zh-CN": {
+    "enabled": true,
+    "reviewedCatalog": "fcb100867a0c5a865504271111bb8564a948323c503cc9ae4b4b422147e15e3b"
+  },
+  "tr-TR": {
+    "enabled": true,
+    "reviewedCatalog": "faa7ac77e244ddcb7ea6ef36d1d94e3be266c9fa46528eb2a5f7d98c9341d5c4"
+  },
+  "vi-VN": {
+    "enabled": true,
+    "reviewedCatalog": "fedd153f61c6a42cfaf31b71ce7ad5d6305d30910a50c25490b9f870dd764cb3"
+  },
+  "id-ID": {
+    "enabled": true,
+    "reviewedCatalog": "4408bc1ddf19c1fb5b8cd9262914efc44d178ac6fe5ae450beb14922528ad1b9"
+  },
+  "it-IT": {
+    "enabled": true,
+    "reviewedCatalog": "ff16549dc00397e39b69bc5bb1d97c187bc26254fef1e3dc93bcbf9ddea0c475"
+  }
+}

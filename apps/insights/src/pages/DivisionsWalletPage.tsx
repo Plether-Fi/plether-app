@@ -1,6 +1,8 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { MOCK_USDC } from '../competitionRules'
 import { useWalletReferrals } from '../api/referrals'
-import { formatPlxyQuantity } from '../api/wallets'
+import { useMessages } from '../i18n/divisionWallet'
+import { englishMessages as sharing } from '../i18n/sharing'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import {
@@ -12,7 +14,7 @@ import { StatusPill } from '../components/StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { WalletMetric as Metric } from '../components/WalletMetric'
 import { CurrentBadge } from '../divisions/CurrentBadge'
-import { formatReturn } from '../divisions/engine'
+import { historyTierId } from '../divisions/rules'
 import { SharedSelection } from '../components/SharedSelection'
 import { liveDivision, publishedDivision, weekId } from '../share/divisions'
 import { useDivisions, useDivisionsHistory, useLiveDivisions } from '../divisions/query'
@@ -21,27 +23,23 @@ import {
   useDivisionsWalletContext,
   type DivisionsWeekContext,
 } from '../divisions/walletContext'
-import {
-  formatAssets,
-  formatCompactAssets,
-  formatPrice,
-  formatRoi,
-  formatUtc,
-  isWalletAddress,
-  shortAddress,
-} from '../utils/format'
+import { isWalletAddress, shortAddress } from '../utils/format'
 
-const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
+// A fixed Monday through Friday keeps the FX session order independent of the
+// viewer's first day of week, local clock and daylight-saving transitions.
+const sessionDays = [1, 2, 3, 4, 5].map(day => new Date(Date.UTC(2024, 0, day)))
 const metricGrid = 'grid grid-cols-1 gap-px bg-brand-border/15 sm:grid-cols-2 [&>div]:row-span-2 [&>div]:grid [&>div]:grid-rows-subgrid [&>div]:bg-surface-panel'
 
-function formatWeekAssets(raw: string, isMockUsdc: boolean): string {
-  const formatted = formatAssets(raw)
-  return isMockUsdc ? formatted.replace(/USDG$/, 'mock USDC') : formatted
-}
-
-function formatWeekCompactAssets(raw: string, isMockUsdc: boolean): string {
-  const formatted = formatCompactAssets(raw)
-  return isMockUsdc ? formatted.replace(/USDG$/, 'mock USDC') : formatted
+function Rank({ rank, total }: { rank: number | null; total?: number | null }) {
+  const { t, rich, fmt } = useMessages()
+  if (rank == null) return '—'
+  if (total == null) return '#' + fmt.number(rank)
+  return rich('divisionWallet.rank', {
+    rank,
+    total: <span className="font-mono text-xs font-normal text-content-tertiary">
+      {t('divisionWallet.rankOf', { count: total })}
+    </span>,
+  })
 }
 
 function FxSessionStrip({
@@ -51,21 +49,32 @@ function FxSessionStrip({
   weekdays?: [boolean, boolean, boolean, boolean, boolean]
   activeDays: number
 }) {
+  const { t, fmt } = useMessages()
+  const counts = { active: activeDays, total: sessionDays.length }
   if (!weekdays) {
     return (
       <span className="font-mono text-sm font-semibold text-content-primary">
-        {String(activeDays)} / 5
+        {fmt.ltr(t('divisionWallet.sessions.count', counts))}
       </span>
     )
   }
+  // Some locales use the full weekday even for the short form. Keep the
+  // five chips together and always announce the complete weekday below.
+  const short = sessionDays.map(date => fmt.date(date, { weekday: 'short' }))
+  const narrow = short.some(day => day.length > 3)
   return (
     <div className="space-y-1.5">
-      <div className="grid max-w-fit grid-cols-5 gap-1" aria-label={`Active FX sessions: ${String(activeDays)} of 5`}>
-        {WEEKDAY_LABELS.map((day, index) => {
+      <div className="grid max-w-fit grid-cols-5 gap-1" role="group" aria-label={t('divisionWallet.sessions.label', counts)}>
+        {sessionDays.map((date, index) => {
+          const day = narrow ? fmt.date(date, { weekday: 'narrow' }) : short[index]
           const active = weekdays[index]
           return (
             <span
-              key={day}
+              key={date.getUTCDay()}
+              role="img"
+              aria-label={t(active ? 'divisionWallet.sessions.active' : 'divisionWallet.sessions.inactive', {
+                day: fmt.date(date, { weekday: 'long' }),
+              })}
               className={`whitespace-nowrap border px-1 py-0.5 text-center font-mono text-2xs font-semibold uppercase lg:max-xl:px-0.5 ${
                 active
                   ? 'border-positive/50 bg-positive/15 text-positive'
@@ -77,7 +86,7 @@ function FxSessionStrip({
           )
         })}
       </div>
-      <p className="font-mono text-xs text-content-tertiary">{String(activeDays)} / 5 sessions</p>
+      <p className="font-mono text-xs text-content-tertiary">{fmt.ltr(t('divisionWallet.sessions.summary', counts))}</p>
     </div>
   )
 }
@@ -96,24 +105,24 @@ function LoadingInlineBadge({ label }: { label: string }) {
 }
 
 function CutoffContextSkeleton({ mode }: { mode: 'live' | 'published' }) {
-  const labelPrefix = mode === 'live' ? 'snapshot' : 'cutoff'
+  const { t } = useMessages()
   return (
     <div className="grid gap-4 lg:grid-cols-2" aria-busy="true">
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-            {mode === 'live' ? 'Live equity accounting bridge' : 'Audited cutoff equity bridge'}
+            {mode === 'live' ? t('divisionWallet.bridge.live') : t('divisionWallet.bridge.published')}
           </span>
-          <LoadingInlineBadge label="Loading on-chain bridge…" />
+          <LoadingInlineBadge label={t('divisionWallet.bridge.loading')} />
         </div>
         <LoadingState rows={2} />
       </Panel>
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-            Position &amp; balance at {labelPrefix}
+            {t('divisionWallet.bridge.position', { mode })}
           </span>
-          <LoadingInlineBadge label="Loading snapshot…" />
+          <LoadingInlineBadge label={t('divisionWallet.bridge.snapshot')} />
         </div>
         <LoadingState rows={2} />
       </Panel>
@@ -128,12 +137,15 @@ function CutoffContextBlock({
   context: DivisionsWeekContext
   mode: 'live' | 'published'
 }) {
+  const { t, rich, fmt } = useMessages()
   const isMockUsdc = context.assetSymbol === 'USDC'
   const assetKind = isMockUsdc ? 'mock' : undefined
   const bridge = context.equityBridge
   const snap = context.cutoffSnapshot
   const pos = snap?.hasPosition ? snap.position : null
-  const labelPrefix = mode === 'live' ? 'Snapshot' : 'Cutoff'
+  const symbol = isMockUsdc ? MOCK_USDC : context.assetSymbol
+  const side = pos ? t('analytics.positionDirection', { side: pos.side }) : null
+  const cutoff = fmt.block(context.cutoffBlock)
   const netFlow =
     bridge != null
       ? BigInt(bridge.depositsAssets) - BigInt(bridge.withdrawalsAssets)
@@ -145,58 +157,53 @@ function CutoffContextBlock({
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-            {mode === 'live' ? 'Live equity accounting bridge' : 'Audited cutoff equity bridge'}
+            {mode === 'live' ? t('divisionWallet.bridge.live') : t('divisionWallet.bridge.published')}
           </span>
-          <span className="font-mono text-xs text-content-tertiary">
-            #{Number(context.baselineBlock).toLocaleString('en-US')} → #
-            {Number(context.cutoffBlock).toLocaleString('en-US')}
+          <span dir="ltr" className="font-mono text-xs text-content-tertiary">
+            #{fmt.block(context.baselineBlock)} → #{cutoff}
           </span>
         </div>
 
         {bridge ? (
           <dl className={metricGrid}>
-            <Metric label="Starting equity (baseline)">
-              {formatWeekAssets(bridge.startingEquityAssets, isMockUsdc)}
+            <Metric label={t('divisionWallet.bridge.start')}>
+              {fmt.formatAssets(bridge.startingEquityAssets, symbol)}
             </Metric>
-            <Metric label="Net funding (dep − wd)">
+            <Metric label={t('divisionWallet.bridge.funding')}>
               <Pnl value={netFlow.toString()} assetKind={assetKind} />
             </Metric>
-            <Metric label="Adjusted equity base">
-              {formatWeekAssets(bridge.adjustedEquityAssets, isMockUsdc)}
+            <Metric label={t('divisionWallet.bridge.adjusted')}>
+              {fmt.formatAssets(bridge.adjustedEquityAssets, symbol)}
             </Metric>
-            <Metric label={`${labelPrefix} economic equity`}>
-              {formatWeekAssets(bridge.cutoffEquityAssets, isMockUsdc)}
+            <Metric label={t('divisionWallet.bridge.equity', { mode })}>
+              {fmt.formatAssets(bridge.cutoffEquityAssets, symbol)}
             </Metric>
           </dl>
         ) : (
           <div className="px-5 py-3 text-xs text-content-secondary">
-            Historical on-chain boundary read unavailable for release{' '}
-            <span className="font-mono text-content-primary">{context.releaseVersion}</span>.
+            {rich('divisionWallet.bridge.unavailable', {
+              release: <bdi dir="ltr" className="font-mono text-content-primary">{context.releaseVersion}</bdi>,
+            })}
           </div>
         )}
 
         <div className="border-t border-brand-border/15 bg-app-bg/40 px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-xs">
             <span className="text-content-tertiary">
-              Week activity:{' '}
-              <strong className="text-content-primary">
-                {context.activity.tradesCount.toLocaleString('en-US')}{' '}
-                {context.activity.tradesCount === 1 ? 'fill' : 'fills'}
-              </strong>{' '}
-              ({String(context.activity.opensCount)} open / {String(context.activity.closesCount)}{' '}
-              close
-              {context.activity.liquidationsCount > 0
-                ? ` / ${String(context.activity.liquidationsCount)} liq`
-                : ''}
-              )
+              {rich('divisionWallet.bridge.activity', {
+                fills: <strong className="text-content-primary">
+                  {t('divisionWallet.bridge.fills', { count: context.activity.tradesCount })}
+                </strong>,
+                opened: context.activity.opensCount,
+                closed: context.activity.closesCount,
+                liquidations: context.activity.liquidationsCount,
+              })}
             </span>
             <span className="text-content-secondary">
-              Vol{' '}
-              <strong className="text-content-primary">
-                {formatWeekCompactAssets(context.activity.volumeAssets, isMockUsdc)}
-              </strong>
-              {' · '}Realized{' '}
-              <Pnl value={context.activity.realizedPnlAssets} assetKind={assetKind} />
+              {rich('divisionWallet.bridge.volume', {
+                volume: <strong className="text-content-primary">{fmt.formatCompactAssets(context.activity.volumeAssets, symbol)}</strong>,
+                pnl: <Pnl value={context.activity.realizedPnlAssets} assetKind={assetKind} />,
+              })}
             </span>
           </div>
         </div>
@@ -206,70 +213,72 @@ function CutoffContextBlock({
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-            Position &amp; balance at {labelPrefix.toLowerCase()}
+            {t('divisionWallet.bridge.position', { mode })}
           </span>
           {snap ? (
             pos ? (
               <StatusPill
                 tone={pos.liquidatable ? 'blocked' : 'live'}
-                label={`${pos.side.toUpperCase()} open at ${labelPrefix.toLowerCase()}`}
+                label={t('divisionWallet.position.open', { side, mode })}
               />
             ) : (
-              <StatusPill tone="ready" label={`Flat at ${labelPrefix.toLowerCase()}`} />
+              <StatusPill tone="ready" label={t('divisionWallet.position.flat', { mode })} />
             )
           ) : (
-            <StatusPill tone="unknown" label="Snapshot unavailable" />
+            <StatusPill tone="unknown" label={t('divisionWallet.position.unavailable')} />
           )}
         </div>
 
         {snap ? (
           <>
             <dl className={metricGrid}>
-              <Metric label="Settlement balance">
-                {formatWeekAssets(snap.settlementBalanceAssets, isMockUsdc)}
+              <Metric label={t('divisionWallet.position.balance')}>
+                {fmt.formatAssets(snap.settlementBalanceAssets, symbol)}
               </Metric>
-              <Metric label="Free collateral">
-                {formatWeekAssets(snap.freeSettlementAssets, isMockUsdc)}
+              <Metric label={t('divisionWallet.position.free')}>
+                {fmt.formatAssets(snap.freeSettlementAssets, symbol)}
               </Metric>
               {pos ? (
                 <>
-                  <Metric label="Position size">
+                  <Metric label={t('divisionWallet.position.size')}>
                     <span className={pos.side === 'short' ? 'text-chart-violet' : 'text-chart-blue'}>
-                      {pos.side.toUpperCase()}
+                      {side}
                     </span>{' '}
-                    · {formatPlxyQuantity(pos.size)}
+                    · {fmt.ltr(fmt.formatPlxyQuantity(pos.size))}
                   </Metric>
-                  <Metric label="Entry price">{formatPrice(pos.entryPrice)}</Metric>
-                  <Metric label="Locked position margin">
-                    {formatWeekAssets(pos.marginAssets, isMockUsdc)}
+                  <Metric label={t('divisionWallet.position.entry')}>{fmt.formatPrice(pos.entryPrice)}</Metric>
+                  <Metric label={t('divisionWallet.position.locked')}>
+                    {fmt.formatAssets(pos.marginAssets, symbol)}
                   </Metric>
-                  <Metric label="Unrealized PnL at cutoff">
+                  <Metric label={t('divisionWallet.position.unrealized')}>
                     <Pnl value={pos.unrealizedPnlAssets} assetKind={assetKind} />
                   </Metric>
                 </>
               ) : (
                 <>
-                  <Metric label="Active position margin">
-                    {formatWeekAssets(snap.activePositionMarginAssets, isMockUsdc)}
+                  <Metric label={t('divisionWallet.position.margin')}>
+                    {fmt.formatAssets(snap.activePositionMarginAssets, symbol)}
                   </Metric>
-                  <Metric label="Trader claims / pending carry">
-                    {formatWeekAssets(snap.traderClaimBalanceAssets, isMockUsdc)}
+                  <Metric label={t('divisionWallet.position.claims')}>
                     {snap.pendingCarryAssets !== '0'
-                      ? ` · carry −${formatWeekCompactAssets(snap.pendingCarryAssets, isMockUsdc)}`
-                      : ''}
+                      ? t('divisionWallet.position.carry', {
+                          claims: fmt.formatAssets(snap.traderClaimBalanceAssets, symbol),
+                          carry: fmt.formatCompactAssets(snap.pendingCarryAssets, symbol),
+                        })
+                      : fmt.formatAssets(snap.traderClaimBalanceAssets, symbol)}
                   </Metric>
                 </>
               )}
             </dl>
             <div className="border-t border-brand-border/15 bg-app-bg/40 px-5 py-2.5 font-mono text-xs text-content-tertiary">
-              Exact on-chain CfdEngineAccountLens state at block #
-              {Number(context.cutoffBlock).toLocaleString('en-US')} ({formatUtc(context.cutoffAt)})
+              {t('divisionWallet.position.state', {
+                contract: 'CfdEngineAccountLens', block: cutoff, time: fmt.formatUtc(context.cutoffAt),
+              })}
             </div>
           </>
         ) : (
           <div className="p-5 text-xs text-content-secondary">
-            On-chain ledger snapshot at block #{Number(context.cutoffBlock).toLocaleString('en-US')}{' '}
-            is not available for this release.
+            {t('divisionWallet.position.missing', { block: cutoff })}
           </div>
         )}
       </Panel>
@@ -278,6 +287,8 @@ function CutoffContextBlock({
 }
 
 function TraderDetails({ address }: { address: string }) {
+  const { t, rich, fmt } = useMessages()
+  const tier = (value: string) => t('results.tier', { tier: value })
   const liveQuery = useLiveDivisions()
   const [params] = useSearchParams()
   const requested = params.get('card')
@@ -327,11 +338,12 @@ function TraderDetails({ address }: { address: string }) {
 
   const publishedContext = walletContext?.publishedWeek?.weekStart === weekId(publication?.week.startsAt)
     ? walletContext.publishedWeek : null
+  const mockAward = (publication?.scoringRelease?.assetSymbol ?? publishedContext?.assetSymbol) === 'USDC'
   const liveCard = liveDivision(address, live, walletContext)
   const publishedCard = publishedDivision(address, publication, walletContext, pinned ? Number(week) : null)
   const shareCards: ShareCardOption[] = []
-  if (liveCard) shareCards.push({ id: 'live', label: 'Live rank', data: liveCard })
-  if (publishedCard) shareCards.push({ id: 'published', label: 'Published badge', data: publishedCard })
+  if (liveCard) shareCards.push({ id: 'live', label: sharing.t('sharing.division.live'), data: liveCard })
+  if (publishedCard) shareCards.push({ id: 'published', label: sharing.t('sharing.division.badge'), data: publishedCard })
   const selectedShare = shareCards.find(card => card.id === requested && card.data.kind === 'division' &&
     (week == null || String(card.data.weekStart) === week))
 
@@ -341,12 +353,12 @@ function TraderDetails({ address }: { address: string }) {
   const isAnyLoading = isStandingsLoading || isContextLoading
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6 wrap-anywhere sm:space-y-8">
       <PageBreadcrumbBar
         items={[
-          { label: 'Divisions', to: '/divisions' },
-          { label: 'Live Leaderboard', to: '/divisions' },
-          { label: traderLabel },
+          { label: t('divisionWallet.nav.divisions'), to: '/divisions' },
+          { label: t('divisionWallet.nav.live'), to: '/divisions' },
+          { label: fmt.ltr(traderLabel) },
         ]}
         rightSlot={<WalletPerspectiveSwitcher address={address} active="divisions" />}
       />
@@ -356,32 +368,32 @@ function TraderDetails({ address }: { address: string }) {
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-              Plether Divisions · Trader
+              {t('divisionWallet.trader')}
             </p>
             {isAnyLoading ? (
               <LoadingInlineBadge
                 label={
                   isStandingsLoading
-                    ? 'Loading trader standings…'
-                    : 'Loading equity bridge & history…'
+                    ? t('divisionWallet.loading.standings')
+                    : t('divisionWallet.loading.equity')
                 }
               />
             ) : null}
             {isTraderOfTheWeek ? (
-              <StatusPill tone="live" label="Trader of the Week" />
+              <StatusPill tone="live" label={t('divisionWallet.traderOfWeek')} />
             ) : null}
             {isDiamondRoster ? (
-              <StatusPill tone="ready" label="Diamond Roster" />
+              <StatusPill tone="ready" label={t('divisionWallet.diamond')} />
             ) : null}
           </div>
 
           <div className="flex items-center gap-3">
             <AddressAvatar address={address} size="detail" />
-            <h1 className="break-all text-3xl font-semibold sm:text-4xl">{traderLabel}</h1>
+            <h1 dir="ltr" className="min-w-0 break-all text-3xl font-semibold sm:text-4xl">{traderLabel}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="break-all font-mono text-xs text-content-secondary sm:text-sm">
+            <p dir="ltr" className="break-all font-mono text-xs text-content-secondary sm:text-sm">
               {address}
             </p>
             <CopyButton value={address} />
@@ -393,37 +405,37 @@ function TraderDetails({ address }: { address: string }) {
               to={`/wallets/${address}`}
               className="inline-flex items-center gap-1.5 border primary-action px-4 py-2 text-xs font-semibold transition-colors"
             >
-              Open Trading Account →
+              {t('divisionWallet.account')}
             </Link>
             <Link
               to={`/wallets/${address}?tab=exposure`}
               className="inline-flex items-center gap-1.5 border border-brand-border/45 bg-app-bg px-4 py-2 text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/10"
             >
-              Market Exposure &amp; Lifecycles →
+              {t('divisionWallet.exposure')}
             </Link>
             <Link
               to={`/wallets/${address}?tab=referrals`}
               className="inline-flex items-center gap-1.5 border border-brand-border/35 bg-app-bg px-4 py-2 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach hover:text-brand-peach"
             >
-              Referrals
-              {walletReferrals?.affiliate.totalReferred
-                ? ` (${String(walletReferrals.affiliate.totalReferred)})`
-                : ''} →
+              {t('divisionWallet.referrals', { count: walletReferrals?.affiliate.totalReferred ?? 0 })}
             </Link>
           </div>
           {walletReferrals?.referredBy ? (
             <p className="font-mono text-xs text-content-tertiary">
-              Referred by{' '}
-              <Link
-                to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
-                className="font-semibold text-brand-peach hover:underline"
-              >
-                {walletReferrals.referredBy.partnerLabel ??
-                  (walletReferrals.referredBy.discordUsername
-                    ? `@${walletReferrals.referredBy.discordUsername.replace(/^@/, '')}`
-                    : shortAddress(walletReferrals.referredBy.tradingAccount))}
-              </Link>{' '}
-              ({walletReferrals.referredBy.code})
+              {
+                rich('divisionWallet.referredBy', {
+                  referrer: <Link
+                    to={`/wallets/${walletReferrals.referredBy.tradingAccount}?tab=referrals`}
+                    className="font-semibold text-brand-peach hover:underline"
+                  >
+                    <bdi>{walletReferrals.referredBy.partnerLabel ??
+                      (walletReferrals.referredBy.discordUsername
+                        ? `@${walletReferrals.referredBy.discordUsername.replace(/^@/, '')}`
+                        : shortAddress(walletReferrals.referredBy.tradingAccount))}</bdi>
+                  </Link>,
+                  code: <bdi dir="ltr">{walletReferrals.referredBy.code}</bdi>,
+                })
+              }
             </p>
           ) : null}
         </div>
@@ -437,7 +449,7 @@ function TraderDetails({ address }: { address: string }) {
             />
           ) : null}
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
-            <p className="text-xs text-content-tertiary">{pinned ? 'Awarded badge' : 'Current badge'}</p>
+            <p className="text-xs text-content-tertiary">{pinned ? t('divisionWallet.badge.awarded') : t('divisionWallet.badge.current')}</p>
             <CurrentBadge
               tier={awarded?.tier}
               loading={publicationQuery.isLoading}
@@ -448,14 +460,14 @@ function TraderDetails({ address }: { address: string }) {
                 to="/referrals"
                 className="font-mono text-xs font-semibold text-positive hover:underline"
               >
-                Referral links unlocked →
+                {t('divisionWallet.badge.unlocked')}
               </Link>
             ) : (
               <Link
                 to="/referrals"
                 className="font-mono text-xs text-content-tertiary hover:text-brand-peach hover:underline"
               >
-                Silver unlocks referrals
+                {t('divisionWallet.badge.silver')}
               </Link>
             )}
           </div>
@@ -463,19 +475,18 @@ function TraderDetails({ address }: { address: string }) {
       </header>
       {(requested === 'live' || requested === 'published') && (
         <SharedSelection card={selectedShare} loading={isAnyLoading}
-          unavailable="The requested week or rank is unavailable. Check the dates below for other standings." />
+          unavailable={t('divisionWallet.share.unavailable')} />
       )}
 
       <p className="text-sm text-content-secondary">
-        Badges are awarded on Monday after the trading week ends (Friday 21:00 UTC cutoff). Live
-        returns are provisional and do not change your current badge.
+        {t('divisionWallet.badge.explain')}
       </p>
 
       {notFound ? (
         <Panel>
           <EmptyState
-            title="Trader not found"
-            message="This wallet has no current-release trading results yet."
+            title={t('divisionWallet.notFound')}
+            message={t('divisionWallet.noResults')}
           />
         </Panel>
       ) : null}
@@ -484,14 +495,14 @@ function TraderDetails({ address }: { address: string }) {
       <section aria-labelledby="trader-live-title" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="trader-live-title" className="text-xl font-semibold">
-            Live weekly performance
+            {t('divisionWallet.live.title')}
           </h2>
           {liveCard && (
-            <ShareCardModal cards={shareCards} referralCodes={walletReferrals?.affiliate.codes} initialCardId="live" triggerLabel="Share live rank" triggerVariant="secondary" />
+            <ShareCardModal cards={shareCards} referralCodes={walletReferrals?.affiliate.codes} initialCardId="live" triggerLabel={t('divisionWallet.share.live')} triggerVariant="secondary" />
           )}
           {live?.snapshotBlock ? (
             <span className="font-mono text-xs text-content-tertiary">
-              Snapshot block #{Number(live.snapshotBlock).toLocaleString('en-US')}
+              {t('divisionWallet.live.block', { block: fmt.block(live.snapshotBlock) })}
             </span>
           ) : null}
         </div>
@@ -500,68 +511,61 @@ function TraderDetails({ address }: { address: string }) {
           <Panel>
             <div className="flex items-center justify-between border-b border-brand-border/15 px-5 py-3">
               <span className="text-xs font-medium text-content-secondary">
-                Loading live weekly rankings…
+                {t('divisionWallet.live.loading')}
               </span>
-              <LoadingInlineBadge label="Syncing" />
+              <LoadingInlineBadge label={t('divisionWallet.syncing')} />
             </div>
             <LoadingState rows={3} />
           </Panel>
         ) : liveQuery.isError && !live ? (
           <ErrorState
-            title="Live performance is unavailable"
-            message={liveQuery.error.message}
+            title={t('divisionWallet.live.error')}
+            message={t('results.loadError')}
             onRetry={() => void liveQuery.refetch()}
           />
         ) : current && live ? (
           <div className="space-y-4">
             <p className="text-xs text-content-tertiary">
-              Provisional · Week starting {formatUtc(live.weekStartsAt)} · Snapshot{' '}
-              {formatUtc(live.snapshotAt ?? '')}
+              {t('divisionWallet.live.when', { start: fmt.formatUtc(live.weekStartsAt), snapshot: fmt.formatUtc(live.snapshotAt) })}
             </p>
             {liveQuery.isError ? (
               <p role="status" className="text-sm text-brand-yellow">
-                Could not refresh live performance. Showing the last available snapshot.
+                {t('divisionWallet.live.refresh')}
               </p>
             ) : null}
             <Panel>
               <dl className={`${metricGrid} lg:grid-cols-4`}>
-                <Metric label="Weekly rank">
-                  {current.rank != null ? (
-                    <>
-                      #{current.rank}
-                      {liveProjection ? (
-                        <span className="ml-1.5 font-mono text-xs font-normal text-content-tertiary">
-                          of {liveProjection.totalRanked}
-                        </span>
-                      ) : null}
-                    </>
-                  ) : (
-                    '—'
-                  )}
+                <Metric label={t('divisionWallet.live.rank')}>
+                  <Rank rank={current.rank} total={liveProjection?.totalRanked} />
                 </Metric>
-                <Metric label="Weekly return">{formatRoi(current.weeklyReturnBps)}</Metric>
-                <Metric label="Provisional pace">
+                <Metric label={t('results.return')}>{fmt.formatRoi(current.weeklyReturnBps)}</Metric>
+                <Metric label={t('divisionWallet.live.pace')}>
                   {liveProjection ? (
                     current.weeklyReturnBps != null && current.weeklyReturnBps > 0 ? (
                       <div className="space-y-0.5">
                         <span className="text-brand-peach">
-                          Tracking {liveProjection.projectedTier}
+                          {t('divisionWallet.live.tracking', { tier: tier(liveProjection.projectedTier) })}
                         </span>
                         <p className="font-mono text-xs font-normal text-content-tertiary">
                           {liveProjection.percentileAmongProfitable != null
-                            ? `Top ${liveProjection.percentileAmongProfitable.toFixed(1)}% of ${String(liveProjection.profitableCount)} profitable`
+                            ? t('divisionWallet.live.percentile', {
+                                percent: fmt.percent(liveProjection.percentileAmongProfitable, 1),
+                                count: liveProjection.profitableCount,
+                              })
                             : null}
                           {liveProjection.nextTier && liveProjection.bpsBehindNextTier != null
-                            ? ` · +${(liveProjection.bpsBehindNextTier / 100).toFixed(2)}% to ${liveProjection.nextTier}`
+                            ? ' · ' + t('divisionWallet.live.gap', {
+                                gap: fmt.formatRoi(liveProjection.bpsBehindNextTier), tier: tier(liveProjection.nextTier),
+                              })
                             : ''}
                         </p>
                       </div>
                     ) : (
                       <div className="space-y-0.5">
-                        <span className="text-content-secondary">Below profit cutoff</span>
+                        <span className="text-content-secondary">{t('divisionWallet.live.below')}</span>
                         {liveProjection.bpsBehindNextTier != null ? (
                           <p className="font-mono text-xs font-normal text-content-tertiary">
-                            +{(liveProjection.bpsBehindNextTier / 100).toFixed(2)}% to reach profit
+                            {t('divisionWallet.live.toProfit', { gap: fmt.formatRoi(liveProjection.bpsBehindNextTier) })}
                           </p>
                         ) : null}
                       </div>
@@ -570,7 +574,7 @@ function TraderDetails({ address }: { address: string }) {
                     '—'
                   )}
                 </Metric>
-                <Metric label="Active FX sessions">
+                <Metric label={t('divisionWallet.sessions')}>
                   <FxSessionStrip
                     weekdays={walletContext?.liveWeek?.activeWeekdays}
                     activeDays={current.activeDays}
@@ -588,11 +592,11 @@ function TraderDetails({ address }: { address: string }) {
         ) : (
           <Panel>
             <EmptyState
-              title={live ? 'No live weekly results' : 'Preparing live rankings'}
+              title={live ? t('divisionWallet.live.empty') : t('divisionWallet.live.preparing')}
               message={
                 live
-                  ? 'No current-week snapshot is available for this wallet.'
-                  : 'The backend is preparing the current-week snapshot. Check back shortly.'
+                  ? t('divisionWallet.live.missing')
+                  : t('divisionWallet.live.wait')
               }
             />
           </Panel>
@@ -603,14 +607,14 @@ function TraderDetails({ address }: { address: string }) {
       <section aria-labelledby="trader-awarded-title" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="trader-awarded-title" className="text-xl font-semibold">
-            {pinned ? 'Published week' : 'Last published week'}
+            {pinned ? t('divisionWallet.published.title') : t('divisionWallet.published.latest')}
           </h2>
           {publishedCard && (
-            <ShareCardModal cards={shareCards} referralCodes={walletReferrals?.affiliate.codes} initialCardId="published" triggerLabel="Share badge" triggerVariant="secondary" />
+            <ShareCardModal cards={shareCards} referralCodes={walletReferrals?.affiliate.codes} initialCardId="published" triggerLabel={t('divisionWallet.share.badge')} triggerVariant="secondary" />
           )}
           {publication ? (
             <span className="font-mono text-xs text-content-tertiary">
-              Cutoff block #{Number(publication.source.closingBlock.number).toLocaleString('en-US')}
+              {t('divisionWallet.published.block', { block: fmt.block(publication.source.closingBlock.number) })}
               {publication.scoringRelease ? ` · ${publication.scoringRelease.version}` : ''}
             </span>
           ) : null}
@@ -620,61 +624,48 @@ function TraderDetails({ address }: { address: string }) {
           <Panel>
             <div className="flex items-center justify-between border-b border-brand-border/15 px-5 py-3">
               <span className="text-xs font-medium text-content-secondary">
-                Loading last published week…
+                {t('divisionWallet.published.loading')}
               </span>
-              <LoadingInlineBadge label="Syncing" />
+              <LoadingInlineBadge label={t('divisionWallet.syncing')} />
             </div>
             <LoadingState rows={3} />
           </Panel>
         ) : publicationQuery.isError && !publication ? (
           <ErrorState
-            title="Published results are unavailable"
-            message={publicationQuery.error.message}
+            title={t('divisionWallet.published.error')}
+            message={t(pinned ? 'results.weekError' : 'results.loadError')}
             onRetry={() => void publicationQuery.refetch()}
           />
         ) : awarded && publication ? (
           <div className="space-y-4">
             <p className="text-xs text-content-tertiary">
-              Week ending {formatUtc(publication.week.closesAt)} · Published{' '}
-              {formatUtc(publication.publishedAt)}
+              {t('divisionWallet.published.when', {
+                end: fmt.formatUtc(publication.week.closesAt), published: fmt.formatUtc(publication.publishedAt),
+              })}
             </p>
             {publicationQuery.isError ? (
               <p role="status" className="text-sm text-brand-yellow">
-                Could not refresh published results. Showing saved results.
+                {t('divisionWallet.published.refresh')}
               </p>
             ) : null}
             <Panel>
               <dl className={`${metricGrid} sm:max-lg:[&>div:last-child]:col-span-2 lg:grid-cols-5`}>
-                <Metric label="Final rank">
-                  {awarded.rank != null ? (
-                    <>
-                      #{awarded.rank}
-                      {publishedRankedCount != null ? (
-                        <span className="ml-1.5 font-mono text-xs font-normal text-content-tertiary">
-                          of {publishedRankedCount}
-                        </span>
-                      ) : null}
-                    </>
-                  ) : (
-                    '—'
-                  )}
+                <Metric label={t('divisionWallet.published.rank')}>
+                  <Rank rank={awarded.rank} total={publishedRankedCount} />
                 </Metric>
-                <Metric label="Weekly return">
-                  {formatReturn(awarded.weeklyPnlAssets, awarded.adjustedEquityAssets)}
+                <Metric label={t('results.return')}>
+                  {fmt.formatReturn(awarded.weeklyPnlAssets, awarded.adjustedEquityAssets)}
                 </Metric>
-                <Metric label="Net P&L">
+                <Metric label={t('results.pnl')}>
                   <Pnl
                     value={awarded.weeklyPnlAssets}
-                    assetKind={publication.scoringRelease?.assetSymbol === 'USDC' ? 'mock' : undefined}
+                    assetKind={mockAward ? 'mock' : undefined}
                   />
                 </Metric>
-                <Metric label="Adjusted equity base">
-                  {formatWeekAssets(
-                    awarded.adjustedEquityAssets,
-                    publication.scoringRelease?.assetSymbol === 'USDC',
-                  )}
+                <Metric label={t('divisionWallet.bridge.adjusted')}>
+                  {fmt.formatAssets(awarded.adjustedEquityAssets, mockAward ? MOCK_USDC : 'USDG')}
                 </Metric>
-                <Metric label="Active FX sessions">
+                <Metric label={t('divisionWallet.sessions')}>
                   <FxSessionStrip
                     weekdays={publishedContext?.activeWeekdays}
                     activeDays={awarded.activeDays}
@@ -684,13 +675,11 @@ function TraderDetails({ address }: { address: string }) {
             </Panel>
 
             <p className="text-sm text-content-secondary">
-              {awarded.movement === 'promoted'
-                ? `Promoted from ${awarded.previousTier} to ${awarded.tier}.`
-                : awarded.movement === 'demoted'
-                  ? `Demoted from ${awarded.previousTier} to ${awarded.tier}.`
-                  : awarded.qualifying
-                    ? 'Qualifying week · tier held.'
-                    : 'Non-qualifying week.'}
+              {awarded.movement === 'promoted' || awarded.movement === 'demoted'
+                ? t(`divisionWallet.published.${awarded.movement}`, {
+                    previous: tier(awarded.previousTier), tier: tier(awarded.tier),
+                  })
+                : t(awarded.qualifying ? 'divisionWallet.published.held' : 'divisionWallet.published.nonQualifying')}
             </p>
 
             {publishedContext ? (
@@ -702,8 +691,8 @@ function TraderDetails({ address }: { address: string }) {
         ) : (
           <Panel>
             <EmptyState
-              title="No published award yet"
-              message="This trader awaits their first completed, published weekly result."
+              title={t('divisionWallet.published.none')}
+              message={t('divisionWallet.published.awaiting')}
             />
           </Panel>
         )}
@@ -714,24 +703,24 @@ function TraderDetails({ address }: { address: string }) {
         <section aria-labelledby="trader-history-title" className="space-y-3">
           <div>
             <h2 id="trader-history-title" className="text-xl font-semibold">
-              Multi-week Divisions trajectory
+              {t('divisionWallet.history.title')}
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
-              Published weekly outcomes and tier progression across audited scoring windows
+              {t('divisionWallet.history.intro')}
             </p>
           </div>
           <Panel className="overflow-x-auto">
-            <table className="w-full text-left text-sm max-lg:block lg:min-w-2xl">
-              <caption className="sr-only">Historical published Divisions weekly results</caption>
+            <table className="w-full text-start text-sm max-lg:block lg:min-w-2xl">
+              <caption className="sr-only">{t('divisionWallet.history.caption')}</caption>
               <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary max-lg:sr-only">
                 <tr>
-                  <th scope="col" className="px-4 py-3">Week</th>
-                  <th scope="col" className="px-4 py-3">Rank</th>
-                  <th scope="col" className="px-4 py-3">Tier</th>
-                  <th scope="col" className="px-4 py-3">Movement</th>
-                  <th scope="col" className="px-4 py-3 text-right">Return</th>
-                  <th scope="col" className="px-4 py-3 text-right">Net P&amp;L</th>
-                  <th scope="col" className="px-4 py-3 text-right">Active days</th>
+                  <th scope="col" className="px-4 py-3">{t('divisionWallet.history.week')}</th>
+                  <th scope="col" className="px-4 py-3">{t('results.rank')}</th>
+                  <th scope="col" className="px-4 py-3">{t('divisionWallet.history.tier')}</th>
+                  <th scope="col" className="px-4 py-3">{t('divisionWallet.history.movement')}</th>
+                  <th scope="col" className="px-4 py-3 text-end">{t('divisionWallet.history.return')}</th>
+                  <th scope="col" className="px-4 py-3 text-end">{t('results.pnl')}</th>
+                  <th scope="col" className="px-4 py-3 text-end">{t('results.days')}</th>
                 </tr>
               </thead>
               <tbody className="max-lg:block">
@@ -740,37 +729,43 @@ function TraderDetails({ address }: { address: string }) {
                     key={week.weekStart}
                     className="border-b border-brand-border/15 last:border-0 hover:bg-app-bg/35 max-lg:grid max-lg:grid-cols-2 max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-2 max-lg:px-4 max-lg:pb-4 max-lg:[&>td]:p-0"
                   >
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-content-secondary">
+                    <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                       <Link
                         to={`/results?week=${String(week.weekStart)}`}
                         className="inline-flex items-center text-brand-peach hover:underline max-lg:min-h-touch"
                       >
-                        {week.weekClosesAt ? formatUtc(week.weekClosesAt).slice(0, 11) : `Week ${String(week.weekStart)}`}
+                        {week.weekClosesAt && Number.isFinite(Date.parse(week.weekClosesAt))
+                          ? fmt.date(new Date(week.weekClosesAt), { day: 'numeric', month: 'short', year: 'numeric' })
+                          : t('divisionWallet.history.weekNumber', { week: String(week.weekStart) })}
                       </Link>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold max-lg:text-right">
-                      <span className="font-sans font-normal text-content-tertiary lg:hidden" aria-hidden="true">Rank </span>
-                      {week.rank != null ? `#${String(week.rank)}` : '—'}
+                    <td className="px-4 py-3 font-mono text-xs font-semibold max-lg:text-end">
+                      <span className="font-sans font-normal text-content-tertiary lg:hidden" aria-hidden="true">{t('results.rank')}{' '}</span>
+                      <Rank rank={week.rank} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold capitalize">
-                      {week.tier ?? '—'}
+                    <td className="px-4 py-3 font-semibold">
+                      {week.tier ? tier(historyTierId(week.tier)) : '—'}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs capitalize text-content-secondary max-lg:text-right">
-                      {week.movement ?? (week.qualifying ? 'Held' : 'Non-qualifying')}
+                    <td className="px-4 py-3 text-xs text-content-secondary max-lg:text-end">
+                      {week.movement ? t('divisionWallet.history.change', { movement: week.movement })
+                        : t(week.qualifying ? 'divisionWallet.history.held' : 'results.nonQualifying')}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums max-lg:text-left max-lg:text-sm">
-                      <span className="block font-sans text-xs font-normal text-content-tertiary lg:hidden" aria-hidden="true">Return</span>
+                    <td className="px-4 py-3 text-end font-mono text-xs font-semibold tabular-nums max-lg:text-start max-lg:text-sm">
+                      <span className="block font-sans text-xs font-normal text-content-tertiary lg:hidden" aria-hidden="true">{t('divisionWallet.history.return')}</span>
                       {week.weeklyPnlAssets && week.adjustedEquityAssets
-                        ? formatReturn(week.weeklyPnlAssets, week.adjustedEquityAssets)
+                        ? fmt.formatReturn(week.weeklyPnlAssets, week.adjustedEquityAssets)
                         : '—'}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums max-lg:text-sm">
-                      <span className="block font-sans text-xs font-normal text-content-tertiary lg:hidden" aria-hidden="true">Net P&amp;L</span>
-                      {week.weeklyPnlAssets ? <Pnl value={week.weeklyPnlAssets} /> : '—'}
+                    <td className="px-4 py-3 text-end font-mono text-xs font-semibold tabular-nums max-lg:text-sm">
+                      <span className="block font-sans text-xs font-normal text-content-tertiary lg:hidden" aria-hidden="true">{t('results.pnl')}</span>
+                      {week.weeklyPnlAssets ? <Pnl
+                        value={week.weeklyPnlAssets}
+                        assetKind={week.weekStart === weekId(publication?.week.startsAt) && mockAward ? 'mock' : undefined}
+                      /> : '—'}
                     </td>
-                    <td className="col-span-2 whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary max-lg:flex max-lg:justify-between">
-                      <span className="font-sans lg:hidden" aria-hidden="true">Active days</span>
-                      {week.activeDays != null ? `${String(week.activeDays)} / 5` : '—'}
+                    <td className="col-span-2 px-4 py-3 text-end font-mono text-xs tabular-nums text-content-secondary max-lg:flex max-lg:justify-between">
+                      <span className="font-sans lg:hidden" aria-hidden="true">{t('results.days')}</span>
+                      {week.activeDays != null ? fmt.ltr(t('divisionWallet.sessions.count', { active: week.activeDays, total: sessionDays.length })) : '—'}
                     </td>
                   </tr>
                 ))}
@@ -783,13 +778,13 @@ function TraderDetails({ address }: { address: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 id="trader-history-title" className="text-xl font-semibold">
-                Multi-week Divisions trajectory
+                {t('divisionWallet.history.title')}
               </h2>
               <p className="mt-1 text-xs text-content-tertiary">
-                Published weekly outcomes and tier progression across audited scoring windows
+                {t('divisionWallet.history.intro')}
               </p>
             </div>
-            <LoadingInlineBadge label="Loading history…" />
+            <LoadingInlineBadge label={t('divisionWallet.history.loading')} />
           </div>
           <Panel>
             <LoadingState rows={3} />
@@ -801,12 +796,13 @@ function TraderDetails({ address }: { address: string }) {
 }
 
 export function DivisionsWalletPage() {
+  const { t } = useMessages()
   const { address = '' } = useParams()
   if (!isWalletAddress(address)) {
     return (
       <ErrorState
-        title="Invalid wallet address"
-        message="Enter a complete 0x-prefixed Ethereum wallet address."
+        title={t('divisionWallet.invalid.title')}
+        message={t('divisionWallet.invalid.message')}
       />
     )
   }
