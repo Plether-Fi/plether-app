@@ -197,14 +197,14 @@ Missing receipts leave net P&L unavailable. Pending settlement explanations and
 unexplained differences remain visible. Missing fill prices stop replay at the
 last verified point, including before a liquidation without a matching order.
 
-## Internationalization pilot
+## Internationalization
 
 The [implementation plan](../../docs/plans/insights-internationalization.md)
 now covers shared navigation, search, consent, page titles, Overview (`/`),
 Weekly Results (`/results`), read-only analytics, Divisions, identity flows,
 FX Sandbox and Macro.
 
-| Area | Reports included in the pilot |
+| Area | Localized reports |
 | --- | --- |
 | Markets | Execution, Oracle health, individual updates and feeds |
 | Accounts and trades | Wallet tabs, position replay and transaction receipts |
@@ -225,36 +225,26 @@ including statements, corrections and published summaries. External sign-in
 screens, verification widgets and legal documents follow their providers’
 language settings.
 
-Run the pilot locally from `apps/insights` after `npm ci`.
+The [release settings](src/i18n/release.json) enable English and all 11
+[translations](src/i18n/translations.json) in the normal build. On a first
+visit, Insights uses the first supported language in the browser's preference
+list. Open the Settings gear on desktop or the navigation menu on mobile
+and look for the globe above the theme switch to change the language.
 
-```sh
-VITE_INSIGHTS_I18N_PILOT=true npm run dev
-```
-
-Open the Settings gear on desktop or the navigation menu on mobile.
-Look for the globe above the theme switch. The pilot offers English
-and the 11 [translation candidates](src/i18n/translations.json).
-Expanded English (`en-XA`) and the right-to-left preview (`ar-XB`) are
-generated from English for layout checks.
-
-| Selector name | Locale | Browser language matches | Public status |
-| --- | --- | --- | --- |
-| Deutsch | `de-DE` | `de`, `de-DE` | Disabled pending review |
-| Español | `es-ES` | `es`, `es-ES` | Disabled pending review |
-| Français | `fr-FR` | `fr`, `fr-FR` | Disabled pending review |
-| Português (Brasil) | `pt-BR` | `pt`, `pt-BR` | Disabled pending review |
-| 日本語 | `ja-JP` | `ja`, `ja-JP` | Disabled pending review |
-| 한국어 | `ko-KR` | `ko`, `ko-KR` | Disabled pending review |
-| 简体中文 | `zh-CN` | `zh`, `zh-CN` | Disabled pending review |
-| Türkçe | `tr-TR` | `tr`, `tr-TR` | Disabled pending review |
-| Tiếng Việt | `vi-VN` | `vi`, `vi-VN` | Disabled pending review |
-| Bahasa Indonesia | `id-ID` | `id`, `id-ID` | Disabled pending review |
-| Italiano | `it-IT` | `it`, `it-IT` | Disabled pending review |
-
-The [release settings](src/i18n/release.json) keep public builds English-only.
-They omit the chooser and all translation assets even if the pilot flag or an
-old preference is present. Each language needs its own
-[review and approval](#language-release-and-rollback).
+| Selector name | Locale | Browser language matches |
+| --- | --- | --- |
+| English | `en` | `en` and regional English variants |
+| Deutsch | `de-DE` | `de`, `de-DE` |
+| Español | `es-ES` | `es`, `es-ES` |
+| Français | `fr-FR` | `fr`, `fr-FR` |
+| Português (Brasil) | `pt-BR` | `pt`, `pt-BR` |
+| 日本語 | `ja-JP` | `ja`, `ja-JP` |
+| 한국어 | `ko-KR` | `ko`, `ko-KR` |
+| 简体中文 | `zh-CN` | `zh`, `zh-CN` |
+| Türkçe | `tr-TR` | `tr`, `tr-TR` |
+| Tiếng Việt | `vi-VN` | `vi`, `vi-VN` |
+| Bahasa Indonesia | `id-ID` | `id`, `id-ID` |
+| Italiano | `it-IT` | `it`, `it-IT` |
 
 The browser stores explicit choices under `plether.insights.locale.v1`, with
 tab and memory fallbacks. “Use browser language” clears the override. Only
@@ -264,6 +254,11 @@ preference. Simplified Chinese matches `zh` and `zh-CN` only. A request for
 `zh-TW` or `zh-Hant` continues to the next preference. Disabled and invalid
 choices are ignored. English is the final fallback. Language never enters
 an API parameter, shared link or query key.
+
+Run `npm run dev` from `apps/insights` after `npm ci` to try the enabled
+languages. For layout checks, `VITE_INSIGHTS_I18N_PILOT=true npm run dev`
+also exposes disabled candidates, expanded English (`en-XA`) and the
+right-to-left preview (`ar-XB`). The flag has no effect on static builds.
 
 ### Adding or reviewing messages
 
@@ -282,7 +277,9 @@ an API parameter, shared link or query key.
    Review all translations of changed messages before accepting an English edit with
    `node scripts/i18n.mjs review <id> [<id> ...]`. Commit the updated
    `src/i18n/source-hashes.json` with the catalogs. This tracks source changes
-   separately from final language approval.
+   separately from final language approval. For each enabled language affected
+   by the edit, follow the [review and release steps](#language-release-and-rollback)
+   to update its catalog digest. An English edit affects all translations.
 4. Import the English catalog from the lazy feature. Register its route and
    shared dependencies in [catalog.ts](src/i18n/catalog.ts). Add an example
    for each new route, lazy page or redirect to [i18n-routes.json](scripts/i18n-routes.json).

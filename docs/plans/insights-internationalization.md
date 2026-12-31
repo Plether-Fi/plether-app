@@ -3,18 +3,21 @@
 [`apps/insights`](../../apps/insights/) · Baseline `3f23ff0a`
 
 **Implementation update.** Steps 1 through 3d and the engineering work for
-step 4 are in place. **English is the only released language.** German
+step 4 are in place. The [production configuration](../../apps/insights/src/i18n/release.json)
+enables English and eleven translations. These are German
 (`de-DE`), Spanish for Spain (`es-ES`), French for France (`fr-FR`),
 Brazilian Portuguese (`pt-BR`), Japanese (`ja-JP`), Korean (`ko-KR`),
 Simplified Chinese (`zh-CN`), Turkish (`tr-TR`), Vietnamese (`vi-VN`),
-Indonesian (`id-ID`) and Italian (`it-IT`) are disabled pending separate
-fluent and domain approvals.
+Indonesian (`id-ID`) and Italian (`it-IT`). Publication requires a separate
+manual deployment from `master`.
 The [review and release guide](../../apps/insights/README.md#language-release-and-rollback)
 covers the review packets, activation, verification and rollback.
 
-The [opt-in pilot](../../apps/insights/README.md#internationalization-pilot)
-has 7,371 messages per language across 32 catalogs. English JSON defines the
-typed IDs and fallback copy. Each translation loads from separate same-origin
+The [language selector](../../apps/insights/README.md#internationalization)
+defaults to the first supported browser preference. A saved selection takes
+precedence and English is the fallback. Each language has 7,371 messages
+across 32 catalogs. English JSON defines the typed IDs and fallback copy.
+Each translation loads from separate same-origin
 assets for the shared controls and the active route. The cache key includes
 both the locale and the catalog name.
 
@@ -125,8 +128,9 @@ Japanese and Korean characters using the local fonts.
 
 **Before publication**, obtain fluent and domain review of each exact paired
 catalog, including monetary inputs, risk terms, release windows, consent and
-signing instructions. Keep [each language disabled](../../apps/insights/src/i18n/release.json)
-until approved. Editing a translation invalidates that language’s review
+signing instructions. Keep each new language disabled until approved.
+Record reviewer sign-off separately from the catalog digests.
+Editing a translation invalidates that language’s review
 digest. Editing English invalidates every translation’s review digest.
 
 **After publication**, the [manual workflow](../../.github/workflows/deploy-insights.yml)
@@ -181,7 +185,7 @@ Steps 3a–3d can proceed in parallel once the pilot establishes the shared mess
 | 3b. Divisions and identity | Cover the leaderboard, wallet pages, badges, methodology, competition archive, registration and referrals. | Rank order, signed bytes, registration recovery and legacy links remain unchanged. |
 | 3c. FX Sandbox | Cover the quiz, lessons, spending and revenue simulations, charts, inputs, validation and downloads. | Switching during an edit preserves the scenario. Existing `/hedge` links and both CSV formats still work. |
 | 3d. Macro | Cover the hub, risk scanner, series, events, comparisons and methodology. Separate UI messages from editorial sources. | Deep links, replay selection and release windows agree across languages. No publication changes. |
-| 4. Release one language | Review coverage against every route in `App.tsx` before enabling the locale. | All [release checks](#translation-and-release-checks) pass. Verify the deployed shell and representative deep links with saved, detected and unsupported locales. |
+| 4. Release translations | Review coverage against every route in `App.tsx` for each language. | All [release checks](#translation-and-release-checks) pass. Verify the deployed shell and representative deep links with saved, detected and unsupported locales. |
 
 **Pilot test.** Extend [WeeklyResultsPage.test.tsx](../../apps/insights/src/pages/WeeklyResultsPage.test.tsx) with a populated historical `/results?week=<cursor>` fixture. Filter by handle, switch language and verify that the heading, count, date and accessible names update while the URL, search text, ranking, settlement asset and query key stay fixed. Repeat with an empty week and a failed refresh that retains saved results. In Playwright, check the mobile labels and reload to verify persistence.
 
@@ -200,7 +204,7 @@ At the baseline, [App.tsx](../../apps/insights/src/App.tsx) lazy-loads 33 page m
 
 ### Language choice
 
-1. Use the allowlist in `src/i18n/locales.ts`. Read each translation’s BCP 47 tag, native name, direction and bare language alias from `translations.json`, with independent release settings in `release.json`. Use an explicit selection first, then the first supported entry in `navigator.languages`, then English. Match exact tags before approved aliases. Ignore invalid, disabled and test-only entries. During the pilot, public builds enable only English.
+1. Use the allowlist in `src/i18n/locales.ts`. Read each translation’s BCP 47 tag, native name, direction and bare language alias from `translations.json`, with independent release settings in `release.json`. Use an explicit selection first, then the first supported entry in `navigator.languages`, then English. Match exact tags before approved aliases. Ignore invalid, disabled and test-only entries.
 2. Reuse [browserPreferences.ts](../../apps/insights/src/utils/browserPreferences.ts) with `plether.insights.locale.v1`. Save only explicit choices, offer “Use browser language” and support tab or memory fallback when storage fails. Avoid a locale cookie. [The Pages Worker](../../apps/insights/public/_worker.js) bypasses public API caching for non-referral cookies.
 3. Keep the keyboard-accessible language selector above the theme switch in the desktop Settings menu and mobile navigation drawer. Mark it with a globe and give it a translated name for screen readers. Use each language's own name and preserve search space, focus and drawer behavior. Update the document's `lang`, `dir` and [title](../../apps/insights/src/components/Layout.tsx) in the same render cycle.
 4. Keep paths, hashes, queries and redirects unchanged. A shared link opens in the recipient's language. Switching must preserve form drafts, selected charts and filters, wallet connection, registration progress and query cache. Keep `captureReferralFromUrl()` at startup. Never key the router, query client or wallet provider by language.
