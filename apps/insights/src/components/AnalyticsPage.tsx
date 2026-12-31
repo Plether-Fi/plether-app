@@ -1,10 +1,17 @@
-import type { ComponentProps } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { SettlementSymbol } from '../i18n/analytics/settlement'
 
-export function AnalyticsPage({ assetSymbol, ...props }: ComponentProps<'div'> & { assetSymbol: string }) {
+interface AnalyticsPageProps {
+  assetSymbol: string
+  className: string
+  children: ReactNode
+  ref?: RefObject<HTMLDivElement | null>
+}
+
+export function AnalyticsPage({ assetSymbol, className, children, ref }: AnalyticsPageProps) {
   return (
     <SettlementSymbol value={assetSymbol}>
-      <div {...props} />
+      <div ref={ref} className={className}>{children}</div>
     </SettlementSymbol>
   )
 }
