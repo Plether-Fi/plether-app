@@ -9,8 +9,10 @@ import {
   BRIDGE_ORIGIN_CHAINS,
   getBridgeChain,
   getBridgeToken,
+  isBridgeDepositBuildEnabled,
 } from '../bridge/registry'
-import type { BridgeOriginChainId, BridgeRuntimeConfig } from '../bridge/types'
+import { bitpontFundingUrl } from '../bridge/bitpont'
+import { BridgeRouteUnavailableError, type BridgeOriginChainId, type BridgeRuntimeConfig } from '../bridge/types'
 import {
   DEFAULT_PRICE_IMPACT_THRESHOLDS,
   formatBridgeTokenAmount,
@@ -198,6 +200,15 @@ export function BridgeDepositFlow({
   const isBlockedByImpact = quoteState.priceImpact?.level === 'blocked'
   const needsImpactConfirm = quoteState.priceImpact?.level === 'confirm' && !highImpactConfirmed
   const hasZeroOriginGas = balances.nativeBalance !== undefined && balances.nativeBalance === 0n
+  const fundingUrl =
+    isConnected && ownerAddress && parsedAmount > 0n && !balances.isLoading &&
+    selectedTokenBalance !== undefined && !exceedsBalance &&
+    balances.nativeBalance !== undefined && !hasZeroOriginGas &&
+    !bridgeDeposit.isBusy && !bridgeDeposit.pendingRecord && !bridgeDeposit.error && !isBlockedByImpact &&
+    !quoteState.quote && !quoteState.isDebouncing && !quoteState.isFetching && !quoteState.isLoading &&
+    quoteState.error instanceof BridgeRouteUnavailableError && isBridgeDepositBuildEnabled()
+      ? bitpontFundingUrl(bridgeConfig, selectedChain.chainId, selectedToken.address)
+      : undefined
 
   const canSubmit = Boolean(
     isConnected &&
@@ -350,6 +361,18 @@ export function BridgeDepositFlow({
         <Alert variant="error" hideIcon>
           {bridgeDeposit.error}
         </Alert>
+      ) : null}
+
+      {fundingUrl ? (
+        <aside className="space-y-1 text-sm text-content-secondary">
+          <p>External service. Bitpont can earn fees on eligible routes. Review a fresh quote and total costs.</p>
+          <a className="text-brand-peach underline" href={fundingUrl} target="_blank" rel="noopener noreferrer">
+            {isSameChainSwap ? 'Swap' : 'Bridge'} {selectedChain.chainId === 56 ? 'Binance-Peg USDC' : 'USDC'} to Arbitrum USDG on Bitpont ↗
+          </a>
+          <p>
+            Receive USDG in your Owner Wallet, then return to recheck your balance and deposit it into margin separately.
+          </p>
+        </aside>
       ) : null}
 
       <ModalActions

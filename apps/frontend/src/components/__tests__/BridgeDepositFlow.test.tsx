@@ -38,8 +38,8 @@ vi.mock('../../hooks/useBridgeQuote', () => ({
   useBridgeQuote: () => hookMocks.quoteState,
 }))
 
-import { BRIDGE_DESTINATION_USDG_ADDRESS } from '../../bridge/registry'
-import type { BridgeQuote } from '../../bridge/types'
+import * as registry from '../../bridge/registry'
+import { BridgeRouteUnavailableError, type BridgeQuote, type BridgeRuntimeConfig } from '../../bridge/types'
 import type { UseBridgeDepositResult } from '../../hooks/useBridgeDeposit'
 import type { UseDepositAddressResult } from '../../hooks/useDepositAddress'
 import { usePerpsUiStore } from '../../stores/perpsUiStore'
@@ -62,7 +62,7 @@ function sampleQuote(): BridgeQuote {
     fromChainId: 8453,
     toChainId: 42161,
     fromToken: BASE_USDC,
-    toToken: BRIDGE_DESTINATION_USDG_ADDRESS,
+    toToken: registry.BRIDGE_DESTINATION_USDG_ADDRESS,
     fromAddress: OWNER,
     toAddress: OWNER,
     fromAmount: '100000000',
@@ -115,6 +115,70 @@ beforeEach(() => {
 })
 
 describe('BridgeDepositFlow', () => {
+  it('only offers a separate wallet funding route for an unavailable mainnet quote', () => {
+    const build = vi.spyOn(registry, 'isBridgeDepositBuildEnabled').mockReturnValue(false)
+    const config: BridgeRuntimeConfig = {
+      enabled: true, provider: 'lifi', destinationChainId: 42161,
+      destinationToken: registry.BRIDGE_DESTINATION_USDG_ADDRESS, allowedOriginChainIds: [8453],
+      defaultSlippageBps: 25, maxSlippageBps: 50, priceImpactWarningBps: 30,
+      priceImpactConfirmBps: 100, priceImpactBlockBps: 200, quoteTtlMs: 30_000,
+    }
+    const deposit = createDepositStub()
+    const flow = () => (
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={8453}
+        isConnected
+        bridgeConfig={config}
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={deposit}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />
+    )
+    try {
+      hookMocks.quoteState.quote = undefined
+      hookMocks.quoteState.error = new BridgeRouteUnavailableError()
+      const { rerender } = render(flow())
+      fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '100' } })
+      const alternative = () => screen.queryByRole('link', { name: /Bitpont/ })
+      expect(alternative()).toBeNull()
+      build.mockReturnValue(true)
+      rerender(flow())
+      expect(alternative()).toHaveAttribute('href', 'https://www.bitpont.com/bridge/base/usdc/arbitrum/usdg/')
+      expect(alternative()).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(screen.getByText(/Owner Wallet.*separately/)).toBeVisible()
+      expect(deposit.executeBridge).not.toHaveBeenCalled()
+
+      hookMocks.balances.isLoading = true
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.isLoading = false
+      hookMocks.balances.nativeBalance = undefined
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.nativeBalance = 0n
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.nativeBalance = 100_000_000_000_000_000n
+      hookMocks.balances.getTokenBalance.mockReturnValueOnce(undefined)
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      hookMocks.balances.getTokenBalance.mockReturnValueOnce(99_000_000n)
+      rerender(flow())
+      expect(alternative()).toBeNull()
+      rerender(flow())
+      expect(alternative()).toBeVisible()
+      expect(screen.getByText(/Bitpont can earn fees/)).toBeVisible()
+      hookMocks.quoteState.error = { message: 'Invalid quote' }
+      rerender(flow())
+      expect(alternative()).toBeNull()
+    } finally {
+      build.mockRestore()
+    }
+  })
+
   it('renders a stable Route placeholder before an amount is entered', () => {
     hookMocks.quoteState.quote = undefined
     hookMocks.quoteState.priceImpact = null
@@ -347,7 +411,7 @@ describe('BridgeDepositFlow', () => {
           depositMode: 'atomic_margin',
           depositAdapterAddress: adapter,
           destinationChainId: 42161,
-          destinationToken: BRIDGE_DESTINATION_USDG_ADDRESS,
+          destinationToken: registry.BRIDGE_DESTINATION_USDG_ADDRESS,
           allowedOriginChainIds: [42161, 1, 8453, 10, 137, 56, 43114, 57073, 59144],
           defaultSlippageBps: 25,
           maxSlippageBps: 50,
