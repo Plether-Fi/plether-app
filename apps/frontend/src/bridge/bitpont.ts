@@ -28,6 +28,10 @@ const markets: Partial<Record<BridgeOriginChainId, { usdc: Address; url: string 
     usdc: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e',
     url: 'https://www.bitpont.com/bridge/avalanche/usdc/arbitrum/usdg/',
   },
+  57073: {
+    usdc: '0x2d270e6886d130d724215a266106e6832161eaed',
+    url: 'https://www.bitpont.com/bridge/evm-57073/usdc/arbitrum/usdg/',
+  },
   59144: {
     usdc: '0x176211869ca2b568f2a7d4ee941e073a821ee1ff',
     url: 'https://www.bitpont.com/bridge/evm-59144/usdc/arbitrum/usdg/',

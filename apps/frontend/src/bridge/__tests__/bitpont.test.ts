@@ -35,6 +35,7 @@ describe('Bitpont Owner Wallet funding', () => {
       [10, '0x0b2c639c533813f4aa9d7837caf62653d097ff85', 'https://www.bitpont.com/bridge/optimism/usdc/arbitrum/usdg/'],
       [137, '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', 'https://www.bitpont.com/bridge/polygon/usdc/arbitrum/usdg/'],
       [43114, '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e', 'https://www.bitpont.com/bridge/avalanche/usdc/arbitrum/usdg/'],
+      [57073, '0x2D270e6886d130D724215A266106e6832161EAEd', 'https://www.bitpont.com/bridge/evm-57073/usdc/arbitrum/usdg/'],
       [59144, '0x176211869ca2b568f2a7d4ee941e073a821ee1ff', 'https://www.bitpont.com/bridge/evm-59144/usdc/arbitrum/usdg/'],
     ] as const) {
       const enabled = { ...config, allowedOriginChainIds: [chain] }
