@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
@@ -221,6 +221,35 @@ async function checkTimeline(page, width, updateId) {
   return issues
 }
 
+// Render the original assets independently of the card renderer. Compare the
+// full lockup at both preview and download resolutions, including the gap.
+async function matchesBrandArtwork(preview, color) {
+  const mark = await readFile('public/logomark.svg', 'utf8')
+  const type = await readFile('public/logotype.svg', 'utf8')
+  const reference = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+    <rect width="1200" height="630" fill="${color}"/>
+    ${mark.replace('width="211" height="211"', 'x="60" y="48" width="54" height="54"')}
+    ${type.replace('width="297" height="77"', 'x="132" y="48" width="199" height="54"')}
+  </svg>`
+  return preview.evaluate(async (image, svg) => {
+    const original = new Image()
+    original.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    await Promise.all([image.decode(), original.decode()])
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    return [1, 2].every(scale => {
+      canvas.width = 1200 * scale
+      canvas.height = 630 * scale
+      function pixels(source) {
+        context.drawImage(source, 0, 0, canvas.width, canvas.height)
+        return context.getImageData(60 * scale, 48 * scale, 271 * scale, 54 * scale).data
+      }
+      const expected = pixels(original)
+      return pixels(image).every((value, i) => value === expected[i])
+    })
+  }, color === '#ff572d' ? reference.replaceAll('#FFF5F9', '#200b18') : reference)
+}
+
 // Oracle has two views in the standard fixtures and exercises the shared dialog.
 async function checkShareDialog(page, file, requestedStyle) {
   const issues = []
@@ -245,7 +274,7 @@ async function checkShareDialog(page, file, requestedStyle) {
     const source = decodeURIComponent(await preview.getAttribute('src'))
     if (!source.includes(`<rect width="1200" height="630" fill="${color}"`)) issues.push('4. Wrong background for ' + style)
     await modal.locator('.overflow-y-auto').first().evaluate(panel => { panel.scrollTop = 0 })
-    await preview.evaluate(image => image.decode())
+    if (!await matchesBrandArtwork(preview, color)) issues.push('Share card differs from the original Plether artwork in ' + style)
     for (const [width, height] of [[320, 568], [375, 320], [568, 320], [880, 481]]) {
       const size = style.toLowerCase() + '-' + width + 'x' + height
       await page.setViewportSize({ width, height })

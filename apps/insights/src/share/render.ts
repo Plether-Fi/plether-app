@@ -2,7 +2,8 @@ import type { Messages as MacroMessages } from '../i18n/macro'
 import type { Messages } from '../i18n/sharing'
 import { protocolComparison } from '../utils/protocolParam.ts'
 import { buildMacroMatrixCardSvg, buildMacroRecapCardSvg, macroCardText } from '../macro/macroCardSvg.js'
-import { fit, frame, INK, PEACH, SUBTLE, textWidth } from './frame.ts'
+import { LOGOTYPE } from './brandArtwork.ts'
+import { fit, frame, INK, PEACH, PLUM, SUBTLE, textWidth } from './frame.ts'
 import { createCardLayout, join, splitLines, type Artwork, type CardLayout } from './layout.ts'
 import { DEFAULT_CARD_STYLE, type ShareCardStyle } from './style.ts'
 import { oracleArtwork } from './oracleArtwork.ts'
@@ -45,15 +46,20 @@ function protocolArtwork(data: ProtocolTimelockShareCardData, layout: CardLayout
   }
 }
 
-function partnershipArtwork(data: PartnershipLockupShareCardData, { label, copy }: CardLayout): Artwork {
-  const title = 'Plether × ' + data.partnerName
+function partnershipArtwork(data: PartnershipLockupShareCardData, { label, copy, highlights }: CardLayout): Artwork {
+  const partner = '× ' + data.partnerName
+  // Align the original wordmark's baseline (y=58 in the artwork) to the partner name.
+  const logoRatio = 297 / 77
+  const typeSize = Math.min(94, Math.floor(1080 / (logoRatio + .25 + textWidth(partner))))
+  const width = typeSize * logoRatio
+  const logo = `<svg x="60" y="${String(250 - typeSize * 58 / 77)}" width="${String(width)}" height="${String(typeSize)}" viewBox="0 0 297 77" aria-label="Plether" fill="${highlights ? PLUM : INK}">${LOGOTYPE}</svg>`
   const headline = splitLines(data.headline, 3, 74)
   const size = Math.min(...headline.map(row => fit(row, 74)))
   return {
     section: copy('sharing.card.partners'), stamp: data.networkName,
-    body: label(title, 60, 250, fit(title, 94), PEACH) + headline.map((row, i) =>
+    body: logo + label(partner, 60 + width + typeSize * .25, 250, typeSize, INK) + headline.map((row, i) =>
       label(row, 60, 365 + i * 90, size, INK, 'start', 500)).join(''),
-    text: join(title, data.headline, data.networkName),
+    text: join('Plether ' + partner, data.headline, data.networkName),
   }
 }
 

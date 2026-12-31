@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { ProtocolTradeRecord } from '../api/execution'
 import type { ProtocolParameterRecord } from '../api/protocol'
@@ -13,7 +14,7 @@ import {
 import { parseOgImageRoute, previewQuery, resolveRouteOgMeta } from '../og/ogMeta.js'
 import { liveDivision, publishedDivision, weekId } from '../share/divisions'
 import { amount, networkInfo, percent } from '../share/format'
-import { GREEN, LONG, ORANGE, ORANGE_SUBTLE, PEACH, PLUM, RED, SHORT, WARNING } from '../share/frame'
+import { GREEN, INK, LONG, ORANGE, ORANGE_SUBTLE, PEACH, PLUM, RED, SHORT, WARNING } from '../share/frame'
 import { protocolCards } from '../share/markets'
 import { accountCard, fillCard, lifecycleCard, returnOnlyCard } from '../share/receipts'
 import { input } from '../test/divisions'
@@ -28,6 +29,19 @@ const origin = 'https://insights.example'
 const { account, network, observedAt } = examplePosition()
 const info = networkInfo(network)
 const txHash = '0x' + 'a'.repeat(64)
+
+describe('Official Plether share artwork', () => {
+  it.each(['orange', 'plum'] as const)('uses the media kit outlines and proportions with the %s card ink', style => {
+    const svg = buildOgCardSvg(null, style)
+    const artwork = (name: string) => readFileSync('public/' + name + '.svg', 'utf8')
+      .match(/<path [^>]+\/>/g)!.join('\n').replaceAll(/ fill="#[\da-f]{6}"/gi, '')
+    expect(svg).toContain(`aria-label="Plether" fill="${style === 'orange' ? PLUM : INK}"`)
+    expect(svg).toContain(`<svg width="54" height="54" viewBox="0 0 211 211">${artwork('logomark')}</svg>`)
+    expect(svg).toContain(`<svg x="72" width="199" height="54" viewBox="0 0 297 77">${artwork('logotype')}</svg>`)
+    expect(svg).toContain(`aria-label="Insights" fill="${style === 'orange' ? PLUM : '#FFAB96'}">${artwork('insights-logotype')}</svg>`)
+    expect(svg).not.toMatch(/>Plether<\/text>|<image\b/)
+  })
+})
 
 function check(data: ShareCardData, preview: ShareCardData | null = data) {
   const svg = buildShareCardSvg(data).replace(/<style>.*?<\/style>/s, '')
@@ -464,7 +478,12 @@ describe('Oracle, protocol and campaign cards', () => {
     const card = { ...info, kind: 'partnership_lockup' as const, partnerName: 'One & Two',
       headline: 'A single clear message for readers in a small feed', subline: 'Small technical claims',
       shareUrl: 'https://example.org' }
-    expect(check(card).documentElement.textContent).not.toContain('Small technical claims')
+    const doc = check(card)
+    expect(doc.documentElement.textContent).not.toContain('Small technical claims')
+    expect(doc.querySelector('title')?.textContent).toContain('Plether × One & Two')
+    expect(doc.querySelectorAll('svg[viewBox="0 0 297 77"]')).toHaveLength(2)
+    expect(doc.querySelector('svg[aria-label="Plether"]')).toHaveAttribute('fill', PLUM)
+    expect(Array.from(doc.querySelectorAll('text'), el => el.textContent)).toContain('× One & Two')
     expect(shareCardUrl(card, origin)).toBe('https://example.org')
     expect(shareCardUrl(card, origin, 'plum')).toBe('https://example.org')
     expect(shareCardUrl({ ...card, shareUrl: 'javascript:example' }, origin)).toBeNull()

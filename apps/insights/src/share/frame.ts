@@ -1,4 +1,5 @@
 import type { Messages } from '../i18n/sharing'
+import { INSIGHTS_LOGOTYPE, LOGOMARK, LOGOTYPE } from './brandArtwork.ts'
 import { DEFAULT_CARD_STYLE, type ShareCardStyle } from './style.ts'
 
 const SANS_FONT = 'Uncut Sans, -apple-system, BlinkMacSystemFont, sans-serif'
@@ -13,24 +14,19 @@ export function escapeXml(value: string | number | null | undefined) {
     .replaceAll("'", '&apos;')
 }
 
+// Match the official media kit lockup. Both SVGs retain their viewBox aspect
+// ratio, vertically centered in a 54px row with an 18px gap and a 199px wordmark.
+const SECTION_X = 372
 function renderBrandLockup(section: string, highlights: boolean) {
-  const mark = highlights ? PLUM : '#FFF5F9'
-  return `<g>
-    <g transform="translate(56, 45) scale(0.19)">
-      <path d="M178.41 206.91C194.343 206.91 207.26 193.993 207.26 178.06C207.26 162.127 194.343 149.21 178.41 149.21C162.477 149.21 149.56 162.127 149.56 178.06C149.56 193.993 162.477 206.91 178.41 206.91Z" fill="${mark}"/>
-      <path d="M65.13 72.82H0.27V137.64H65.13V72.82Z" fill="${mark}"/>
-      <path d="M65.4 145.64H0V210.47H65.4V145.64Z" fill="${mark}"/>
-      <path d="M137.99 145.64H73.13V210.47H137.99V145.64Z" fill="${mark}"/>
-      <path d="M137.98 0H73.13V64.82H137.98V0Z" fill="${mark}"/>
-      <path d="M65.13 0H0.28V64.82H65.13V0Z" fill="${mark}"/>
-      <path d="M210.84 0H145.98V64.82H210.84V0Z" fill="${mark}"/>
-      <path d="M210.84 72.82H145.98V137.64H210.84V72.82Z" fill="${mark}"/>
-      <path d="M73.13 72.82V137.64H137.99V72.82H73.13ZM105.56 134.08C89.63 134.08 76.71 121.17 76.71 105.23C76.71 89.29 89.63 76.39 105.56 76.39C121.49 76.39 134.41 89.3 134.41 105.23C134.41 121.16 121.49 134.08 105.56 134.08Z" fill="${mark}"/>
-    </g>
-    <text x="110" y="73" fill="${highlights ? PLUM : INK}" font-family="${SANS_FONT}" font-size="27" font-weight="700" letter-spacing="-0.4">Plether</text>
-    <line x1="216" y1="50" x2="216" y2="80" stroke="${highlights ? PLUM : '#ffab96'}" stroke-opacity="0.38" stroke-width="1.4" />
-    <text x="232" y="73" fill="${highlights ? PLUM : PEACH}" font-family="${SANS_FONT}" font-size="27" font-weight="700">${escapeXml(section)}</text>
-  </g>`
+  const subtitle = section === 'Insights'
+    ? `<svg x="${String(SECTION_X)}" width="156" height="54" viewBox="0 0 304 77" aria-label="Insights" fill="${highlights ? PLUM : '#FFAB96'}">${INSIGHTS_LOGOTYPE}</svg>`
+    : `<text x="${String(SECTION_X)}" y="38" fill="${highlights ? PLUM : PEACH}" font-family="${SANS_FONT}" font-size="38" font-weight="700">${escapeXml(section)}</text>`
+  return `<g transform="translate(60 0)" aria-label="Plether" fill="${highlights ? PLUM : INK}">
+    <svg width="54" height="54" viewBox="0 0 211 211">${LOGOMARK}</svg>
+    <svg x="72" width="199" height="54" viewBox="0 0 297 77">${LOGOTYPE}</svg>
+  </g>
+  <line x1="351" y1="6" x2="351" y2="48" stroke="${highlights ? PLUM : '#ffab96'}" stroke-opacity="0.38" stroke-width="2"/>
+  ${subtitle}`
 }
 
 export const PEACH = '#ffb79b'
@@ -119,7 +115,7 @@ export function frame(
 ) {
   const highlights = style === 'orange'
   const subtle = highlights ? ORANGE_SUBTLE : SUBTLE
-  const stampWidth = headerRight - (334 + textWidth(section) * 38)
+  const stampWidth = headerRight - SECTION_X - 28 - (section === 'Insights' ? 156 : textWidth(section) * 38)
   const units = Array.from(stamp).reduce((sum, char) => sum + (wide.test(char) ? 1 : .61), 0)
   const size = Math.max(1, Math.min(37, Math.floor(stampWidth / Math.max(1, units))))
   const lang = locale ? ` lang="${escapeXml(locale)}"` : ''
@@ -127,7 +123,7 @@ export function frame(
     <title>${escapeXml(referralUrl ? alt + ' · ' + referralLabel + ' ' + referralUrl : alt)}</title>
     <defs>${embeddedStyle}</defs>
     <rect width="1200" height="630" fill="${highlights ? ORANGE : PLUM}"/>
-    <g transform="translate(-18 ${referralUrl ? '-40' : '-16'}) scale(1.4)">${renderBrandLockup(section, highlights)}</g>
+    <g transform="translate(0 ${referralUrl ? '24' : '48'})">${renderBrandLockup(section, highlights)}</g>
     <text x="${String(headerRight)}" y="${referralUrl ? '62' : '86'}" text-anchor="end" fill="${subtle}" font-family="${MONO_FONT}" font-size="${String(size)}" font-weight="700">${escapeXml(stamp)}</text>${referralUrl ? referralBadge(referralUrl, highlights, headerRight, referralTag) : ''}
     <path d="M60 138H${String(headerRight)}" stroke="${subtle}" stroke-opacity=".28" stroke-width="2"/>
     <g font-family="${SANS_FONT}">${body}</g>

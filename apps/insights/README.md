@@ -485,6 +485,14 @@ keeps the selected style until the dialog closes. Shared Insights links with
 `style=plum` reopen in Plum and use the same style for their link preview.
 Image-only cards stay private to the export.
 
+The [shared frame](src/share/frame.ts) uses the media kit's 54 px mark,
+18 px gap and 199 px wordmark. Keep [the inline paths](src/share/brandArtwork.ts)
+in sync with `public/logomark.svg`, `public/logotype.svg` and
+`public/insights-logotype.svg`. The [artwork tests](src/utils/shareCard.test.ts)
+compare the paths with the original assets. Inlining lets browser exports,
+Open Graph previews and the command-line renderers use the same artwork
+without loading images or relying on a font for the brand.
+
 The dialog renders the selected observation in the current language.
 Download, Copy image and Share image use the same SVG as the preview.
 The image description and the suggested X post use the same localized
