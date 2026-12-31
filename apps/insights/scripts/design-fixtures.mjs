@@ -28,6 +28,153 @@ const publication = { ...previous, scoringRelease }
 
 const replay = replayPosition()
 const positionPath = `/wallets/${replay.account}/positions/${replay.position.positionId}`
+// One close and its settlement receipt appear on four different reports.
+const exit = replay.events.at(-1)
+const wallet = `/wallets/${replay.account}`
+const receipt = `/tx/${exit.txHash}`
+const trade = {
+  ...exit, id: `${exit.txHash}:2`, account: replay.account, identity: replay.identity,
+  side: replay.position.side, amountAssets: '10000000000', latencySeconds: 2,
+  oracleFrozen: false, frozenCloseSpreadAssets: null, keeperBountyAssets: null,
+  execution: replay.attribution.fills.exit.execution,
+}
+const latency = { sampleCount: 1, p50: 2, p95: 2, p99: 2, max: 2 }
+const recent = { network, observedAt: exit.occurredAt }
+const events = { ...recent, events: [], hasMore: false, nextCursor: null }
+export const analytics = {
+  wallet, receipt, positionPath,
+  data: {
+    '/execution/quality': {
+      ...recent, cohortEndAt: exit.occurredAt, volume24hAssets: trade.amountAssets, pendingOrderQueue: 0,
+      orderReliability: [], executionLatency: { seconds: latency, blocks: latency },
+      protections: {
+        indexedThroughBlock: trade.blockNumber, activeProtections: 0, triggered24h: 0, created24h: 0,
+        cancelled24h: 0, expired24h: 0,
+      },
+      liquidations: {
+        indexedThroughBlock: trade.blockNumber, updatedAt: exit.occurredAt,
+        watchedCandidates: 0, liquidations24h: 0, bountiesPaid24hAssets: '0',
+      },
+    },
+    '/execution/trades': { network, trades: [trade] },
+    '/execution/events': events,
+    [wallet + '/events']: events,
+    [wallet + '/summary']: {
+      ...recent, account: replay.account, identity: replay.identity, ledgerAvailable: false, ledger: null,
+      performance: {
+        totalTrades: 2, opensCount: 1, closesCount: 1, liquidationsCount: 0, activeDays: 1,
+        volumeAssets: '20000000000', realizedPnlAssets: exit.pnlAssets,
+        firstActivityAt: replay.events[0].occurredAt, lastActivityAt: exit.occurredAt,
+      },
+      balanceHistory: [], divisionsHistory: [], activity: [trade],
+      protections: { indexedThroughBlock: trade.blockNumber, items: [] },
+      lp: { balances: [], requestStates: [], requestEvents: [] },
+    },
+    [receipt]: {
+      network, txHash: trade.txHash, blockNumber: trade.blockNumber, occurredAt: trade.occurredAt,
+      executorAddress: replay.account, events: [trade],
+    },
+  },
+}
+
+// The same public address ties together a weekly result, a live mark, a
+// referral and a finalized archive row. No real wallet is needed for review.
+const trader = accounts[0].address
+const divisionWallet = '/divisions/wallets/' + trader
+const competition = {
+  slug: 'testnet-trading-2026-09', name: 'September Testnet Trading Competition', status: 'final',
+  startsAt: '2026-09-13T21:00:00Z', tradingCutoffAt: '2026-09-25T21:00:00Z', resultsAt: '2026-09-28T12:00:00Z',
+  startingBalance: '100000000000', minActiveDays: 5, participantCount: standings.length, eligibleCount: 3,
+  prizes: [600, 500, 400, 300, 200].map((amount, i) => ({ place: i + 1, amount: String(amount * 1e6) })),
+}
+const competitionPath = '/competitions/' + competition.slug
+const archiveWallet = competitionPath + '/wallets/' + trader
+const archived = standings.map(({ address, discordUsername, rank, weeklyReturnBps }, i) => ({
+  address, displayName: discordUsername, rank, pnl: String(weeklyReturnBps * 1e7), roiBps: weeklyReturnBps,
+  equity: String((10000 + weeklyReturnBps) * 1e7), volume: '2836200000000', trades: 81 - i, liquidations: 0,
+  realizedPnl: String(weeklyReturnBps * 1e7), activeDays: 7 - i, snapshotAt: competition.tradingCutoffAt,
+  eligible: i < 3, eligibilityStatus: i < 3 ? 'eligible' : 'pending', meetsActiveDaysRequirement: i < 3,
+  prizePlace: i < 3 ? rank : null, prizeAmountAssets: i < 3 ? competition.prizes[i].amount : null,
+}))
+function divisionWeek(week, pnl, isLive) {
+  const equity = String(100e9 + pnl)
+  return {
+    weekStart: Date.parse(week.startsAt) / 1000, weekStartsAt: week.startsAt, weekClosesAt: week.closesAt,
+    baselineBlock: isLive ? '332690121' : publication.source.baselineBlock.number,
+    cutoffBlock: isLive ? headBlock : publication.source.closingBlock.number, cutoffAt: isLive ? observedAt : week.closesAt,
+    releaseVersion: scoringRelease.version, assetSymbol: scoringRelease.assetSymbol, activeWeekdays: [true, true, isLive, false, false],
+    activity: {
+      tradesCount: 5, opensCount: 3, closesCount: 2, liquidationsCount: 0, volumeAssets: '1252818000000',
+      realizedPnlAssets: String(pnl - 1e9), depositsAssets: '0', withdrawalsAssets: '0',
+    },
+    equityBridge: {
+      startingEquityAssets: '100000000000', depositsAssets: '0', withdrawalsAssets: '0', adjustedEquityAssets: '100000000000',
+      cutoffEquityAssets: equity, weeklyPnlAssets: String(pnl), pendingCarryAssets: '0',
+    },
+    cutoffSnapshot: {
+      settlementBalanceAssets: String(Number(equity) - 1e9), freeSettlementAssets: String(Number(equity) - 11e9),
+      activePositionMarginAssets: '10000000000', otherLockedMarginAssets: '0', committedMarginAssets: '0',
+      executionBountyReserveAssets: '0', traderClaimBalanceAssets: '0', pendingOrderCount: 0, accountEquityAssets: equity,
+      freeBuyingPowerAssets: String(Number(equity) - 11e9), netEquityAssets: equity, pendingCarryAssets: '0',
+      economicEquityAssets: equity, hasPosition: true,
+      position: {
+        market: 'PLXY', side: 'long', size: '100000000000000000000000', marginAssets: '10000000000',
+        entryPrice: '93743619', unrealizedPnlAssets: '1000000000', liquidatable: false,
+      },
+    },
+  }
+}
+const publishedWeek = divisionWeek(publication.week, 13e9, false)
+const affiliate = {
+  tradingAccount: trader, discordUsername: 'cobalt', currentTier: publication.standings[0].tier, partnerLabel: null,
+}
+const referral = {
+  tradingAccount: accounts[1].address, discordUsername: 'kai_fx', currentTier: 'Silver',
+  hasTraded: true, code: 'COBALT', assignedAt: observedAt,
+}
+const referrals = { divisionsDiscontinued: false, total: 1, limit: 25, offset: 0 }
+export const identity = {
+  trader, divisionWallet, archiveWallet,
+  data: {
+    [divisionWallet]: {
+      network, account: trader, observedAt, identity: { discordUsername: 'cobalt', isDivisionsLinked: true },
+      liveWeek: divisionWeek(tradingWeek(Date.parse(fixtureDate)), 14.5e9, true), publishedWeek,
+      history: [{
+        ...publication.standings[0], weekStart: publishedWeek.weekStart, closingBlock: publishedWeek.cutoffBlock,
+        weekStartsAt: publishedWeek.weekStartsAt, weekClosesAt: publishedWeek.weekClosesAt, publishedAt: publication.publishedAt,
+      }],
+    },
+    ['/wallets/' + trader + '/referrals']: {
+      account: trader, divisionsDiscontinued: false, referredBy: null,
+      affiliate: {
+        currentTier: affiliate.currentTier, eligible: true, requiredTier: 'Silver',
+        codes: [{ code: referral.code, source: 'self_service', active: true, createdAt: observedAt }],
+        totalReferred: 1, activeReferred: 1, rankedReferred: 1,
+      },
+      referrals: { ...referrals, items: [referral] },
+    },
+    '/referrals/overview': {
+      divisionsDiscontinued: false, totalReferrers: 1, totalReferredWallets: 1,
+      activeReferredTraders: 1, rankedReferredTraders: 1, silverEligibleWallets: 2,
+    },
+    '/referrals/leaderboard': {
+      ...referrals, rankingMetric: 'referredCount', items: [{
+        ...affiliate, rank: 1, codes: [referral.code], hasPartnerCode: false,
+        referredCount: 1, activeReferredCount: 1, rankedReferredCount: 1, latestReferralAt: observedAt,
+      }],
+    },
+    '/referrals/recent': {
+      ...referrals, items: [{
+        refereeTradingAccount: referral.tradingAccount, refereeDiscordUsername: referral.discordUsername, refereeTier: referral.currentTier,
+        refereeHasTraded: true, referrerTradingAccount: trader, referrerDiscordUsername: affiliate.discordUsername,
+        referrerPartnerLabel: null, referrerTier: affiliate.currentTier, code: referral.code, assignedAt: observedAt,
+      }],
+    },
+    [competitionPath + '/leaderboard']: { competition, standings: archived, provisional: false, nextCursor: null },
+    [archiveWallet]: { competition, wallet: archived[0], activity: null, activityStatus: 'omitted_after_finalization' },
+  },
+}
+
 const common = {
   [positionPath]: replay,
   '/status': { healthy: true, chainId: network.chainId, latestIndexedBlock: Number(headBlock), latestIndexedAt: observedAt },
@@ -160,6 +307,6 @@ export function fixtureData(pathname, routePath = '/') {
   if (endpoint === '/overview' && (routePath === '/macro' || routePath.startsWith('/macro/'))) {
     return overview[endpoint]
   }
-  const page = { '/': overview, [positionPath]: overview, '/keepers': keeperData, '/oracle': oracle }[routePath]
-  return common[endpoint] ?? page?.[endpoint]
+  const page = { '/': overview, '/referrals': overview, [positionPath]: overview, '/keepers': keeperData, '/oracle': oracle }[routePath]
+  return common[endpoint] ?? identity.data[endpoint] ?? page?.[endpoint]
 }

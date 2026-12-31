@@ -98,6 +98,7 @@ export function lifecycleCard(detail?: Partial<PositionDetailResponse> | null): 
     market: pos.market || 'PLXY-PERP', side: pos.side, status: pos.status, positionId: pos.positionId,
     netPnlAssets: pos.netPnlAssets, roiBps: pos.roiBps, peakMarginAssets: pos.peakMarginAssets,
     maxLeverageLabel: formatLeverageX100(pos.maxLeverageX100), durationLabel: formatDurationCompact(pos.durationSeconds),
+    durationSeconds: pos.durationSeconds,
     observedAt: pos.status === 'open' ? detail.markObservedAt ?? detail.observedAt ?? '' : pos.closedAt ?? detail.observedAt ?? '',
     liquidatable: pos.liquidatable,
   }

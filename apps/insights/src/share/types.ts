@@ -1,3 +1,4 @@
+import type { ProtocolParameterUnit } from '../api/protocol'
 import type { Tier } from '../divisions/rules'
 import type { MacroMatrixCardPayload, MacroRecapCardPayload } from '../macro/viewModel'
 import type { PoolEfficiencySummary } from '../api/liquidity'
@@ -57,6 +58,10 @@ export interface DivisionShareCardData extends Trader {
   kind: 'division'
   tier?: Tier | null
   rank: number | null
+  // The browser formats the frozen score and dates in the selected language.
+  // Publishers can also supply preformatted English labels.
+  weeklyReturnPct?: number | null
+  weekClosesAt?: string | null
   weeklyReturnLabel: string
   weeklyPnlAssets?: string | null
   activeDays: number | null
@@ -88,6 +93,7 @@ export interface PositionLifecycleShareCardData extends Trader {
   peakMarginAssets?: string | null
   maxLeverageLabel: string
   durationLabel: string
+  durationSeconds?: number | null
   observedAt: string
   liquidatable?: boolean
 }
@@ -106,6 +112,8 @@ export interface OraclePriceShareCardData extends Network {
   basketPrice: string | null
   updateId?: string | null
   regime: string
+  statusCode?: string
+  frozen?: boolean
   statusTone: 'positive' | 'negative' | 'warning' | 'neutral'
   displayDeltaBps?: number | null
   change24hBps?: number | null
@@ -120,6 +128,7 @@ export interface ProtocolTimelockShareCardData extends Network {
   phase: 'queued' | 'executed' | 'verified_drift'
   parameterName: string
   parameterKey?: string
+  comparison?: { previous: string; current: string; unit: ProtocolParameterUnit }
   oldValue: string
   newValue: string
   contractName: string
@@ -133,7 +142,7 @@ export interface ProtocolTimelockShareCardData extends Network {
 
 export interface TradingSummaryShareCardData extends Network {
   kind: 'trading_summary'
-  window?: '24h' | '7d'
+  window: '24h' | '7d'
   periodLabel: string
   headlineMetricAssets?: string | null
   headlineValueOverride?: string | null

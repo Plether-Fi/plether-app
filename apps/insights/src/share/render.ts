@@ -1,45 +1,56 @@
+import type { Messages as MacroMessages } from '../i18n/macro'
+import type { Messages } from '../i18n/sharing'
+import { protocolComparison } from '../utils/protocolParam.ts'
 import { buildMacroMatrixCardSvg, buildMacroRecapCardSvg, macroCardText } from '../macro/macroCardSvg.js'
 import { fit, frame, INK, PEACH, SUBTLE, textWidth } from './frame.ts'
-import { createCardLayout, join, splitLines, timestamp, type Artwork, type CardLayout } from './layout.ts'
+import { createCardLayout, join, splitLines, type Artwork, type CardLayout } from './layout.ts'
 import { DEFAULT_CARD_STYLE, type ShareCardStyle } from './style.ts'
 import { oracleArtwork } from './oracleArtwork.ts'
 import { poolArtwork, tradingArtwork } from './poolArtwork.ts'
 import { accountArtwork, divisionArtwork, privateArtwork, receiptArtwork } from './traderArtwork.ts'
 import type { PartnershipLockupShareCardData, ProtocolTimelockShareCardData, ShareCardData, SummaryCard } from './types'
 
-function protocolArtwork(data: ProtocolTimelockShareCardData, { heading, pair, label, arrow, line }: CardLayout): Artwork {
+function protocolArtwork(data: ProtocolTimelockShareCardData, layout: CardLayout): Artwork {
+  const { heading, pair, label, arrow, line, copy, i18n } = layout
   const drift = data.phase === 'verified_drift'
   const queued = data.phase === 'queued'
-  const state = drift ? 'Verified' : queued ? 'Queued' : 'Executed'
-  const oldLabel = drift ? 'Release default' : 'Previous value'
-  const newLabel = queued ? 'Proposed value' : 'On-chain value'
+  const state = drift ? i18n?.t('analytics.verified') ?? 'Verified'
+    : queued ? copy('sharing.card.queued') : i18n?.t('analytics.executed') ?? 'Executed'
+  const oldLabel = copy(drift ? 'sharing.card.releaseDefault' : 'sharing.card.previousValue')
+  const newLabel = copy(queued ? 'sharing.card.proposedValue' : 'sharing.card.live')
   const block = data.blockNumber && /^\d+$/.test(data.blockNumber)
-    ? 'Block ' + BigInt(data.blockNumber).toLocaleString('en-US') : ''
-  const stamp = timestamp(data, data.effectiveAt)
+    ? i18n?.t('sharing.block', { block: i18n.fmt.block(data.blockNumber) }) ?? 'Block ' + BigInt(data.blockNumber).toLocaleString('en-US') : ''
+  const { stamp, source } = layout.stamp(data, data.effectiveAt)
   const detail = join(data.contractName, block || data.delayLabel)
-  // Bps and percentages are two ways of expressing a single parameter.
-  const simplify = (value: string) => /^[\d.]+% \(([\d,]+ bps)\)$/.exec(value)?.[1] ?? value
-  const oldValue = simplify(data.oldValue)
-  const newValue = simplify(data.newValue)
+  // Keep the full comparison in the caption. In the image, show just the
+  // basis points rather than presenting the same change in two units.
+  const comparison = data.comparison
+  const values = comparison && i18n ? protocolComparison(comparison.previous, comparison.current, comparison.unit, i18n) : data
+  const bps = (raw: string) => i18n?.t('analytics.unit.bps', { value: i18n.fmt.number(BigInt(raw)) })
+    ?? BigInt(raw).toLocaleString('en-US') + ' bps'
+  const oldValue = comparison?.unit === 'bps' ? bps(comparison.previous) : values.oldValue
+  const newValue = comparison?.unit === 'bps' ? bps(comparison.current) : values.newValue
   const left = textWidth(oldValue)
   const right = textWidth(newValue)
   const size = Math.min(132, Math.floor(910 / (left + right)))
   const y = 410 + Math.round(.35 * size)
   return {
-    section: 'Protocol', stamp,
+    section: copy('sharing.card.protocol'), stamp,
     body: heading(data.parameterName, { tag: state }) + pair(oldLabel, newLabel, 315, 47, SUBTLE, SUBTLE) +
       label(oldValue, 60, y, size, SUBTLE) + arrow(600 + (left - right) * size / 2, 410) +
       label(newValue, 1140, y, size, INK, 'end') + line(detail, 563, 45),
-    text: join(data.parameterName, state, oldLabel + ' ' + data.oldValue, newLabel + ' ' + data.newValue, detail, stamp),
+    text: join(data.parameterName, state,
+      drift && i18n ? i18n.t('sharing.releaseDefault', { value: values.oldValue }) : oldLabel + ' ' + values.oldValue,
+      !queued && i18n ? i18n.t('sharing.live', { value: values.newValue }) : newLabel + ' ' + values.newValue, detail, source),
   }
 }
 
-function partnershipArtwork(data: PartnershipLockupShareCardData, { label }: CardLayout): Artwork {
+function partnershipArtwork(data: PartnershipLockupShareCardData, { label, copy }: CardLayout): Artwork {
   const title = 'Plether × ' + data.partnerName
   const headline = splitLines(data.headline, 3, 74)
   const size = Math.min(...headline.map(row => fit(row, 74)))
   return {
-    section: 'Partners', stamp: data.networkName,
+    section: copy('sharing.card.partners'), stamp: data.networkName,
     body: label(title, 60, 250, fit(title, 94), PEACH) + headline.map((row, i) =>
       label(row, 60, 365 + i * 90, size, INK, 'start', 500)).join(''),
     text: join(title, data.headline, data.networkName),
@@ -47,6 +58,10 @@ function partnershipArtwork(data: PartnershipLockupShareCardData, { label }: Car
 }
 
 type Card = ShareCardData | SummaryCard
+
+// Only Macro routes supply the desk catalog and its observation formatters.
+// Nothing in the serialized card or public URL depends on this binding.
+export type CardLanguage = Messages & { macro?: MacroMessages }
 
 function artwork(data: Exclude<Card, { kind: 'macro_matrix' | 'macro_recap' }>, layout: CardLayout): Artwork {
   switch (data.kind) {
@@ -70,16 +85,25 @@ function artwork(data: Exclude<Card, { kind: 'macro_matrix' | 'macro_recap' }>, 
   }
 }
 
-export function cardText(data: Card) {
-  if (data.kind === 'macro_matrix' || data.kind === 'macro_recap') return macroCardText(data)
-  return artwork(data, createCardLayout()).text
+export function cardCopy(data: Card, i18n?: CardLanguage): Pick<Artwork, 'text' | 'compactText'> {
+  if (data.kind === 'macro_matrix' || data.kind === 'macro_recap') return { text: macroCardText(data, i18n?.macro) }
+  const { text, compactText } = artwork(data, createCardLayout(DEFAULT_CARD_STYLE, i18n))
+  return { text, compactText }
+}
+
+export function cardText(data: Card, i18n?: CardLanguage) {
+  return cardCopy(data, i18n).text
 }
 
 export function cardSvg(
-  data: Card, embeddedStyle = '', style: ShareCardStyle = DEFAULT_CARD_STYLE, referralUrl?: string | null,
+  data: Card, embeddedStyle = '', style: ShareCardStyle = DEFAULT_CARD_STYLE, referralUrl?: string | null, i18n?: CardLanguage,
 ) {
-  if (data.kind === 'macro_matrix') return buildMacroMatrixCardSvg(data, embeddedStyle, style)
-  if (data.kind === 'macro_recap') return buildMacroRecapCardSvg(data, embeddedStyle, style)
-  const { section, stamp, body, text, headerRight } = artwork(data, createCardLayout(style))
-  return frame(section, stamp, text, body, embeddedStyle, style, data.kind === 'return_only' ? null : referralUrl, headerRight)
+  if (data.kind === 'macro_matrix') return buildMacroMatrixCardSvg(data, embeddedStyle, style, i18n?.macro)
+  if (data.kind === 'macro_recap') return buildMacroRecapCardSvg(data, embeddedStyle, style, i18n?.macro)
+  const { section, stamp, body, text, headerRight } = artwork(data, createCardLayout(style, i18n))
+  return frame(section, stamp, text, body, {
+    embeddedStyle, style, headerRight, locale: i18n?.locale,
+    referralUrl: data.kind === 'return_only' ? null : referralUrl,
+    referralTag: i18n?.t('sharing.card.ref'), referralLabel: i18n?.t('sharing.card.referralLink'),
+  })
 }

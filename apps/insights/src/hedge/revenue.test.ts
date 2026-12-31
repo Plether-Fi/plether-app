@@ -152,7 +152,7 @@ describe('Protecting customers paying a USD invoice', () => {
   })
 
   it('distinguishes weak EUR, a broad USD rally and offsetting basket moves at identical customer prices', () => {
-    const [euro, broad, offset] = (['EUR −10%', 'USD rally', 'Offsetting moves'] as const).map(preset =>
+    const [euro, broad, offset] = (['euroDown', 'dollarRally', 'offsetting'] as const).map(preset =>
       priceRenewal(input, stressRenewal(latest, { ...parity, ...revenuePreset(preset, latest) }, 30)!))
     expect(euro.discount).toBe(11_000n * dollar)
     expect(euro.discount).toBe(broad.discount)
@@ -186,7 +186,7 @@ describe('Protecting customers paying a USD invoice', () => {
   it('suppresses hedge-dependent outcomes on a maintenance breach even if EUR later weakens', () => {
     const adverse: Renewal = { ...example, start: example.end, end: example.start }
     const stopped = priceRenewal({ ...input, leverage: 30 }, adverse)
-    expect(stopped.risk?.reason).toBe('Maintenance margin')
+    expect(stopped.risk?.reason).toBe('maintenance')
     expect(stopped.close).toBeNull()
     expect(stopped.hedged).toBeNull()
     expect(stopped.funding).toBeNull()

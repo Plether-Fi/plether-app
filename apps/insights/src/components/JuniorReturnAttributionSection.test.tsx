@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { LiquidityAttributionResponse } from '../api/liquidity'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 import { JuniorReturnAttributionSection } from './JuniorReturnAttributionSection'
 
 function buildMockAttribution(): LiquidityAttributionResponse {
@@ -83,6 +85,78 @@ describe('JuniorReturnAttributionSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '30d' }))
     expect(onRangeChange).toHaveBeenCalledWith('30d')
+  })
+
+  it.each([
+    ['de-DE', '7 T. +0,300 %', '+16,91 % APY', '30 T.'],
+    ['tr-TR', '7 gün +%0,300', 'APY +%16,91', '30g'],
+  ] as const)('localizes the window and signed rates in %s while retaining the API range key', async (locale, rate, apy, month) => {
+    const onRangeChange = vi.fn()
+    render(
+      <MemoryRouter initialEntries={['/liquidity']}>
+        <LocaleProvider initial={locale}>
+          <JuniorReturnAttributionSection
+            data={buildMockAttribution()}
+            onRangeChange={onRangeChange}
+            isLoading={false}
+            isError={false}
+          />
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(rate)).toBeVisible()
+    expect(screen.getByText(apy)).toBeVisible()
+    if (locale === 'tr-TR') expect(screen.getByText('-%0,090')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: month }))
+    expect(onRangeChange).toHaveBeenCalledWith('30d')
+  })
+
+  it.each([
+    ['es-ES', 'P&L liquidado de los traders', 'Cobros por tenencia', 'Rentabilidad neta Junior'],
+    ['fr-FR', 'P&L réglé des traders', 'Portage perçu', 'Rendement net Junior'],
+    ['pt-BR', 'P&L liquidado dos traders', 'Receita de carregamento', 'Retorno líquido Junior'],
+    ['ja-JP', 'トレーダーの決済済み損益', '回収済みの保有コスト', 'Juniorの純収益率'],
+    ['ko-KR', '트레이더 정산 손익', '징수한 보유 비용', 'Junior 순수익률'],
+    ['zh-CN', '已结算的交易者盈亏', '已收取的持仓费', 'Junior 净收益率'],
+    ['tr-TR', 'Uzlaşma sonrası yatırımcı K/Z', 'Tahsil edilen taşıma maliyeti', 'Net Junior getirisi'],
+    ['vi-VN', 'Lãi/lỗ đã quyết toán của nhà giao dịch', 'Chi phí nắm giữ đã thu', 'Lợi suất ròng Junior'],
+    ['id-ID', 'Laba/rugi trader yang diselesaikan', 'Biaya simpan yang diterima', 'Imbal hasil neto Junior'],
+    ['it-IT', 'P&L regolato dei trader', 'Costo di mantenimento incassato', 'Rendimento netto Junior'],
+  ] as const)('reads both lines of the %s return labels in chart order', async (locale, settled, carry, total) => {
+    render(
+      <MemoryRouter initialEntries={['/liquidity']}>
+        <LocaleProvider initial={locale}>
+          <JuniorReturnAttributionSection data={buildMockAttribution()} isLoading={false} isError={false} />
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    const chart = within(await screen.findByRole('group', { name: /cascada|cascade|cascata|ウォーターフォール|폭포형|瀑布图|şelale|thác nước|air terjun/ }))
+    expect(chart.getByRole('button', { name: new RegExp('^' + settled) })).toBeVisible()
+    const carryLabel = locale === 'es-ES' ? 'Coste de tenencia cobrado' : carry
+    expect(chart.getByRole('button', { name: new RegExp('^' + carryLabel) })).toBeVisible()
+    expect(chart.getByRole('button', { name: new RegExp('^' + total) })).toBeVisible()
+    const separator = locale === 'ja-JP' || locale === 'zh-CN' ? '' : ' '
+    const labels = chart.getAllByRole('button')
+      .map(bar => Array.from(bar.querySelectorAll('tspan'), line => line.textContent).join(separator))
+    expect(labels).toEqual(expect.arrayContaining([settled, carry, locale === 'zh-CN' ? 'Junior净收益率' : total]))
+  })
+
+  it('reserves room for the full forced liquidation label in a narrow Portuguese waterfall', async () => {
+    render(
+      <MemoryRouter initialEntries={['/liquidity']}>
+        <LocaleProvider initial="pt-BR">
+          <JuniorReturnAttributionSection data={buildMockAttribution()} isLoading={false} isError={false} />
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    const chart = within(await screen.findByRole('group', { name: /cascata/ }))
+    const labels = chart.getAllByRole('button')
+      .map(bar => Array.from(bar.querySelectorAll('tspan'), line => line.textContent).join(' '))
+    expect(labels).toEqual(expect.arrayContaining(['Taxas de liquidação forçada', 'Spread do oráculo', 'Cupom Senior']))
+    const liquidation = chart.getByText('liquidação forçada')
+    const carry = chart.getByText('Receita de')
+    // At 11px the second line of the liquidation label occupies about 94px.
+    expect(Number(carry.getAttribute('x')) - Number(liquidation.getAttribute('x'))).toBeGreaterThan(94)
   })
 
   it('shows unavailable notice and coverage progress bar when 90d history is still accumulating', () => {

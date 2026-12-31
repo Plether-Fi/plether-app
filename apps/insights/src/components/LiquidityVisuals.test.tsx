@@ -84,6 +84,7 @@ describe('LiquidityVisuals', () => {
       </MemoryRouter>,
     )
     expect(screen.getByText('Attribution report continuity')).toBeInTheDocument()
+    expect(screen.getByText('(1 recent report)')).toBeInTheDocument()
     expect(screen.getByText('1 clear')).toBeInTheDocument()
   })
 

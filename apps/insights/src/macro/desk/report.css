@@ -51,6 +51,7 @@
   white-space: normal;
   gap: var(--space-8);
 }
+.report-attribution .md-label { overflow-wrap: anywhere; }
 .report-attribution summary { width: fit-content; cursor: pointer; list-style: none; }
 .report-attribution summary::-webkit-details-marker { display: none; }
 .report-attribution .md-chevron { transform: rotate(135deg); margin-bottom: var(--space-4); border-color: currentColor; }
@@ -68,9 +69,9 @@
 .report-mix { padding-left: var(--space-28); border-left: 1px solid var(--md-rule); }
 .report-mix dl { margin-top: var(--space-4); }
 .report-mix dl > div { display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-12); min-height: var(--space-28); align-items: center; }
-.report-mix dt { color: var(--md-sub); }
+.report-mix dt { hyphens: auto; overflow-wrap: anywhere; color: var(--md-sub); }
 .report-mix dd, .report-number:has(.report-bar) {
-  display: grid; grid-template-columns: minmax(0, 1fr) var(--spacing-rate); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(var(--spacing-rate), max-content); align-items: center;
   text-align: right; gap: var(--space-12);
 }
 .report-actions { margin-top: var(--space-8); }
@@ -215,6 +216,7 @@
 }
 @container macro (width < 40rem) {
   .md-playbook .report-table.report-history th:first-child { width: 28%; }
+  .md-playbook .report-table.report-history th:nth-child(2) { width: 30%; }
   .report-history-options .md-choice { flex-basis: 100%; }
   .report-history-options .md-choice select { font-size: var(--text-xs); }
   .report-leaders { padding-block: var(--space-16); }
@@ -266,7 +268,8 @@
   .md-playbook .report-pair tr th:first-child { grid-column: 1 / -1; }
   .md-playbook .report-pair tbody tr th:first-child { color: var(--md-sub); font-weight: 550; }
   .md-playbook .report-pair tbody tr { padding-block: var(--space-4); }
-  .md-playbook .report-pair tbody td { font-size: var(--text-sm); }
+  /* A localized unit may need its own line. Keep each signed number intact. */
+  .md-playbook .report-pair tbody td { font-size: var(--text-sm); white-space: normal; }
   .report-pair tr:has(.report-bar) td { align-self: start; }
   .md-playbook .report-pair tr:has(.report-bar) td:last-child { padding-top: var(--space-8); }
   .report-pair tbody button { scroll-margin-block-start: calc(var(--report-offset) + var(--space-40) + var(--size-touch)); }

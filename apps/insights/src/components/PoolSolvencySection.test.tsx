@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { LiquiditySolvencyResponse } from '../api/liquidity'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 import { PoolSolvencySection } from './PoolSolvencySection'
 
 const HEALTHY_SOLVENCY: LiquiditySolvencyResponse = {
@@ -123,6 +125,33 @@ const HEALTHY_SOLVENCY: LiquiditySolvencyResponse = {
 }
 
 describe('PoolSolvencySection', () => {
+  it.each([
+    ['pt-BR', 'Depósito comum:', 'Disponível', 'Restrito'],
+    ['ja-JP', '通常の預入：', '利用可能', '制限あり'],
+    ['ko-KR', '일반 예치:', '사용 가능', '제한됨'],
+    ['zh-CN', '普通存款：', '可用', '受限'],
+    ['tr-TR', 'Normal yatırmalar:', 'Kullanılabilir', 'Kısıtlı'],
+    ['vi-VN', 'Tiền nạp thông thường:', 'Khả dụng', 'Hạn chế'],
+    ['id-ID', 'Setoran biasa:', 'Tersedia', 'Terbatas'],
+    ['it-IT', 'Depositi ordinari:', 'Disponibile', 'Con restrizioni'],
+  ] as const)('describes deposit availability independently of position status in %s', async (locale, label, available, restricted) => {
+    const view = (allowed: boolean) => (
+      <MemoryRouter initialEntries={['/liquidity']}>
+        <LocaleProvider initial={locale}>
+          <PoolSolvencySection
+            data={{ ...HEALTHY_SOLVENCY, solvency: { ...HEALTHY_SOLVENCY.solvency, canAcceptOrdinaryDeposits: allowed } }}
+            isLoading={false}
+            isError={false}
+          />
+        </LocaleProvider>
+      </MemoryRouter>
+    )
+    const { rerender } = render(view(true))
+    expect(await screen.findByText(label)).toHaveTextContent(available)
+    rerender(view(false))
+    expect(screen.getByText(label)).toHaveTextContent(restricted)
+  })
+
   it('renders healthy solvency envelope, LP waterfall, and verified custody audit', () => {
     render(
       <PoolSolvencySection

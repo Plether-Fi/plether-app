@@ -1,11 +1,8 @@
+import { type Messages, useMessages } from '../i18n/wallet'
 import { useMemo, useState } from 'react'
-import {
-  formatLeverageX100,
-  type ExposureTimelinePoint,
-} from '../api/positions'
+import { type ExposureTimelinePoint } from '../api/positions'
 import { chartInspection } from './chartInspection'
 import { useContainerWidth } from '../hooks/useContainerWidth'
-import { formatCompactAssets, formatUtc } from '../utils/format'
 import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, Panel } from './ui'
 import { SlidingGroup } from './SlidingGroup'
@@ -20,7 +17,7 @@ type ExposureChartMode = 'notional' | 'leverage'
 const DEFAULT_WIDTH = 1040
 const HEIGHT = 236
 const PAD_LEFT = 12
-const PAD_RIGHT = 76
+const PAD_RIGHT = 98
 const PAD_TOP = 18
 const PAD_BOTTOM = 34
 
@@ -29,15 +26,16 @@ function parseAssetNum(raw: string): number {
   return Number.isFinite(n) ? n / 1_000_000 : 0
 }
 
-function formatAxisNotional(value: number): string {
+function formatAxisNotional(i18n: Messages, value: number): string {
   const abs = Math.abs(value)
   const sign = value > 0 ? '+' : value < 0 ? '-' : ''
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`
-  if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(1)}K`
-  return `${sign}${abs.toFixed(0)}`
+  if (abs >= 1_000_000) return i18n.t('analytics.signAbsM', { sign, abs: i18n.fmt.decimal(abs / 1_000_000, 1) })
+  if (abs >= 1_000) return i18n.t('analytics.signAbsK', { sign, abs: i18n.fmt.decimal(abs / 1_000, 1) })
+  return `${sign}${i18n.fmt.decimal(abs, 0)}`
 }
 
 export function WalletExposureChart({ points, releaseVersion }: WalletExposureChartProps) {
+  const i18n = useMessages()
   const [mode, setMode] = useState<ExposureChartMode>('notional')
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const [chartBoxRef, chartWidth] = useContainerWidth(DEFAULT_WIDTH)
@@ -100,9 +98,15 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
         negSegments,
         zeroY,
         yTicks: [
-          { y: yOf(paddedMax * 0.85), label: `${formatAxisNotional(paddedMax * 0.85)} L` },
-          { y: zeroY, label: 'FLAT 0' },
-          { y: yOf(-paddedMax * 0.85), label: `${formatAxisNotional(-paddedMax * 0.85)} S` },
+          {
+            y: yOf(paddedMax * 0.85),
+            label: i18n.t('wallet.paddedmaxL', { paddedMax: formatAxisNotional(i18n, paddedMax * 0.85) }),
+          },
+          { y: zeroY, baseline: true, label: i18n.t('wallet.flat0') },
+          {
+            y: yOf(-paddedMax * 0.85),
+            label: i18n.t('wallet.axisnotionalS', { axisNotional: formatAxisNotional(i18n, -paddedMax * 0.85) }),
+          },
         ],
       }
     }
@@ -136,39 +140,46 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
       zeroY: baseLineY,
       yTicks: [
         { y: yOf(ceiling), label: `${String(ceiling)}×` },
-        { y: yOf(ceiling / 2), label: `${(ceiling / 2).toFixed(0)}×` },
+        { y: yOf(ceiling / 2), label: `${i18n.fmt.decimal(ceiling / 2, 0)}×` },
         { y: baseLineY, label: '0×' },
       ],
     }
-  }, [points, mode, plotW, plotH])
+  }, [i18n, points, mode, plotW, plotH])
 
   const activeIdx =
-    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < points.length
-      ? hoveredIdx
-      : points.length - 1
+    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < points.length ? hoveredIdx : points.length - 1
   const activePt = points.at(activeIdx)
-  const notional = activePt?.side === 'flat' ? '0.00 USDG' : formatCompactAssets(activePt?.absNotionalAssets)
-  const leverage = activePt?.side === 'flat' ? '0×' : formatLeverageX100(activePt?.leverageX100)
+  const notional =
+    activePt?.side === 'flat'
+      ? i18n.t('wallet.period000Usdg', { assetSymbol: i18n.assetSymbol })
+      : i18n.fmt.formatCompactAssets(activePt?.absNotionalAssets)
+  const leverage = activePt?.side === 'flat' ? '0×' : i18n.fmt.formatLeverageX100(activePt?.leverageX100)
 
   return (
     <Panel className="p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
           <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-            Market Exposure &amp; Leverage Over Time
+            {i18n.t('wallet.marketExposureLeverageOverTime')}
           </p>
           <p className="mt-1 text-xs text-content-tertiary">
             {mode === 'notional'
-              ? `Signed PLXY-PERP notional exposure (${releaseVersion ?? 'current'}): above zero is Long, below zero is Short`
-              : `Effective position leverage (notional ÷ locked margin) across every fill and margin top-up`}
+              ? i18n.t('wallet.signedPlxyPerpNotionalExposureAbove', {
+                  releaseVersion: releaseVersion ?? i18n.t('wallet.current'),
+                })
+              : i18n.t('wallet.effectivePositionLeverageNotionalLockedMargin')}
           </p>
         </div>
 
-        <SlidingGroup className="flex items-stretch gap-1 sm:shrink-0" role="group" aria-label="Exposure chart mode">
+        <SlidingGroup
+          className="flex items-stretch gap-1 sm:shrink-0"
+          role="group"
+          aria-label={i18n.t('wallet.exposureChartMode')}
+        >
           {(
             [
-              ['notional', 'Net Exposure (USDG)'],
-              ['leverage', 'Leverage (×)'],
+              ['notional', i18n.t('wallet.exposureAxis', { assetSymbol: i18n.assetSymbol })],
+              ['leverage', i18n.t('analytics.leverageAxis')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -194,8 +205,8 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
       {!chart || !activePt ? (
         <div className="mt-4">
           <EmptyState
-            title="No exposure history yet"
-            message="This Trading Account has not opened a PLXY-PERP position on the active release."
+            title={i18n.t('wallet.noExposureHistoryYet')}
+            message={i18n.t('wallet.thisTradingAccountHasNotOpened')}
           />
         </div>
       ) : (
@@ -203,9 +214,7 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
           {/* Calm single-line telemetry readout */}
           <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/20 bg-app-bg px-4 py-2 text-xs">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-content-tertiary">
-                {formatUtc(activePt.occurredAt)}
-              </span>
+              <span className="font-mono text-content-tertiary">{i18n.fmt.formatUtc(activePt.occurredAt)}</span>
               <span
                 className={`border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase ${
                   activePt.side === 'long'
@@ -215,24 +224,22 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
                       : 'border-brand-border/30 bg-surface-panel text-content-tertiary'
                 }`}
               >
-                {activePt.side}
+                {i18n.code(activePt.side)}
               </span>
-              <span className="text-content-secondary">{activePt.eventType}</span>
+              <span className="text-content-secondary">{i18n.activity(activePt.eventType)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono tabular-nums">
               <span>
-                <span className="text-content-tertiary">Notional </span>
+                <span className="text-content-tertiary">{i18n.t('wallet.notional')}</span>
                 <span className="font-semibold text-content-primary">{notional}</span>
               </span>
               <span>
-                <span className="text-content-tertiary">Leverage </span>
+                <span className="text-content-tertiary">{i18n.t('wallet.leverage')}</span>
                 <span className="font-semibold text-chart-accent">{leverage}</span>
               </span>
               <span>
-                <span className="text-content-tertiary">Margin </span>
-                <span className="text-content-primary">
-                  {formatCompactAssets(activePt.marginAssets)}
-                </span>
+                <span className="text-content-tertiary">{i18n.t('wallet.margin')}</span>
+                <span className="text-content-primary">{i18n.fmt.formatCompactAssets(activePt.marginAssets)}</span>
               </span>
             </div>
           </div>
@@ -244,13 +251,21 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
               className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
               aria-label={
                 mode === 'notional'
-                  ? 'Wallet signed notional exposure over time'
-                  : 'Wallet effective leverage over time'
+                  ? i18n.t('wallet.walletSignedNotionalExposureOverTime')
+                  : i18n.t('wallet.walletEffectiveLeverageOverTime')
               }
               {...chartInspection({
-                count: points.length, index: activeIdx, width: chartWidth, select: setHoveredIdx,
-                xAt: i => chart.coords[i].x,
-                valueText: `${formatUtc(activePt.occurredAt)}, ${activePt.side}, notional ${notional}, leverage ${leverage}`,
+                count: points.length,
+                index: activeIdx,
+                width: chartWidth,
+                select: setHoveredIdx,
+                xAt: (i) => chart.coords[i].x,
+                valueText: i18n.t('wallet.notionalLeverage', {
+                  occurredAt: i18n.fmt.formatUtc(activePt.occurredAt),
+                  side: i18n.code(activePt.side),
+                  notional,
+                  leverage,
+                }),
               })}
             >
               <ChartTimeAxis
@@ -270,12 +285,8 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
                     x2={chartWidth - PAD_RIGHT}
                     y2={tick.y}
                     stroke="currentColor"
-                    className={
-                      tick.label.startsWith('FLAT')
-                        ? 'text-brand-border/50'
-                        : 'text-brand-border/20'
-                    }
-                    strokeDasharray={tick.label.startsWith('FLAT') ? '4 4' : undefined}
+                    className={'baseline' in tick ? 'text-brand-border/50' : 'text-brand-border/20'}
+                    strokeDasharray={'baseline' in tick ? '4 4' : undefined}
                     strokeWidth={1}
                   />
                   <text

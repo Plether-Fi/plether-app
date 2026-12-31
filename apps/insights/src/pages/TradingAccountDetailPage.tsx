@@ -1,28 +1,19 @@
+import { shortHash } from '../i18n/analytics'
+import { type Messages, useMessages } from '../i18n/accounts'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
-import {
-  InsightsApiError,
-  formatBpsPercent,
-  formatDurationSeconds,
-  formatSponsoredEthWei,
-  shortHash,
-  useTradingAccountDetail,
-  type KernelAccountOperationItem,
-} from '../api'
+import { InsightsApiError, useTradingAccountDetail, type KernelAccountOperationItem } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
-import {
-  PageBreadcrumbBar,
-  WalletPerspectiveSwitcher,
-} from '../components/PageBreadcrumbBar'
+import { PageBreadcrumbBar, WalletPerspectiveSwitcher } from '../components/PageBreadcrumbBar'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import '../components/wallet-activity.css'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
-import { formatUtc, isWalletAddress, shortAddress } from '../utils/format'
+import { isWalletAddress, shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
 type OpModeFilter = 'all' | 'sponsored' | 'eth' | 'cancel'
@@ -46,62 +37,64 @@ function utilizationBarClass(bps: number | null): string {
   return 'bg-chart-blue'
 }
 
-function opStatusBadge(op: KernelAccountOperationItem): { label: string; className: string } {
+function opStatusBadge(i18n: Messages, op: KernelAccountOperationItem): { label: string; className: string } {
   if (op.status === 'included') {
     if (op.executionSuccess === false) {
       return {
-        label: 'Reverted',
+        label: i18n.t('analytics.reverted'),
         className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
       }
     }
     return {
-      label: 'Included',
+      label: i18n.t('accounts.included'),
       className: 'border-positive/40 bg-positive/10 text-positive',
     }
   }
   if (op.status === 'pending') {
     if (op.observedStatus === 'observed_reverted') {
       return {
-        label: 'Reverted (awaiting finality)',
+        label: i18n.t('analytics.revertedAwaitingFinality'),
         className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
       }
     }
     if (op.observedStatus === 'observed_succeeded') {
       return {
-        label: 'Included (awaiting finality)',
+        label: i18n.t('analytics.includedAwaitingFinality'),
         className: 'border-positive/40 bg-positive/10 text-positive',
       }
     }
     return {
-      label: 'Pending',
+      label: i18n.t('analytics.pending'),
       className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
     }
   }
   if (op.status === 'nonce_consumed') {
     return {
-      label: op.cancellationHash ? 'Cancelled' : 'Nonce Used',
+      label: op.cancellationHash ? i18n.t('analytics.cancelled') : i18n.t('accounts.nonceUsed'),
       className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
     }
   }
   return {
-    label: 'Expired',
+    label: i18n.t('analytics.expired'),
     className: 'border-brand-border/40 bg-app-bg text-content-tertiary',
   }
 }
 
 function deploymentPill(
+  i18n: Messages,
   rpcAvailable: boolean,
   deployed: boolean,
   codeHashMatchesPinned: boolean | null,
 ): { tone: StatusTone; label: string } {
-  if (!rpcAvailable) return { tone: 'unknown', label: 'RPC Unavailable' }
-  if (!deployed) return { tone: 'degraded', label: 'Counterfactual (Not Deployed)' }
-  if (codeHashMatchesPinned === false) return { tone: 'blocked', label: 'Code Hash Mismatch' }
-  if (codeHashMatchesPinned === true) return { tone: 'live', label: 'Deployed · Pinned Kernel v4' }
-  return { tone: 'live', label: 'Deployed' }
+  if (!rpcAvailable) return { tone: 'unknown', label: i18n.t('accounts.rpcUnavailable') }
+  if (!deployed) return { tone: 'degraded', label: i18n.t('accounts.counterfactualNotDeployed') }
+  if (codeHashMatchesPinned === false) return { tone: 'blocked', label: i18n.t('accounts.codeHashMismatch') }
+  if (codeHashMatchesPinned === true) return { tone: 'live', label: i18n.t('accounts.deployedPinnedKernelV4') }
+  return { tone: 'live', label: i18n.t('accounts.deployed') }
 }
 
 export function TradingAccountDetailPage() {
+  const i18n = useMessages()
   const { address = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const normalizedAddress = address.trim().toLowerCase()
@@ -173,15 +166,15 @@ export function TradingAccountDetailPage() {
       <div className="space-y-4">
         <PageBreadcrumbBar
           items={[
-            { label: 'System', to: '/protocol' },
-            { label: 'Trading Accounts', to: '/trading-accounts' },
-            { label: 'Invalid address' },
+            { label: i18n.t('analytics.system'), to: '/protocol' },
+            { label: i18n.t('accounts.tradingAccounts'), to: '/trading-accounts' },
+            { label: i18n.t('analytics.invalidAddress') },
           ]}
         />
         <Panel>
           <EmptyState
-            title="Invalid smart account address"
-            message={`"${address}" is not a valid 20-byte EVM address.`}
+            title={i18n.t('accounts.invalidSmartAccountAddress')}
+            message={i18n.t('accounts.isNotAValid20Byte', { address })}
           />
         </Panel>
       </div>
@@ -200,19 +193,26 @@ export function TradingAccountDetailPage() {
   const ethSharePct = totalModeOps > 0 ? (((summary?.ethCount ?? 0) / totalModeOps) * 100) : 0
 
   const depPill = onchain
-    ? deploymentPill(onchain.rpcAvailable, onchain.deployed, onchain.codeHashMatchesPinned)
-    : { tone: 'unknown' as StatusTone, label: 'Loading on-chain state' }
+    ? deploymentPill(i18n, onchain.rpcAvailable, onchain.deployed, onchain.codeHashMatchesPinned)
+    : { tone: 'unknown' as StatusTone, label: i18n.t('accounts.loadingOnChainState') }
 
-  const freshnessTone: StatusTone = !data
-    ? query.isError
-      ? 'blocked'
-      : 'unknown'
-    : !data.configured
-      ? 'unknown'
-      : onchain?.codeHashMatchesPinned === false || onchain?.nonceSynced === false
-        ? 'degraded'
-        : 'live'
+  function accountBanner(): { tone: StatusTone; label: string } {
+    if (query.isLoading) return { tone: 'unknown', label: i18n.t('accounts.loadingKernelTelemetry') }
+    if (awaitingDeploy) {
+      return { tone: 'unknown', label: i18n.t('accounts.awaitingKernelTradingAccountsBackendDeploy') }
+    }
+    if (!data) return { tone: 'blocked', label: i18n.t('accounts.kernelTradingAccountsTelemetryUnavailable') }
+    if (!data.configured) return { tone: 'unknown', label: i18n.t('accounts.kernelV4GatewayUnconfigured') }
+    if (onchain?.codeHashMatchesPinned === false) {
+      return { tone: 'degraded', label: i18n.t('accounts.smartAccountCodeHashMismatch') }
+    }
+    if (onchain?.nonceSynced === false) {
+      return { tone: 'degraded', label: i18n.t('accounts.entrypointNonceDriftDetected') }
+    }
+    return { tone: 'live', label: i18n.t('accounts.kernelV4SmartAccountLive') }
+  }
 
+  const banner = accountBanner()
   const showSenderArb = claimArbiscan('address', normalizedAddress)
   const showOwnerArb = data?.ownerAddress ? claimArbiscan('address', data.ownerAddress) : false
 
@@ -220,8 +220,8 @@ export function TradingAccountDetailPage() {
     <div className="space-y-6">
       <PageBreadcrumbBar
         items={[
-          { label: 'System', to: '/protocol' },
-          { label: 'Trading Accounts', to: '/trading-accounts' },
+          { label: i18n.t('analytics.system'), to: '/protocol' },
+          { label: i18n.t('accounts.tradingAccounts'), to: '/trading-accounts' },
           { label: shortAddress(normalizedAddress) },
         ]}
         rightSlot={
@@ -230,21 +230,14 @@ export function TradingAccountDetailPage() {
       />
 
       <DataFreshnessBanner
+        loading={query.isLoading}
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={data?.network.releaseVersion ?? ctx.releaseVersion}
         blockNumber={ctx.blockNumber}
         observedAt={data?.observedAt ?? ctx.observedAt}
-        tone={freshnessTone}
-        statusLabel={
-          onchain?.codeHashMatchesPinned === false
-            ? 'Smart account code hash mismatch'
-            : onchain?.nonceSynced === false
-              ? 'EntryPoint nonce drift detected'
-              : data?.configured
-                ? 'Kernel v4 smart account live'
-                : 'Kernel v4 gateway unconfigured'
-        }
+        tone={banner.tone}
+        statusLabel={banner.label}
       />
 
       {/* Header */}
@@ -254,7 +247,7 @@ export function TradingAccountDetailPage() {
             <AddressAvatar address={normalizedAddress} size="detail" className="mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="font-mono text-xs uppercase tracking-kicker text-brand-detail">
-                ZeroDev Kernel v4 · Smart Wallet Inspector
+                {i18n.t('accounts.zerodevKernelV4SmartWalletInspector')}
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <h1 className="wrap-anywhere font-mono text-xl font-semibold text-content-primary sm:text-2xl">
@@ -262,7 +255,10 @@ export function TradingAccountDetailPage() {
                 </h1>
                 {data?.profile ? (
                   <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-tertiary">
-                    {data.profile.deployment} · EP v{data.profile.entryPointVersion}
+                    {i18n.t('accounts.epV', {
+                      deployment: data.profile.deployment,
+                      entryPointVersion: data.profile.entryPointVersion,
+                    })}
                   </span>
                 ) : null}
               </div>
@@ -271,11 +267,11 @@ export function TradingAccountDetailPage() {
               <div className="mt-2.5 flex flex-col gap-1.5 font-mono text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="w-24 text-xs uppercase tracking-label text-content-tertiary">
-                    Smart Acct
+                    {i18n.t('accounts.smartAcct')}
                   </span>
                   <Link
                     to={`/wallets/${normalizedAddress}`}
-                    title="Open Wallet Page for this smart account"
+                    title={i18n.t('accounts.openWalletPageForThisSmart')}
                     className="break-all text-content-primary hover:text-brand-peach hover:underline"
                   >
                     {normalizedAddress}
@@ -292,11 +288,11 @@ export function TradingAccountDetailPage() {
                 {data?.ownerAddress ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="w-24 text-xs uppercase tracking-label text-content-tertiary">
-                      Owner EOA
+                      {i18n.t('accounts.ownerEoa')}
                     </span>
                     <Link
                       to={`/wallets/${data.ownerAddress}`}
-                      title="Open Wallet Page for controlling Owner EOA"
+                      title={i18n.t('accounts.openWalletPageForControllingOwner')}
                       className="break-all text-brand-peach hover:underline"
                     >
                       {data.ownerAddress}
@@ -320,12 +316,20 @@ export function TradingAccountDetailPage() {
               to={`/wallets/${normalizedAddress}`}
               className="inline-flex min-h-touch items-center gap-1.5 border border-brand-peach/50 lg:min-h-control bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
             >
-              Open Wallet Page →
+              {i18n.t('accounts.openWalletPage')}
             </Link>
             {data?.firstSeenAt || data?.lastActivityAt ? (
               <div className="flex flex-col items-start gap-0.5 font-mono text-xs text-content-tertiary lg:items-end">
-                {data.firstSeenAt ? <span>First seen: {formatUtc(data.firstSeenAt)}</span> : null}
-                {data.lastActivityAt ? <span>Last active: {formatUtc(data.lastActivityAt)}</span> : null}
+                {data.firstSeenAt ? (
+                  <span>{i18n.t('accounts.firstSeen', { firstSeenAt: i18n.fmt.formatUtc(data.firstSeenAt) })}</span>
+                ) : null}
+                {data.lastActivityAt ? (
+                  <span>
+                    {i18n.t('accounts.lastActiveLastactivityat', {
+                      lastActivityAt: i18n.fmt.formatUtc(data.lastActivityAt),
+                    })}
+                  </span>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -340,8 +344,11 @@ export function TradingAccountDetailPage() {
                 tone={onchain.nonceSynced ? 'live' : 'blocked'}
                 label={
                   onchain.nonceSynced
-                    ? `Nonce Synced (EP #${onchain.entryPointNonce ?? '0'})`
-                    : `Nonce Drift (EP #${onchain.entryPointNonce ?? '?'} vs DB #${onchain.dbHighestNonce ?? '?'})`
+                    ? i18n.t('accounts.nonceSyncedEp', { entryPointNonce: onchain.entryPointNonce ?? '0' })
+                    : i18n.t('accounts.nonceDriftEpVsDb', {
+                        entryPointNonce: onchain.entryPointNonce ?? '?',
+                        dbHighestNonce: onchain.dbHighestNonce ?? '?',
+                      })
                 }
               />
             ) : null}
@@ -350,8 +357,12 @@ export function TradingAccountDetailPage() {
                 tone={lowEthGas ? 'degraded' : 'live'}
                 label={
                   lowEthGas
-                    ? `Low ETH Gas · ${formatSponsoredEthWei(onchain.ethBalanceWei, 5)}`
-                    : `ETH Gas · ${formatSponsoredEthWei(onchain.ethBalanceWei, 4)}`
+                    ? i18n.t('accounts.lowEthGas', {
+                        ethBalanceWei: i18n.fmt.formatSponsoredEthWei(onchain.ethBalanceWei, 5),
+                      })
+                    : i18n.t('accounts.ethGas', {
+                        ethBalanceWei: i18n.fmt.formatSponsoredEthWei(onchain.ethBalanceWei, 4),
+                      })
                 }
               />
             ) : null}
@@ -366,8 +377,10 @@ export function TradingAccountDetailPage() {
                 }
                 label={
                   !sponsorship.enabled
-                    ? 'Sponsorship Disabled'
-                    : `Hourly Cap ${formatBpsPercent(sponsorship.hourlyUtilizationBps)}`
+                    ? i18n.t('accounts.sponsorshipDisabled')
+                    : i18n.t('accounts.hourlyCap', {
+                        hourlyUtilizationBps: i18n.fmt.formatBpsPercent(sponsorship.hourlyUtilizationBps),
+                      })
                 }
               />
             ) : null}
@@ -376,7 +389,7 @@ export function TradingAccountDetailPage() {
                 className="inline-flex items-center border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-tertiary"
                 title={onchain.codeHash}
               >
-                CodeHash {shortHash(onchain.codeHash)}
+                {i18n.t('accounts.codehash', { codeHash: shortHash(onchain.codeHash, i18n) })}
               </span>
             ) : null}
           </div>
@@ -390,21 +403,21 @@ export function TradingAccountDetailPage() {
       ) : !data && awaitingDeploy ? (
         <Panel>
           <EmptyState
-            title="Per-account Kernel telemetry awaiting backend deploy"
-            message="Deploy the backend serving GET /api/insights/v1/trading-accounts/:address to inspect individual ZeroDev Kernel v4 smart wallets."
+            title={i18n.t('accounts.perAccountKernelTelemetryAwaitingBackend')}
+            message={i18n.t('accounts.deployTheBackendServingGetApiInsightsV1')}
           />
         </Panel>
       ) : !data && query.isError ? (
         <ErrorState
-          title="Unable to load Kernel smart account telemetry"
-          message={query.error instanceof Error ? query.error.message : 'Unexpected error'}
+          title={i18n.t('accounts.unableToLoadKernelSmartAccount')}
+          message={i18n.error(query.error)}
           onRetry={() => void query.refetch()}
         />
       ) : data && !data.configured ? (
         <Panel>
           <EmptyState
-            title="ZeroDev Kernel v4 gateway not active on this environment"
-            message="Once the Kernel v4 gateway is configured on this environment, on-chain bytecode verification, sponsorship quota usage, nonce lanes, and operation history for this address will appear here."
+            title={i18n.t('accounts.zerodevKernelV4GatewayNotActive')}
+            message={i18n.t('accounts.onceTheKernelV4GatewayIs')}
           />
         </Panel>
       ) : data && onchain && summary ? (
@@ -412,39 +425,38 @@ export function TradingAccountDetailPage() {
           {!data.found ? (
             <Panel className="border-brand-yellow/40 bg-brand-yellow/5 p-4">
               <p className="font-mono text-xs text-brand-yellow">
-                No Kernel v4 preparations or UserOperations recorded for this address yet. On-chain
-                EntryPoint v0.9 and ETH balance state is shown below.
+                {i18n.t('accounts.noKernelV4PreparationsOrUseroperations')}
               </p>
             </Panel>
           ) : null}
 
           {/* Unified Smart Account Gas, Quota & Execution Hero */}
-          <section aria-label="Kernel smart account detail KPIs">
+          <section aria-label={i18n.t('accounts.kernelSmartAccountDetailKpis')}>
             <Panel className="overflow-hidden">
               <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-12 lg:items-center">
                 <div className="lg:col-span-5 lg:border-r lg:border-brand-border/20 lg:pr-6">
                   <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                    Smart Account ETH Gas
+                    {i18n.t('accounts.smartAccountEthGas')}
                   </p>
                   <p
                     className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
                       lowEthGas ? 'text-warning' : 'text-content-primary'
                     }`}
                   >
-                    {onchain.ethBalanceWei != null
-                      ? formatSponsoredEthWei(onchain.ethBalanceWei, 4)
-                      : '—'}
+                    {onchain.ethBalanceWei != null ? i18n.fmt.formatSponsoredEthWei(onchain.ethBalanceWei, 4) : '—'}
                   </p>
                   <p className="mt-1 font-mono text-xs text-content-tertiary">
-                    EP v0.9 nonce {onchain.entryPointNonce ?? '—'} · DB max{' '}
-                    {onchain.dbHighestNonce ?? '—'}
+                    {i18n.t('accounts.epV09NonceDbMax', {
+                      entryPointNonce: onchain.entryPointNonce ?? '—',
+                      dbHighestNonce: onchain.dbHighestNonce ?? '—',
+                    })}
                   </p>
                 </div>
 
                 <div className="space-y-3 lg:col-span-7">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
-                      <span className="text-content-tertiary">Hourly Sponsorship Quota</span>
+                      <span className="text-content-tertiary">{i18n.t('accounts.hourlySponsorshipQuota')}</span>
                       <span
                         className={`font-semibold tabular-nums ${
                           sponsorship && (sponsorship.hourlyUtilizationBps ?? 0) >= 9000
@@ -453,13 +465,15 @@ export function TradingAccountDetailPage() {
                         }`}
                       >
                         {sponsorship
-                          ? formatBpsPercent(sponsorship.hourlyUtilizationBps)
-                          : 'Not configured'}
+                          ? i18n.fmt.formatBpsPercent(sponsorship.hourlyUtilizationBps)
+                          : i18n.t('analytics.notConfigured')}
                         {sponsorship ? (
                           <span className="block font-normal text-content-tertiary xs:ml-2 xs:inline">
-                            ({formatSponsoredEthWei(sponsorship.hourlyUsedWei, 4)} /{' '}
-                            {formatSponsoredEthWei(sponsorship.hourlyCapWei, 4)} ·{' '}
-                            {String(sponsorship.activeReservedCount)} active)
+                            {i18n.t('accounts.active', {
+                              hourlyUsedWei: i18n.fmt.formatSponsoredEthWei(sponsorship.hourlyUsedWei, 4),
+                              hourlyCapWei: i18n.fmt.formatSponsoredEthWei(sponsorship.hourlyCapWei, 4),
+                              activeReservedCount: i18n.fmt.number(sponsorship.activeReservedCount),
+                            })}
                           </span>
                         ) : null}
                       </span>
@@ -482,20 +496,24 @@ export function TradingAccountDetailPage() {
 
                   <dl className="grid grid-cols-1 gap-3 border-t border-brand-border/15 pt-3 font-mono text-xs sm:grid-cols-2">
                     <div>
-                      <dt className="text-content-tertiary">Gas Mode Split</dt>
+                      <dt className="text-content-tertiary">{i18n.t('accounts.gasModeSplit')}</dt>
                       <dd className="mt-0.5 text-base font-bold tabular-nums text-content-primary">
                         {totalModeOps > 0
-                          ? `${sponsoredSharePct.toFixed(0)}% / ${ethSharePct.toFixed(0)}%`
+                          ? `${i18n.fmt.percent(sponsoredSharePct, 0)} / ${i18n.fmt.percent(ethSharePct, 0)}`
                           : '—'}
                       </dd>
                       <dd className="text-xs text-content-tertiary">
-                        Sponsored {summary.sponsoredCount.toLocaleString('en-US')} · ETH-paid{' '}
-                        {summary.ethCount.toLocaleString('en-US')} ·{' '}
-                        <span className="whitespace-nowrap">{formatSponsoredEthWei(summary.totalGasCostWei, 4)}</span>
+                        {i18n.t('accounts.sponsoredEthPaid', {
+                          sponsoredCount: i18n.fmt.number(summary.sponsoredCount),
+                          ethCount: i18n.fmt.number(summary.ethCount),
+                        })}
+                        <span className="whitespace-nowrap">
+                          {i18n.fmt.formatSponsoredEthWei(summary.totalGasCostWei, 4)}
+                        </span>
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-content-tertiary">Execution &amp; Recovery</dt>
+                      <dt className="text-content-tertiary">{i18n.t('accounts.executionRecovery')}</dt>
                       <dd
                         className={`mt-0.5 text-base font-bold tabular-nums ${
                           summary.successRateBps != null && summary.successRateBps >= 9500
@@ -505,12 +523,14 @@ export function TradingAccountDetailPage() {
                               : 'text-content-primary'
                         }`}
                       >
-                        {formatBpsPercent(summary.successRateBps)}
+                        {i18n.fmt.formatBpsPercent(summary.successRateBps)}
                       </dd>
                       <dd className="text-xs text-content-tertiary">
-                        {summary.includedSucceeded.toLocaleString('en-US')} ok ·{' '}
-                        {summary.includedReverted.toLocaleString('en-US')} rev ·{' '}
-                        {summary.cancellationsAccepted.toLocaleString('en-US')} ETH cancels
+                        {i18n.t('accounts.okRevEthCancels', {
+                          includedSucceeded: i18n.fmt.number(summary.includedSucceeded),
+                          includedReverted: i18n.fmt.number(summary.includedReverted),
+                          cancellationsAccepted: summary.cancellationsAccepted,
+                        })}
                       </dd>
                     </div>
                   </dl>
@@ -523,12 +543,22 @@ export function TradingAccountDetailPage() {
           <section id="pending-lanes" aria-labelledby="pending-lanes-title" className="space-y-3 scroll-mt-24">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="pending-lanes-title" className="text-xl font-semibold">
-                Active Pending Nonce Lanes
+                {i18n.t('accounts.activePendingNonceLanes')}
               </h2>
               <span className="font-mono text-xs text-content-tertiary">
                 {data.pendingOperations.length === 0
-                  ? 'All nonce lanes clear'
-                  : `${String(data.pendingOperations.length)} pending${summary.oldestPendingAgeSeconds != null ? ` · oldest ${formatDurationSeconds(summary.oldestPendingAgeSeconds)}` : ''}`}
+                  ? i18n.t('accounts.allNonceLanesClear')
+                  : i18n.t('accounts.pending', {
+                      count: i18n.fmt.number(data.pendingOperations.length),
+                      state:
+                        summary.oldestPendingAgeSeconds != null
+                          ? i18n.t('accounts.oldest', {
+                              oldestPendingAgeSeconds: i18n.fmt.formatDurationSeconds(
+                                summary.oldestPendingAgeSeconds,
+                              ),
+                            })
+                          : '',
+                    })}
               </span>
             </div>
 
@@ -537,17 +567,31 @@ export function TradingAccountDetailPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-2xl text-left text-sm">
                     <caption className="sr-only">
-                      Currently pending Kernel UserOperations and nonce lane state
+                      {i18n.t('accounts.currentlyPendingKernelUseroperationsAndNonce')}
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
-                        <th scope="col" className="py-3 pl-4 pr-2.5">UserOp</th>
-                        <th scope="col" className="px-2.5 py-3">Mode</th>
-                        <th scope="col" className="px-2.5 py-3">Status</th>
-                        <th scope="col" className="px-2.5 py-3">Tx / Blocks</th>
-                        <th scope="col" className="px-2.5 py-3 text-right">Age</th>
-                        <th scope="col" className="px-2.5 py-3 text-right">Reserved / Expiry</th>
-                        <th scope="col" className="py-3 pl-2.5 pr-4 text-right">Cancel</th>
+                        <th scope="col" className="py-3 pl-4 pr-2.5">
+                          {i18n.t('accounts.userop')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3">
+                          {i18n.t('accounts.mode')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3">
+                          {i18n.t('analytics.status')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3">
+                          {i18n.t('accounts.txBlocks')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3 text-right">
+                          {i18n.t('accounts.age')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3 text-right">
+                          {i18n.t('accounts.reservedExpiry')}
+                        </th>
+                        <th scope="col" className="py-3 pl-2.5 pr-4 text-right">
+                          {i18n.t('accounts.cancel')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
@@ -559,16 +603,16 @@ export function TradingAccountDetailPage() {
                         const statusBadge =
                           p.observedStatus === 'observed_reverted'
                             ? {
-                                label: 'Reverted (awaiting finality)',
+                                label: i18n.t('analytics.revertedAwaitingFinality'),
                                 className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
                               }
                             : p.observedStatus === 'observed_succeeded'
                               ? {
-                                  label: 'Included (awaiting finality)',
+                                  label: i18n.t('analytics.includedAwaitingFinality'),
                                   className: 'border-positive/40 bg-positive/10 text-positive',
                                 }
                               : {
-                                  label: 'Pending',
+                                  label: i18n.t('analytics.pending'),
                                   className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
                                 }
                         return (
@@ -590,7 +634,7 @@ export function TradingAccountDetailPage() {
                                 {shortAddress(p.userOpHash)}
                               </div>
                               <div className="text-2xs tabular-nums text-content-tertiary">
-                                Nonce #{p.nonce}
+                                {i18n.t('accounts.nonceNonce', { nonce: p.nonce })}
                               </div>
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
@@ -604,10 +648,10 @@ export function TradingAccountDetailPage() {
                                 }`}
                               >
                                 {p.cancellationOnly
-                                  ? 'ETH Cancel'
+                                  ? i18n.t('accounts.ethCancel')
                                   : p.mode === 'sponsored'
-                                    ? 'Sponsored'
-                                    : 'ETH-Paid'}
+                                    ? i18n.t('accounts.sponsored')
+                                    : i18n.t('accounts.ethPaid')}
                               </span>
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
@@ -625,13 +669,14 @@ export function TradingAccountDetailPage() {
                                       txHash={p.observedTxHash}
                                       state={{
                                         from: `/trading-accounts/${normalizedAddress}`,
-                                        fromLabel: `Back to ${shortAddress(normalizedAddress)}`,
                                       }}
                                     />
                                   </div>
                                   {p.observedBlockNumber ? (
                                     <div className="text-2xs text-content-tertiary">
-                                      blk #{Number(p.observedBlockNumber).toLocaleString('en-US')}
+                                      {i18n.t('accounts.blkObservedblocknumber', {
+                                        observedBlockNumber: i18n.fmt.number(BigInt(p.observedBlockNumber)),
+                                      })}
                                     </div>
                                   ) : null}
                                 </>
@@ -642,31 +687,31 @@ export function TradingAccountDetailPage() {
                               )}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-neutral-info">
-                              {formatDurationSeconds(p.ageSeconds)}
+                              {i18n.fmt.formatDurationSeconds(p.ageSeconds)}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums">
                               <div className="text-content-primary">
                                 {p.reservedMaxCostWei
-                                  ? formatSponsoredEthWei(p.reservedMaxCostWei, 5)
+                                  ? i18n.fmt.formatSponsoredEthWei(p.reservedMaxCostWei, 5)
                                   : '—'}
                               </div>
                               {p.sponsorshipValidUntil ? (
                                 <div className="text-2xs text-content-tertiary">
-                                  {formatUtc(p.sponsorshipValidUntil)}
+                                  {i18n.fmt.formatUtc(p.sponsorshipValidUntil)}
                                 </div>
                               ) : null}
                             </td>
                             <td className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right">
                               {p.cancellationHash ? (
                                 <span className="border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 text-2xs font-semibold uppercase text-brand-peach">
-                                  Accepted
+                                  {i18n.t('accounts.accepted')}
                                 </span>
                               ) : p.cancellationPrepared ? (
                                 <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 text-2xs font-semibold uppercase text-brand-yellow">
-                                  Prepared
+                                  {i18n.t('accounts.prepared')}
                                 </span>
                               ) : (
-                                <span className="text-content-tertiary">None</span>
+                                <span className="text-content-tertiary">{i18n.t('analytics.none')}</span>
                               )}
                             </td>
                           </tr>
@@ -679,8 +724,7 @@ export function TradingAccountDetailPage() {
             ) : (
               <Panel className="px-4 py-3">
                 <p className="font-mono text-xs text-content-secondary">
-                  No pending Kernel UserOperations — all EntryPoint v0.9 nonce lanes are settled or
-                  clear.
+                  {i18n.t('accounts.noPendingKernelUseroperationsAllEntrypoint')}
                 </p>
               </Panel>
             )}
@@ -691,12 +735,24 @@ export function TradingAccountDetailPage() {
             <section aria-labelledby="sponsorship-quota-title" className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id="sponsorship-quota-title" className="text-xl font-semibold">
-                  Per-Account Sponsorship Quota &amp; Gas Spend
+                  {i18n.t('accounts.perAccountSponsorshipQuotaGasSpend')}
                 </h2>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-content-tertiary">
-                  <span>Max cost / op: {formatSponsoredEthWei(sponsorship.maxCostPerOpWei, 4)}</span>
-                  <span>Sponsored gas: {formatSponsoredEthWei(summary.sponsoredGasCostWei, 4)}</span>
-                  <span>Self-paid ETH: {formatSponsoredEthWei(summary.ethGasCostWei, 4)}</span>
+                  <span>
+                    {i18n.t('accounts.maxCostOp', {
+                      maxCostPerOpWei: i18n.fmt.formatSponsoredEthWei(sponsorship.maxCostPerOpWei, 4),
+                    })}
+                  </span>
+                  <span>
+                    {i18n.t('accounts.sponsoredGas', {
+                      sponsoredGasCostWei: i18n.fmt.formatSponsoredEthWei(summary.sponsoredGasCostWei, 4),
+                    })}
+                  </span>
+                  <span>
+                    {i18n.t('accounts.selfPaidEth', {
+                      ethGasCostWei: i18n.fmt.formatSponsoredEthWei(summary.ethGasCostWei, 4),
+                    })}
+                  </span>
                 </div>
               </div>
 
@@ -704,12 +760,12 @@ export function TradingAccountDetailPage() {
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-mono text-xs">
                     <span className="font-semibold text-content-primary">
-                      Rolling 1h Sponsorship Cap
+                      {i18n.t('accounts.rolling1hSponsorshipCap')}
                     </span>
                     <span className="tabular-nums text-content-secondary">
-                      {formatSponsoredEthWei(sponsorship.hourlyUsedWei, 5)} /{' '}
-                      {formatSponsoredEthWei(sponsorship.hourlyCapWei, 4)} (
-                      {formatBpsPercent(sponsorship.hourlyUtilizationBps)})
+                      {i18n.fmt.formatSponsoredEthWei(sponsorship.hourlyUsedWei, 5)} /{' '}
+                      {i18n.fmt.formatSponsoredEthWei(sponsorship.hourlyCapWei, 4)} (
+                      {i18n.fmt.formatBpsPercent(sponsorship.hourlyUtilizationBps)})
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden bg-app-bg">
@@ -721,20 +777,19 @@ export function TradingAccountDetailPage() {
                     />
                   </div>
                   <p className="text-xs text-content-tertiary">
-                    Active reserved authorizations plus settled sponsored gas over the last hour.
-                    Hitting 100% routes new trades to ETH-Paid mode.
+                    {i18n.t('accounts.activeReservedAuthorizationsPlusSettledSponsored')}
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-mono text-xs">
                     <span className="font-semibold text-content-primary">
-                      Concurrent Outstanding Cap
+                      {i18n.t('accounts.concurrentOutstandingCap')}
                     </span>
                     <span className="tabular-nums text-content-secondary">
-                      {formatSponsoredEthWei(sponsorship.outstandingUsedWei, 5)} /{' '}
-                      {formatSponsoredEthWei(sponsorship.outstandingCapWei, 4)} (
-                      {formatBpsPercent(sponsorship.outstandingUtilizationBps)})
+                      {i18n.fmt.formatSponsoredEthWei(sponsorship.outstandingUsedWei, 5)} /{' '}
+                      {i18n.fmt.formatSponsoredEthWei(sponsorship.outstandingCapWei, 4)} (
+                      {i18n.fmt.formatBpsPercent(sponsorship.outstandingUtilizationBps)})
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden bg-app-bg">
@@ -746,9 +801,9 @@ export function TradingAccountDetailPage() {
                     />
                   </div>
                   <p className="text-xs text-content-tertiary">
-                    {sponsorship.activeReservedCount} currently reserved/signed sponsorship
-                    authorization{sponsorship.activeReservedCount === 1 ? '' : 's'} awaiting
-                    settlement.
+                    {i18n.t('accounts.reservedAuthorizations', {
+                      activeReservedCount: sponsorship.activeReservedCount,
+                    })}
                   </p>
                 </div>
               </Panel>
@@ -760,11 +815,13 @@ export function TradingAccountDetailPage() {
             {activeOpHash ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-peach/35 bg-brand-peach/10 px-4 py-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-brand-peach">Filtered UserOperation</span>
-                  <span className="font-mono text-content-primary" title={activeOpHash}>
-                    {shortHash(activeOpHash)}
+                  <span className="font-semibold text-brand-peach">
+                    {i18n.t('analytics.filteredUseroperation')}
                   </span>
-                  <CopyButton value={activeOpHash} ariaLabel={`Copy ${activeOpHash}`} />
+                  <span className="font-mono text-content-primary" title={activeOpHash}>
+                    {shortHash(activeOpHash, i18n)}
+                  </span>
+                  <CopyButton value={activeOpHash} ariaLabel={i18n.t('analytics.copy', { activeOpHash })} />
                 </div>
                 <button
                   type="button"
@@ -775,18 +832,17 @@ export function TradingAccountDetailPage() {
                   }}
                   className="border border-brand-border/40 bg-surface-panel px-2.5 py-1 font-semibold text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
                 >
-                  Clear filter
+                  {i18n.t('analytics.clearFilter')}
                 </button>
               </div>
             ) : null}
             <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-end">
               <div>
                 <h2 id="account-ops-title" className="text-xl font-semibold">
-                  Kernel Operation &amp; Sponsorship Ledger
+                  {i18n.t('accounts.kernelOperationSponsorshipLedger')}
                 </h2>
                 <p className="mt-0.5 text-xs text-content-tertiary">
-                  Every recorded EntryPoint v0.9 UserOperation for this smart account across
-                  Sponsored, ETH-Paid, and ETH nonce-cancellation modes.
+                  {i18n.t('accounts.everyRecordedEntrypointV09Useroperation')}
                 </p>
               </div>
 
@@ -794,14 +850,14 @@ export function TradingAccountDetailPage() {
                 <SlidingGroup
                   className="grid grid-cols-2 gap-1 max-xs:w-full xs:flex xs:flex-wrap xs:items-center"
                   role="group"
-                  aria-label="Filter account operation mode"
+                  aria-label={i18n.t('accounts.filterAccountOperationMode')}
                 >
                   {(
                     [
-                      ['all', 'All Modes'],
-                      ['sponsored', 'Sponsored'],
-                      ['eth', 'ETH-Paid'],
-                      ['cancel', 'Cancellations'],
+                      ['all', i18n.t('accounts.allModes')],
+                      ['sponsored', i18n.t('accounts.sponsoredMode')],
+                      ['eth', i18n.t('accounts.ethPaid')],
+                      ['cancel', i18n.t('accounts.cancellations')],
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -823,17 +879,17 @@ export function TradingAccountDetailPage() {
                 </SlidingGroup>
 
                 <select
-                  aria-label="Filter account operation status"
+                  aria-label={i18n.t('accounts.filterAccountOperationStatus')}
                   value={statusFilter}
                   onChange={(event) => {
                     setStatusFilter(event.target.value as OpStatusFilter)
                   }}
                   className="min-h-touch border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 text-xs font-semibold text-content-primary max-xs:w-full lg:min-h-control focus:border-brand-peach/70 focus:outline-none"
                 >
-                  <option value="all">All statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="included">Included</option>
-                  <option value="retired">Retired / Expired</option>
+                  <option value="all">{i18n.t('accounts.allStatuses')}</option>
+                  <option value="pending">{i18n.t('analytics.pending')}</option>
+                  <option value="included">{i18n.t('accounts.included')}</option>
+                  <option value="retired">{i18n.t('accounts.retiredExpired')}</option>
                 </select>
               </div>
             </div>
@@ -842,34 +898,52 @@ export function TradingAccountDetailPage() {
               {filteredOperations.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="wallet-activity w-full sm:min-w-2xl text-left text-sm">
-                    <caption className="sr-only">
-                      Kernel v4 UserOperations for this smart account
-                    </caption>
+                    <caption className="sr-only">{i18n.t('accounts.kernelV4UseroperationsForThisSmart')}</caption>
                     <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
-                        <th scope="col" className="py-3 pl-4 pr-2.5">UserOp</th>
-                        <th scope="col" className="px-2.5 py-3">Mode</th>
-                        <th scope="col" className="px-2.5 py-3">Status</th>
-                        <th scope="col" className="px-2.5 py-3 text-right">Gas (Actual / Max)</th>
-                        <th scope="col" className="px-2.5 py-3">Tx</th>
-                        <th scope="col" className="px-2.5 py-3">Cancel</th>
-                        <th scope="col" className="py-3 pl-2.5 pr-4 text-right">Created</th>
+                        <th scope="col" className="py-3 pl-4 pr-2.5">
+                          {i18n.t('accounts.userop')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3">
+                          {i18n.t('accounts.mode')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3">
+                          {i18n.t('analytics.status')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3 text-right">
+                          {i18n.t('accounts.gasActualMax')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3">
+                          {i18n.t('analytics.tx')}
+                        </th>
+                        <th scope="col" className="px-2.5 py-3">
+                          {i18n.t('accounts.cancel')}
+                        </th>
+                        <th scope="col" className="py-3 pl-2.5 pr-4 text-right">
+                          {i18n.t('accounts.created')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
                       {filteredOperations.map((op) => {
-                        const badge = opStatusBadge(op)
+                        const badge = opStatusBadge(i18n, op)
                         return (
                           <tr key={op.userOpHash} className="hover:bg-brand-peach/[0.03]">
-                            <td data-label="UserOp" className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
+                            <td
+                              data-label={i18n.t('accounts.userop')}
+                              className="whitespace-nowrap py-2.5 pl-4 pr-2.5"
+                            >
                               <div title={op.userOpHash} className="text-content-primary">
                                 {shortAddress(op.userOpHash)}
                               </div>
                               <div className="text-2xs tabular-nums text-content-tertiary">
-                                Nonce #{op.nonce}
+                                {i18n.t('accounts.nonceNonce', { nonce: op.nonce })}
                               </div>
                             </td>
-                            <td data-label="Mode" className="max-sm:text-right whitespace-nowrap px-2.5 py-2.5">
+                            <td
+                              data-label={i18n.t('accounts.mode')}
+                              className="max-sm:text-right whitespace-nowrap px-2.5 py-2.5"
+                            >
                               <span
                                 className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   op.cancellationOnly
@@ -880,45 +954,54 @@ export function TradingAccountDetailPage() {
                                 }`}
                               >
                                 {op.cancellationOnly
-                                  ? 'ETH Cancel'
+                                  ? i18n.t('accounts.ethCancel')
                                   : op.mode === 'sponsored'
-                                    ? 'Sponsored'
-                                    : 'ETH-Paid'}
+                                    ? i18n.t('accounts.sponsored')
+                                    : i18n.t('accounts.ethPaid')}
                               </span>
                             </td>
-                            <td data-label="Status" className="whitespace-nowrap px-2.5 py-2.5">
+                            <td data-label={i18n.t('analytics.status')} className="whitespace-nowrap px-2.5 py-2.5">
                               <span
                                 className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-2xs font-semibold uppercase ${badge.className}`}
                               >
                                 {badge.label}
                               </span>
                             </td>
-                            <td data-label="Gas cost" className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums">
+                            <td
+                              data-label={i18n.t('accounts.gasCost2')}
+                              className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums"
+                            >
                               <div className="text-content-primary">
-                                {op.actualGasCostWei
-                                  ? formatSponsoredEthWei(op.actualGasCostWei, 5)
-                                  : '—'}
+                                {op.actualGasCostWei ? i18n.fmt.formatSponsoredEthWei(op.actualGasCostWei, 5) : '—'}
                               </div>
                               {op.reservedMaxCostWei ? (
                                 <div className="text-2xs text-content-tertiary">
-                                  max {formatSponsoredEthWei(op.reservedMaxCostWei, 5)}
+                                  {i18n.t('accounts.maxReservedmaxcostwei', {
+                                    reservedMaxCostWei: i18n.fmt.formatSponsoredEthWei(op.reservedMaxCostWei, 5),
+                                  })}
                                 </div>
                               ) : null}
                             </td>
-                            <td data-field="receipt" data-label="Tx" className="whitespace-nowrap px-2.5 py-2.5">
+                            <td
+                              data-field="receipt"
+                              data-label={i18n.t('analytics.tx')}
+                              className="whitespace-nowrap px-2.5 py-2.5"
+                            >
                               {op.txHash ? (
                                 <TxHashLink
                                   txHash={op.txHash}
                                   state={{
                                     from: `/trading-accounts/${normalizedAddress}`,
-                                    fromLabel: `Back to ${shortAddress(normalizedAddress)}`,
                                   }}
                                 />
                               ) : (
                                 <span className="text-content-tertiary">—</span>
                               )}
                             </td>
-                            <td data-label="Cancel" className="max-sm:text-right whitespace-nowrap px-2.5 py-2.5 text-content-tertiary">
+                            <td
+                              data-label={i18n.t('accounts.cancel')}
+                              className="max-sm:text-right whitespace-nowrap px-2.5 py-2.5 text-content-tertiary"
+                            >
                               {op.cancellationHash ? (
                                 <span title={op.cancellationHash} className="text-brand-yellow">
                                   {shortAddress(op.cancellationHash)}
@@ -927,8 +1010,11 @@ export function TradingAccountDetailPage() {
                                 '—'
                               )}
                             </td>
-                            <td data-label="Created" className="max-sm:col-span-full max-sm:text-left whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right tabular-nums text-content-tertiary">
-                              {formatUtc(op.createdAt)}
+                            <td
+                              data-label={i18n.t('accounts.created')}
+                              className="max-sm:col-span-full max-sm:text-left whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right tabular-nums text-content-tertiary"
+                            >
+                              {i18n.fmt.formatUtc(op.createdAt)}
                             </td>
                           </tr>
                         )
@@ -940,13 +1026,15 @@ export function TradingAccountDetailPage() {
                 <EmptyState
                   title={
                     activeOpHash
-                      ? 'UserOperation not found in ledger'
-                      : 'No matching Kernel operations'
+                      ? i18n.t('accounts.useroperationNotFoundInLedger')
+                      : i18n.t('accounts.noMatchingKernelOperations')
                   }
                   message={
                     activeOpHash
-                      ? `UserOperation ${shortHash(activeOpHash)} is not recorded for this smart account yet. If it was just signed or not yet submitted, refresh shortly or clear the filter.`
-                      : 'Switch the payment mode or status filter to inspect other UserOperations for this smart account.'
+                      ? i18n.t('accounts.useroperationIsNotRecordedForThis', {
+                          activeOpHash: shortHash(activeOpHash, i18n),
+                        })
+                      : i18n.t('accounts.switchThePaymentModeOrStatusFilterTo')
                   }
                 />
               )}
@@ -954,12 +1042,18 @@ export function TradingAccountDetailPage() {
           </section>
 
           {/* Cancellations & Unsubmitted Preparations Audit Trail */}
-          <section aria-label="Cancellations and unsubmitted preparations" className="grid gap-4 xl:grid-cols-2">
+          <section
+            aria-label={i18n.t('accounts.cancellationsAndUnsubmittedPreparations')}
+            className="grid gap-4 xl:grid-cols-2"
+          >
             <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <h2 className="text-base font-semibold">ETH Nonce Cancellations</h2>
+                <h2 className="text-base font-semibold">{i18n.t('accounts.ethNonceCancellations')}</h2>
                 <span className="font-mono text-xs text-content-tertiary">
-                  {summary.cancellationsAccepted} accepted / {summary.cancellationsPrepared} prepared
+                  {i18n.t('accounts.acceptedPrepared', {
+                    cancellationsAccepted: summary.cancellationsAccepted,
+                    cancellationsPrepared: summary.cancellationsPrepared,
+                  })}
                 </span>
               </div>
               <Panel>
@@ -967,14 +1061,22 @@ export function TradingAccountDetailPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <caption className="sr-only">
-                        ETH nonce-cancellation recoveries for this smart account
+                        {i18n.t('accounts.ethNonceCancellationRecoveriesForThis')}
                       </caption>
                       <thead className="border-b border-brand-border/25 uppercase tracking-label text-content-tertiary">
                         <tr>
-                          <th scope="col" className="py-2.5 pl-4 pr-2">Original Op</th>
-                          <th scope="col" className="px-2 py-2.5 text-right">Nonce</th>
-                          <th scope="col" className="px-2 py-2.5">State</th>
-                          <th scope="col" className="py-2.5 pl-2 pr-4 text-right">Created</th>
+                          <th scope="col" className="py-2.5 pl-4 pr-2">
+                            {i18n.t('accounts.originalOp')}
+                          </th>
+                          <th scope="col" className="px-2 py-2.5 text-right">
+                            {i18n.t('accounts.nonce')}
+                          </th>
+                          <th scope="col" className="px-2 py-2.5">
+                            {i18n.t('accounts.state')}
+                          </th>
+                          <th scope="col" className="py-2.5 pl-2 pr-4 text-right">
+                            {i18n.t('accounts.created')}
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-brand-border/15 font-mono">
@@ -996,11 +1098,11 @@ export function TradingAccountDetailPage() {
                                     : 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
                                 }`}
                               >
-                                {c.accepted ? 'Accepted' : 'Prepared'}
+                                {c.accepted ? i18n.t('accounts.accepted') : i18n.t('accounts.prepared')}
                               </span>
                             </td>
                             <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right tabular-nums text-content-tertiary">
-                              {formatUtc(c.createdAt)}
+                              {i18n.fmt.formatUtc(c.createdAt)}
                             </td>
                           </tr>
                         ))}
@@ -1009,8 +1111,8 @@ export function TradingAccountDetailPage() {
                   </div>
                 ) : (
                   <EmptyState
-                    title="No ETH nonce cancellations"
-                    message="This smart account has not required any ETH nonce-lane cancellations."
+                    title={i18n.t('accounts.noEthNonceCancellations')}
+                    message={i18n.t('accounts.thisSmartAccountHasNotRequired')}
                   />
                 )}
               </Panel>
@@ -1018,9 +1120,12 @@ export function TradingAccountDetailPage() {
 
             <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <h2 className="text-base font-semibold">Unsubmitted Preparations</h2>
+                <h2 className="text-base font-semibold">{i18n.t('accounts.unsubmittedPreparations')}</h2>
                 <span className="font-mono text-xs text-content-tertiary">
-                  {summary.unsubmittedPreparations} of {summary.totalPreparations} total preps
+                  {i18n.t('accounts.ofTotalPreps', {
+                    unsubmittedPreparations: summary.unsubmittedPreparations,
+                    totalPreparations: summary.totalPreparations,
+                  })}
                 </span>
               </div>
               <Panel>
@@ -1028,26 +1133,41 @@ export function TradingAccountDetailPage() {
                   <div className="overflow-x-auto">
                     <table className="wallet-activity w-full text-left text-xs">
                       <caption className="sr-only">
-                        Prepared Kernel UserOperations that were never submitted
+                        {i18n.t('accounts.preparedKernelUseroperationsThatWereNever')}
                       </caption>
                       <thead className="border-b border-brand-border/25 uppercase tracking-label text-content-tertiary">
                         <tr>
-                          <th scope="col" className="py-2.5 pl-4 pr-2">Prep ID</th>
-                          <th scope="col" className="px-2 py-2.5">Mode</th>
-                          <th scope="col" className="px-2 py-2.5 text-right">Nonce</th>
-                          <th scope="col" className="px-2 py-2.5">State</th>
-                          <th scope="col" className="py-2.5 pl-2 pr-4 text-right">Created</th>
+                          <th scope="col" className="py-2.5 pl-4 pr-2">
+                            {i18n.t('accounts.prepId')}
+                          </th>
+                          <th scope="col" className="px-2 py-2.5">
+                            {i18n.t('accounts.mode')}
+                          </th>
+                          <th scope="col" className="px-2 py-2.5 text-right">
+                            {i18n.t('accounts.nonce')}
+                          </th>
+                          <th scope="col" className="px-2 py-2.5">
+                            {i18n.t('accounts.state')}
+                          </th>
+                          <th scope="col" className="py-2.5 pl-2 pr-4 text-right">
+                            {i18n.t('accounts.created')}
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-brand-border/15 font-mono">
                         {data.unsubmittedPreparations.map((p) => (
                           <tr key={p.preparationId} className="hover:bg-brand-peach/[0.03]">
-                            <td data-label="Prep ID" className="whitespace-nowrap py-2.5 pl-4 pr-2 text-content-primary" title={p.preparationId}>
-                              {p.preparationId.length > 16
-                                ? `${p.preparationId.slice(0, 12)}…`
-                                : p.preparationId}
+                            <td
+                              data-label={i18n.t('accounts.prepId')}
+                              className="whitespace-nowrap py-2.5 pl-4 pr-2 text-content-primary"
+                              title={p.preparationId}
+                            >
+                              {p.preparationId.length > 16 ? `${p.preparationId.slice(0, 12)}…` : p.preparationId}
                             </td>
-                            <td data-label="Mode" className="max-sm:text-right whitespace-nowrap px-2 py-2.5">
+                            <td
+                              data-label={i18n.t('accounts.mode')}
+                              className="max-sm:text-right whitespace-nowrap px-2 py-2.5"
+                            >
                               <span
                                 className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   p.mode === 'sponsored'
@@ -1055,13 +1175,19 @@ export function TradingAccountDetailPage() {
                                     : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                                 }`}
                               >
-                                {p.mode === 'sponsored' ? 'Sponsored' : 'ETH-Paid'}
+                                {p.mode === 'sponsored' ? i18n.t('accounts.sponsored') : i18n.t('accounts.ethPaid')}
                               </span>
                             </td>
-                            <td data-label="Nonce" className="max-sm:text-left whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-content-secondary">
+                            <td
+                              data-label={i18n.t('accounts.nonce')}
+                              className="max-sm:text-left whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-content-secondary"
+                            >
                               {p.nonce}
                             </td>
-                            <td data-label="State" className="max-sm:text-right whitespace-nowrap px-2 py-2.5">
+                            <td
+                              data-label={i18n.t('accounts.state')}
+                              className="max-sm:text-right whitespace-nowrap px-2 py-2.5"
+                            >
                               <span
                                 className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   p.expired
@@ -1069,11 +1195,14 @@ export function TradingAccountDetailPage() {
                                     : 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
                                 }`}
                               >
-                                {p.expired ? 'Expired' : 'Open'}
+                                {p.expired ? i18n.t('analytics.expired') : i18n.t('accounts.prepared')}
                               </span>
                             </td>
-                            <td data-label="Created" className="max-sm:col-span-full max-sm:text-left whitespace-nowrap py-2.5 pl-2 pr-4 text-right tabular-nums text-content-tertiary">
-                              {formatUtc(p.createdAt)}
+                            <td
+                              data-label={i18n.t('accounts.created')}
+                              className="max-sm:col-span-full max-sm:text-left whitespace-nowrap py-2.5 pl-2 pr-4 text-right tabular-nums text-content-tertiary"
+                            >
+                              {i18n.fmt.formatUtc(p.createdAt)}
                             </td>
                           </tr>
                         ))}
@@ -1082,8 +1211,8 @@ export function TradingAccountDetailPage() {
                   </div>
                 ) : (
                   <EmptyState
-                    title="No unsubmitted preparations"
-                    message="Every prepared UserOperation for this account was signed and submitted."
+                    title={i18n.t('accounts.noUnsubmittedPreparations')}
+                    message={i18n.t('accounts.everyPreparedUseroperationForThisAccount')}
                   />
                 )}
               </Panel>

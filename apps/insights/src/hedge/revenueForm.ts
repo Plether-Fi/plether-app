@@ -1,25 +1,25 @@
 import { bps, cap, fxScale, inUnits, shockedMarket, withEuroQuote, type Market, type Shocks } from './basket'
-import { parseAmount } from './format'
+import { parseAmount, parseInput, type InputValue } from './input'
 import { initialPositionSettings } from './position'
 import { indexCurrencies } from './reference'
 import { priceRenewal, type Renewal, type RevenueInputs, type RevenueResult } from './revenue'
 import { offsettingMoves, parallelMove } from './scenarios'
 
 export const otherComponents = indexCurrencies.filter(c => c !== 'EUR')
-export const fxPresets = ['To parity', 'EUR −10%', 'USD rally', 'Offsetting moves', 'EUR +10%', 'Flat FX'] as const
+export const fxPresets = ['parity', 'euroDown', 'dollarRally', 'offsetting', 'euroUp', 'flat'] as const
 export type FxPreset = typeof fxPresets[number]
 
 export interface RevenueStress {
-  start: string
-  end: string
+  start: InputValue
+  end: InputValue
   others: Shocks
   frozen: boolean
 }
 
 export interface RevenueSetup extends Omit<RevenueInputs, 'customers' | 'price' | 'unitCost'> {
-  customers: string
-  price: string
-  unitCost: string
+  customers: InputValue
+  price: InputValue
+  unitCost: InputValue
 }
 
 export const initialRevenue: RevenueSetup = {
@@ -45,15 +45,15 @@ export const initialBusiness: BusinessPlan = {
   setup: initialRevenue, stress: parity, mode: 'stress', days: 30, selection: 'largest',
 }
 
-export function customerCount(text: string) {
-  if (!/^(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})$/.test(text.trim())) return null
-  return BigInt(text.trim().replaceAll(',', '')) || null
+export function customerCount(text: InputValue, locale = 'en') {
+  const count = typeof text === 'string' && parseInput(text, 'customers', locale)
+  return count ? BigInt(count) || null : null
 }
 
 export function revenueFields(setup: RevenueSetup) {
   const customers = customerCount(setup.customers)
   const price = parseAmount(setup.price)
-  const unitCost = /^0+(?:\.0{1,2})?$/.test(setup.unitCost.trim()) ? 0n : parseAmount(setup.unitCost)
+  const unitCost = parseAmount(setup.unitCost, 'en', true)
   return { customers, price, unitCost: price && unitCost !== null && unitCost > price ? null : unitCost }
 }
 
@@ -67,19 +67,19 @@ export function fxText(value: bigint) {
   return inUnits(value, fxScale).toFixed(6).replace(/(\.\d{4})0{2}$/, '$1')
 }
 
-export function quote(text: string) {
-  const cleaned = text.trim().replace(',', '.')
-  if (!/^(?:\d(?:\.\d{0,6})?|\.\d{1,6})$/.test(cleaned)) return null
+export function quote(text: InputValue, locale = 'en') {
+  const cleaned = typeof text === 'string' && parseInput(text, 'quote', locale)
+  if (!cleaned) return null
   const [whole, fraction = ''] = cleaned.split('.')
   const value = BigInt(whole + fraction.padEnd(12, '0'))
   return value >= fxScale / 10n ? value : null
 }
 
 export function revenuePreset(preset: FxPreset, latest: Market): Omit<RevenueStress, 'frozen'> {
-  if (preset === 'To parity') return { start: parity.start, end: parity.end, others: {} }
-  const move = preset === 'Flat FX' ? 0 : preset === 'EUR +10%' ? 1000 : -1000
-  const shocks = preset === 'USD rally' ? parallelMove(move)
-    : preset === 'Offsetting moves' ? offsettingMoves(latest, 'EUR', move) : {}
+  if (preset === 'parity') return { start: parity.start, end: parity.end, others: {} }
+  const move = preset === 'flat' ? 0 : preset === 'euroUp' ? 1000 : -1000
+  const shocks = preset === 'dollarRally' ? parallelMove(move)
+    : preset === 'offsetting' ? offsettingMoves(latest, 'EUR', move) : {}
   const others = Object.fromEntries(otherComponents.map(code => [code, shocks[code] ?? 0]))
   const end = shockedMarket(latest, { EUR: move })
   return { start: fxText(latest.rates.EUR), end: fxText(end.rates.EUR), others }
@@ -110,11 +110,11 @@ export function basketAlternatives(latest: Market, stress: RevenueStress, result
   const parallel = Math.round(10_000 * inUnits(end.rates.EUR - start.rates.EUR, start.rates.EUR))
   const offset = Math.round(10_000 * inUnits(start.contributions.EUR - end.contributions.EUR,
     start.raw - start.contributions.EUR))
-  const moves = [['Flat', 0], ['Follow EUR', parallel], ['Offset EUR', offset]] as const
-  return moves.map(([label, move]) => {
+  const moves = [['flat', 0], ['follow', parallel], ['offset', offset]] as const
+  return moves.map(([id, move]) => {
     const others: Shocks = Object.fromEntries(otherComponents.map(code => [code, move]))
     const renewal = stressRenewal(latest, { ...stress, others }, days)
     const selected = otherComponents.every(code => (stress.others[code] ?? 0) === move)
-    return { label, move, others, selected, outcome: renewal ? priceRenewal(result.input, renewal) : null }
+    return { id, move, others, selected, outcome: renewal ? priceRenewal(result.input, renewal) : null }
   })
 }

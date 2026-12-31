@@ -1,15 +1,15 @@
+import { type Messages, useMessages } from '../i18n/sandbox'
 import { useId, useRef } from 'react'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { inUnits } from './basket'
-import { usd } from './format'
 import type { GuidedRates, RatePoint } from './guidedRates'
 
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 2 })
-
-function tick(value: number) {
+function tick(i18n: Messages, value: number) {
   const size = Math.abs(value)
-  const amount = size >= 1e15 ? size.toExponential(1) : compact.format(size)
-  return (value > 0 ? '+' : value < 0 ? '−' : '') + '$' + amount
+  const amount = i18n.fmt.number(size, size >= 1e15
+    ? { notation: 'scientific', maximumFractionDigits: 1 }
+    : { notation: 'compact', maximumSignificantDigits: 2 })
+  return i18n.t('sandbox.chart.dollars', { sign: value > 0 ? '+' : value < 0 ? '−' : '', amount })
 }
 
 function limit(size: number) {
@@ -39,6 +39,7 @@ export function RateChart({ rates, value, label, low, high, change }: {
   high: string
   change: (next: number) => void
 }) {
+  const i18n = useMessages()
   const [ref, width] = useContainerWidth(360)
   const touch = useRef<{ x: number; y: number; pending: number } | null>(null)
   const id = useId()
@@ -52,14 +53,14 @@ export function RateChart({ rates, value, label, low, high, change }: {
   const top = 10
   const bottom = height - 45
   const track = height - 29
-  const left = Math.max(tick(upper).length, tick(lower).length) * 7 + 10
+  const left = Math.max(tick(i18n, upper).length, tick(i18n, lower).length) * 7 + 10
   const right = width - 10
   const last = points.length - 1
   const x = (i: number) => left + i / last * (right - left)
   const y = (v: number) => top + (upper - v) / (upper - lower || 1) * (bottom - top)
   const zero = y(0)
   const cursor = x(index)
-  const outcome = selected.close ? usd(selected.close.net, true) + ' after costs' : 'margin risk, payout unknown'
+  const outcome = selected.close ? i18n.t('sandbox.usdAfterCosts', { usd: i18n.usd(selected.close.net, true) }) : i18n.t('sandbox.marginRiskPayoutUnknown')
   const ticks = [upper, lower].filter(v => Math.abs(y(v) - zero) >= 16)
   const split = zero / height
 
@@ -68,7 +69,7 @@ export function RateChart({ rates, value, label, low, high, change }: {
   }
 
   return (
-    <div ref={ref} className="guide-chart">
+    <div ref={ref} className="guide-chart" dir="ltr">
       <svg className="guide-plot" width="100%" height={height} viewBox={`0 0 ${String(width)} ${String(height)}`} aria-hidden="true">
         <defs>
           <linearGradient id={id + '-net'} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={height}>
@@ -81,7 +82,7 @@ export function RateChart({ rates, value, label, low, high, change }: {
         </defs>
         {[0, ...ticks].map(n => (
           <g key={n}>
-            <text x={left - 9} y={y(n) + 4} textAnchor="end">{tick(n)}</text>
+            <text x={left - 9} y={y(n) + 4} textAnchor="end">{tick(i18n, n)}</text>
             <line x1={left} x2={right} y1={y(n)} y2={y(n)} stroke="currentColor"
               opacity={n ? 0.21 : 0.64} strokeDasharray={n ? '3 4' : undefined} />
           </g>
@@ -98,7 +99,7 @@ export function RateChart({ rates, value, label, low, high, change }: {
                 <rect x={from} y={top} width={to - from} height={bottom - top} fill={'url(#' + id + '-risk)'} />
                 <line x1={start ? from : to} x2={start ? from : to} y1={top} y2={bottom} stroke="var(--color-brand-yellow)" strokeDasharray="3 3" />
                 {to - from > 44 && <text className="guide-zone" x={(from + to) / 2} y={(top + bottom) / 2 + 4}
-                  textAnchor="middle">{to - from > 76 ? 'Margin risk' : 'At risk'}</text>}
+                  textAnchor="middle">{to - from > 76 ? i18n.t('sandbox.marginRisk') : i18n.t('sandbox.atRisk')}</text>}
               </g>
             )
           }
@@ -118,7 +119,7 @@ export function RateChart({ rates, value, label, low, high, change }: {
         <line x1={left} x2={right} y1={track} y2={track} stroke="currentColor" strokeWidth="3" opacity="0.65" />
         <circle cx={cursor} cy={track} r="8" fill="var(--color-brand-peach)" stroke="var(--color-surface-panel)" strokeWidth="2" />
         <text x={left - 3} y={height - 3}>{low}</text>
-        <text x={x(last / 2)} y={height - 3} textAnchor="middle">No change</text>
+        <text x={x(last / 2)} y={height - 3} textAnchor="middle">{i18n.t('sandbox.noChange')}</text>
         <text x={right + 3} y={height - 3} textAnchor="end">{high}</text>
       </svg>
       <input type="range" min={min} max={max} step={step} value={value}

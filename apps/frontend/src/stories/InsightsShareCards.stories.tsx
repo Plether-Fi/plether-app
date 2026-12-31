@@ -427,7 +427,10 @@ export const OraclePriceCard: Story = {
     const example = within(canvasElement).getByRole('article', { name: 'PLXY price increase' })
     const [orange, plum] = within(example).getAllByRole('img')
     await fireEvent.click(within(example).getByRole('button', { name: 'Share card' }))
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Share card' }))
+    // The first click imports the dialog and its shared UI dependencies on demand.
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog', { name: 'Share card' }, { timeout: 5000 },
+    ))
     const preview = dialog.getByRole('img', { name: /PLXY mark price 1\.05411/ })
     await expect(dialog.getByRole('button', { name: 'Orange' })).toHaveAttribute('aria-pressed', 'true')
     await expect(preview).toHaveAttribute('src', orange.getAttribute('src'))

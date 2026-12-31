@@ -1,8 +1,7 @@
+import { deriveSponsoredBanner, altoFundingPill } from '../i18n/sponsored/presentation'
 import { describe, expect, it } from 'vitest'
 import {
-  altoFundingPill,
   budgetGaugeTone,
-  deriveSponsoredBanner,
   formatBpsPercent,
   formatDurationSeconds,
   formatSponsoredEthWei,

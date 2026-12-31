@@ -301,7 +301,8 @@ describe('LiquidityOpsPage (Stage 1 LP Ops)', () => {
     expect(screen.getByText('#496,900')).toBeInTheDocument()
     expect(screen.getByText('23')).toBeInTheDocument()
     expect(screen.getByText('168/169 hrs')).toBeInTheDocument()
-    expect(screen.getAllByText('Clear')).toHaveLength(4)
+    const masks = screen.getByRole('region', { name: 'Latest epoch settlement masks' })
+    expect(within(masks).getAllByText('Clean')).toHaveLength(4)
 
     const settlementsTable = screen.getByRole('table', { name: /Recent hourly LP epoch settlement/ })
     expect(within(settlementsTable).getByText('#496900')).toBeInTheDocument()

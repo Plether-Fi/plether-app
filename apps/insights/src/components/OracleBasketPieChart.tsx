@@ -1,7 +1,7 @@
+import { type Messages, useMessages } from '../i18n/oracle'
 import { useMemo, useState } from 'react'
 import type { OracleBasketComponent } from '../api'
 import { currencyColor } from '../utils/currencyColor'
-import { formatPrice } from '../utils/format'
 import { SlidingGroup } from './SlidingGroup'
 
 export type BasketChartMode = 'value' | 'weight'
@@ -79,15 +79,15 @@ function describeDonutArc(
   ].join(' ')
 }
 
-function formatBpsPercent(bps: number | null): string {
+function formatBpsPercent(i18n: Messages, bps: number | null): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
-  return `${(bps / 100).toFixed(2)}%`
+  return i18n.fmt.percent(bps / 100, 2)
 }
 
-function formatSignedBpsPercent(bps: number | null): string {
+function formatSignedBpsPercent(i18n: Messages, bps: number | null): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = bps > 0 ? '+' : ''
-  return `${sign}${(bps / 100).toFixed(2)}%`
+  return `${sign}${i18n.fmt.percent(bps / 100, 2)}`
 }
 
 export function OracleBasketPieChart({
@@ -95,9 +95,8 @@ export function OracleBasketPieChart({
   basketPrice,
   reconstructedBasketPrice,
 }: OracleBasketPieChartProps) {
-  const hasEffectiveShares = components.some(
-    (c) => c.effectiveShareBps != null && c.effectiveShareBps > 0,
-  )
+  const i18n = useMessages()
+  const hasEffectiveShares = components.some((c) => c.effectiveShareBps != null && c.effectiveShareBps > 0)
   const [mode, setMode] = useState<BasketChartMode>(hasEffectiveShares ? 'value' : 'weight')
   const [hoveredSymbol, setHoveredSymbol] = useState<string | null>(null)
   const [pinnedSymbol, setPinnedSymbol] = useState<string | null>(null)
@@ -153,12 +152,12 @@ export function OracleBasketPieChart({
   )
 
   const rawBasketNum = parseEightDec(reconstructedBasketPrice ?? basketPrice)
-  const displayMark = basketPrice ? formatPrice(basketPrice) : '—'
+  const displayMark = basketPrice ? i18n.fmt.formatPrice(basketPrice) : '—'
 
   if (slices.length === 0) {
     return (
       <div className="p-6 text-center text-sm text-content-tertiary">
-        No FX component weights recorded for this oracle update.
+        {i18n.t('oracle.noFxComponentWeightsRecordedFor')}
       </div>
     )
   }
@@ -168,12 +167,12 @@ export function OracleBasketPieChart({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-content-primary sm:text-xl">
-            PLXY Currency Basket Composition
+            {i18n.t('oracle.plxyCurrencyBasketComposition')}
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
             {activeMode === 'value'
-              ? 'Realized value share of each currency in this snapshot’s raw basket index'
-              : 'Canonical contract target weights summing to 100.00% across 6 FX pairs'}
+              ? i18n.t('oracle.realizedValueShareOfEachCurrency')
+              : i18n.t('oracle.canonicalContractTargetWeightsSummingTo')}
           </p>
         </div>
 
@@ -181,7 +180,7 @@ export function OracleBasketPieChart({
           indicatorClassName="bg-brand-peach/20"
           className="grid w-full grid-cols-2 border border-brand-border/35 bg-surface-canvas p-0.5 font-mono text-xs xs:inline-flex xs:w-auto"
           role="group"
-          aria-label="Basket pie chart mode"
+          aria-label={i18n.t('oracle.basketPieChartMode')}
         >
           <button
             type="button"
@@ -196,7 +195,7 @@ export function OracleBasketPieChart({
                 : 'text-content-secondary hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40'
             }`}
           >
-            Effective Value Share
+            {i18n.t('oracle.effectiveValueShare')}
           </button>
           <button
             type="button"
@@ -210,7 +209,7 @@ export function OracleBasketPieChart({
                 : 'text-content-secondary hover:text-content-primary'
             }`}
           >
-            Target Weights
+            {i18n.t('oracle.targetWeights')}
           </button>
         </SlidingGroup>
       </div>
@@ -224,8 +223,8 @@ export function OracleBasketPieChart({
               role="img"
               aria-label={
                 activeMode === 'value'
-                  ? 'Pie chart of effective PLXY currency basket value shares'
-                  : 'Pie chart of target PLXY currency basket weights'
+                  ? i18n.t('oracle.pieChartOfEffectivePlxyCurrency')
+                  : i18n.t('oracle.pieChartOfTargetPlxyCurrency')
               }
             >
               <circle
@@ -253,33 +252,22 @@ export function OracleBasketPieChart({
                     d={path}
                     fill={slice.color}
                     fillOpacity={isDimmed ? 0.35 : 0.94}
-                    stroke={isFocused ? 'var(--color-content-primary)' : 'color-mix(in srgb, var(--color-app-bg) 70%, transparent)'}
+                    stroke={
+                      isFocused
+                        ? 'var(--color-content-primary)'
+                        : 'color-mix(in srgb, var(--color-app-bg) 70%, transparent)'
+                    }
                     strokeWidth={isFocused ? 1.75 : 1}
-                    className="cursor-pointer transition-all duration-150 outline-none focus-visible:stroke-content-primary focus-visible:stroke-2"
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${slice.symbol} ${formatBpsPercent(slice.activeBps)}`}
-                    aria-pressed={pinnedSymbol === slice.symbol}
+                    className="cursor-pointer transition-all duration-150"
+                    aria-hidden="true"
                     onMouseEnter={() => {
                       setHoveredSymbol(slice.symbol)
                     }}
                     onMouseLeave={() => {
                       setHoveredSymbol(null)
                     }}
-                    onFocus={() => {
-                      setHoveredSymbol(slice.symbol)
-                    }}
-                    onBlur={() => {
-                      setHoveredSymbol(null)
-                    }}
                     onClick={() => {
                       setPinnedSymbol((prev) => (prev === slice.symbol ? null : slice.symbol))
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        setPinnedSymbol((prev) => (prev === slice.symbol ? null : slice.symbol))
-                      }
                     }}
                   />
                 )
@@ -296,12 +284,16 @@ export function OracleBasketPieChart({
                     {activeSlice.symbol}
                   </span>
                   <span className="mt-0.5 font-mono text-xl font-bold leading-tight tabular-nums text-content-primary">
-                    {formatBpsPercent(activeSlice.activeBps)}
+                    {formatBpsPercent(i18n, activeSlice.activeBps)}
                   </span>
                   <span className="mt-0.5 font-mono text-xs leading-tight tabular-nums text-content-secondary">
                     {activeSlice.contributionNum != null
-                      ? `${activeSlice.contributionNum.toFixed(5)} raw`
-                      : `${(activeSlice.targetWeightBps / 100).toFixed(1)}% weight`}
+                      ? i18n.t('oracle.contributionnumRaw', {
+                          contributionNum: i18n.fmt.decimal(activeSlice.contributionNum, 5),
+                        })
+                      : i18n.t('oracle.targetweightbpsWeight', {
+                          targetWeightBps: i18n.fmt.percent(activeSlice.targetWeightBps / 100, 1),
+                        })}
                   </span>
                   {activeSlice.changeFromBaseBps != null ? (
                     <span
@@ -313,21 +305,23 @@ export function OracleBasketPieChart({
                             : 'text-content-tertiary'
                       }`}
                     >
-                      {formatSignedBpsPercent(activeSlice.changeFromBaseBps)} vs base
+                      {i18n.t('oracle.changefrombasebpsVsBase', {
+                        changeFromBaseBps: formatSignedBpsPercent(i18n, activeSlice.changeFromBaseBps),
+                      })}
                     </span>
                   ) : null}
                 </>
               ) : (
                 <>
                   <span className="font-mono text-2xs leading-tight uppercase tracking-kicker text-content-tertiary">
-                    PLXY Mark
+                    {i18n.t('oracle.plxyMark')}
                   </span>
                   <span className="mt-0.5 font-mono text-xl font-bold leading-tight tabular-nums text-content-primary">
                     {displayMark}
                   </span>
                   {rawBasketNum != null ? (
                     <span className="mt-0.5 font-mono text-xs leading-tight tabular-nums text-content-secondary">
-                      {rawBasketNum.toFixed(5)} raw
+                      {i18n.t('oracle.rawbasketnumRaw', { rawBasketNum: i18n.fmt.decimal(rawBasketNum, 5) })}
                     </span>
                   ) : null}
                 </>
@@ -336,11 +330,12 @@ export function OracleBasketPieChart({
           </div>
 
           <p className="mt-2.5 text-center font-mono text-2xs uppercase tracking-kicker text-brand-detail">
-            {activeMode === 'value' ? '6-FX Value Share' : '6-FX Target Wt'}
+            {activeMode === 'value' ? i18n.t('oracle.period6FxValueShare') : i18n.t('oracle.period6FxTargetWt')}
           </p>
         </div>
 
-        <ul className="min-w-0 space-y-2" aria-label="Currency basket share breakdown">
+        {/* Each slice has a full-size, keyboard-operable target in the legend. */}
+        <ul className="min-w-0 space-y-2" aria-label={i18n.t('oracle.currencyBasketShareBreakdown')}>
           {slices.map((slice) => {
             const isFocused = activeSlice?.symbol === slice.symbol
             const driftFromTargetBps =
@@ -366,8 +361,9 @@ export function OracleBasketPieChart({
                   onClick={() => {
                     setPinnedSymbol((prev) => (prev === slice.symbol ? null : slice.symbol))
                   }}
+                  aria-label={`${slice.symbol} ${formatBpsPercent(i18n, slice.activeBps)}`}
                   aria-pressed={pinnedSymbol === slice.symbol}
-                  className={`w-full border px-3 py-2 text-left transition-colors ${
+                  className={`min-h-touch w-full cursor-pointer border px-3 py-2 text-left transition-colors ${
                     isFocused
                       ? 'border-brand-peach/55 bg-brand-peach/10'
                       : 'border-brand-border/20 bg-surface-canvas/45 hover:border-brand-border/40'
@@ -385,21 +381,25 @@ export function OracleBasketPieChart({
                       </span>
                       <span className="font-mono text-xs text-content-tertiary">
                         {slice.feedSymbol}
-                        {slice.inverted ? ' (inv)' : ''}
+                        {slice.inverted ? i18n.t('oracle.inv') : ''}
                       </span>
                     </div>
 
                     <div className="flex items-baseline gap-1.5 font-mono text-xs tabular-nums">
                       <span className="font-semibold text-content-primary">
-                        {formatBpsPercent(slice.activeBps)}
+                        {formatBpsPercent(i18n, slice.activeBps)}
                       </span>
                       {activeMode === 'value' && driftFromTargetBps != null ? (
                         <span className="text-xs text-content-tertiary">
-                          ({formatSignedBpsPercent(driftFromTargetBps)} vs target)
+                          {i18n.t('oracle.vsTarget', {
+                            driftFromTargetBps: formatSignedBpsPercent(i18n, driftFromTargetBps),
+                          })}
                         </span>
                       ) : slice.effectiveShareBps != null ? (
                         <span className="text-xs text-content-tertiary">
-                          (eff {formatBpsPercent(slice.effectiveShareBps)})
+                          {i18n.t('oracle.effEffectivesharebps', {
+                            effectiveShareBps: formatBpsPercent(i18n, slice.effectiveShareBps),
+                          })}
                         </span>
                       ) : null}
                     </div>
@@ -407,9 +407,9 @@ export function OracleBasketPieChart({
 
                   <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-content-tertiary">
                     <span>
-                      Contribution:{' '}
+                      {i18n.t('oracle.contribution')}
                       <strong className="font-medium text-content-secondary">
-                        {slice.contributionNum != null ? slice.contributionNum.toFixed(5) : '—'}
+                        {slice.contributionNum != null ? i18n.fmt.decimal(slice.contributionNum, 5) : '—'}
                       </strong>
                     </span>
                     <span
@@ -424,8 +424,10 @@ export function OracleBasketPieChart({
                       }
                     >
                       {slice.changeFromBaseBps != null
-                        ? `${formatSignedBpsPercent(slice.changeFromBaseBps)} vs base`
-                        : 'Base drift —'}
+                        ? i18n.t('oracle.changefrombasebpsVsBase', {
+                            changeFromBaseBps: formatSignedBpsPercent(i18n, slice.changeFromBaseBps),
+                          })
+                        : i18n.t('oracle.baseDrift')}
                     </span>
                   </div>
 

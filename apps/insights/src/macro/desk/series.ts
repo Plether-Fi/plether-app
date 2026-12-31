@@ -1,11 +1,12 @@
+import { englishMessages, type Messages } from '../../i18n/macro'
+import { legacyValue } from './legacyValue'
 import { indexCurrencies } from '../../hedge/reference'
-import { buildCohortComparisonFromRows, formatScaledValue, subtractUtcMonthsMs } from '../math'
-import { estimateNames, estimates } from '../bea'
+import { buildCohortComparisonFromRows, subtractUtcMonthsMs } from '../math'
+import { estimates } from '../bea'
 import { isBlsReport } from '../report'
 import { matchesSummary, pairKey } from '../summary'
-import type { MacroCatalyst, MacroCohortHorizonKey, MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
+import type { MacroCohortHorizonKey, MacroSeriesReleaseRow, MacroSeriesSnapshot } from '../types'
 import { overlaps, releasePaths, type ReleasePath } from './analysis'
-import { dateLabel, minute, percent } from './format'
 
 export type Horizon = 1 | 15 | 60 | 90 | 'Tokyo' | 'Conference'
 export interface Observation {
@@ -25,8 +26,8 @@ export function reaction(item: Observation, end: Horizon): number | null {
   return path?.returns[end] ?? null
 }
 
-export function horizonLabel(end: Horizon) {
-  return typeof end === 'number' ? minute(end) : end === 'Tokyo' ? 'Tokyo' : 'Presser +60m'
+export function horizonLabel(end: Horizon, i18n = englishMessages) {
+  return typeof end === 'number' ? i18n.minute(end) : end === 'Tokyo' ? i18n.option(end) : i18n.t('macro.presser60m')
 }
 
 export function breakdown(item: Observation, end: Horizon) {
@@ -47,15 +48,6 @@ export function breakdown(item: Observation, end: Horizon) {
   return { legs, higher, lower, total, differs: Math.abs(archived - total) > 1e-9 }
 }
 
-// Publications from before the numeric series fields were added contain only
-// formatted values. Accept a legacy number only if the publisher round-trips it.
-function legacyValue(text: string | null, catalyst: MacroCatalyst) {
-  if (!text?.endsWith(catalyst.unitShort)) return null
-  const raw = text.slice(0, -catalyst.unitShort.length).replace('−', '-').replaceAll(',', '')
-  const value = Math.round(Number(raw) * 10 ** catalyst.decimalScale)
-  return formatScaledValue(value, catalyst) === text ? value : null
-}
-
 function observations(snapshot: MacroSeriesSnapshot) {
   const paths = new Map(releasePaths(snapshot).map(path => [path.row.slug, path]))
   return snapshot.releases.filter(row => row.schedulingStatus === 'released').map((row): Observation => ({
@@ -70,9 +62,9 @@ function observations(snapshot: MacroSeriesSnapshot) {
 }
 
 const policies = ['hike', 'hold', 'cut'] as const
-const fedFilters = { split: 'Split votes', unanimous: 'Unanimous votes', sep: 'With projections' }
-const ecbFilters = { projections: 'With projections', interim: 'Without projections' }
-const bojFilters = { ...ecbFilters, split: 'Split votes', higher: 'Dissent for higher rate', lower: 'Dissent for lower rate' }
+const fedFilters = ['split', 'unanimous', 'sep'] as const
+const ecbFilters = ['projections', 'interim'] as const
+const bojFilters = [...ecbFilters, 'split', 'higher', 'lower'] as const
 const timed: Horizon[] = [1, 15, 60]
 const sessions: Horizon[] = ['Tokyo', 'Conference']
 export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchParams, related?: MacroSeriesSnapshot) {
@@ -94,8 +86,8 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
   const filters = catalyst.key === 'fomc' ? fedFilters : catalyst.key === 'ecb' ? ecbFilters :
     catalyst.key === 'boj' ? bojFilters : undefined
   const meetingOptions = filters && archive.some(({ row }) => row.context?.report?.kind === catalyst.key)
-    ? Object.entries(filters) : []
-  const meeting = meetingOptions.find(([key]) => params.get('meeting') === key)?.[0]
+    ? filters : []
+  const meeting = meetingOptions.find(key => params.get('meeting') === key)
   const estimate = catalyst.key === 'gdp' ? estimates.find(stage => stage === params.get('estimate')) : undefined
   const candidates = archive.filter(({ row }) => {
     if (estimate && row.gdpEstimate !== estimate) return false
@@ -152,12 +144,20 @@ export function seriesStudy(snapshot: MacroSeriesSnapshot, params: URLSearchPara
 
 export type Study = ReturnType<typeof seriesStudy>
 
-const metric = {
-  nfp: 'Payroll change', cpi: 'CPI change', ppi: 'PPI change', pce: 'PCE prices', gdp: 'Real GDP',
-  fomc: 'Upper bound', ecb: 'Deposit rate', boj: 'Overnight target',
+function getMetric(i18n: Messages) {
+  return {
+    nfp: i18n.t('macro.payrollChange'),
+    cpi: i18n.t('macro.cpiChange'),
+    ppi: i18n.t('macro.ppiChange'),
+    pce: i18n.t('macro.bea.pcePrices'),
+    gdp: i18n.t('macro.realGdp'),
+    fomc: i18n.t('macro.upperBound'),
+    ecb: i18n.t('macro.depositRate'),
+    boj: i18n.t('macro.overnightTarget'),
+  }
 }
 
-export function comparisonBrief(study: Study, pair: readonly [Observation, Observation]) {
+export function comparisonBrief(study: Study, pair: readonly [Observation, Observation], i18n = englishMessages) {
   const [a, b] = pair
   const key = pairKey(a.row.slug, b.row.slug)
   const summary = study.aiComparisons?.[key]
@@ -167,16 +167,17 @@ export function comparisonBrief(study: Study, pair: readonly [Observation, Obser
   if (a.actual == null || b.actual == null || a.row.slug === b.row.slug ||
       pair.some(({ actual, row }) => row.schedulingStatus !== 'released' || row.context?.report?.headline !== actual) ||
       !matchesSummary(summary, study.asOf, releases)) return null
-  const delta = formatScaledValue(b.actual - a.actual, study.catalyst, { asDelta: true })
+  const delta = i18n.scaled(b.actual - a.actual, study.catalyst, { asDelta: true, shortBp: true })
   if (!delta) return null
+  if (a.row.gdpEstimate && b.row.gdpEstimate && a.row.referencePeriod === b.row.referencePeriod) {
+    const difference = i18n.t('macro.bea.revision') + ' · ' + i18n.t(`macro.scenario.${b.row.gdpEstimate}`) + ' − ' +
+      i18n.t(`macro.scenario.${a.row.gdpEstimate}`) + ' = ' + delta
+    return { summary, releases, difference }
+  }
   const years = a.date.slice(0, 4) !== b.date.slice(0, 4)
-  const sameQuarter = a.row.gdpEstimate && b.row.gdpEstimate && a.row.referencePeriod === b.row.referencePeriod
-  const comparison = sameQuarter && a.row.gdpEstimate && b.row.gdpEstimate
-    ? 'GDP revision · ' + estimateNames[b.row.gdpEstimate] + ' − ' + estimateNames[a.row.gdpEstimate]
-    : null
-  const difference = metric[study.catalyst.key] + ' · ' + dateLabel(b.date, years) + ' − ' +
-    dateLabel(a.date, years) + ' = ' + delta.replace(/ bps$/, ' bp')
-  return { summary, releases, difference: comparison ? comparison + ' = ' + delta : difference }
+  const difference = getMetric(i18n)[study.catalyst.key] + ' · ' + i18n.dateLabel(b.date, years) + ' − ' +
+    i18n.dateLabel(a.date, years) + ' = ' + delta
+  return { summary, releases, difference }
 }
 
 export function releaseLink({ row }: Observation, end: Horizon) {
@@ -219,60 +220,101 @@ export function comparePair(items: Observation[], params: URLSearchParams) {
   return [a, b] as const
 }
 
-export function seriesTakeaway({ items, end, catalyst, stats, opposedOnly, reportCount }: Study) {
+export function seriesTakeaway({ items, end, catalyst, stats, opposedOnly, reportCount }: Study, i18n = englishMessages) {
   if (opposedOnly) {
-    const labels = catalyst.key === 'nfp' ? 'Private and total payrolls moved in opposite directions' :
-      catalyst.key === 'ppi' ? 'Goods and services prices moved in opposite directions' :
-        'Energy and core prices had opposite effects on inflation'
-    return labels + ' in ' + String(items.length) + ' of ' + String(reportCount) + ' reports with a breakdown.'
+    const labels =
+      catalyst.key === 'nfp'
+        ? i18n.t('macro.privateAndTotalPayrollsMovedIn')
+        : catalyst.key === 'ppi'
+          ? i18n.t('macro.goodsAndServicesPricesMovedIn')
+          : i18n.t('macro.energyAndCorePricesHadOpposite')
+    return i18n.t('macro.inOfReportsWithABreakdown', {
+      labels,
+      count: i18n.number(items.length),
+      reportCount: i18n.number(reportCount),
+    })
   }
   const priced = items.flatMap(item => {
     const value = reaction(item, end)
     return value == null ? [] : [{ item, value }]
   })
   const total = priced.length
-  if (total < 2) return total ? 'One recorded PLXY reaction.' : 'No complete PLXY window for this selection.'
-  const time = horizonLabel(end)
-  const duration = typeof end === 'number' ? String(end) + '-minute' : time
+  if (total < 2) return total ? i18n.t('macro.oneRecordedPlxyReaction') : i18n.t('macro.noCompletePlxyWindowForThis')
+  const time = horizonLabel(end, i18n)
+  const duration = typeof end === 'number' ? i18n.t('macro.units.duration', { count: i18n.number(end) }) : time
   if (catalyst.key === 'nfp') {
-    const valid = priced.filter(({ item }) => end === 1 ? !!item.row.surprise.deltaScaledInt : !!reaction(item, 1))
-    const same = valid.filter(({ item, value }) =>
-      (end === 1 ? item.row.surprise.deltaScaledInt ?? 0 : reaction(item, 1) ?? 0) * value > 0)
-    if (valid.length) return end === 1
-      ? `The first-minute PLXY move followed the payroll surprise in ${String(same.length)} of ${String(valid.length)} releases.`
-      : `In ${String(same.length)} of ${String(valid.length)} releases, PLXY’s direction at ${time} matched its first minute.`
+    const valid = priced.filter(({ item }) => (end === 1 ? !!item.row.surprise.deltaScaledInt : !!reaction(item, 1)))
+    const same = valid.filter(
+      ({ item, value }) => (end === 1 ? (item.row.surprise.deltaScaledInt ?? 0) : (reaction(item, 1) ?? 0)) * value > 0,
+    )
+    if (valid.length)
+      return end === 1
+        ? i18n.t('macro.theFirstMinutePlxyMoveFollowed', { count: i18n.number(same.length), total: i18n.number(valid.length) })
+        : i18n.t('macro.inOfReleasesPlxySDirection', {
+            count: i18n.number(same.length),
+            total: i18n.number(valid.length),
+            time,
+          })
   }
   if (catalyst.key === 'ppi') {
     const matched = priced.flatMap(({ item, value }) => {
       const cpi = item.related && reaction(item.related, end)
       return cpi == null ? [] : [Math.abs(value) > Math.abs(cpi)]
     })
-    if (matched.length) return `The ${duration} PLXY move was larger after PPI than CPI in ${String(matched.filter(Boolean).length)} of ${String(matched.length)} matched months.`
+    if (matched.length)
+      return i18n.t('macro.thePlxyMoveWasLargerAfter', {
+        duration,
+        count: i18n.number(matched.filter(Boolean).length),
+        total: i18n.number(matched.length),
+      })
   }
   if (catalyst.key === 'fomc' && end === 90 && stats?.directionalStatementCount) {
     const opposite = stats.fullReversalCount + stats.fadeCount
     const n = stats.directionalStatementCount
-    return `By +90m, ${String(opposite)} of ${String(n)} initial PLXY moves of at least ${String(stats.noiseFloorPct)}% faded or reversed during the press conference.`
+    return i18n.t('macro.by90mOfInitialPlxyMoves', {
+      opposite: i18n.number(opposite),
+      total: i18n.number(n),
+      pct: i18n.pct(stats.noiseFloorPct),
+    })
   }
   let context = ''
   if (catalyst.key === 'ecb') {
     const latest = items.at(-1)
     if (latest?.actual != null && latest.related?.actual != null) {
       const gap = latest.related.actual - latest.actual
-      context = ` On ${dateLabel(latest.date)}, the Fed upper bound was ${gap === 0 ? 'level with' : String(Math.abs(gap)) + ' bp ' + (gap > 0 ? 'above' : 'below')} the ECB deposit rate.`
+      context = i18n.t('macro.fedGap', {
+        dateLabel: i18n.dateLabel(latest.date),
+        direction: gap > 0 ? 'above' : gap < 0 ? 'below' : 'level',
+        value: i18n.t('macro.units.bp', { value: i18n.number(Math.abs(gap)) }),
+      })
     }
   }
   if (catalyst.category === 'central_bank') {
     const up = priced.filter(({ value }) => value > 0).length
     const down = priced.filter(({ value }) => value < 0).length
     const flat = total - up - down
-    const window = end === 'Tokyo' ? 'during the Tokyo session' :
-      end === 'Conference' ? 'in the first hour of the press conference' : 'by ' + time
-    const counts = [String(up) + ' up', String(down) + ' down', ...(flat ? [String(flat) + ' flat'] : [])]
-    return `PLXY ${window} · ${counts.join(', ')} across ${String(total)} recorded decisions.` + context
+    const window =
+      end === 'Tokyo'
+        ? i18n.t('macro.duringTheTokyoSession')
+        : end === 'Conference'
+          ? i18n.t('macro.inTheFirstHourOfThe')
+          : i18n.t('macro.byTime', { time })
+    const counts = [
+      i18n.t('macro.upUp', { up: i18n.number(up) }),
+      i18n.t('macro.down', { down: i18n.number(down) }),
+      ...(flat ? [i18n.t('macro.flat', { flat: i18n.number(flat) })] : []),
+    ]
+    return (
+      i18n.t('macro.plxyAcrossRecordedDecisions', { window, counts: counts.join(', '), total: i18n.number(total) }) + context
+    )
   }
-  const biggest = priced.reduce((a, b) => Math.abs(a.value) >= Math.abs(b.value) ? a : b)
+  const biggest = priced.reduce((a, b) => (Math.abs(a.value) >= Math.abs(b.value) ? a : b))
   const inline = biggest.item.row.surprise.direction === 'zero'
-  return `The largest ${duration} PLXY move was ${percent(biggest.value, 3, true)} on ${dateLabel(biggest.item.date)}` +
-    (inline ? `, when ${catalyst.key.toUpperCase()} matched the forecast.` : '.')
+  return (
+    i18n.t('macro.theLargestPlxyMoveWasOn', {
+      duration,
+      percent: i18n.percent(biggest.value, 3, true),
+      dateLabel: i18n.dateLabel(biggest.item.date),
+    }) + (inline ? i18n.t('macro.whenMatchedTheForecast', { key: catalyst.key.toUpperCase() }) : '.')
+  )
 }

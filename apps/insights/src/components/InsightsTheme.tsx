@@ -1,4 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { useI18n } from '../i18n'
 import { readTheme, saveTheme, ThemeContext, themeKey, type InsightsTheme } from '../theme'
 
 // Explicit themes keep isolated Storybook previews out of visitor preferences.
@@ -43,13 +44,18 @@ export function InsightsThemeProvider({ initial, children }: { initial?: Insight
 }
 
 export function ThemeToggle() {
+  const { t } = useI18n()
   const context = useContext(ThemeContext)
   if (!context) return null
   const { theme, toggle } = context
-  const label = theme === 'plum' ? 'Switch to Ivory theme' : 'Switch to Plum theme'
+  const label = theme === 'plum' ? t('shell.theme.ivory') : t('shell.theme.plum')
   return (
-    <button type="button" className="insights-theme" aria-label={label} title={label} onClick={toggle}>
-      <svg className="size-5" viewBox="0 0 20 20" aria-hidden="true">
+    <button
+      type="button"
+      className="insights-theme flex min-h-touch w-full cursor-pointer items-center gap-2 px-3 py-2 text-start text-sm font-semibold"
+      onClick={toggle}
+    >
+      <svg className="size-5 shrink-0" viewBox="0 0 20 20" aria-hidden="true">
         {theme === 'plum' ? (
           <>
             <circle cx="10" cy="10" r="3.6" />
@@ -59,6 +65,7 @@ export function ThemeToggle() {
           <path d="M17.3 12.2a7.65 7.65 0 0 1-9.5-9.5 7.65 7.65 0 1 0 9.5 9.5Z" />
         )}
       </svg>
+      {label}
     </button>
   )
 }

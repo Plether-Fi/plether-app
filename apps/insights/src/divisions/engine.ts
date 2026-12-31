@@ -104,11 +104,21 @@ export function publishWeek(input: WeeklyInput, previous: DivisionPublication | 
   }
 }
 
-export function formatReturn(pnl: string, capital: string): string {
+export function returnParts(pnl: string, capital: string) {
   const denominator = BigInt(capital)
-  if (denominator <= 0n) return '—'
+  if (denominator <= 0n) return null
   const numerator = BigInt(pnl)
   const absolute = numerator < 0n ? -numerator : numerator
   const hundredths = (absolute * 10_000n + denominator / 2n) / denominator
-  return `${numerator > 0n ? '+' : numerator < 0n ? '-' : ''}${(hundredths / 100n).toString()}.${(hundredths % 100n).toString().padStart(2, '0')}%`
+  return {
+    sign: numerator > 0n ? '+' : numerator < 0n ? '-' : '',
+    whole: hundredths / 100n,
+    fraction: (hundredths % 100n).toString().padStart(2, '0'),
+  }
+}
+
+export function formatReturn(pnl: string, capital: string): string {
+  const parts = returnParts(pnl, capital)
+  if (!parts) return '—'
+  return `${parts.sign}${parts.whole.toString()}.${parts.fraction}%`
 }

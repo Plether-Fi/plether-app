@@ -126,9 +126,9 @@ describe('Core v2.3.0 cost and collateral assumptions', () => {
   it('checks close-only and carry risk even without any change in FX', () => {
     const settings = { ...input, leverage: 50 }
     expect(stressTest(settings, base, {}, 0, false).risk?.reason).toBeNull()
-    expect(stressTest(settings, base, {}, 0, true).risk?.reason).toBe('Maintenance margin')
+    expect(stressTest(settings, base, {}, 0, true).risk?.reason).toBe('maintenance')
     const depleted = stressTest(settings, base, {}, 150, false)
-    expect(depleted.risk?.reason).toBe('Uncovered carry')
+    expect(depleted.risk?.reason).toBe('carry')
     expect(depleted.outcome.hedged).toBeNull()
     expect(runwayDays(depleted.outcome)).toBeNull()
     expect(economics.fadMarginBps).toBe(200)
@@ -209,8 +209,8 @@ describe('Same-period coverage comparison', () => {
     const history = backtest({ ...input, leverage: 50, treasury: 1700n * dollar }, [base, { ...base, date: '2026-01-08' }], 30)
     const rows = compareCoverage(history)
     expect(rows[0].issue).toBeNull()
-    expect(rows[1]).toEqual({ coverage: 25, issue: 'Below minimum' })
-    expect(rows[4]).toEqual({ coverage: 100, issue: 'Stopped on 2026-01-06' })
+    expect(rows[1]).toEqual({ coverage: 25, issue: { code: 'minimum' } })
+    expect(rows[4]).toEqual({ coverage: 100, issue: { code: 'stopped', date: '2026-01-06' } })
   })
 })
 

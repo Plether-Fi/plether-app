@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n'
+import { NAV_PILLARS } from '../navigation/routes'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { SlidingGroup } from './SlidingGroup'
@@ -17,9 +19,12 @@ export interface PageBreadcrumbBarProps {
  * Replaces inconsistent ad-hoc `← Back to ...` and far-right cross-link strips.
  */
 export function PageBreadcrumbBar({ items, rightSlot }: PageBreadcrumbBarProps) {
+  const { t } = useI18n()
+  // Only the root names the section. A later link to the same URL can name a tab.
+  const section = NAV_PILLARS.find(pillar => pillar.to === items[0]?.to)
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-brand-border/25 pb-4 text-sm">
-      <nav aria-label="Breadcrumb" className="min-w-0">
+      <nav aria-label={t('shared.breadcrumb')} className="min-w-0">
         <ol className="flex flex-wrap items-center gap-2 font-mono">
           {items.map((item, idx) => {
             const isLast = idx === items.length - 1
@@ -35,7 +40,7 @@ export function PageBreadcrumbBar({ items, rightSlot }: PageBreadcrumbBarProps) 
                     to={item.to}
                     className="text-content-secondary transition-colors hover:text-brand-peach hover:underline hover:underline-offset-4"
                   >
-                    {item.label}
+                    {idx === 0 && section ? t(section.labelId) : item.label}
                   </Link>
                 ) : (
                   <span
@@ -98,11 +103,12 @@ export function WalletPerspectiveSwitcher({
   active: WalletPerspective
   showDivisions?: boolean
 }) {
+  const { t } = useI18n()
   const normalized = address.trim().toLowerCase()
   const trimmedSmart = smartAccountAddress?.trim()
   const kernelAddress = (trimmedSmart && trimmedSmart.length > 0 ? trimmedSmart : normalized).toLowerCase()
   const items: { id: WalletPerspective; label: string; to: string }[] = [
-    { id: 'wallet', label: 'Wallet Ledger', to: `/wallets/${normalized}` },
+    { id: 'wallet', label: t('shared.ledger'), to: `/wallets/${normalized}` },
     { id: 'smart-account', label: 'Kernel v4', to: `/trading-accounts/${kernelAddress}` },
     ...(showDivisions
       ? [{ id: 'divisions' as const, label: 'Divisions', to: `/divisions/wallets/${kernelAddress}` }]
@@ -114,7 +120,7 @@ export function WalletPerspectiveSwitcher({
       indicatorClassName="selected-control"
       className="inline-flex max-w-full flex-wrap items-center border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
       role="navigation"
-      aria-label="Account views"
+      aria-label={t('shared.accountViews')}
     >
       {items.map((item) => {
         const isCurrent = item.id === active

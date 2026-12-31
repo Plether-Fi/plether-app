@@ -379,8 +379,10 @@
   line-height: var(--text-sm--line-height);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
+.lab-levels :is(td, th) { padding-inline: var(--space-4); }
+.lab-levels td { white-space: nowrap; }
 .lab-levels tr { border-bottom: 1px solid var(--lab-border); }
 .lab-levels th { font-weight: 500; }
 .lab-levels thead th { padding-bottom: var(--space-6); color: var(--color-content-secondary); }

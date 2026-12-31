@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { InsightsApiError } from './client'
+import { InsightsApiError, retryAfterSeconds } from './client'
 import type { LiquidityNetworkMeta } from './liquidity'
 import type { ApiErrorBody } from './types'
 
@@ -135,6 +135,7 @@ export async function fetchTreasuryOverview(signal?: AbortSignal): Promise<Treas
       body?.error?.message ?? `Request failed (${String(response.status)})`,
       response.status,
       body?.error?.code,
+      retryAfterSeconds(response),
     )
   }
   const envelope = parsed as { data?: Omit<TreasuryOverviewResponse, 'blockNumber'>; blockNumber?: string | number | null } | null

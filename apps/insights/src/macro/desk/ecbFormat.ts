@@ -1,15 +1,15 @@
+import { englishMessages } from '../../i18n/macro'
 import type { EcbMetric } from '../ecb'
-import { forecastChange, forecastRate } from './policyFormat'
 
-export function projectionValue(metric: EcbMetric, v?: number | null) {
+export function projectionValue(metric: EcbMetric, v?: number | null, i18n = englishMessages) {
   if (v == null) return '—'
-  if (metric === 'usd') return '$' + (v / 100).toFixed(2)
-  if (metric === 'gas' || metric === 'oil') return (metric === 'gas' ? '€' : '$') + (v / 10).toFixed(1)
-  return forecastRate(v)
+  if (metric === 'usd') return i18n.currency(v / 100, 'USD', 2)
+  if (metric === 'gas' || metric === 'oil') return i18n.currency(v / 10, metric === 'gas' ? 'EUR' : 'USD', 1)
+  return i18n.forecastRate(v)
 }
 
-export function projectionDelta(metric: EcbMetric, first?: number | null, second?: number | null) {
+export function projectionDelta(metric: EcbMetric, first?: number | null, second?: number | null, i18n = englishMessages) {
   if (first == null || second == null) return '—'
-  if (metric !== 'usd' && metric !== 'oil' && metric !== 'gas') return forecastChange(first, second)
-  return (second === first ? '' : second > first ? '+' : '−') + projectionValue(metric, Math.abs(second - first))
+  if (metric !== 'usd' && metric !== 'oil' && metric !== 'gas') return i18n.forecastChange(first, second)
+  return (second === first ? '' : second > first ? '+' : '−') + projectionValue(metric, Math.abs(second - first), i18n)
 }

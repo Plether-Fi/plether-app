@@ -1,3 +1,5 @@
+import { ChartAmountTick } from './ChartAmountTick'
+import { type Messages, useMessages } from '../i18n/wallet'
 import { useId, useMemo, useState } from 'react'
 import {
   buildCumulativePnlSeries,
@@ -8,7 +10,6 @@ import {
 } from '../api/wallets'
 import { chartInspection } from './chartInspection'
 import { useContainerWidth } from '../hooks/useContainerWidth'
-import { formatAssets, formatCompactAssets, formatSignedAssets, formatUtc } from '../utils/format'
 import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, LoadingState, Panel, Pnl } from './ui'
 import { SlidingGroup } from './SlidingGroup'
@@ -24,12 +25,14 @@ interface WalletBalanceChartProps {
 
 type ChartMode = 'balance' | 'pnl'
 
-const TIMEFRAMES: { id: BalanceTimeframe; label: string }[] = [
-  { id: '7d', label: '7D' },
-  { id: '30d', label: '30D' },
-  { id: '90d', label: '90D' },
-  { id: 'all', label: 'ALL' },
-]
+function getTimeframes(i18n: Messages): { id: BalanceTimeframe; label: string }[] {
+  return [
+    { id: '7d', label: i18n.t('analytics.period7d') },
+    { id: '30d', label: i18n.t('analytics.period30d') },
+    { id: '90d', label: i18n.t('wallet.period90d') },
+    { id: 'all', label: i18n.t('wallet.all') },
+  ]
+}
 
 const DEFAULT_CHART_WIDTH = 1120
 const CHART_HEIGHT = 276
@@ -43,20 +46,23 @@ function parseAssetUnits(raw: string): number {
   return Number.isFinite(numeric) ? numeric / 1_000_000 : 0
 }
 
-function formatDeltaSummary(startAssets: bigint, endAssets: bigint): {
+function formatDeltaSummary(
+  i18n: Messages,
+  startAssets: bigint,
+  endAssets: bigint,
+): {
   deltaText: string
   pctText: string | null
   positive: boolean
   negative: boolean
 } {
   const delta = endAssets - startAssets
-  const sign = delta > 0n ? '+' : ''
-  const deltaText = `${sign}${formatAssets(delta.toString())}`
+  const deltaText = i18n.fmt.formatSignedAssets(delta.toString())
   let pctText: string | null = null
   if (startAssets > 0n) {
     const pct = (Number(delta) / Number(startAssets)) * 100
     if (Number.isFinite(pct)) {
-      pctText = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`
+      pctText = `${pct >= 0 ? '+' : ''}${i18n.fmt.percent(pct, 2)}`
     }
   }
   return {
@@ -99,6 +105,7 @@ export function WalletBalanceChart({
   loading = false,
   awaitingDeploy = false,
 }: WalletBalanceChartProps) {
+  const i18n = useMessages()
   const [mode, setMode] = useState<ChartMode>('balance')
   const [timeframe, setTimeframe] = useState<BalanceTimeframe>('30d')
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
@@ -189,13 +196,13 @@ export function WalletBalanceChart({
       maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: PAD_TOP + plotH,
-      delta: formatDeltaSummary(startBig, endBig),
+      delta: formatDeltaSummary(i18n, startBig, endBig),
       startAssets: balanceSeries[0].balanceAssets,
       endAssets: balanceSeries[balanceSeries.length - 1].balanceAssets,
       minAssets: minBig.toString(),
       maxAssets: maxBig.toString(),
     }
-  }, [balanceSeries, chartWidth])
+  }, [i18n, balanceSeries, chartWidth])
 
   const pnlGeometry = useMemo(() => {
     if (pnlSeries.points.length === 0) return null
@@ -247,7 +254,7 @@ export function WalletBalanceChart({
 
     const totalBig = BigInt(pnlSeries.totalPnlAssets)
     const totalDecided = pnlSeries.wins + pnlSeries.losses
-    const winRatePct = totalDecided > 0 ? ((pnlSeries.wins / totalDecided) * 100).toFixed(1) : null
+    const winRatePct = totalDecided > 0 ? i18n.fmt.percent((pnlSeries.wins / totalDecided) * 100, 1) : null
 
     return {
       coords,
@@ -263,7 +270,7 @@ export function WalletBalanceChart({
       negative: totalBig < 0n,
       winRatePct,
     }
-  }, [pnlSeries, chartWidth])
+  }, [i18n, pnlSeries, chartWidth])
 
   const count = (mode === 'balance' ? balanceGeometry : pnlGeometry)?.coords.length ?? 0
   const inspecting = hoveredIndex !== null && hoveredIndex < count
@@ -281,7 +288,7 @@ export function WalletBalanceChart({
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-base font-semibold">
-              {mode === 'balance' ? 'Wallet balance history' : 'Cumulative realized PnL'}
+              {mode === 'balance' ? i18n.t('wallet.walletBalanceHistory') : i18n.t('wallet.cumulativeRealizedPnl')}
             </h2>
             {mode === 'balance' && balanceGeometry ? (
               <span
@@ -307,7 +314,7 @@ export function WalletBalanceChart({
                       : 'text-content-secondary'
                 }`}
               >
-                {formatSignedAssets(pnlSeries.totalPnlAssets)}
+                {i18n.fmt.formatSignedAssets(pnlSeries.totalPnlAssets)}
               </span>
             ) : null}
           </div>
@@ -317,7 +324,7 @@ export function WalletBalanceChart({
               activeBalancePoint ? (
                 <>
                   <span className="font-mono text-content-primary">
-                    {formatAssets(activeBalancePoint.pt.balanceAssets)}
+                    {i18n.fmt.formatAssets(activeBalancePoint.pt.balanceAssets)}
                   </span>
                   {activeBalancePoint.stepDeltaAssets && activeBalancePoint.stepDeltaAssets !== '0' ? (
                     <span
@@ -328,86 +335,95 @@ export function WalletBalanceChart({
                       }`}
                     >
                       {' '}
-                      ({formatSignedAssets(activeBalancePoint.stepDeltaAssets)})
+                      ({i18n.fmt.formatSignedAssets(activeBalancePoint.stepDeltaAssets)})
                     </span>
                   ) : null}
                   {activeBalancePoint.pt.netEquityAssets && activeBalancePoint.pt.netEquityAssets !== '0' ? (
                     <span>
-                      {' '}
-                      · Net equity{' '}
+                      {i18n.t('wallet.netEquity')}
                       <span className="font-mono text-content-primary">
-                        {formatAssets(activeBalancePoint.pt.netEquityAssets)}
+                        {i18n.fmt.formatAssets(activeBalancePoint.pt.netEquityAssets)}
                       </span>
                     </span>
                   ) : null}
                   <span>
                     {' '}
-                    · {activeBalancePoint.pt.eventType} · {formatUtc(activeBalancePoint.pt.occurredAt)}
+                    · {i18n.activity(activeBalancePoint.pt.eventType)} ·{' '}
+                    {i18n.fmt.formatUtc(activeBalancePoint.pt.occurredAt)}
                   </span>
                 </>
               ) : balanceGeometry ? (
                 <>
-                  Start{' '}
+                  {i18n.rich('wallet.startLatestRange', {
+                    value: (
+                      <span className="font-mono text-content-secondary">
+                        {i18n.fmt.formatCompactAssets(balanceGeometry.startAssets)}
+                      </span>
+                    ),
+                    value2: (
+                      <span className="font-mono text-content-primary">
+                        {i18n.fmt.formatCompactAssets(balanceGeometry.endAssets)}
+                      </span>
+                    ),
+                    value3: (
+                      <span className="font-mono text-content-secondary">
+                        {i18n.fmt.formatCompactAssets(balanceGeometry.minAssets)} –{' '}
+                        {i18n.fmt.formatCompactAssets(balanceGeometry.maxAssets)}
+                      </span>
+                    ),
+                  })}
                   <span className="font-mono text-content-secondary">
-                    {formatCompactAssets(balanceGeometry.startAssets)}
-                  </span>{' '}
-                  · Latest{' '}
-                  <span className="font-mono text-content-primary">
-                    {formatCompactAssets(balanceGeometry.endAssets)}
-                  </span>{' '}
-                  · Range{' '}
-                  <span className="font-mono text-content-secondary">
-                    {formatCompactAssets(balanceGeometry.minAssets)} –{' '}
-                    {formatCompactAssets(balanceGeometry.maxAssets)}
-                  </span>{' '}
-                  ·{' '}
-                  <span className="font-mono text-content-secondary">
-                    {balanceGeometry.coords.length} pts
+                    {i18n.t('wallet.countPts', { count: balanceGeometry.coords.length })}
                   </span>
                 </>
               ) : (
-                'Canonical settlement & trader-claim balance over time'
+                i18n.t('wallet.canonicalSettlementTraderClaimBalanceOver')
               )
             ) : activePnlPoint ? (
               <>
-                Cum.{' '}
-                <span className="font-mono text-content-primary">
-                  {formatSignedAssets(activePnlPoint.pt.cumulativePnlAssets)}
-                </span>{' '}
-                · Fill{' '}
-                <Pnl value={activePnlPoint.pt.tradePnlAssets} className="font-mono" />{' '}
-                · {activePnlPoint.pt.activityType}
-                {activePnlPoint.pt.side ? ` ${activePnlPoint.pt.side.toUpperCase()}` : ''} ·{' '}
-                {formatUtc(activePnlPoint.pt.occurredAt)}
+                {i18n.rich('wallet.cumFill', {
+                  value: (
+                    <span className="font-mono text-content-primary">
+                      {i18n.fmt.formatSignedAssets(activePnlPoint.pt.cumulativePnlAssets)}
+                    </span>
+                  ),
+                })}
+                <Pnl value={activePnlPoint.pt.tradePnlAssets} className="font-mono" /> ·{' '}
+                {i18n.activity(activePnlPoint.pt.activityType)}
+                {activePnlPoint.pt.side ? ` ${i18n.code(activePnlPoint.pt.side.toUpperCase())}` : ''} ·{' '}
+                {i18n.fmt.formatUtc(activePnlPoint.pt.occurredAt)}
               </>
             ) : pnlGeometry ? (
               <>
-                Win rate{' '}
-                <span className="font-mono text-content-primary">
-                  {pnlSeries.wins}W / {pnlSeries.losses}L
-                  {pnlGeometry.winRatePct ? ` (${pnlGeometry.winRatePct}%)` : ''}
-                </span>
-                {pnlSeries.bestPnlAssets ? (
-                  <>
-                    {' '}
-                    · Best{' '}
-                    <Pnl value={pnlSeries.bestPnlAssets} className="font-mono" />
-                  </>
-                ) : null}
-                {pnlSeries.worstPnlAssets ? (
-                  <>
-                    {' '}
-                    · Worst{' '}
-                    <Pnl value={pnlSeries.worstPnlAssets} className="font-mono" />
-                  </>
-                ) : null}{' '}
-                ·{' '}
+                {i18n.rich('wallet.winRate', {
+                  value: (
+                    <span className="font-mono text-content-primary">
+                      {i18n.t('wallet.wL', {
+                        wins: pnlSeries.wins,
+                        losses: pnlSeries.losses,
+                        state: pnlGeometry.winRatePct ? ` (${pnlGeometry.winRatePct})` : '',
+                      })}
+                    </span>
+                  ),
+                  state: pnlSeries.bestPnlAssets ? (
+                    <>
+                      {i18n.t('wallet.best')}
+                      <Pnl value={pnlSeries.bestPnlAssets} className="font-mono" />
+                    </>
+                  ) : null,
+                  state2: pnlSeries.worstPnlAssets ? (
+                    <>
+                      {i18n.t('wallet.worst')}
+                      <Pnl value={pnlSeries.worstPnlAssets} className="font-mono" />
+                    </>
+                  ) : null,
+                })}
                 <span className="font-mono text-content-secondary">
-                  {pnlSeries.points.length} closes
+                  {i18n.t('wallet.closes', { count: pnlSeries.points.length })}
                 </span>
               </>
             ) : (
-              'Directional realized PnL across closed positions (excludes cashflows)'
+              i18n.t('wallet.directionalRealizedPnlAcrossClosedPositions')
             )}
           </p>
         </div>
@@ -417,8 +433,8 @@ export function WalletBalanceChart({
             <SlidingGroup
               indicatorClassName="bg-surface-raised"
               role="group"
-              aria-label="Chart metric mode"
-              className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
+              aria-label={i18n.t('wallet.chartMetricMode')}
+              className="inline-flex max-w-full border border-brand-border/30 bg-app-bg p-0.5"
             >
               <button
                 type="button"
@@ -433,7 +449,7 @@ export function WalletBalanceChart({
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
-                Balance
+                {i18n.t('wallet.balance')}
               </button>
               <button
                 type="button"
@@ -448,7 +464,7 @@ export function WalletBalanceChart({
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
-                Cumulative PnL
+                {i18n.t('wallet.cumulativePnl')}
               </button>
             </SlidingGroup>
           ) : null}
@@ -456,10 +472,10 @@ export function WalletBalanceChart({
           <SlidingGroup
             indicatorClassName="selected-control"
             role="group"
-            aria-label="Balance chart timeframe"
-            className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
+            aria-label={i18n.t('wallet.balanceChartTimeframe')}
+            className="inline-flex max-w-full border border-brand-border/30 bg-app-bg p-0.5"
           >
-            {TIMEFRAMES.map((tf) => {
+            {getTimeframes(i18n).map((tf) => {
               const active = timeframe === tf.id
               return (
                 <button
@@ -470,7 +486,7 @@ export function WalletBalanceChart({
                     setTimeframe(tf.id)
                     setHoveredIndex(null)
                   }}
-                  className={`min-h-touch min-w-touch cursor-pointer px-3 py-1 font-mono lg:min-h-control lg:min-w-control text-xs font-semibold transition-colors ${
+                  className={`min-h-touch min-w-touch cursor-pointer px-2 py-1 font-mono xs:px-3 lg:min-h-control lg:min-w-control text-xs font-semibold transition-colors ${
                     active
                       ? 'text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
@@ -494,12 +510,19 @@ export function WalletBalanceChart({
             <svg
               viewBox={`0 0 ${String(chartWidth)} ${String(CHART_HEIGHT)}`}
               style={{ height: `${String(CHART_HEIGHT)}px` }}
-              aria-label={`Wallet balance chart over ${timeframe}`}
+              aria-label={i18n.t('wallet.walletBalanceChartOver', { timeframe: i18n.window(timeframe) })}
               className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
               {...chartInspection({
-                count, index, width: chartWidth, select: setHoveredIndex,
-                xAt: i => balanceGeometry.coords[i].x,
-                valueText: `${formatUtc(balancePoint.pt.occurredAt)}, ${balancePoint.pt.eventType}, balance ${formatAssets(balancePoint.pt.balanceAssets)}`,
+                count,
+                index,
+                width: chartWidth,
+                select: setHoveredIndex,
+                xAt: (i) => balanceGeometry.coords[i].x,
+                valueText: i18n.t('wallet.occurredatEventtypeBalanceBalanceassets', {
+                  occurredAt: i18n.fmt.formatUtc(balancePoint.pt.occurredAt),
+                  eventType: i18n.activity(balancePoint.pt.eventType),
+                  balanceAssets: i18n.fmt.formatAssets(balancePoint.pt.balanceAssets),
+                }),
               })}
             >
               <defs>
@@ -529,14 +552,7 @@ export function WalletBalanceChart({
                     strokeOpacity={idx === 0 || idx === balanceGeometry.yTicks.length - 1 ? '0.14' : '0.09'}
                     strokeDasharray={idx === balanceGeometry.yTicks.length - 1 ? undefined : '3 4'}
                   />
-                  <text
-                    x={balanceGeometry.plotRight + 10}
-                    y={tick.y + 3.5}
-                    textAnchor="start"
-                    className="fill-content-tertiary font-mono text-2xs"
-                  >
-                    {formatCompactAssets(tick.rawAssets)}
-                  </text>
+                  <ChartAmountTick x={balanceGeometry.plotRight + 8} y={tick.y} raw={tick.rawAssets} />
                 </g>
               ))}
 
@@ -624,22 +640,22 @@ export function WalletBalanceChart({
               />
             </svg>
             <p className="mt-1 text-xs text-content-tertiary">
-              Settlement &amp; trader-claim balance reconstructed from canonical{' '}
-              {releaseVersion ?? 'v2.0.0'} execution receipts, deposits/withdrawals, and the live
-              CfdEngineAccountLens anchor. Step transitions reflect exact on-chain event timestamps.
+              {i18n.t('wallet.settlementTraderClaimBalanceReconstructedFrom', {
+                releaseVersion: releaseVersion ?? i18n.t('wallet.v200'),
+              })}
             </p>
           </div>
         ) : (
           <EmptyState
             title={
               awaitingDeploy
-                ? 'Wallet balance history awaiting Stage 3 backend'
-                : 'No balance history yet'
+                ? i18n.t('wallet.walletBalanceHistoryAwaitingStage3')
+                : i18n.t('wallet.noBalanceHistoryYet')
             }
             message={
               awaitingDeploy
-                ? 'Balance history will populate once the account inspector backend endpoint is deployed.'
-                : 'Deposits, withdrawals, and executed trade receipts for this Trading Account will appear here.'
+                ? i18n.t('wallet.balanceHistoryWillPopulateOnceThe')
+                : i18n.t('wallet.depositsWithdrawalsAndExecutedTradeReceipts')
             }
           />
         )
@@ -648,12 +664,19 @@ export function WalletBalanceChart({
           <svg
             viewBox={`0 0 ${String(chartWidth)} ${String(CHART_HEIGHT)}`}
             style={{ height: `${String(CHART_HEIGHT)}px` }}
-            aria-label={`Cumulative realized PnL chart over ${timeframe}`}
+            aria-label={i18n.t('wallet.cumulativeRealizedPnlChartOver', { timeframe: i18n.window(timeframe) })}
             className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
             {...chartInspection({
-              count, index, width: chartWidth, select: setHoveredIndex,
-              xAt: i => pnlGeometry.coords[i].x,
-              valueText: `${formatUtc(pnlPoint.pt.occurredAt)}, fill ${formatSignedAssets(pnlPoint.pt.tradePnlAssets)}, cumulative ${formatSignedAssets(pnlPoint.pt.cumulativePnlAssets)}`,
+              count,
+              index,
+              width: chartWidth,
+              select: setHoveredIndex,
+              xAt: (i) => pnlGeometry.coords[i].x,
+              valueText: i18n.t('wallet.fillCumulative', {
+                occurredAt: i18n.fmt.formatUtc(pnlPoint.pt.occurredAt),
+                tradePnlAssets: i18n.fmt.formatSignedAssets(pnlPoint.pt.tradePnlAssets),
+                cumulativePnlAssets: i18n.fmt.formatSignedAssets(pnlPoint.pt.cumulativePnlAssets),
+              }),
             })}
           >
             <defs>
@@ -716,14 +739,7 @@ export function WalletBalanceChart({
                   strokeOpacity={idx === 0 || idx === pnlGeometry.yTicks.length - 1 ? '0.14' : '0.08'}
                   strokeDasharray={idx === pnlGeometry.yTicks.length - 1 ? undefined : '3 4'}
                 />
-                <text
-                  x={pnlGeometry.plotRight + 10}
-                  y={tick.y + 3.5}
-                  textAnchor="start"
-                  className="fill-content-tertiary font-mono text-2xs"
-                >
-                  {formatCompactAssets(tick.rawAssets)}
-                </text>
+                <ChartAmountTick x={pnlGeometry.plotRight + 8} y={tick.y} raw={tick.rawAssets} />
               </g>
             ))}
 
@@ -823,14 +839,13 @@ export function WalletBalanceChart({
             />
           </svg>
           <p className="mt-1 text-xs text-content-tertiary">
-            The line shows cumulative directional realized PnL. Bars and dots show gains or losses
-            on individual Close and Liquidation fills. Deposits and withdrawals are excluded.
+            {i18n.t('wallet.theLineShowsCumulativeDirectionalRealized')}
           </p>
         </div>
       ) : (
         <EmptyState
-          title="No closed trades in this window"
-          message="Switch to a wider timeframe (90D or ALL) or view the Balance chart to inspect deposits and transfers."
+          title={i18n.t('wallet.noClosedTradesInThisWindow')}
+          message={i18n.t('wallet.switchToAWiderTimeframe90d')}
         />
       )}
     </Panel>

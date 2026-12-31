@@ -1,3 +1,4 @@
+import { type Messages, useMessages } from '../i18n/oracle'
 import { useState } from 'react'
 import type { OracleHealthBucket, OracleSliceStatus } from '../api'
 import { Panel } from './ui'
@@ -6,12 +7,10 @@ import { SlidingGroup } from './SlidingGroup'
 
 type OracleWindowId = '1h' | '24h'
 
-function formatUtcHm(iso: string): string {
+function formatUtcHm(i18n: Messages, iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
-  const hh = String(d.getUTCHours()).padStart(2, '0')
-  const mm = String(d.getUTCMinutes()).padStart(2, '0')
-  return `${hh}:${mm}`
+  return i18n.fmt.date(d, { hour: '2-digit', minute: '2-digit' })
 }
 
 function sliceColorClass(status: OracleSliceStatus): string {
@@ -28,24 +27,33 @@ function sliceColorClass(status: OracleSliceStatus): string {
   }
 }
 
-function sliceLabel(status: OracleSliceStatus): string {
+function sliceLabel(i18n: Messages, status: OracleSliceStatus): string {
   switch (status) {
     case 'healthy':
-      return 'Healthy'
+      return i18n.t('analytics.healthy')
     case 'rejected':
-      return 'Rejected'
+      return i18n.t('oracle.rejected')
     case 'stale':
-      return 'Stale (FX closed)'
+      return i18n.t('oracle.staleFxClosed')
     case 'degraded':
-      return 'Near limit'
+      return i18n.t('oracle.nearLimit')
     default:
-      return 'No updates'
+      return i18n.t('oracle.noUpdates')
   }
 }
 
-function describeSlice(bucket: OracleHealthBucket) {
-  const range = `${formatUtcHm(bucket.bucketStart)}–${formatUtcHm(bucket.bucketEnd)} UTC`
-  return `${range} · ${sliceLabel(bucket.status)} · ${String(bucket.admittedCount)} admitted · ${String(bucket.rejectedCount)} rejected · ${String(bucket.staleCount)} stale`
+function describeSlice(i18n: Messages, bucket: OracleHealthBucket) {
+  const range = i18n.t('oracle.bucketstartBucketendUtc', {
+    bucketStart: formatUtcHm(i18n, bucket.bucketStart),
+    bucketEnd: formatUtcHm(i18n, bucket.bucketEnd),
+  })
+  return i18n.t('oracle.admittedRejectedStale', {
+    range,
+    sliceLabel: sliceLabel(i18n, bucket.status),
+    admittedCount: i18n.fmt.number(bucket.admittedCount),
+    rejectedCount: i18n.fmt.number(bucket.rejectedCount),
+    staleCount: i18n.fmt.number(bucket.staleCount),
+  })
 }
 
 function sliceBadgeToneClass(status: OracleSliceStatus): string {
@@ -71,6 +79,7 @@ export function OracleHealthBlocks({
   window24h: OracleHealthBucket[]
   divergenceLimitSeconds: number
 }) {
+  const i18n = useMessages()
   const [activeWindow, setActiveWindow] = useState<OracleWindowId>('24h')
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
 
@@ -109,14 +118,17 @@ export function OracleHealthBlocks({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-            Oracle Update Health Timeline
+            {i18n.t('oracle.oracleUpdateHealthTimeline')}
           </p>
           <p className="mt-1 text-xs text-content-secondary">
-            Chronological {String(sliceMinutes)}-minute UTC slices across admitted Pyth FX updates,
-            near-limit spread warnings, stale market-closed polls, and rejected payloads.
+            {i18n.t('oracle.chronologicalMinuteUtcSlicesAcrossAdmitted', { sliceMinutes: i18n.fmt.number(sliceMinutes) })}
           </p>
         </div>
-        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Oracle timeline window">
+        <SlidingGroup
+          className="flex items-center gap-1"
+          role="group"
+          aria-label={i18n.t('oracle.oracleTimelineWindow')}
+        >
           {(['1h', '24h'] as const).map((win) => (
             <button
               key={win}
@@ -132,7 +144,7 @@ export function OracleHealthBlocks({
                   : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
               }`}
             >
-              {win}
+              {i18n.window(win)}
             </button>
           ))}
         </SlidingGroup>
@@ -142,39 +154,41 @@ export function OracleHealthBlocks({
         <>
           <div className="mt-4">
             <IntervalTimeline
-              label={`Oracle health ${activeWindow} slices`}
+              label={i18n.t('oracle.oracleHealthSlices', { activeWindow: i18n.window(activeWindow) })}
               intervals={timeline}
               index={activeIdx}
               onSelect={setSelectedIdx}
-              onClear={() => { setSelectedIdx(null) }}
+              onClear={() => {
+                setSelectedIdx(null)
+              }}
               inspectOnHover
-              describe={describeSlice}
+              describe={(bucket) => describeSlice(i18n, bucket)}
               color={(bucket) => sliceColorClass(bucket.status)}
             />
           </div>
 
           <div className="mt-1.5 flex items-center justify-between font-mono text-2xs text-content-tertiary">
-            <span>{firstStart ? `${formatUtcHm(firstStart)} UTC` : ''}</span>
-            <span>{midStart ? `${formatUtcHm(midStart)} UTC` : ''}</span>
-            <span>{lastEnd ? `${formatUtcHm(lastEnd)} UTC (Now)` : ''}</span>
+            <span>{firstStart ? `${formatUtcHm(i18n, firstStart)} UTC` : ''}</span>
+            <span>{midStart ? `${formatUtcHm(i18n, midStart)} UTC` : ''}</span>
+            <span>{lastEnd ? i18n.t('oracle.utcNow', { lastEnd: formatUtcHm(i18n, lastEnd) }) : ''}</span>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-content-secondary">
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="h-2.5 w-2.5 bg-positive" />
-              Healthy ({counts.healthy})
+              {i18n.t('oracle.healthy', { healthy: counts.healthy })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="h-2.5 w-2.5 bg-warning" />
-              Near limit / Stale ({counts.warn})
+              {i18n.t('oracle.nearLimitStale', { warn: counts.warn })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="h-2.5 w-2.5 bg-negative" />
-              Rejected ({counts.rejected})
+              {i18n.t('oracle.rejectedRejected', { rejected: counts.rejected })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="h-2.5 w-2.5 bg-neutral-info/70" />
-              Idle ({counts.idle})
+              {i18n.t('oracle.idle', { idle: counts.idle })}
             </span>
           </div>
 
@@ -182,50 +196,53 @@ export function OracleHealthBlocks({
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 pt-3 font-mono text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-content-primary">
-                  {formatUtcHm(activeSlice.bucketStart)}–{formatUtcHm(activeSlice.bucketEnd)} UTC
+                  {formatUtcHm(i18n, activeSlice.bucketStart)}–{formatUtcHm(i18n, activeSlice.bucketEnd)} UTC
                 </span>
                 <span className={`font-semibold ${sliceBadgeToneClass(activeSlice.status)}`}>
-                  · {sliceLabel(activeSlice.status)}
+                  · {sliceLabel(i18n, activeSlice.status)}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-content-secondary tabular-nums">
                 <span>
-                  Admitted:{' '}
-                  <strong className="text-content-primary">
-                    {activeSlice.admittedCount.toLocaleString('en-US')}
-                  </strong>
-                  {activeSlice.revealCount > 0 ? ` (${String(activeSlice.revealCount)} reveal)` : ''}
+                  {i18n.rich('oracle.admittedStrongState', {
+                    strong: (
+                      <strong className="text-content-primary">{i18n.fmt.number(activeSlice.admittedCount)}</strong>
+                    ),
+                    state:
+                      activeSlice.revealCount > 0
+                        ? i18n.t('oracle.reveal', { revealCount: i18n.fmt.number(activeSlice.revealCount) })
+                        : '',
+                  })}
                 </span>
                 <span>
-                  Rejected:{' '}
-                  <strong
-                    className={
-                      activeSlice.rejectedCount > 0 ? 'text-negative' : 'text-content-primary'
-                    }
-                  >
-                    {activeSlice.rejectedCount.toLocaleString('en-US')}
+                  {i18n.t('oracle.rejected2')}
+                  <strong className={activeSlice.rejectedCount > 0 ? 'text-negative' : 'text-content-primary'}>
+                    {i18n.fmt.number(activeSlice.rejectedCount)}
                   </strong>
                 </span>
                 {activeSlice.staleCount > 0 ? (
                   <span>
-                    Stale polls:{' '}
-                    <strong className="text-warning">
-                      {activeSlice.staleCount.toLocaleString('en-US')}
-                    </strong>
+                    {i18n.t('oracle.stalePolls')}
+                    <strong className="text-warning">{i18n.fmt.number(activeSlice.staleCount)}</strong>
                   </span>
                 ) : null}
                 <span>
-                  Max spread:{' '}
+                  {i18n.t('oracle.maxSpread')}
                   <strong className="text-content-primary">
                     {activeSlice.maxSpreadSeconds != null
-                      ? `${String(activeSlice.maxSpreadSeconds)}s / ${String(divergenceLimitSeconds)}s`
+                      ? i18n.t('oracle.maxspreadsecondsSDivergencelimitsecondsS', {
+                          maxSpreadSeconds: i18n.fmt.number(activeSlice.maxSpreadSeconds),
+                          divergenceLimitSeconds: i18n.fmt.number(divergenceLimitSeconds),
+                        })
                       : '—'}
                   </strong>
                 </span>
                 <span>
-                  Max lag:{' '}
+                  {i18n.t('oracle.maxLag')}
                   <strong className="text-content-primary">
-                    {activeSlice.maxLagSeconds != null ? `${String(activeSlice.maxLagSeconds)}s` : '—'}
+                    {activeSlice.maxLagSeconds != null
+                      ? i18n.t('analytics.unit.seconds', { value: i18n.fmt.number(activeSlice.maxLagSeconds) })
+                      : '—'}
                   </strong>
                 </span>
               </div>
@@ -234,7 +251,7 @@ export function OracleHealthBlocks({
         </>
       ) : (
         <p className="mt-4 text-xs text-content-tertiary">
-          No chronological oracle slices available for this window yet.
+          {i18n.t('oracle.noChronologicalOracleSlicesAvailableFor')}
         </p>
       )}
     </Panel>

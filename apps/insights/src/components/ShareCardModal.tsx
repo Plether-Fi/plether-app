@@ -1,3 +1,5 @@
+import type { Messages as MacroMessages } from '../i18n/macro'
+import { useMessages } from '../i18n/sharing'
 import { useEffect, useState } from 'react'
 import { trackInteraction } from '../analytics/client'
 import type { ReferralCodeSummary } from '../api/referrals'
@@ -11,6 +13,7 @@ type ShareCardModalProps = (
   | { cards: ShareCardOption[]; loadMacroCards?: never }
   | { cards?: never; loadMacroCards: () => Promise<ShareCardOption[]> }
 ) & {
+  macroMessages?: MacroMessages
   initialCardId?: string
   triggerLabel?: string
   triggerVariant?: 'primary' | 'secondary'
@@ -30,8 +33,13 @@ interface ShareCardTriggerProps {
 }
 
 function ShareCardTrigger({
-  triggerLabel = 'Share card', triggerVariant = 'primary', loading = false, onClick,
+  triggerLabel: customTriggerLabel,
+  triggerVariant = 'primary',
+  loading = false,
+  onClick,
 }: ShareCardTriggerProps) {
+  const i18n = useMessages()
+  const triggerLabel = customTriggerLabel ?? i18n.t('sharing.shareCard')
   return (
     <button
       type="button"
@@ -76,6 +84,7 @@ interface Snapshot {
 export function ShareCardModal({
   cards = [],
   loadMacroCards,
+  macroMessages,
   initialCardId,
   triggerLabel,
   triggerVariant,
@@ -86,6 +95,7 @@ export function ShareCardModal({
   defaultIncludeReferral = false,
   defaultOpen = false,
 }: ShareCardModalProps) {
+  const i18n = useMessages()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
 
@@ -127,13 +137,17 @@ export function ShareCardModal({
   }
 
   if (status === 'error' && loadMacroCards && shareUrl) {
-    return <a className="md-btn" href={shareUrl} aria-label="Share from the release page">Share ↗</a>
+    return (
+      <a className="md-btn" href={shareUrl} aria-label={i18n.t('sharing.shareFromTheReleasePage')}>
+        {i18n.t('sharing.share')}
+      </a>
+    )
   }
 
   return (
     <>
       <ShareCardTrigger
-        triggerLabel={status === 'error' ? 'Retry share' : triggerLabel}
+        triggerLabel={status === 'error' ? i18n.t('sharing.retryShare') : triggerLabel}
         triggerVariant={triggerVariant}
         loading={status === 'loading'}
         onClick={() => { void open() }}
@@ -141,16 +155,21 @@ export function ShareCardModal({
       {snapshot && (
         <snapshot.Dialog
           cards={snapshot.cards}
+          macroMessages={macroMessages}
           initialCardId={snapshot.initialCardId}
           initialStyle={snapshot.initialStyle}
           shareUrl={shareUrl}
           shareOrigin={shareOrigin}
-          disabledReason={disabledReason ?? (loadMacroCards && !snapshot.cards.length
-            ? 'Could not load this release. Close and try again or copy the event link.' : null)}
+          disabledReason={
+            disabledReason ??
+            (loadMacroCards && !snapshot.cards.length ? i18n.t('sharing.couldNotLoadThisReleaseClose') : null)
+          }
           referralCodes={referralCodes}
           defaultIncludeReferral={defaultIncludeReferral}
           isOpen={snapshot.open}
-          onClose={() => { setSnapshot({ ...snapshot, open: false }) }}
+          onClose={() => {
+            setSnapshot({ ...snapshot, open: false })
+          }}
         />
       )}
     </>

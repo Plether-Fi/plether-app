@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import { chooseLanguage, LocaleHarness } from '../test/locales'
 import { WalletSearch } from './WalletSearch'
 
 function ResolvedWallet() {
@@ -32,6 +33,27 @@ describe('WalletSearch', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Inspect' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/Trading Account address/i)
     expect(screen.queryByTestId('resolved-wallet')).not.toBeInTheDocument()
+  })
+
+  it('keeps the query and translated validation on a language change, then preserves address casing', async () => {
+    render(
+      <LocaleHarness path="/divisions">
+        <Routes>
+          <Route path="/divisions" element={<WalletSearch />} />
+          <Route path="/wallets/:address" element={<ResolvedWallet />} />
+        </Routes>
+      </LocaleHarness>,
+    )
+    const query = screen.getByRole('searchbox')
+    fireEvent.change(query, { target: { value: '0xABC' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }))
+    await chooseLanguage('de-DE')
+    expect(query).toHaveValue('0xABC')
+    expect(query).toHaveAccessibleDescription(/42 Zeichen/)
+    const mixed = `0x${'Ab'.repeat(20)}`
+    fireEvent.change(query, { target: { value: mixed } })
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen' }))
+    expect(screen.getByTestId('resolved-wallet')).toHaveTextContent(mixed)
   })
 
   it('navigates directly to the Trading Account route for a valid 42-character address', () => {

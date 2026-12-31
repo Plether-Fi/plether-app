@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WeeklyResultsPage } from './WeeklyResultsPage'
 import { account, input } from '../test/divisions'
 import { publishWeek } from '../divisions/engine'
+import type { DivisionPublication } from '../divisions/types'
+import { useI18n } from '../i18n'
+import { LocaleProvider } from '../i18n/LocaleProvider'
 
 const historyQuery = vi.hoisted(() => vi.fn())
 vi.mock('../divisions/query', () => ({ useDivisionsHistory: historyQuery }))
@@ -21,6 +25,110 @@ beforeEach(() => {
 
 function Location() { return <output aria-label="Current URL">{useLocation().search}</output> }
 function show(path = '/results') { render(<MemoryRouter initialEntries={[path]}><WeeklyResultsPage /><Location /></MemoryRouter>) }
+
+function GermanSwitch() {
+  const { selectLocale } = useI18n()
+  return <button onClick={() => void selectLocale('de-DE')}>Deutsch</button>
+}
+
+function showPilot(cursor: string, publication?: DivisionPublication) {
+  const client = new QueryClient()
+  const key = ['insights', 'divisions', 'history', cursor]
+  if (publication) client.setQueryData(key, { publication, olderCursor: firstCursor, newerCursor: null })
+  render(
+    <MemoryRouter initialEntries={[`/results?week=${cursor}`]}>
+      <QueryClientProvider client={client}>
+        <LocaleProvider initial="en">
+          <GermanSwitch />
+          <WeeklyResultsPage />
+          <Location />
+        </LocaleProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+  return { client, key }
+}
+
+describe('weekly results language switch', () => {
+  it('keeps the filtered historical publication, ranking, settlement unit and cache entry', async () => {
+    const { useDivisionsHistory } = await vi.importActual<typeof import('../divisions/query')>('../divisions/query')
+    historyQuery.mockImplementation(useDivisionsHistory)
+    const { client, key } = showPilot(latestCursor, {
+      ...latest,
+      scoringRelease: { router: `0x${'1'.repeat(40)}`, version: 'v1.3.1', assetSymbol: 'USDC' },
+    })
+    const cached = client.getQueryData(key)
+    const field = screen.getByRole('searchbox', { name: 'Search results' })
+    fireEvent.change(field, { target: { value: '@BOB' } })
+    const table = screen.getByRole('table')
+    const rank = table.querySelector('[data-field=rank]')
+    expect(rank).toHaveTextContent('1')
+    expect(table).toHaveTextContent('+10,000.00 mock USDC')
+    expect(table).not.toHaveTextContent('Alice')
+    expect(screen.getByText(/Published .*2 traders/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deutsch' }))
+    await screen.findByRole('heading', { name: 'Frühere Wochenergebnisse' })
+    expect(screen.getByRole('heading', { name: /Woche bis 23\. Okt.*2026.*21:00 UTC/ })).toBeInTheDocument()
+    expect(screen.getByText(/Veröffentlicht .*2 Trader/)).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Ergebnisse durchsuchen' })).toBe(field)
+    expect(field).toHaveValue('@BOB')
+    expect(screen.getByLabelText('Current URL')).toHaveTextContent(`?week=${latestCursor}`)
+    expect(screen.getByRole('table')).toBe(table)
+    expect(table).not.toHaveTextContent('Alice')
+    expect(table).toHaveTextContent('+10.000,00 mock USDC')
+    expect(table).toHaveTextContent('Eisen → Bronze')
+    expect(within(table).getByRole('link', { name: `Trader ${account(2).address} anzeigen` }))
+      .toHaveAttribute('href', `/divisions/wallets/${account(2).address}`)
+    expect(rank).toHaveTextContent('1')
+    expect(rank).toHaveAttribute('data-label', 'Rang')
+    expect(table.querySelector('[data-field=return]')).toHaveAttribute('data-label', 'Wochenrendite')
+    expect(table.querySelector('[data-field=return]')).toHaveTextContent(/\+10,00\s*%/)
+    expect(table.querySelector('[data-field=return]')).toHaveClass('text-positive')
+    expect(client.getQueryCache().getAll().map(query => query.queryKey)).toEqual([key])
+    expect(client.getQueryData(key)).toBe(cached)
+  })
+
+  it('keeps empty week navigation available after switching', async () => {
+    showPilot(firstCursor)
+    fireEvent.click(screen.getByRole('button', { name: 'Deutsch' }))
+    await screen.findByText('Keine Trader in dieser Woche')
+    expect(screen.getByText(/Veröffentlicht .*0 Trader/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Nächste Woche →' })).toHaveAttribute('href', `/results?week=${latestCursor}`)
+    expect(screen.getByLabelText('Current URL')).toHaveTextContent(`?week=${firstCursor}`)
+  })
+
+  it('distinguishes zero from unavailable returns and keeps both neutral', async () => {
+    const publication = publishWeek(input(1, [
+      account(1, { closingEquityAssets: '100000000000' }),
+      account(2, { startingEquityAssets: '0' }),
+    ]), first)
+    historyQuery.mockReturnValue({ data: { publication, olderCursor: firstCursor, newerCursor: null } })
+    showPilot(latestCursor)
+    fireEvent.click(screen.getByRole('button', { name: 'Deutsch' }))
+    const table = await screen.findByRole('table', { name: /Wochenrenditen/ })
+    const [zero, unavailable] = table.querySelectorAll('[data-field=return]')
+    expect(zero).toHaveTextContent(/^0,00\s*%$/)
+    expect(unavailable).toHaveTextContent('—')
+    for (const cell of [zero, unavailable]) expect(cell).toHaveClass('text-content-secondary')
+    expect(within(table).getAllByTitle('Eisen')[0].querySelector('img')).toHaveAttribute('src', '/divisions/badges/iron.svg')
+  })
+
+  it('keeps saved data and the retry action on refresh failure', async () => {
+    const refetch = vi.fn()
+    const publication = publishWeek(input(1, [account(1, { closingEquityAssets: '99000000000' })]), first)
+    historyQuery.mockReturnValue({ data: { publication, olderCursor: firstCursor, newerCursor: null }, isError: true, refetch })
+    showPilot(latestCursor)
+    expect(screen.getByText(/Published .*1 trader$/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Deutsch' }))
+    await screen.findByText(/Aktualisierung fehlgeschlagen/)
+    const weeklyReturn = screen.getByRole('table').querySelector('[data-field=return]')
+    expect(weeklyReturn).toHaveTextContent(/-1,00\s*%/)
+    expect(weeklyReturn).toHaveClass('text-negative')
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+})
 
 describe('published weekly results', () => {
   it('opens the latest week, preserves its badges and filters wallet/Discord names', () => {

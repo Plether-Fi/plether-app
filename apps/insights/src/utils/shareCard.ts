@@ -4,7 +4,7 @@ import mono700Url from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-70
 import { DEFAULT_CARD_STYLE, withCardStyle, type ShareCardStyle } from '../share/style'
 import { tradingWindow } from '../share/format'
 import { isValidTradeIdParam } from './transactionPath'
-import { cardSvg, cardText } from '../share/render'
+import { cardCopy, cardSvg, cardText, type CardLanguage } from '../share/render'
 import type { ShareCardData } from '../share/types'
 
 export type * from '../share/types'
@@ -24,6 +24,7 @@ const faces = [
 
 export interface ShareCardRenderOptions {
   style?: ShareCardStyle
+  i18n?: CardLanguage
   referralCode?: string | null
 }
 
@@ -59,11 +60,11 @@ export function appendReferralToShareUrl(
 }
 
 export function buildShareCardSvg(data: ShareCardData, options: ShareCardStyle | ShareCardRenderOptions = DEFAULT_CARD_STYLE) {
-  const { style = DEFAULT_CARD_STYLE, referralCode } = typeof options === 'string' ? { style: options } : options
+  const { style = DEFAULT_CARD_STYLE, referralCode, i18n } = typeof options === 'string' ? { style: options } : options
   const code = normalizeShareCardReferralCode(referralCode)
   // Anonymous returns and Macro events never carry a wallet-linked identifier.
   const referralUrl = code && 'networkName' in data ? formatShareCardReferralDisplayUrl(code, data.networkName) : null
-  return cardSvg(data, faces ? `<style>${faces}</style>` : '', style, referralUrl)
+  return cardSvg(data, faces ? `<style>${faces}</style>` : '', style, referralUrl, i18n)
 }
 
 export function svgToDataUrl(svg: string): string {
@@ -141,9 +142,27 @@ function cardUrl(data: ShareCardData, origin: string): string | null {
   }
 }
 
-export function buildShareTweetUrl(data: ShareCardData, pageUrl: string) {
+// Reserve one space and one shortened URL. Use X's weighted ranges for
+// generated text. Counting emoji sequences separately is conservative.
+// https://docs.x.com/fundamentals/counting-characters
+function fitsPost(text: string) {
+  let length = 1 + 23
+  for (const char of text.normalize('NFC')) {
+    const single = char < '\u1100' || /[\u2000-\u200d\u2010-\u201f\u2032-\u2037]/u.test(char)
+    length += single ? 1 : 2
+    if (length > 280) return false
+  }
+  return true
+}
+
+export function shareCardCopy(data: ShareCardData, i18n?: CardLanguage) {
+  const { text, compactText } = cardCopy(data, i18n)
+  return { description: text, caption: compactText && !fitsPost(text) ? compactText : text }
+}
+
+export function buildShareTweetUrl(data: ShareCardData, pageUrl: string, text = cardText(data)) {
   if (data.kind === 'return_only') return null
-  const params = new URLSearchParams({ text: cardText(data), url: pageUrl })
+  const params = new URLSearchParams({ text, url: pageUrl })
   return `https://x.com/intent/tweet?${params.toString()}`
 }
 

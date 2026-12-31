@@ -1,3 +1,4 @@
+import { type Messages, useMessages } from '../i18n/analytics'
 import { useState } from 'react'
 import type {
   AccountProtectionSnapshot,
@@ -6,9 +7,9 @@ import type {
   OrderProtectionsPayload,
   ProtectionCheckStatus,
 } from '../api'
-import { formatAssets, formatPrice } from '../utils/format'
 import {
   formatCheckValue,
+  protectionCopy,
   isActivePositionProtectionStatus,
   normalizeAccountProtection,
   protectionLifecycleTone,
@@ -74,24 +75,19 @@ function limitComparator(check: OrderProtectionCheck, side?: string | null): str
   return ''
 }
 
-function CheckRow({
-  check,
-  side,
-}: {
-  check: OrderProtectionCheck
-  side?: string | null
-}) {
+function CheckRow({ check, side }: { check: OrderProtectionCheck; side?: string | null }) {
+  const i18n = useMessages()
+  const copy = protectionCopy(check, i18n)
   const limitLabel =
     check.status === 'not_set'
-      ? 'Unbounded'
+      ? i18n.t('analytics.unbounded')
       : check.limitValue != null
-        ? `${limitComparator(check, side)}${formatCheckValue(check.limitValue, check.unit)}`
+        ? `${limitComparator(check, side)}${formatCheckValue(check.limitValue, check.unit, i18n)}`
         : '—'
-  const actualLabel =
-    check.actualValue != null ? formatCheckValue(check.actualValue, check.unit) : null
+  const actualLabel = check.actualValue != null ? formatCheckValue(check.actualValue, check.unit, i18n) : null
 
   return (
-    <li className="flex items-start justify-between gap-3 border-b border-brand-border/15 py-2.5 last:border-0">
+    <li className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 wrap-anywhere border-b border-brand-border/15 py-2.5 last:border-0">
       <div className="flex min-w-0 items-start gap-2.5">
         <div className="mt-0.5">
           <CheckMark status={check.status} />
@@ -106,15 +102,13 @@ function CheckRow({
                   : 'text-content-primary'
             }`}
           >
-            {check.label}
+            {copy.label}
           </p>
-          <p className="mt-0.5 text-xs leading-4 text-content-tertiary">{check.detail}</p>
+          <p className="mt-0.5 text-xs leading-4 text-content-tertiary">{copy.detail}</p>
         </div>
       </div>
-      <div className="shrink-0 text-right font-mono text-xs tabular-nums">
-        {actualLabel && check.unit !== 'hash' ? (
-          <div className="text-content-primary">{actualLabel}</div>
-        ) : null}
+      <div className="ms-auto max-w-full text-right font-mono text-xs tabular-nums">
+        {actualLabel && check.unit !== 'hash' ? <div className="text-content-primary">{actualLabel}</div> : null}
         <div
           className={
             check.status === 'failed'
@@ -132,42 +126,40 @@ function CheckRow({
 }
 
 function legStatusForChecklist(
+  i18n: Messages,
   hasPrice: boolean,
   protection: LinkedPositionProtection | null,
   legName: 'TakeProfit' | 'StopLoss',
 ): { mark: ProtectionCheckStatus | 'active' | 'triggered'; badge: string; tone: StatusTone } {
   if (!hasPrice || !protection) {
-    return { mark: 'not_set', badge: 'Not set', tone: 'unknown' }
+    return { mark: 'not_set', badge: i18n.t('analytics.notSet'), tone: 'unknown' }
   }
   const lower = protection.status.toLowerCase()
   const wasTriggeredLeg = protection.triggeredLeg === legName
   if (wasTriggeredLeg && (lower === 'executed' || lower === 'triggered')) {
     return {
       mark: 'triggered',
-      badge: lower === 'executed' ? 'Executed' : 'Triggered',
+      badge: lower === 'executed' ? i18n.t('analytics.executed') : i18n.t('analytics.triggered'),
       tone: 'ready',
     }
   }
   if (lower === 'armed' || lower === 'pendingopen') {
-    return { mark: 'active', badge: protection.status, tone: 'live' }
+    return { mark: 'active', badge: i18n.code(protection.status), tone: 'live' }
   }
   if (lower === 'latched') {
-    return { mark: 'triggered', badge: 'Latched', tone: 'degraded' }
+    return { mark: 'triggered', badge: i18n.t('analytics.latched'), tone: 'degraded' }
   }
   if (lower === 'failed' || lower === 'liquidated') {
-    return { mark: 'failed', badge: protection.status, tone: 'blocked' }
+    return { mark: 'failed', badge: i18n.code(protection.status), tone: 'blocked' }
   }
-  return { mark: 'not_set', badge: protection.status, tone: 'unknown' }
+  return { mark: 'not_set', badge: i18n.code(protection.status), tone: 'unknown' }
 }
 
 /**
  * Compact checklist badges rendered directly on each Open row in /wallets/:address and /execution.
  */
-export function OrderProtectionsInlineChecklist({
-  protections,
-}: {
-  protections?: OrderProtectionsPayload | null
-}) {
+export function OrderProtectionsInlineChecklist({ protections }: { protections?: OrderProtectionsPayload | null }) {
+  const i18n = useMessages()
   if (!protections) {
     return <span className="font-mono text-xs text-content-tertiary">—</span>
   }
@@ -187,16 +179,23 @@ export function OrderProtectionsInlineChecklist({
   const tooltip = [
     ...executionChecks
       .filter((c) => c.status === 'passed' || c.status === 'failed')
-      .map((c) => `${c.status === 'passed' ? '✓' : '✕'} ${c.label}: ${c.detail}`),
-    tpPrice ? `✓ TP ${formatPrice(tpPrice)} (${posStatus ?? 'Attached'})` : '○ Take Profit: Not set',
-    slPrice ? `✓ SL ${formatPrice(slPrice)} (${posStatus ?? 'Attached'})` : '○ Stop Loss: Not set',
+      .map((check) => {
+        const { label, detail } = protectionCopy(check, i18n)
+        return `${check.status === 'passed' ? '✓' : '✕'} ${label}: ${detail}`
+      }),
+    tpPrice
+      ? `✓ TP ${i18n.fmt.formatPrice(tpPrice)} (${posStatus ? i18n.code(posStatus) : i18n.t('analytics.attached')})`
+      : i18n.t('analytics.takeProfitUnset'),
+    slPrice
+      ? `✓ SL ${i18n.fmt.formatPrice(slPrice)} (${posStatus ? i18n.code(posStatus) : i18n.t('analytics.attached')})`
+      : i18n.t('analytics.stopLossUnset'),
   ].join('\n')
 
   return (
     <div
       className="flex flex-wrap items-center gap-1"
       title={tooltip}
-      aria-label="Open order protections checklist"
+      aria-label={i18n.t('analytics.openOrderProtectionsChecklist')}
     >
       {v3Enforced > 0 ? (
         <span
@@ -207,9 +206,7 @@ export function OrderProtectionsInlineChecklist({
           }`}
         >
           <span aria-hidden="true">{v3Failed ? '✕' : '✓'}</span>
-          <span>
-            {v3Passed}/{v3Enforced} V3
-          </span>
+          <span>{i18n.t('analytics.v3passedV3enforcedV3', { v3Passed, v3Enforced })}</span>
         </span>
       ) : null}
 
@@ -223,7 +220,7 @@ export function OrderProtectionsInlineChecklist({
         }`}
       >
         <span aria-hidden="true">{tpPrice ? '✓' : '○'}</span>
-        <span>TP{tpPrice ? ` ${formatPrice(tpPrice)}` : ''}</span>
+        <span>{i18n.t('analytics.tpState', { state: tpPrice ? ` ${i18n.fmt.formatPrice(tpPrice)}` : '' })}</span>
       </span>
 
       <span
@@ -236,7 +233,7 @@ export function OrderProtectionsInlineChecklist({
         }`}
       >
         <span aria-hidden="true">{slPrice ? '✓' : '○'}</span>
-        <span>SL{slPrice ? ` ${formatPrice(slPrice)}` : ''}</span>
+        <span>{i18n.t('analytics.slState', { state: slPrice ? ` ${i18n.fmt.formatPrice(slPrice)}` : '' })}</span>
       </span>
     </div>
   )
@@ -252,6 +249,7 @@ export function OrderProtectionsChecklistPanel({
   protections: OrderProtectionsPayload
   side?: string | null
 }) {
+  const i18n = useMessages()
   const coreChecks = protections.executionChecks.filter((c) => c.category === 'core')
   const accountingChecks = protections.executionChecks.filter((c) => c.category !== 'core')
   const hasEnforcedAccounting = accountingChecks.some(
@@ -260,37 +258,39 @@ export function OrderProtectionsChecklistPanel({
   const [showAllAccounting, setShowAllAccounting] = useState(hasEnforcedAccounting)
 
   const { summary, positionProtection } = protections
-  const tpState = legStatusForChecklist(summary.hasTakeProfit, positionProtection, 'TakeProfit')
-  const slState = legStatusForChecklist(summary.hasStopLoss, positionProtection, 'StopLoss')
+  const tpState = legStatusForChecklist(i18n, summary.hasTakeProfit, positionProtection, 'TakeProfit')
+  const slState = legStatusForChecklist(i18n, summary.hasStopLoss, positionProtection, 'StopLoss')
 
   const v3BadgeTone: StatusTone =
     summary.v3FailedCount > 0 ? 'blocked' : summary.v3PassedCount > 0 ? 'live' : 'unknown'
   const v3BadgeLabel =
     summary.v3FailedCount > 0
-      ? `${String(summary.v3FailedCount)} V3 guard failed`
-      : `${String(summary.v3PassedCount)}/${String(summary.v3EnforcedCount)} V3 guards passed`
+      ? i18n.t('analytics.v3GuardFailed', { v3FailedCount: i18n.fmt.number(summary.v3FailedCount) })
+      : i18n.t('analytics.v3GuardsPassed', {
+          v3PassedCount: i18n.fmt.number(summary.v3PassedCount),
+          v3EnforcedCount: i18n.fmt.number(summary.v3EnforcedCount),
+        })
 
   const posBadgeLabel = positionProtection
-    ? `${summary.hasTakeProfit && summary.hasStopLoss ? 'TP & SL' : summary.hasTakeProfit ? 'TP' : summary.hasStopLoss ? 'SL' : 'Protection'} · ${positionProtection.status}`
-    : 'No TP/SL attached'
+    ? `${summary.hasTakeProfit && summary.hasStopLoss ? i18n.t('analytics.tpSl') : summary.hasTakeProfit ? i18n.t('analytics.tp') : summary.hasStopLoss ? i18n.t('analytics.sl') : i18n.t('analytics.protection2')} · ${i18n.code(positionProtection.status)}`
+    : i18n.t('analytics.noTpSlAttached')
 
   const sourceLabel =
     protections.boundsSource === 'commit_receipt'
-      ? 'Verified from commit tx receipt'
+      ? i18n.t('analytics.verifiedFromCommitTxReceipt')
       : protections.boundsSource === 'indexed_event'
-        ? 'Indexed V3 IntentRegistered'
-        : 'Order outcome record'
+        ? i18n.t('analytics.indexedV3Intentregistered')
+        : i18n.t('analytics.orderOutcomeRecord')
 
   return (
     <Panel className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-border/20 pb-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-            Order &amp; Position Protections Checklist
+            {i18n.t('analytics.orderPositionProtectionsChecklist')}
           </p>
           <p className="mt-1 text-xs text-content-secondary">
-            On-chain V3 execution guardrails committed in Order #{protections.orderId} and attached
-            PositionProtectionBook TP/SL legs.
+            {i18n.t('analytics.onChainV3ExecutionGuardrailsCommitted', { orderId: protections.orderId })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -309,24 +309,30 @@ export function OrderProtectionsChecklistPanel({
         <div className="lg:col-span-7">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-              V3 Execution Guardrails
+              {i18n.t('analytics.v3ExecutionGuardrails')}
             </h3>
             {summary.v3UnboundedCount > 0 ? (
               <span className="font-mono text-xs text-content-tertiary">
-                {summary.v3EnforcedCount} enforced · {summary.v3UnboundedCount} unbounded
+                {i18n.t('analytics.enforcedUnbounded', {
+                  v3EnforcedCount: summary.v3EnforcedCount,
+                  v3UnboundedCount: summary.v3UnboundedCount,
+                })}
               </span>
             ) : null}
           </div>
 
           {coreChecks.length > 0 ? (
-            <ul className="border border-brand-border/20 bg-app-bg/45 px-4" aria-label="Core V3 execution protections">
+            <ul
+              className="border border-brand-border/20 bg-app-bg/45 px-4"
+              aria-label={i18n.t('analytics.coreV3ExecutionProtections')}
+            >
               {coreChecks.map((check) => (
                 <CheckRow key={check.key} check={check} side={side} />
               ))}
             </ul>
           ) : (
             <p className="border border-brand-border/20 bg-app-bg/45 px-4 py-3 text-xs text-content-tertiary">
-              No V3 intent bounds were indexed for this order.
+              {i18n.t('analytics.noV3IntentBoundsWereIndexed')}
             </p>
           )}
 
@@ -338,20 +344,24 @@ export function OrderProtectionsChecklistPanel({
                 onClick={() => {
                   setShowAllAccounting((prev) => !prev)
                 }}
-                className="flex w-full cursor-pointer items-center justify-between border border-brand-border/20 bg-surface-panel/60 px-4 py-2 text-left text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/40 hover:text-content-primary"
+                className="flex min-h-touch w-full cursor-pointer lg:min-h-control items-center justify-between border border-brand-border/20 bg-surface-panel/60 px-4 py-2 text-left text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/40 hover:text-content-primary"
               >
                 <span>
-                  Strict accounting bounds ({accountingChecks.length}{' '}
-                  {hasEnforcedAccounting ? 'checked' : 'unbounded on web ticket'})
+                  {i18n.t('analytics.strictAccountingBounds', {
+                    count: accountingChecks.length,
+                    state: hasEnforcedAccounting
+                      ? i18n.t('analytics.checked')
+                      : i18n.t('analytics.unboundedOnWebTicket'),
+                  })}
                 </span>
                 <span className="font-mono text-xs text-brand-peach">
-                  {showAllAccounting ? 'Hide −' : 'Inspect +'}
+                  {showAllAccounting ? i18n.t('analytics.hide') : i18n.t('analytics.inspect2')}
                 </span>
               </button>
               {showAllAccounting ? (
                 <ul
                   className="border-x border-b border-brand-border/20 bg-app-bg/35 px-4"
-                  aria-label="Strict V3 accounting bounds"
+                  aria-label={i18n.t('analytics.strictV3AccountingBounds')}
                 >
                   {accountingChecks.map((check) => (
                     <CheckRow key={check.key} check={check} side={side} />
@@ -365,18 +375,18 @@ export function OrderProtectionsChecklistPanel({
         <div className="lg:col-span-5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-              TP / SL Position Protections
+              {i18n.t('analytics.tpSlPositionProtections')}
             </h3>
             {positionProtection ? (
               <span className="font-mono text-xs text-content-tertiary">
-                Protection #{positionProtection.protectionId}
+                {i18n.t('analytics.protection', { protectionId: positionProtection.protectionId })}
               </span>
             ) : null}
           </div>
 
           <div className="border border-brand-border/20 bg-app-bg/45 px-4">
-            <ul aria-label="Take Profit and Stop Loss checklist">
-              <li className="flex items-start justify-between gap-3 border-b border-brand-border/15 py-3">
+            <ul aria-label={i18n.t('analytics.takeProfitAndStopLossChecklist')}>
+              <li className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 wrap-anywhere border-b border-brand-border/15 py-3">
                 <div className="flex items-start gap-2.5">
                   <div className="mt-0.5">
                     <CheckMark status={tpState.mark} />
@@ -387,19 +397,21 @@ export function OrderProtectionsChecklistPanel({
                         summary.hasTakeProfit ? 'text-content-primary' : 'text-content-tertiary'
                       }`}
                     >
-                      Take Profit (TP)
+                      {i18n.t('analytics.takeProfitTp')}
                     </p>
                     <p className="mt-0.5 text-xs text-content-tertiary">
                       {positionProtection?.takeProfitTriggerPrice
-                        ? `Triggers close at ${formatPrice(positionProtection.takeProfitTriggerPrice)} PLXY`
-                        : 'No take-profit trigger attached to this open'}
+                        ? i18n.t('analytics.triggersCloseAtPlxy', {
+                            takeProfitTriggerPrice: i18n.fmt.formatPrice(positionProtection.takeProfitTriggerPrice),
+                          })
+                        : i18n.t('analytics.noTakeProfitTriggerAttachedTo')}
                     </p>
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="ms-auto max-w-full text-right">
                   <div className="font-mono text-xs font-semibold text-content-primary tabular-nums">
                     {positionProtection?.takeProfitTriggerPrice
-                      ? formatPrice(positionProtection.takeProfitTriggerPrice)
+                      ? i18n.fmt.formatPrice(positionProtection.takeProfitTriggerPrice)
                       : '—'}
                   </div>
                   <div className="mt-1">
@@ -408,7 +420,7 @@ export function OrderProtectionsChecklistPanel({
                 </div>
               </li>
 
-              <li className="flex items-start justify-between gap-3 py-3">
+              <li className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 wrap-anywhere py-3">
                 <div className="flex items-start gap-2.5">
                   <div className="mt-0.5">
                     <CheckMark status={slState.mark} />
@@ -419,19 +431,21 @@ export function OrderProtectionsChecklistPanel({
                         summary.hasStopLoss ? 'text-content-primary' : 'text-content-tertiary'
                       }`}
                     >
-                      Stop Loss (SL)
+                      {i18n.t('analytics.stopLossSl')}
                     </p>
                     <p className="mt-0.5 text-xs text-content-tertiary">
                       {positionProtection?.stopLossTriggerPrice
-                        ? `Triggers close at ${formatPrice(positionProtection.stopLossTriggerPrice)} PLXY`
-                        : 'No stop-loss trigger attached to this open'}
+                        ? i18n.t('analytics.triggersCloseAtStoplosstriggerpricePlxy', {
+                            stopLossTriggerPrice: i18n.fmt.formatPrice(positionProtection.stopLossTriggerPrice),
+                          })
+                        : i18n.t('analytics.noStopLossTriggerAttachedTo')}
                     </p>
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="ms-auto max-w-full text-right">
                   <div className="font-mono text-xs font-semibold text-content-primary tabular-nums">
                     {positionProtection?.stopLossTriggerPrice
-                      ? formatPrice(positionProtection.stopLossTriggerPrice)
+                      ? i18n.fmt.formatPrice(positionProtection.stopLossTriggerPrice)
                       : '—'}
                   </div>
                   <div className="mt-1">
@@ -444,42 +458,42 @@ export function OrderProtectionsChecklistPanel({
             {positionProtection ? (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-brand-border/20 py-3 text-xs">
                 <div>
-                  <dt className="text-content-tertiary">Triggered leg</dt>
+                  <dt className="text-content-tertiary">{i18n.t('analytics.triggeredLeg')}</dt>
                   <dd className="mt-0.5 font-mono text-content-primary">
-                    {positionProtection.triggeredLeg ?? 'Not triggered'}
+                    {positionProtection.triggeredLeg
+                      ? i18n.code(positionProtection.triggeredLeg)
+                      : i18n.t('analytics.notTriggered')}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-content-tertiary">Trigger bounty</dt>
+                  <dt className="text-content-tertiary">{i18n.t('analytics.triggerBounty')}</dt>
                   <dd className="mt-0.5 font-mono text-content-primary tabular-nums">
                     {positionProtection.triggerBountyAssets
-                      ? formatAssets(positionProtection.triggerBountyAssets)
+                      ? i18n.fmt.formatAssets(positionProtection.triggerBountyAssets)
                       : '—'}
                   </dd>
                 </div>
                 {positionProtection.triggerMarkPrice ? (
                   <div>
-                    <dt className="text-content-tertiary">Trigger mark price</dt>
+                    <dt className="text-content-tertiary">{i18n.t('analytics.triggerMarkPrice')}</dt>
                     <dd className="mt-0.5 font-mono text-content-primary tabular-nums">
                       <OraclePriceLink updateId={positionProtection.triggerOracleUpdateId}>
-                        {formatPrice(positionProtection.triggerMarkPrice)}
+                        {i18n.fmt.formatPrice(positionProtection.triggerMarkPrice)}
                       </OraclePriceLink>
                     </dd>
                   </div>
                 ) : null}
                 {positionProtection.linkedOrderId ? (
                   <div>
-                    <dt className="text-content-tertiary">Linked close order</dt>
-                    <dd className="mt-0.5 font-mono text-content-primary">
-                      #{positionProtection.linkedOrderId}
-                    </dd>
+                    <dt className="text-content-tertiary">{i18n.t('analytics.linkedCloseOrder')}</dt>
+                    <dd className="mt-0.5 font-mono text-content-primary">#{positionProtection.linkedOrderId}</dd>
                   </div>
                 ) : null}
                 {positionProtection.armedBlock ? (
                   <div>
-                    <dt className="text-content-tertiary">Armed block</dt>
+                    <dt className="text-content-tertiary">{i18n.t('analytics.armedBlock')}</dt>
                     <dd className="mt-0.5 font-mono text-content-primary tabular-nums">
-                      {Number(positionProtection.armedBlock).toLocaleString('en-US')}
+                      {i18n.fmt.number(BigInt(positionProtection.armedBlock))}
                     </dd>
                   </div>
                 ) : null}
@@ -495,47 +509,46 @@ export function OrderProtectionsChecklistPanel({
 /**
  * Compact active TP/SL checklist strip shown inside the Open Perpetual Position card on /wallets/:address.
  */
-export function ActivePositionProtectionStrip({
-  protections,
-}: {
-  protections: AccountProtectionSnapshot[]
-}) {
-  const normalized = protections.map((item, idx) =>
-    normalizeAccountProtection(item, String(idx + 1)),
-  )
+export function ActivePositionProtectionStrip({ protections }: { protections: AccountProtectionSnapshot[] }) {
+  const i18n = useMessages()
+  const normalized = protections.map((item, idx) => normalizeAccountProtection(item, String(idx + 1)))
   const active = normalized.find((p) => isActivePositionProtectionStatus(p.status)) ?? null
 
   return (
     <div
       className="border-t border-brand-border/15 bg-app-bg/40 px-5 py-3"
-      aria-label="Active position TP/SL protections"
+      aria-label={i18n.t('analytics.activePositionTpSlProtections')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-          Position TP / SL Checklist
+          {i18n.t('analytics.positionTpSlChecklist')}
         </span>
         {active ? (
           <StatusPill
             tone={protectionLifecycleTone(active.status)}
-            label={`#${active.protectionId} · ${active.status}`}
+            label={`#${active.protectionId} · ${i18n.code(active.status)}`}
           />
         ) : (
-          <span className="font-mono text-xs text-content-tertiary">No active TP/SL armed</span>
+          <span className="font-mono text-xs text-content-tertiary">{i18n.t('analytics.noActiveTpSlArmed')}</span>
         )}
       </div>
       <div className="mt-2 flex flex-wrap gap-3 text-xs">
         <div className="inline-flex items-center gap-1.5">
           <CheckMark status={active?.takeProfitTriggerPrice ? 'active' : 'not_set'} />
-          <span className="text-content-secondary">Take Profit:</span>
+          <span className="text-content-secondary">{i18n.t('analytics.takeProfit')}</span>
           <span className="font-mono font-semibold text-content-primary tabular-nums">
-            {active?.takeProfitTriggerPrice ? formatPrice(active.takeProfitTriggerPrice) : 'Not set'}
+            {active?.takeProfitTriggerPrice
+              ? i18n.fmt.formatPrice(active.takeProfitTriggerPrice)
+              : i18n.t('analytics.notSet')}
           </span>
         </div>
         <div className="inline-flex items-center gap-1.5">
           <CheckMark status={active?.stopLossTriggerPrice ? 'active' : 'not_set'} />
-          <span className="text-content-secondary">Stop Loss:</span>
+          <span className="text-content-secondary">{i18n.t('analytics.stopLoss')}</span>
           <span className="font-mono font-semibold text-content-primary tabular-nums">
-            {active?.stopLossTriggerPrice ? formatPrice(active.stopLossTriggerPrice) : 'Not set'}
+            {active?.stopLossTriggerPrice
+              ? i18n.fmt.formatPrice(active.stopLossTriggerPrice)
+              : i18n.t('analytics.notSet')}
           </span>
         </div>
       </div>

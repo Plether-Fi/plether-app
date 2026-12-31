@@ -1,0 +1,46 @@
+{
+  "de-DE": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "es-ES": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "fr-FR": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "pt-BR": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "ja-JP": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "ko-KR": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "zh-CN": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "tr-TR": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "vi-VN": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "id-ID": {
+    "enabled": false,
+    "reviewedCatalog": null
+  },
+  "it-IT": {
+    "enabled": false,
+    "reviewedCatalog": null
+  }
+}

@@ -1,19 +1,10 @@
+import { useMessages } from '../i18n/analytics'
+import { MOCK_USDC } from '../competitionRules'
 import type { WalletActivity } from '../api/types'
-import { deriveTradeBreakdown, formatTradeAssets, type TradeBreakdown } from '../utils/tradeBreakdown'
-
-function shortWaterfallLabel(label: string): string {
-  if (label === 'Directional realized P&L') return 'Directional PnL'
-  if (label === 'Protocol fee assessed') return 'Protocol fee'
-  if (label === 'Gross VPI rebate') return 'VPI rebate'
-  if (label === 'Gross VPI charge') return 'VPI charge'
-  if (label === 'Frozen-close spread assessed') return 'Frozen spread'
-  if (label === 'Execution reward') return 'Keeper reward'
-  if (label === 'Fee waived') return 'Waived fee'
-  if (label === 'Other settlement adjustment') return 'Adjustment'
-  return label
-}
+import { deriveTradeBreakdown, type TradeBreakdown } from '../utils/tradeBreakdown'
 
 function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
+  const i18n = useMessages()
   const nonZeroLines = breakdown.lines.filter((line) => line.value !== 0n)
   if (nonZeroLines.length === 0 && breakdown.actual === 0n) return null
 
@@ -30,7 +21,7 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
     const delta = Number(line.value) / 1_000_000
     const next = running + delta
     steps.push({
-      label: shortWaterfallLabel(line.label),
+      label: i18n.t(`analytics.tradeShort.${line.kind}`),
       value: line.value,
       from: running,
       to: next,
@@ -41,7 +32,7 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
 
   const actualNum = Number(breakdown.actual) / 1_000_000
   steps.push({
-    label: 'Actual change',
+    label: i18n.t('analytics.actualChange'),
     value: breakdown.actual,
     from: 0,
     to: actualNum,
@@ -60,12 +51,14 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
 
   return (
     <div
-      aria-label="Execution reconciliation waterfall"
+      aria-label={i18n.t('analytics.executionReconciliationWaterfall')}
       className="mb-5 border border-brand-border/20 bg-app-bg/55 p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
-        <span>Account change bridge</span>
-        <span className="font-mono font-normal normal-case tracking-normal">0 baseline → net</span>
+        <span>{i18n.t('analytics.accountChangeBridge')}</span>
+        <span className="font-mono font-normal normal-case tracking-normal">
+          {i18n.t('analytics.period0BaselineNet')}
+        </span>
       </div>
       <div className="space-y-2">
         {steps.map((step) => {
@@ -91,7 +84,7 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
               }`}
             >
               <span
-                className={`xs:truncate ${
+                className={`wrap-anywhere ${
                   step.isTotal ? 'text-content-primary' : 'text-content-secondary'
                 }`}
                 title={step.label}
@@ -122,7 +115,7 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
                       : 'text-content-secondary'
                 }`}
               >
-                {formatTradeAssets(step.value, true, false).replace(/ USDG$/, '')}
+                {i18n.fmt.formatTradeAssets(step.value, true, false, '')}
               </span>
             </div>
           )
@@ -130,25 +123,6 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
       </div>
     </div>
   )
-}
-
-function applyTradeAssetKind(formatted: string, assetKind?: 'mock'): string {
-  return assetKind === 'mock' ? formatted.replace(/ USDG$/, ' mock USDC') : formatted
-}
-
-function splitExactUsdg(value: bigint, signed: boolean, assetKind?: 'mock'): {
-  primary: string
-  subCents: string
-  unit: string
-} {
-  const full = formatTradeAssets(value, signed, true)
-  const match = /^([+−]?\d[\d,]*\.\d{2})(\d{4})( USDG)$/.exec(full)
-  if (!match) return { primary: applyTradeAssetKind(full, assetKind), subCents: '', unit: '' }
-  return {
-    primary: match[1],
-    subCents: match[2],
-    unit: assetKind === 'mock' ? ' mock USDC' : match[3],
-  }
 }
 
 export function ExactUsdgAmount({
@@ -162,7 +136,12 @@ export function ExactUsdgAmount({
   tone?: 'default' | 'total'
   assetKind?: 'mock'
 }) {
-  const { primary, subCents, unit } = splitExactUsdg(value, signed, assetKind)
+  const i18n = useMessages()
+  const { primary, subCents, unit } = i18n.fmt.receiptParts(
+    value,
+    signed,
+    assetKind === 'mock' ? MOCK_USDC : i18n.assetSymbol,
+  )
   const isZero = value === 0n
   const primaryTone =
     tone === 'total'
@@ -178,7 +157,7 @@ export function ExactUsdgAmount({
           : 'text-content-primary'
 
   return (
-    <span className={`whitespace-nowrap font-mono tabular-nums ${primaryTone}`}>
+    <span dir="ltr" className={`whitespace-nowrap font-mono tabular-nums ${primaryTone}`}>
       <span>{primary}</span>
       {subCents ? <span className="text-xs text-content-tertiary">{subCents}</span> : null}
       {unit ? <span className="text-xs font-normal text-content-tertiary">{unit}</span> : null}
@@ -187,43 +166,62 @@ export function ExactUsdgAmount({
 }
 
 export function TradeFee({ item, assetKind }: { item: WalletActivity; assetKind?: 'mock' }) {
+  const i18n = useMessages()
   const breakdown = deriveTradeBreakdown(item.execution, item.type)
-  return <>{breakdown ? applyTradeAssetKind(formatTradeAssets(breakdown.fee), assetKind) : '—'}</>
+  return (
+    <>
+      {breakdown
+        ? i18n.fmt.formatTradeAssets(
+            breakdown.fee,
+            false,
+            false,
+            assetKind === 'mock' ? MOCK_USDC : i18n.assetSymbol,
+          )
+        : '—'}
+    </>
+  )
 }
 
 export function TradeVpi({ item, assetKind }: { item: WalletActivity; assetKind?: 'mock' }) {
+  const i18n = useMessages()
   const breakdown = deriveTradeBreakdown(item.execution, item.type)
   const value = breakdown?.vpi
   if (value === undefined) return <>—</>
   return (
-    <span
-      className={
-        value < 0n ? 'text-positive' : value > 0n ? 'text-brand-orange' : 'text-content-primary'
-      }
-    >
-      {value < 0n ? 'Rebate ' : value > 0n ? 'Charge ' : ''}
-      {applyTradeAssetKind(formatTradeAssets(value < 0n ? -value : value), assetKind)}
+    <span className={value < 0n ? 'text-positive' : value > 0n ? 'text-brand-orange' : 'text-content-primary'}>
+      {value < 0n ? i18n.t('analytics.rebate') : value > 0n ? i18n.t('analytics.charge') : ''}
+      {i18n.fmt.formatTradeAssets(
+        value < 0n ? -value : value,
+        false,
+        false,
+        assetKind === 'mock' ? MOCK_USDC : i18n.assetSymbol,
+      )}
     </span>
   )
 }
 
 export function TradeNotice({ item }: { item: WalletActivity }) {
+  const i18n = useMessages()
   const breakdown = deriveTradeBreakdown(item.execution, item.type)
   return (
     <p className="mt-1 text-xs font-normal text-content-secondary">
-      {breakdown?.notice ?? (breakdown ? null : 'Breakdown unavailable')}
+      {breakdown?.notice
+        ? i18n.t(`analytics.notice.${breakdown.notice}`)
+        : breakdown
+          ? null
+          : i18n.t('analytics.breakdownUnavailable')}
     </p>
   )
 }
 
 export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivity; assetKind?: 'mock' }) {
+  const i18n = useMessages()
   const breakdown = deriveTradeBreakdown(item.execution, item.type)
-  const unitName = assetKind === 'mock' ? 'mock USDC' : 'USDG'
+  const unitName = assetKind === 'mock' ? MOCK_USDC : i18n.assetSymbol
   if (!breakdown) {
     return (
       <p className="text-content-secondary">
-        Breakdown unavailable. A complete, unambiguous execution receipt is not available for this
-        trade. Missing costs are not zero.
+        {i18n.t('analytics.breakdownUnavailableACompleteUnambiguousExecution')}
       </p>
     )
   }
@@ -232,9 +230,9 @@ export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivit
       <BreakdownWaterfall breakdown={breakdown} />
       <dl className="divide-y divide-brand-border/15">
         {breakdown.lines.map((line) => (
-          <div key={line.label} className="flex items-baseline justify-between gap-2 sm:gap-6 py-2.5">
+          <div key={line.kind} className="flex items-baseline justify-between gap-2 sm:gap-6 py-2.5">
             <dt className={line.value === 0n ? 'text-content-tertiary' : 'text-content-secondary'}>
-              {line.label}
+              {i18n.t(`analytics.trade.${line.kind}`)}
             </dt>
             <dd className="text-right">
               <ExactUsdgAmount value={line.value} signed assetKind={assetKind} />
@@ -242,7 +240,7 @@ export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivit
           </div>
         ))}
         <div className="flex items-baseline justify-between gap-2 sm:gap-6 border-t border-brand-border/35 pt-3 pb-1 font-semibold">
-          <dt className="text-content-primary">Actual account change</dt>
+          <dt className="text-content-primary">{i18n.t('analytics.actualAccountChange')}</dt>
           <dd className="text-right text-base">
             <ExactUsdgAmount value={breakdown.actual} signed tone="total" assetKind={assetKind} />
           </dd>
@@ -250,13 +248,13 @@ export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivit
         {breakdown.claimChange !== 0n ? (
           <>
             <div className="flex items-baseline justify-between gap-2 sm:gap-6 py-1.5 text-xs text-content-secondary">
-              <dt>{unitName} balance change</dt>
+              <dt>{i18n.t('analytics.balanceChange', { unitName })}</dt>
               <dd>
                 <ExactUsdgAmount value={breakdown.settlementChange} signed assetKind={assetKind} />
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-2 sm:gap-6 py-1.5 text-xs text-content-secondary">
-              <dt>Trader claim change</dt>
+              <dt>{i18n.t('analytics.traderClaimChange')}</dt>
               <dd>
                 <ExactUsdgAmount value={breakdown.claimChange} signed assetKind={assetKind} />
               </dd>
@@ -266,45 +264,51 @@ export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivit
       </dl>
       {breakdown.effectiveFee !== null ? (
         <p className="mt-3 text-xs text-content-secondary">
-          Fee after waiver: {applyTradeAssetKind(formatTradeAssets(breakdown.effectiveFee, false, true), assetKind)}. Already
-          included above.
+          {i18n.t('analytics.feeAfterWaiverAlreadyIncludedAbove', {
+            effectiveFee: i18n.fmt.formatTradeAssets(
+              breakdown.effectiveFee,
+              false,
+              true,
+              assetKind === 'mock' ? MOCK_USDC : i18n.assetSymbol,
+            ),
+          })}
         </p>
       ) : null}
       {breakdown.netRebate !== null ? (
         <p className="mt-3 text-xs text-content-secondary">
-          Net rebate paid: {applyTradeAssetKind(formatTradeAssets(breakdown.netRebate, false, true), assetKind)}. This subtotal is
-          already included above; do not add it again.
+          {i18n.t('analytics.netRebatePaidThisSubtotalIs', {
+            netRebate: i18n.fmt.formatTradeAssets(
+              breakdown.netRebate,
+              false,
+              true,
+              assetKind === 'mock' ? MOCK_USDC : i18n.assetSymbol,
+            ),
+          })}
         </p>
       ) : null}
       {breakdown.evidencePending ? (
         <p className="mt-3 text-xs text-content-secondary">
-          Settlement explanations pending. Receipt amounts and account changes are available.
+          {i18n.t('analytics.settlementExplanationsPendingReceiptAmountsAnd')}
         </p>
       ) : null}
       {breakdown.unexplained !== 0n ? (
         <p className="mt-3 text-xs text-content-secondary">
-          Other settlement adjustment is the remaining difference between assessed costs and the
-          recorded account change. Its cause has not been classified.
+          {i18n.t('analytics.otherSettlementAdjustmentIsTheRemaining')}
         </p>
       ) : null}
-      {breakdown.notice === 'Charges partly waived' ? (
+      {breakdown.notice === 'waiver' ? (
         <p className="mt-3 text-xs text-content-secondary">
-          The contract waived charges that settlement could not collect. Collateral reserved for
-          other purposes may still remain in the account.
+          {i18n.t('analytics.theContractWaivedChargesThatSettlement')}
         </p>
       ) : null}
-      {breakdown.notice === 'Fee deducted from rebate' ? (
-        <p className="mt-3 text-xs text-content-secondary">
-          The protocol fee reduces the gross VPI rebate. A zero treasury collection does not mean
-          this execution was free.
-        </p>
+      {breakdown.notice === 'netRebate' ? (
+        <p className="mt-3 text-xs text-content-secondary">{i18n.t('analytics.theProtocolFeeReducesTheGross')}</p>
       ) : null}
       <p className="mt-3 text-xs leading-5 text-content-tertiary">
-        Actual account change includes {unitName} balance and trader claims. Released position margin is
-        existing collateral, not additional profit.
-        {item.type.toLowerCase() === 'open'
-          ? ' This change covers the opening or increase, not the eventual position return.'
-          : ''}
+        {i18n.t('analytics.actualAccountChangeIncludesBalanceAnd', {
+          unitName,
+          state: item.type.toLowerCase() === 'open' ? i18n.t('analytics.thisChangeCoversTheOpeningOr') : '',
+        })}
       </p>
     </div>
   )

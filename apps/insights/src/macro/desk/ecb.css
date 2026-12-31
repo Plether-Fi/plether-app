@@ -52,5 +52,7 @@
   .md-playbook .ecb-baselines th:first-child { width: 39%; }
   .md-playbook .ecb-credit { table-layout: auto; }
   .md-playbook .ecb-rates th:first-child { width: 37%; }
+  .md-playbook :is(.ecb-rates, .ecb-credit) thead th { overflow-wrap: anywhere; hyphens: auto; }
+  .md-playbook .ecb-rates .md-mono small { white-space: normal; overflow-wrap: normal; }
   .md-playbook .ecb-credit th:last-child { width: auto; }
 }

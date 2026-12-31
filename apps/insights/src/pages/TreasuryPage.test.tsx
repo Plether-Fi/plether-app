@@ -218,12 +218,19 @@ describe('TreasuryPage', () => {
 
     expect(screen.getByText(/Treasury Wallet & Revenue Ledger/i)).toBeInTheDocument()
     expect(screen.getByText('Fees minus USDG close assistance')).toHaveRole('definition')
+    expect(screen.getByText('+ 0.0810 ETH in sponsored gas')).toHaveRole('definition')
     expect(screen.getByText('15,420.00 USDG')).toBeInTheDocument()
     expect(screen.getAllByText('12,420.00 USDG').length).toBeGreaterThan(0)
     expect(screen.getByText('219,000.00 USDG')).toBeInTheDocument()
     expect(screen.getByText('4 bps (0.04%)')).toBeInTheDocument()
     expect(screen.getByText('#62301')).toBeInTheDocument()
     expect(screen.getByText('Clearinghouse withdraw')).toBeInTheDocument()
+
+    const revenue = screen.getByRole('slider', { name: /Daily protocol execution fees/ })
+    fireEvent.keyDown(revenue, { key: 'Home' })
+    expect(revenue).toHaveAttribute('aria-valuetext', expect.stringContaining('2026-11-25 UTC'))
+    fireEvent.keyDown(revenue, { key: 'ArrowRight' })
+    expect(revenue).toHaveAttribute('aria-valuetext', expect.stringContaining('2026-11-26 UTC'))
 
     // Toggle revenue chart between 30d and 7d
     const btn7d = screen.getByRole('button', { name: '7d' })

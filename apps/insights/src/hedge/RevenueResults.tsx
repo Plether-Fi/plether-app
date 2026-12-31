@@ -1,69 +1,91 @@
+import { useMessages } from '../i18n/sandbox'
 import { Panel } from '../components/ui'
 import { CostLines } from './Breakdown'
 import { PercentField } from './Fields'
 import { AnalysisDetails } from './LabShell'
 import { cap, inUnits, priceScale } from './basket'
-import { color, fundedPercent, number, prettyDate, signed, usd } from './format'
+import { color } from './format'
 import { compareRevenue, type RevenueResult } from './revenue'
 
-const euro = (amount: bigint) => '€' + number(inUnits(amount), 2)
-const count = (value: bigint) => number(Number(value))
-const percent = (fraction: number) => number(100 * fraction, 1) + '%'
-
 export function CustomerPrices({ result }: { result: RevenueResult }) {
+  const i18n = useMessages()
   const { entryEUR, listEUR, input, cappedPrice, discount, change, funding, close } = result
-  const long = euro(listEUR).length > 8 || euro(entryEUR).length > 8
+  const long = i18n.euro(listEUR).length > 8 || i18n.euro(entryEUR).length > 8
   const needsCut = discount > 0n
   const loss = close && close.net < 0n
   const excess = funding && funding.remaining < 0n
   return (
     <div aria-live="polite">
       <div className="lab-pad revenue-prices">
-        <h2 className="lab-heading">What customers pay</h2>
+        <h2 className="lab-heading">{i18n.t('sandbox.whatCustomersPay')}</h2>
         <dl className={'lab-comparison' + (long ? ' lab-long' : '')}>
           <div>
-            <dt>At entry</dt>
-            <dd>{euro(entryEUR)}</dd>
-            <dd className="lab-caption">{usd(input.price)} bill</dd>
+            <dt>{i18n.t('sandbox.atEntry')}</dt>
+            <dd>{i18n.euro(entryEUR)}</dd>
+            <dd className="lab-caption">{i18n.t('sandbox.bill', { usd: i18n.usd(input.price) })}</dd>
           </div>
           <div>
-            <dt>Keep USD price</dt>
-            <dd className={needsCut ? 'lab-needed' : ''}>{euro(listEUR)}</dd>
-            <dd className="lab-caption">{signed(change * 100)}% in EUR</dd>
+            <dt>{i18n.t('sandbox.keepUsdPrice')}</dt>
+            <dd className={needsCut ? 'lab-needed' : ''}>{i18n.euro(listEUR)}</dd>
+            <dd className="lab-caption">{i18n.t('sandbox.inEur', { signed: i18n.percent(change * 100, 1, true) })}</dd>
           </div>
           <div>
-            <dt>Use hedge gains</dt>
-            <dd className={funding?.funded ? 'text-positive' : ''}>{funding ? euro(funding.fundedEUR) : '—'}</dd>
-            <dd className="lab-caption">{funding ? usd(funding.fundedPrice) + ' bill' : 'Unknown'}</dd>
+            <dt>{i18n.t('sandbox.useHedgeGains')}</dt>
+            <dd className={funding?.funded ? 'text-positive' : ''}>{funding ? i18n.euro(funding.fundedEUR) : '—'}</dd>
+            <dd className="lab-caption">
+              {funding ? i18n.t('sandbox.bill', { usd: i18n.usd(funding.fundedPrice) }) : i18n.t('sandbox.unknown')}
+            </dd>
           </div>
         </dl>
       </div>
       <div className="lab-pad revenue-funding">
         <div className="lab-pair">
-          <h2 className="lab-heading">{needsCut ? 'Hold the price at ' + euro(entryEUR) : 'No discount needed'}</h2>
-          {funding?.fraction != null && <span className={'revenue-share ' + (funding.funded ? 'text-positive' : 'lab-needed')}>
-            {fundedPercent(funding.fraction)} funded
-          </span>}
+          <h2 className="lab-heading">
+            {needsCut ? i18n.t('sandbox.holdThePriceAt', { euro: i18n.euro(entryEUR) }) : i18n.t('sandbox.noDiscountNeeded')}
+          </h2>
+          {funding?.fraction != null && (
+            <span className={'revenue-share ' + (funding.funded ? 'text-positive' : 'lab-needed')}>
+              {i18n.t('sandbox.funded', { fundedPercent: i18n.fundedPercent(funding.fraction) })}
+            </span>
+          )}
         </div>
-        <p className="lab-note mt-1">{needsCut ? <>
-          Charge <strong>{usd(cappedPrice)}</strong> per renewal. That costs <strong>{usd(discount)}</strong> across {count(input.customers)} invoices.
-        </> : 'The USD list price already keeps the euro bill at or below its starting level.'}</p>
-        {funding?.fraction != null && <div className="revenue-track" aria-hidden="true">
-          <span className="revenue-full" style={{ width: String(100 * funding.fraction) + '%' }} />
-          <span className="revenue-gap grow" />
-        </div>}
+        <p className="lab-note mt-1">
+          {needsCut ? (
+            <>
+              {i18n.rich('sandbox.chargePerRenewalThatCostsAcross', {
+                strong: <strong>{i18n.usd(cappedPrice)}</strong>,
+                strong2: <strong>{i18n.usd(discount)}</strong>,
+                customers: i18n.number(input.customers),
+              })}
+            </>
+          ) : (
+            i18n.t('sandbox.theUsdListPriceAlreadyKeeps')
+          )}
+        </p>
+        {funding?.fraction != null && (
+          <div className="revenue-track" aria-hidden="true">
+            <span className="revenue-full" style={{ width: String(100 * funding.fraction) + '%' }} />
+            <span className="revenue-gap grow" />
+          </div>
+        )}
         <dl className="revenue-payout">
           <div>
-            <dt>{loss ? 'Net hedge loss' : 'Net hedge P&L'}</dt>
-            <dd className={color(close?.net ?? 0n)}>{close ? usd(close.net, true) : 'Unknown'}</dd>
+            <dt>{loss ? i18n.t('sandbox.netHedgeLoss') : i18n.t('sandbox.netHedgePL')}</dt>
+            <dd className={color(close?.net ?? 0n)}>{close ? i18n.usd(close.net, true) : i18n.t('sandbox.unknown')}</dd>
           </div>
           <div>
-            <dt>{excess ? 'Excess gain' : needsCut && !loss ? 'You cover' : 'Total cost to you'}</dt>
-            <dd>{funding ? usd(excess ? -funding.remaining : funding.remaining) : 'Unknown'}</dd>
+            <dt>
+              {excess
+                ? i18n.t('sandbox.excessGain')
+                : needsCut && !loss
+                  ? i18n.t('sandbox.youCover')
+                  : i18n.t('sandbox.totalCostToYou')}
+            </dt>
+            <dd>{funding ? i18n.usd(excess ? -funding.remaining : funding.remaining) : i18n.t('sandbox.unknown')}</dd>
           </div>
         </dl>
-        {needsCut && loss && <p className="lab-note mt-2">The hedge loss adds to the full discount cost.</p>}
-        {excess && needsCut && <p className="lab-note mt-2">Once the discount is covered, the business keeps the rest of the gain.</p>}
+        {needsCut && loss && <p className="lab-note mt-2">{i18n.t('sandbox.theHedgeLossAddsToThe')}</p>}
+        {excess && needsCut && <p className="lab-note mt-2">{i18n.t('sandbox.onceTheDiscountIsCoveredThe')}</p>}
       </div>
     </div>
   )
@@ -75,69 +97,142 @@ interface DecisionProps {
 }
 
 export function PricingDecision({ result, setLoss }: DecisionProps) {
-  const { input, discount, list, listHedged, capped, hedged, lost, funding, withoutHedge,
-    lostSales, lostContribution, capImpact } = result
+  const i18n = useMessages()
+  const {
+    input,
+    discount,
+    list,
+    listHedged,
+    capped,
+    hedged,
+    lost,
+    funding,
+    withoutHedge,
+    lostSales,
+    lostContribution,
+    capImpact,
+  } = result
   const { customers, unitCost, lostPercent } = input
   const scenarios = [
-    ['Keep USD price', list],
-    ['Keep + hedge', listHedged],
-    ['Cap EUR price', capped],
-    ['Cap + hedge', hedged],
+    [i18n.t('sandbox.keepUsdPrice'), list],
+    [i18n.t('sandbox.keepHedge'), listHedged],
+    [i18n.t('sandbox.capEurPrice'), capped],
+    [i18n.t('sandbox.capHedge'), hedged],
   ] as const
   const gap = result.close ? lostContribution - result.close.net : null
   const threshold = (value: bigint | null) =>
-    value === null || value > customers ? 'Out of reach' : count(value) + ' of ' + count(customers)
+    value === null || value > customers
+      ? i18n.t('sandbox.outOfReach')
+      : i18n.t('sandbox.numberOfCustomers2', {
+          number: i18n.number(value),
+          customers: i18n.number(customers),
+        })
 
   return (
     <Panel className="lab-pad revenue-decision">
-      <h2 className="lab-heading">What if customers leave?</h2>
-      {discount > 0n ? <>
-        <div className="revenue-loss-field mt-4">
-          <label htmlFor="renewals-lost" className="text-sm">Lost renewals at the USD list price</label>
-          <PercentField id="lost-percent" label="Lost renewal rate in percent" value={lostPercent} min={0} max={100} change={setLoss} />
-        </div>
-        <input id="renewals-lost" className="lab-slider" type="range" min="0" max="100" step="0.01"
-          value={lostPercent} aria-valuetext={String(lostPercent) + '%'} onChange={e => { setLoss(e.target.valueAsNumber); }} />
-        <p className="lab-note">
-          Assume {count(lost)} of {count(customers)} customers leave if the euro price rises and all renew if you cap it.
-        </p>
-        {lost > 0n && <div className="revenue-demand">
-          <dl className="space-y-2 text-sm">
-            <div className="lab-pair"><dt>Lost sales at list price</dt><dd>{usd(lostSales)}</dd></div>
-            <div className="lab-pair"><dt>Lost contribution</dt><dd>{usd(lostContribution)}</dd></div>
-            <div className="lab-pair font-semibold">
-              <dt>{gap !== null && gap < 0n ? 'Surplus after hedge' : 'Gap after hedge'}</dt>
-              <dd>{gap === null ? 'Unknown' : usd(gap < 0n ? -gap : gap)}</dd>
+      <h2 className="lab-heading">{i18n.t('sandbox.whatIfCustomersLeave')}</h2>
+      {discount > 0n ? (
+        <>
+          <div className="revenue-loss-field mt-4">
+            <label htmlFor="renewals-lost" className="text-sm">
+              {i18n.t('sandbox.lostRenewalsAtTheUsdList')}
+            </label>
+            <PercentField
+              id="lost-percent"
+              label={i18n.t('sandbox.lostRenewalRateInPercent')}
+              value={lostPercent}
+              min={0}
+              max={100}
+              change={setLoss}
+            />
+          </div>
+          <input
+            id="renewals-lost"
+            className="lab-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="0.01"
+            value={lostPercent}
+            aria-valuetext={i18n.percentInput(lostPercent)}
+            onChange={e => {
+              setLoss(e.target.valueAsNumber)
+            }}
+          />
+          <p className="lab-note">
+            {i18n.t('sandbox.assumeOfCustomersLeaveIfThe', { lost: i18n.number(lost), customers: i18n.number(customers) })}
+          </p>
+          {lost > 0n && (
+            <div className="revenue-demand">
+              <dl className="space-y-2 text-sm">
+                <div className="lab-pair">
+                  <dt>{i18n.t('sandbox.lostSalesAtListPrice')}</dt>
+                  <dd>{i18n.usd(lostSales)}</dd>
+                </div>
+                <div className="lab-pair">
+                  <dt>{i18n.t('sandbox.lostContribution')}</dt>
+                  <dd>{i18n.usd(lostContribution)}</dd>
+                </div>
+                <div className="lab-pair font-semibold">
+                  <dt>{gap !== null && gap < 0n ? i18n.t('sandbox.surplusAfterHedge') : i18n.t('sandbox.gapAfterHedge')}</dt>
+                  <dd>{gap === null ? i18n.t('sandbox.unknown') : i18n.usd(gap < 0n ? -gap : gap)}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="lab-note mt-2">{i18n.t('sandbox.withNoIncreaseInTheEuro')}</p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="revenue-table" aria-label={i18n.t('sandbox.pricingStrategies')}>
+          <thead>
+            <tr>
+              <th>{i18n.t('sandbox.strategy')}</th>
+              <th>{i18n.t('sandbox.sales')}</th>
+              <th>{i18n.t('sandbox.contribution')}</th>
+              <th>{i18n.t('sandbox.margin')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {scenarios.map(([label, row]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td>{row ? i18n.usd(row.sales, false, 0) : '—'}</td>
+                <td>{row ? i18n.usd(row.contribution, false, 0) : '—'}</td>
+                <td>{row?.margin != null ? i18n.percent(row.margin * 100) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="lab-note mt-3">{i18n.t('sandbox.contributionIsSalesLessPerRenewal', { usd: i18n.usd(unitCost) })}</p>
+      {discount > 0n && (
+        <div className="revenue-threshold">
+          <h3 className="font-semibold">{i18n.t('sandbox.doesTheDiscountPayForItself')}</h3>
+          <div className="revenue-impact" aria-live="polite">
+            <strong className={color(capImpact)}>{i18n.usd(capImpact, true)}</strong>
+            <p>
+              {i18n.t('sandbox.savingRenewalsRecoversInContributionAgainst', {
+                lost: i18n.number(lost),
+                usd: i18n.usd(lostContribution),
+                usd2: i18n.usd(discount),
+              })}
+            </p>
+          </div>
+          <h4 className="mt-4 text-sm font-semibold">{i18n.t('sandbox.renewalsNeededToBreakEven')}</h4>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="lab-pair">
+              <dt>{i18n.t('sandbox.capVsListSameHedge')}</dt>
+              <dd>{threshold(withoutHedge)}</dd>
+            </div>
+            <div className="lab-pair">
+              <dt>{i18n.t('sandbox.capHedgeVsUnhedgedList')}</dt>
+              <dd>{funding ? threshold(funding.breakEven) : i18n.t('sandbox.unknown')}</dd>
             </div>
           </dl>
-        </div>}
-      </> : <p className="lab-note mt-2">With no increase in the euro price, the model assumes all customers renew at the USD list price.</p>}
-      <table className="revenue-table" aria-label="Pricing strategies">
-        <thead><tr><th>Strategy</th><th>Sales</th><th>Contribution</th><th>Margin</th></tr></thead>
-        <tbody>
-          {scenarios.map(([label, row]) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>{row ? usd(row.sales, false, 0) : '—'}</td>
-              <td>{row ? usd(row.contribution, false, 0) : '—'}</td>
-              <td>{row?.margin != null ? percent(row.margin) : '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="lab-note mt-3">Contribution is sales less {usd(unitCost)} per renewal, plus any net hedge P&amp;L. Margin is contribution divided by sales.</p>
-      {discount > 0n && <div className="revenue-threshold">
-        <h3 className="font-semibold">Does the discount pay for itself?</h3>
-        <div className="revenue-impact" aria-live="polite">
-          <strong className={color(capImpact)}>{usd(capImpact, true)}</strong>
-          <p>Saving {count(lost)} renewals recovers {usd(lostContribution)} in contribution against {usd(discount)} in discounts. The hedge pays the same either way.</p>
         </div>
-        <h4 className="mt-4 text-sm font-semibold">Renewals needed to break even</h4>
-        <dl className="mt-3 space-y-2 text-sm">
-          <div className="lab-pair"><dt>Cap vs. list, same hedge</dt><dd>{threshold(withoutHedge)}</dd></div>
-          <div className="lab-pair"><dt>Cap + hedge vs. unhedged list</dt><dd>{funding ? threshold(funding.breakEven) : 'Unknown'}</dd></div>
-        </dl>
-      </div>}
+      )}
     </Panel>
   )
 }
@@ -148,61 +243,129 @@ interface SizeProps {
 }
 
 export function SizeComparison({ result, select }: SizeProps) {
+  const i18n = useMessages()
   const rows = compareRevenue(result)
   return (
-    <AnalysisDetails className="revenue-sizes" title="Compare long USD sizes"
-      hint={'Current size · ' + String(result.input.sizePercent) + '% of planned billings'}>
-      <p className="lab-note mt-1">Select a size as a share of planned billings. Larger positions increase exposure to all six currencies.</p>
-      <table className="revenue-table" aria-label="Long USD sizes">
-        <thead><tr><th>Size</th><th>Cash to open</th><th>Net P&amp;L</th><th>{result.discount ? 'Funded' : 'Costs'}</th></tr></thead>
-        <tbody>
-          {rows.map(row => {
-            const { input, hedge, close, funding } = row
-            return (
-              <tr key={input.sizePercent}>
-                <th scope="row"><button type="button" className="lab-chip" aria-pressed={row === result}
-                  onClick={() => { select(input.sizePercent); }}>{input.sizePercent}%</button></th>
-                <td>{usd(hedge.deposit + hedge.reward, false, 0)}</td>
-                <td className={close ? color(close.net) : 'font-medium text-brand-yellow'}>
-                  {!close ? row.renewal.path ? 'Margin breach' : 'Margin risk'
-                    : hedge.belowMinimum ? 'Too small' : usd(close.net, true, 0)}
-                </td>
-                <td>{funding?.fraction != null ? fundedPercent(funding.fraction) : close ? usd(close.cost, false, 0) : '—'}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+    <AnalysisDetails
+      className="revenue-sizes"
+      title={i18n.t('sandbox.compareLongUsdSizes')}
+      hint={i18n.t('sandbox.currentSizeOfPlannedBillings', { sizePercent: i18n.percent(result.input.sizePercent, 0) })}
+    >
+      <p className="lab-note mt-1">{i18n.t('sandbox.selectASizeAsAShare')}</p>
+      <div className="overflow-x-auto">
+        <table className="revenue-table" aria-label={i18n.t('sandbox.longUsdSizes')}>
+          <thead>
+            <tr>
+              <th>{i18n.t('sandbox.size')}</th>
+              <th>{i18n.t('sandbox.cashToOpen')}</th>
+              <th>{i18n.t('sandbox.netPL')}</th>
+              <th>{result.discount ? i18n.t('sandbox.funded2') : i18n.t('sandbox.costs')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => {
+              const { input, hedge, close, funding } = row
+              return (
+                <tr key={input.sizePercent}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="lab-chip"
+                      aria-pressed={row === result}
+                      onClick={() => {
+                        select(input.sizePercent)
+                      }}
+                    >
+                      {i18n.percent(input.sizePercent, 0)}
+                    </button>
+                  </th>
+                  <td>{i18n.usd(hedge.deposit + hedge.reward, false, 0)}</td>
+                  <td className={close ? color(close.net) : 'font-medium text-brand-yellow'}>
+                    {!close
+                      ? row.renewal.path
+                        ? i18n.t('sandbox.marginBreach')
+                        : i18n.t('sandbox.marginRisk')
+                      : hedge.belowMinimum
+                        ? i18n.t('sandbox.tooSmall')
+                        : i18n.usd(close.net, true, 0)}
+                  </td>
+                  <td>
+                    {funding?.fraction != null
+                      ? i18n.fundedPercent(funding.fraction)
+                      : close
+                        ? i18n.usd(close.cost, false, 0)
+                        : '—'}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </AnalysisDetails>
   )
 }
 
 export function RevenueCosts({ result }: { result: RevenueResult }) {
+  const i18n = useMessages()
   const { hedge, close, renewal, risk } = result
   const { start, end, days, path } = renewal
-  const display = (market: typeof start) => number(inUnits(cap - market.raw, priceScale), 5)
+  const display = (market: typeof start) => i18n.number(inUnits(cap - market.raw, priceScale), 5)
   const eur = (start.contributions.EUR - end.contributions.EUR) * hedge.lots
   return (
-    <AnalysisDetails className="revenue-costs" title="Inside the long USD hedge"
-      hint={close ? usd(close.cost) + ' in total costs' : 'Final costs unknown'}>
-      <p className="lab-note mt-1">PLXY tracks six currencies. The other five can reinforce or cancel the effect of a weaker euro.</p>
+    <AnalysisDetails
+      className="revenue-costs"
+      title={i18n.t('sandbox.insideTheLongUsdHedge')}
+      hint={close ? i18n.t('sandbox.inTotalCosts', { usd: i18n.usd(close.cost) }) : i18n.t('sandbox.finalCostsUnknown')}
+    >
+      <p className="lab-note mt-1">{i18n.t('sandbox.plxyTracksSixCurrenciesTheOther')}</p>
       <dl className="mt-4 space-y-2.5 text-sm">
-        <div className="lab-pair"><dt>PLXY</dt><dd>{display(start)} → {display(end)}</dd></div>
-        <div className="lab-pair"><dt>Position size</dt><dd>{usd(hedge.notional)}</dd></div>
-        <div className="lab-pair"><dt>Margin deposit</dt><dd>{usd(hedge.deposit)}</dd></div>
-        <div className="lab-pair"><dt>Cash to open</dt><dd>{usd(hedge.deposit + hedge.reward)}</dd></div>
         <div className="lab-pair">
-          <dt>{path ? 'Lowest margin buffer' : 'Margin buffer at exit'}</dt>
-          <dd className={risk?.reason ? 'text-brand-yellow' : ''}>{risk ? usd(risk.buffer) : 'No position'}</dd>
+          <dt>PLXY</dt>
+          <dd>
+            {display(start)} → {display(end)}
+          </dd>
+        </div>
+        <div className="lab-pair">
+          <dt>{i18n.t('sandbox.positionSize')}</dt>
+          <dd>{i18n.usd(hedge.notional)}</dd>
+        </div>
+        <div className="lab-pair">
+          <dt>{i18n.t('sandbox.marginDeposit')}</dt>
+          <dd>{i18n.usd(hedge.deposit)}</dd>
+        </div>
+        <div className="lab-pair">
+          <dt>{i18n.t('sandbox.cashToOpen')}</dt>
+          <dd>{i18n.usd(hedge.deposit + hedge.reward)}</dd>
+        </div>
+        <div className="lab-pair">
+          <dt>{path ? i18n.t('sandbox.lowestMarginBuffer') : i18n.t('sandbox.marginBufferAtExit')}</dt>
+          <dd className={risk?.reason ? 'text-brand-yellow' : ''}>
+            {risk ? i18n.usd(risk.buffer) : i18n.t('sandbox.noPosition')}
+          </dd>
         </div>
       </dl>
-      <p className="lab-note mt-3">Cash to open includes the deposit and reward, paid before renewals. {path
-        ? 'Daily margin checks' + (risk ? ' · Tightest on ' + prettyDate(risk.date) : '') + '.'
-        : 'Only the final price is checked for liquidation.'}</p>
-      {close && hedge.lots > 0n && <dl className="revenue-attribution space-y-2.5 text-sm">
-        <div className="lab-pair"><dt>Euro effect</dt><dd className={color(eur)}>{usd(eur, true)}</dd></div>
-        <div className="lab-pair"><dt>Other five currencies</dt><dd className={color(close.gross - eur)}>{usd(close.gross - eur, true)}</dd></div>
-      </dl>}
+      <p className="lab-note mt-3">
+        {i18n.t('sandbox.cashToOpenIncludesTheDeposit', {
+          state: path
+            ? i18n.t('sandbox.dailyMarginChecks', {
+                state: risk ? i18n.t('sandbox.tightestOn', { prettyDate: i18n.prettyDate(risk.date) }) : '',
+              })
+            : i18n.t('sandbox.onlyTheFinalPriceIsChecked'),
+        })}
+      </p>
+      {close && hedge.lots > 0n && (
+        <dl className="revenue-attribution space-y-2.5 text-sm">
+          <div className="lab-pair">
+            <dt>{i18n.t('sandbox.euroEffect')}</dt>
+            <dd className={color(eur)}>{i18n.usd(eur, true)}</dd>
+          </div>
+          <div className="lab-pair">
+            <dt>{i18n.t('sandbox.otherFiveCurrencies')}</dt>
+            <dd className={color(close.gross - eur)}>{i18n.usd(close.gross - eur, true)}</dd>
+          </div>
+        </dl>
+      )}
       <dl className="mt-4 space-y-2.5 text-sm">
         <CostLines hedge={hedge} close={close} days={days} />
       </dl>

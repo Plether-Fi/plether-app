@@ -66,9 +66,11 @@ export function oracleCard(
 ): OraclePriceShareCardData | null {
   if (!data?.live || (view === 'price' && displayPrice(data.live.basketPrice) == null)) return null
   const regime = feedStatus(data)
+  const frozen = data.overallStatus === 'frozen' || data.regime === 'Frozen' || data.live.oracleFrozen
+  const live = (!data.overallStatus || data.overallStatus === 'healthy') && data.regime === 'Live'
   return {
     ...networkInfo(data.network), kind: 'oracle_price', view, market: 'PLXY', basketPrice: data.live.basketPrice,
-    regime, statusTone: regime === 'Live' ? 'positive' : regime.includes('Frozen') ? 'negative' : 'warning',
+    regime, statusCode: data.overallStatus, frozen: Boolean(frozen), statusTone: frozen ? 'negative' : live ? 'positive' : 'warning',
     change24hBps: data.live.displayChange24hBps, admissionRateBps: data.summary24h?.admissionRateBps,
     observedAt: data.observedAt, publishedAt: data.live.latestPublishTime, priceHistory24h: data.priceHistory24h,
   }
@@ -88,8 +90,8 @@ export function oracleUpdateCard(data?: Partial<OracleUpdateDetailResponse> | nu
   const regime = updateStatus(update.status)
   return {
     ...networkInfo(data.network), kind: 'oracle_price', view: 'update', market: 'PLXY', basketPrice: update.basketPrice,
-    updateId: update.id, regime, displayDeltaBps: update.displayDeltaBps, change24hBps: update.displayChange24hBps,
-    statusTone: regime === 'Admitted' ? 'positive' : ['Guard alert', 'Rejected'].includes(regime) ? 'negative' : 'warning',
+    updateId: update.id, statusCode: update.status, regime, displayDeltaBps: update.displayDeltaBps, change24hBps: update.displayChange24hBps,
+    statusTone: update.status === 'admitted' ? 'positive' : ['degraded', 'rejected'].includes(update.status) ? 'negative' : 'warning',
     observedAt: update.maxPublishTime,
   }
 }
@@ -102,12 +104,16 @@ export function protocolCards(data?: Manifest | null): ProtocolTimelockShareCard
   return data.parameters.flatMap(param => {
     if (param.status !== 'drifted' || !param.liveValue || !param.manifestDefault ||
       param.liveValue === param.manifestDefault || !/^[a-zA-Z0-9_-]{1,100}$/.test(param.key)) return []
+    const values = [param.manifestDefault, param.liveValue]
+    if (values.some(value => !/^\d+$/.test(value.trim())) || BigInt(values[0]) === BigInt(values[1])) return []
+    if ((param.unit === 'bps' || param.unit === 'seconds') && values.some(value => !Number.isSafeInteger(Number(value)))) return []
     const { oldValue, newValue } = protocolComparison(param.manifestDefault, param.liveValue, param.unit)
-    if (!oldValue || !newValue || oldValue === newValue || [oldValue, newValue].includes('Unavailable')) return []
+    if (!oldValue || !newValue) return []
     const contract = data.contracts?.find(c => [c.name, c.key].some(key => key.toLowerCase() === param.contract.toLowerCase()))
     return [{
       ...networkInfo(data.network), kind: 'protocol_timelock' as const, phase: 'verified_drift' as const,
       parameterKey: param.key, parameterName: param.label, oldValue, newValue,
+      comparison: { previous: param.manifestDefault, current: param.liveValue, unit: param.unit },
       contractName: contract?.name ?? param.contract, contractId: contract?.key ?? param.contract,
       effectiveAt: data.observedAt, blockNumber: data.verifiedAtBlock,
     }]

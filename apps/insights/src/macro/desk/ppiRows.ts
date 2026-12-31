@@ -1,3 +1,4 @@
+import { englishMessages } from '../../i18n/macro'
 import {
   finalDemand, finalDetails, finalExclusions, intermediateDemand, inputDetails, producerProducts, revisionSeries, serviceWatch,
   type FinalDemandId, type InputId, type ProductId, type RevisionId,
@@ -7,14 +8,17 @@ import type { PpiReport } from '../report'
 import type { MacroSeriesReleaseRow } from '../types'
 import type { ReportField, ReportRow, ReportView } from './reportRows'
 
-export const ppiViews = ['Final demand', 'Products', 'Service watch', 'Inputs', 'Revisions'] as const
-const rates = ['Monthly', 'Annual'] as const
-const measures = [...rates, 'Weight'] as const
+export const ppiViews = ['final-demand', 'products', 'services', 'inputs', 'revisions'] as const
+const rates = ['monthly', 'annual'] as const
+const measures = [...rates, 'weight'] as const
 const revisions = Object.keys(revisionSeries) as RevisionId[]
 
+export function ppiFields(view: 'revisions'): RevisionId[]
+export function ppiFields(view: Exclude<ReportView, 'revisions'>): typeof measures | typeof rates
+export function ppiFields(view: ReportView): typeof measures | typeof rates | RevisionId[]
 export function ppiFields(view: ReportView) {
-  if (view === 'Revisions') return revisions
-  return view === 'Final demand' ? measures : rates
+  if (view === 'revisions') return revisions
+  return view === 'final-demand' ? measures : rates
 }
 
 type Group<Id extends string> = Partial<Record<Id, readonly [string, string]>>
@@ -25,60 +29,60 @@ function entries<Id extends string>(group: Group<Id>) {
 const branches: Partial<Record<FinalDemandId, Group<FinalDemandId>>> = finalDetails
 const inputBranches: Partial<Record<InputId, Group<InputId>>> = inputDetails
 
-export function producerRows(r: PpiReport, view: ReportView, field: ReportField): ReportRow[] {
-  if (view === 'Revisions') {
+export function producerRows(r: PpiReport, view: ReportView, field: ReportField, i18n = englishMessages): ReportRow[] {
+  if (view === 'revisions') {
     const key = revisions.find(id => id === field) ?? 'headline'
     return r.revisions.map(({ period, before, after }, i) => {
       const was = before === 'first_published' ? null : before[key]
       const now = after[key]
       return {
-        id: 'lag' + String(i + 1), label: i === 0 ? '1 month prior' : String(i + 1) + ' months prior',
+        id: 'lag' + String(i + 1), label: i === 0 ? i18n.t('macro.period1MonthPrior') : i18n.t('macro.monthsPrior', { months: i18n.number(i + 1) }),
         value: was === null ? 'first_published' : now - was, unit: 'points', bar: true,
         revision: { period, was, now },
       }
     })
   }
-  const rate = field === 'Annual' ? 'annual' : 'monthly'
-  const products = (group: Group<ProductId>): ReportRow[] => entries(group).map(([id, [, label]]) => {
+  const rate = field === 'annual' ? 'annual' : 'monthly'
+  const products = (group: Group<ProductId>): ReportRow[] => entries(group).map(([id]) => {
     const product = r.products[id]
-    return { id, label, value: product[rate], bar: true, unit: 'rate',
+    return { id, label: i18n.t(`macro.product.${id}`), value: product[rate], bar: true, unit: 'rate',
       adjustment: rate === 'monthly' ? product.adjustment : undefined }
   })
-  if (view === 'Service watch') return products(serviceWatch)
-  if (view === 'Products') {
+  if (view === 'services') return products(serviceWatch)
+  if (view === 'products') {
     const parents = { ...finalDetails.goods, ...finalDetails.services }
-    return entries(parents).map(([id, [, label]]) => ({
-      id, label, value: r.finalDemand[id][rate], unit: 'rate', bar: true, children: products(producerProducts[id]),
+    return entries(parents).map(([id]) => ({
+      id, label: i18n.t(`macro.demand.${id}`), value: r.finalDemand[id][rate], unit: 'rate', bar: true, children: products(producerProducts[id]),
     }))
   }
-  if (view === 'Inputs') {
-    const inputs = (group: Group<InputId>): ReportRow[] => entries(group).map(([id, [, label]]) => ({
-      id, label, value: r.inputs[id][rate], unit: 'rate', bar: true,
+  if (view === 'inputs') {
+    const inputs = (group: Group<InputId>): ReportRow[] => entries(group).map(([id]) => ({
+      id, label: i18n.t(`macro.input.${id}`), value: r.inputs[id][rate], unit: 'rate', bar: true,
       children: inputBranches[id] && inputs(inputBranches[id]),
     }))
     return inputs(intermediateDemand)
   }
-  const weight = field === 'Weight'
-  const groups = (group: Group<FinalDemandId>): ReportRow[] => entries(group).map(([id, [, label]]) => ({
-    id, label, value: r.finalDemand[id][weight ? 'weight' : rate], unit: weight ? 'weight' : 'rate', bar: true,
+  const weight = field === 'weight'
+  const groups = (group: Group<FinalDemandId>): ReportRow[] => entries(group).map(([id]) => ({
+    id, label: i18n.t(`macro.demand.${id}`), value: r.finalDemand[id][weight ? 'weight' : rate], unit: weight ? 'weight' : 'rate', bar: true,
     children: branches[id] && groups(branches[id]),
   }))
   return [
     ...groups(finalDemand),
     ...groups(finalExclusions),
-    { id: 'headline', label: 'Final demand', value: weight ? 100000 : field === 'Annual' ? r.annual : r.headline,
+    { id: 'headline', label: i18n.option('final-demand'), value: weight ? 100000 : field === 'annual' ? r.annual : r.headline,
       unit: weight ? 'weight' : 'rate', bar: true },
   ]
 }
 
-export function producerFacts(r: PpiReport): ReportRow[] {
+export function producerFacts(r: PpiReport, i18n = englishMessages): ReportRow[] {
   const { before, after, period } = r.revisions[0]
   const was = before === 'first_published' ? null : before.headline
   return [
-    { id: 'annual', label: 'Final demand · y/y', value: r.annual, unit: 'rate' },
-    { id: 'exFoodEnergy', label: 'Ex foods and energy · m/m', value: r.finalDemand.exFoodEnergy.monthly, unit: 'rate' },
-    { id: 'exFoodEnergyTrade', label: 'Ex foods, energy and trade · m/m', value: r.finalDemand.exFoodEnergyTrade.monthly, unit: 'rate' },
-    { id: 'revision', label: 'Prior month revision', value: was === null ? 'first_published' : after.headline - was,
+    { id: 'annual', label: i18n.t('macro.finalDemandYY'), value: r.annual, unit: 'rate' },
+    { id: 'exFoodEnergy', label: i18n.t('macro.exFoodsAndEnergyMM'), value: r.finalDemand.exFoodEnergy.monthly, unit: 'rate' },
+    { id: 'exFoodEnergyTrade', label: i18n.t('macro.exFoodsEnergyAndTradeM'), value: r.finalDemand.exFoodEnergyTrade.monthly, unit: 'rate' },
+    { id: 'revision', label: i18n.t('macro.priorMonthRevision'), value: was === null ? 'first_published' : after.headline - was,
       unit: 'points', revision: { period, was, now: after.headline } },
   ]
 }

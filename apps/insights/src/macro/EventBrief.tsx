@@ -1,3 +1,5 @@
+import { SourceLanguage } from './SourceLanguage'
+import { useMessages } from '../i18n/macro'
 import { useId, useState, type ReactNode } from 'react'
 import { symbol } from './desk/format'
 import type { MacroCatalyst } from './types'
@@ -6,12 +8,14 @@ export function EventBrief({ catalyst, id, hidden }: { catalyst: MacroCatalyst; 
   const brief = catalyst.eventBrief
   return (
     <p className="md-brief" id={id} hidden={hidden}>
+      <SourceLanguage />
+      <span lang="en" dir="ltr">
       {brief ? (
         <>
           {brief.whatItMeasures} {brief.whyItMovesUsd}
           <span>{brief.whipsawLead && <strong>{brief.whipsawLead} </strong>}{brief.whipsawDrivers}</span>
         </>
-      ) : catalyst.seriesDefinition}
+      ) : catalyst.seriesDefinition}</span>
     </p>
   )
 }
@@ -24,6 +28,7 @@ export function EventMeta({ catalyst, children, note, showNote, figures }: {
   showNote?: boolean
   figures?: ReactNode
 }) {
+  const i18n = useMessages()
   const [expanded, setExpanded] = useState(false)
   const id = useId()
   return (
@@ -33,12 +38,12 @@ export function EventMeta({ catalyst, children, note, showNote, figures }: {
         <div className="md-brief-actions">
           {note && (
             <details className="md-warning" open={showNote}>
-              <summary>Schedule note</summary>
+              <summary>{i18n.t('macro.scheduleNote')}</summary>
               {note}
             </details>
           )}
           <button type="button" data-insights-expand="macro_brief" aria-expanded={expanded} aria-controls={id} onClick={() => { setExpanded(!expanded) }}>
-            About {symbol(catalyst.key)}
+            {i18n.t('macro.about', { symbol: symbol(catalyst.key) })}
           </button>
         </div>
       </div>

@@ -1,38 +1,47 @@
+import { SourceLanguage } from '../macro/SourceLanguage'
+import { type Messages, useMessages } from '../i18n/macro'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { macroSeriesOptions, selectPrimaryMacroEvent, useMacroSeriesSnapshot } from '../api/macro'
 import { SlidingGroup } from '../components/SlidingGroup'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
-import { formatUtc } from '../utils/format'
 import { overlaps } from '../macro/desk/analysis'
 import { EventBrief } from '../macro/EventBrief'
 import { Choice, Move, Segments } from '../macro/desk/Controls'
-import { dateLabel, eventTime, symbol } from '../macro/desk/format'
-import { estimateNames, estimates } from '../macro/bea'
-import { formatReferencePeriod } from '../macro/math'
+import { eventTime, symbol } from '../macro/desk/format'
 import { changeParams, seriesLink, type ParamChanges } from '../macro/desk/selection'
 import { SeriesChart } from '../macro/desk/SeriesChart'
 import { SeriesCompare } from '../macro/desk/SeriesCompare'
 import { SeriesDetail } from '../macro/desk/SeriesDetail'
+import { estimates } from '../macro/bea'
 import { horizonLabel, reaction, releaseLink, seriesStudy, seriesTakeaway, type Study } from '../macro/desk/series'
 import type { MacroCatalystKey, MacroManifest, MacroSeriesSnapshot } from '../macro/types'
 import '../macro/desk/desk.css'
 import '../macro/desk/playbook.css'
 import '../macro/desk/series.css'
 
-const subjects = {
-  nfp: 'US payrolls', cpi: 'US CPI', ppi: 'US PPI', pce: 'US PCE', gdp: 'US GDP',
-  fomc: 'Fed decisions', ecb: 'ECB decisions', boj: 'BoJ decisions',
+function getSubjects(i18n: Messages) {
+  return {
+    nfp: i18n.t('macro.usPayrolls'),
+    cpi: i18n.t('macro.usCpi'),
+    ppi: i18n.t('macro.usPpi'),
+    pce: i18n.t('macro.short.pce'),
+    gdp: i18n.t('macro.short.gdp'),
+    fomc: i18n.t('macro.fedDecisions'),
+    ecb: i18n.t('macro.ecbDecisions'),
+    boj: i18n.t('macro.bojDecisions'),
+  }
 }
 
 function SeriesNav({ manifest, active, now }: { manifest: MacroManifest; active: MacroCatalystKey; now: number }) {
+  const i18n = useMessages()
   const events = manifest.events.filter(event => event.catalyst === active)
   const next = selectPrimaryMacroEvent(manifest, now, events)
   return (
     <div className="series-nav">
-      <Link to={seriesLink(active)} className="md-link">← Events</Link>
-      <SlidingGroup as="nav" className="md-segments" aria-label="Event categories">
+      <Link to={seriesLink(active)} className="md-link">{i18n.t('macro.events')}</Link>
+      <SlidingGroup as="nav" className="md-segments" aria-label={i18n.t('macro.eventCategories')}>
         {manifest.catalysts.filter(cat => manifest.seriesAssets[cat.key]).map(cat => (
           <Link key={cat.key} to={'/macro/' + cat.key} aria-current={active === cat.key ? 'page' : undefined}>
             {symbol(cat.key)}
@@ -41,7 +50,7 @@ function SeriesNav({ manifest, active, now }: { manifest: MacroManifest; active:
       </SlidingGroup>
       {next && next.kind !== 'replay' && (
         <Link to={'/macro/' + next.event.slug} className="md-link">
-          {next.kind === 'live' ? 'Live' : 'Next'} {symbol(active)} · {dateLabel(eventTime(next.event))} →
+          {next.kind === 'live' ? i18n.t('macro.live') : i18n.t('macro.next')} {symbol(active)} · {i18n.dateLabel(eventTime(next.event))} →
         </Link>
       )}
     </div>
@@ -49,57 +58,124 @@ function SeriesNav({ manifest, active, now }: { manifest: MacroManifest; active:
 }
 
 function SeriesFilters({ study, change }: { study: Study; change: (update: ParamChanges) => void }) {
+  const i18n = useMessages()
   const { months, period, decisions, policy, count, exclude, items } = study
   const from = items.at(0)
   const to = items.at(-1)
   return (
     <div className="series-filters">
       {months.length > 1 ? (
-        <SlidingGroup role="group" data-insights-filter="macro_period" className="md-segments" aria-label="History period">
+        <SlidingGroup
+          role="group"
+          data-insights-filter="macro_period"
+          className="md-segments"
+          aria-label={i18n.t('macro.historyPeriod')}
+        >
           {months.map(n => (
-            <button type="button" key={n} aria-pressed={n === period}
-              onClick={() => { change({ months: n, policy: null }) }}>{n}m</button>
+            <button
+              type="button"
+              key={n}
+              aria-pressed={n === period}
+              onClick={() => {
+                change({ months: n, policy: null })
+              }}
+            >
+              {i18n.t('macro.units.minute', { value: n })}
+            </button>
           ))}
         </SlidingGroup>
       ) : from && to ? (
-        <span className="md-label">{from !== to && dateLabel(from.date, from.date.slice(0, 4) !== to.date.slice(0, 4)) + ' – '}
-          {dateLabel(to.date, true)} · {items.length} {items.length === 1 ? 'release' : 'releases'}</span>
+        <span className="md-label">
+          {from !== to && i18n.dateLabel(from.date, from.date.slice(0, 4) !== to.date.slice(0, 4)) + ' – '}
+          {i18n.dateLabel(to.date, true)} · {i18n.t('macro.releaseCount', { count: items.length })}
+        </span>
       ) : null}
       {decisions.length > 1 && (
-        <SlidingGroup role="group" data-insights-filter="macro_policy" className="md-segments" aria-label="Policy action">
-          <button type="button" aria-pressed={!policy} onClick={() => { change({ policy: null }) }}>All</button>
+        <SlidingGroup
+          role="group"
+          data-insights-filter="macro_policy"
+          className="md-segments"
+          aria-label={i18n.t('macro.policyAction')}
+        >
+          <button
+            type="button"
+            aria-pressed={!policy}
+            onClick={() => {
+              change({ policy: null })
+            }}
+          >
+            {i18n.t('macro.all')}
+          </button>
           {decisions.map(action => (
-            <button type="button" className="capitalize" key={action} aria-pressed={action === policy}
-              onClick={() => { change({ policy: action }) }}>{action}</button>
+            <button
+              type="button"
+              className="capitalize"
+              key={action}
+              aria-pressed={action === policy}
+              onClick={() => {
+                change({ policy: action })
+              }}
+            >
+              {i18n.t(`macro.policyAction.${action}`)}
+            </button>
           ))}
         </SlidingGroup>
       )}
       {study.catalyst.key === 'gdp' && (
-        <Choice label="GDP estimate" value={study.estimate ?? ''} onChange={value => {
+        <Choice label={i18n.t('macro.gdpEstimate')} value={study.estimate ?? ''} onChange={value => {
           change({ estimate: value || null, a: null, b: null })
         }}>
-          <option value="">All estimates</option>
-          {estimates.map(key => <option value={key} key={key}>{estimateNames[key]} estimates</option>)}
+          <option value="">{i18n.t('macro.bea.allEstimates')}</option>
+          {estimates.map(key => <option value={key} key={key}>{i18n.t(`macro.bea.estimates.${key}`)}</option>)}
         </Choice>
       )}
       {study.meetingOptions.length > 0 && (
-        <Choice label="Meeting type" value={study.meeting ?? ''} onChange={value => { change({ meeting: value || null }) }}>
-          <option value="">All meetings</option>
-          {study.meetingOptions.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+        <Choice
+          label={i18n.t('macro.meetingType')}
+          value={study.meeting ?? ''}
+          onChange={value => {
+            change({ meeting: value || null })
+          }}
+        >
+          <option value="">{i18n.t('macro.allMeetings')}</option>
+          {study.meetingOptions.map(key => (
+            <option value={key} key={key}>
+              {i18n.t(`macro.filter.${key}`)}
+            </option>
+          ))}
         </Choice>
       )}
       {study.opposedCount > 0 && (
         <label>
-          <input type="checkbox" checked={study.opposedOnly} onChange={() => { change({ mix: study.opposedOnly ? null : 'opposed' }) }} />
-          {study.catalyst.key === 'nfp' ? 'Private and total jobs moved in opposite directions' :
-            study.catalyst.key === 'ppi' ? 'Goods and services moved in opposite directions' :
-              'Energy and core offset each other'} ({study.opposedCount} of {study.reportCount})
+          <input
+            type="checkbox"
+            checked={study.opposedOnly}
+            onChange={() => {
+              change({ mix: study.opposedOnly ? null : 'opposed' })
+            }}
+          />
+          {i18n.t('macro.stateOpposedcountOfReportcount', {
+            state:
+              study.catalyst.key === 'nfp'
+                ? i18n.t('macro.privateAndTotalJobsMovedIn')
+                : study.catalyst.key === 'ppi'
+                  ? i18n.t('macro.goodsAndServicesMovedInOpposite')
+                  : i18n.t('macro.energyAndCoreOffsetEachOther'),
+            opposedCount: study.opposedCount,
+            reportCount: study.reportCount,
+          })}
         </label>
       )}
       {count > 0 && (
         <label>
-          <input type="checkbox" checked={exclude} onChange={() => { change({ overlaps: exclude ? null : 'exclude' }) }} />
-          Exclude overlaps ({count})
+          <input
+            type="checkbox"
+            checked={exclude}
+            onChange={() => {
+              change({ overlaps: exclude ? null : 'exclude' })
+            }}
+          />
+          {i18n.t('macro.excludeOverlaps', { count })}
         </label>
       )}
     </div>
@@ -107,80 +183,119 @@ function SeriesFilters({ study, change }: { study: Study; change: (update: Param
 }
 
 function Archive({ study }: { study: Study }) {
+  const i18n = useMessages()
   const { archive, end, catalyst } = study
   if (!archive.length) return null
   return (
     <details className="series-archive md-priors">
-      <summary data-insights-expand="macro_history">Release history <span className="md-muted">· {archive.length}</span><i className="md-chevron" /></summary>
+      <summary data-insights-expand="macro_history">
+        {i18n.t('macro.releaseHistory')} <span className="md-muted">· {i18n.number(archive.length)}</span>
+        <i className="md-chevron" />
+      </summary>
       <table>
-        <caption className="sr-only">{symbol(catalyst.key)} archive by release date</caption>
-        <thead><tr>
-          <th scope="col">Release</th><th scope="col">Actual</th><th scope="col">Forecast</th>
-          <th scope="col">PLXY · {horizonLabel(end)}</th><th className="md-table-extra" scope="col">Price source</th>
-        </tr></thead>
+        <caption className="sr-only">{i18n.t('macro.archiveByReleaseDate', { symbol: symbol(catalyst.key) })}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{i18n.t('macro.release2')}</th>
+            <th scope="col">{i18n.t('macro.actual')}</th>
+            <th scope="col">{i18n.t('macro.forecast')}</th>
+            <th scope="col">{i18n.t('macro.plxy', { horizonLabel: horizonLabel(end, i18n) })}</th>
+            <th className="md-table-extra" scope="col">
+              {i18n.t('macro.priceSource')}
+            </th>
+          </tr>
+        </thead>
         <tbody>
-          {archive.slice().reverse().map(item => {
-            const { row } = item
-            const value = reaction(item, end)
-            return (
-              <tr key={row.slug}>
-                <th scope="row">
-                  <Link to={releaseLink(item, end)}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}
-                    {row.gdpEstimate && <span className="md-label bea-stage">{formatReferencePeriod(row.referencePeriod)} · {estimateNames[row.gdpEstimate]}</span>}
-                  </Link>
-                </th>
-                <td className="md-mono">{row.firstActualText ?? '—'}</td>
-                <td className="md-mono">{item.forecast == null ? '—' : row.consensusText}</td>
-                <td>{value == null ? '—' : <Move value={value} />}</td>
-                <td className="md-table-extra md-muted">{end === 'Conference'
-                  ? row.context?.conference?.evidenceLabel ?? 'Unavailable' : row.evidenceLabel}</td>
-              </tr>
-            )
-          })}
+          {archive
+            .slice()
+            .reverse()
+            .map(item => {
+              const { row } = item
+              const value = reaction(item, end)
+              return (
+                <tr key={row.slug}>
+                  <th scope="row">
+                    <Link to={releaseLink(item, end)}>
+                      {i18n.dateLabel(item.date, true)}
+                      {overlaps(row).length > 0 && '*'}
+                      {row.gdpEstimate && <span className="md-label bea-stage">
+                        {i18n.period(row.referencePeriod)} · {i18n.t(`macro.scenario.${row.gdpEstimate}`)}
+                      </span>}
+                    </Link>
+                  </th>
+                  <td className="md-mono">{i18n.releaseValue(row) ?? '—'}</td>
+                  <td className="md-mono">{item.forecast == null ? '—' : i18n.releaseValue(row, 'forecast')}</td>
+                  <td>{value == null ? '—' : <Move value={value} />}</td>
+                  <td className="md-table-extra md-muted">
+                    {end === 'Conference' ? i18n.conferenceEvidence(row) : i18n.evidence(row)}
+                  </td>
+                </tr>
+              )
+            })}
         </tbody>
       </table>
-      <p className="md-note">{study.count > 0 && !study.exclude && '* Overlapping releases. '}
-        A dash marks missing or unverified data. Select a date for the full release.</p>
+      <p className="md-note">
+        {i18n.t('macro.aDashMarksMissingOrUnverified', {
+          note: study.count > 0 && !study.exclude && i18n.t('macro.overlappingReleases'),
+        })}
+      </p>
     </details>
   )
 }
 
 function SeriesSources({ study }: { study: Study }) {
+  const i18n = useMessages()
   const { catalyst, stats } = study
   return (
     <div className="md-sources md-event-sources">
       <details>
-        <summary>Data and sources</summary>
-        <p>{catalyst.eventBrief && catalyst.seriesDefinition} {catalyst.consensusPolicy}</p>
-        <p>Dates are publication dates in UTC. Actuals are the first published figures.
-          {' '}{catalyst.key === 'boj'
-            ? 'Timed returns use the official decision minute. The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The press conference has a separate 60-minute window.'
-            : 'PLXY changes are measured from the last close before release. Missing minutes break the comparison.'}</p>
-        {(catalyst.key === 'gdp' || catalyst.key === 'pce') && <p>BEA publishes PCE prices monthly and updates quarterly GDP
-          in successive estimates. Simultaneous releases share the same PLXY move. Other overlaps are marked separately.</p>}
-        {catalyst.key === 'ppi' && <p>PPI tracks prices received by domestic producers. CPI tracks prices paid by urban consumers.
-          The latest CPI at release uses only figures already public. The same-month comparison looks back at both reports, even when CPI came later.</p>}
-        {catalyst.key === 'ecb' && <p>The policy gap subtracts the announced deposit rate from the latest Fed upper bound
-          published by that decision. Forecast comparisons match calendar years across staff projection rounds.</p>}
-        {stats && <p>Across {stats.eligibleCount} complete 90-minute windows, {stats.fullReversalCount} full reversals.
-          {' '}Statement moves use the first 15 minutes. Conference moves run from +30 to +90 minutes.
-          {' '}The directional threshold is {stats.noiseFloorPct}%.</p>}
-        <p>Currency contributions use six synchronized Pyth FX minute closes and Plether basket weights.
-          Positive values lift PLXY. A basis point (bp) is 0.01%. The sum can differ from observed or sampled returns.
-          These are historical reference prices. Trading costs are excluded.</p>
-        <a className="md-link" href={catalyst.archiveUrl} target="_blank" rel="noopener noreferrer">Official {catalyst.reporter} archive ↗</a>
+        <summary>{i18n.t('macro.dataAndSources')}</summary>
+        <p lang="en" dir="ltr">
+          {catalyst.eventBrief && catalyst.seriesDefinition} {catalyst.consensusPolicy}
+        </p>
+        <SourceLanguage />
+        <p>
+          {i18n.t('macro.datesArePublicationDatesInUtc')}
+          {catalyst.key === 'boj'
+            ? i18n.t('macro.timedReturnsUseTheOfficialDecision')
+            : i18n.t('macro.plxyChangesAreMeasuredFromThe')}
+        </p>
+        {(catalyst.key === 'gdp' || catalyst.key === 'pce') && <p>{i18n.t('macro.bea.seriesSource')}</p>}
+        {catalyst.key === 'ppi' && <p>{i18n.t('macro.ppiTracksPricesReceivedByDomestic')}</p>}
+        {catalyst.key === 'ecb' && <p>{i18n.t('macro.thePolicyGapSubtractsTheAnnounced')}</p>}
+        {stats && (
+          <p>
+            {i18n.t('macro.acrossComplete90MinuteWindowsFull', {
+              eligibleCount: stats.eligibleCount,
+              fullReversalCount: stats.fullReversalCount,
+              noiseFloorPct: i18n.pct(stats.noiseFloorPct),
+            })}
+          </p>
+        )}
+        <p>{i18n.t('macro.currencyContributionsUseSixSynchronizedPyth')}</p>
+        <a className="md-link" href={catalyst.archiveUrl} target="_blank" rel="noopener noreferrer">
+          {i18n.t('macro.officialArchive', { reporter: catalyst.reporter })}
+        </a>
       </details>
-      <Link className="md-link" to="/macro/methodology">Methodology →</Link>
+      <Link className="md-link" to="/macro/methodology">
+        {i18n.t('macro.methodology')}
+      </Link>
     </div>
   )
 }
 
-function History({ snapshot, manifest, now, stale }: {
+function History({
+  snapshot,
+  manifest,
+  now,
+  stale,
+}: {
   snapshot: MacroSeriesSnapshot
   manifest: MacroManifest
   now: number
   stale: boolean
 }) {
+  const i18n = useMessages()
   const { key } = snapshot.catalyst
   const related = key === 'ppi' ? 'cpi' : key === 'ecb' ? 'fomc' : null
   const benchmark = useQuery(macroSeriesOptions(manifest, related))
@@ -190,8 +305,12 @@ function History({ snapshot, manifest, now, stale }: {
   const { items, end } = study
   const current = items.findIndex(item => item.row.slug === cursor)
   const index = current < 0 ? items.length - 1 : current
-  const select = (i: number | null) => { setCursor(i == null ? undefined : items[i].row.slug) }
-  const change = (update: ParamChanges) => { setParams(changeParams(params, update), { replace: true }) }
+  const select = (i: number | null) => {
+    setCursor(i == null ? undefined : items[i].row.slug)
+  }
+  const change = (update: ParamChanges) => {
+    setParams(changeParams(params, update), { replace: true })
+  }
   const filter = (update: ParamChanges) => {
     setCursor(undefined)
     change({ a: null, b: null, ...update })
@@ -203,25 +322,50 @@ function History({ snapshot, manifest, now, stale }: {
       <article className="md-playbook series-page" data-insights-filter="macro_view">
         <header className="series-heading">
           <div>
-            <h1>{subjects[key]} &amp; the dollar</h1>
-            {items.length > 0 && <p>{seriesTakeaway(study)}</p>}
+            <h1>{i18n.t('macro.theDollar', { subjects: getSubjects(i18n)[key] })}</h1>
+            {items.length > 0 && <p>{seriesTakeaway(study, i18n)}</p>}
           </div>
           <div className="series-window" data-insights-filter="macro_window">
-            <span className="md-label">PLXY window</span>
-            <Segments label="PLXY window" value={end} options={study.horizons}
-              onChange={value => { change({ end: String(value).toLowerCase() }) }} />
+            <span className="md-label">{i18n.t('macro.plxyWindow')}</span>
+            <Segments
+              label={i18n.t('macro.plxyWindow')}
+              value={end}
+              options={study.horizons}
+              onChange={value => {
+                change({ end: String(value).toLowerCase() })
+              }}
+            />
           </div>
           <EventBrief catalyst={snapshot.catalyst} />
         </header>
         <div className="md-live-notices" role="status">
-          {stale && <p>Refresh failed. Showing the last verified Macro snapshot.</p>}
-          {benchmark.isError && related && <p>{symbol(related)} comparison is unavailable. <button className="md-link" type="button"
-            onClick={() => { void benchmark.refetch() }}>Retry</button></p>}
+          {stale && <p>{i18n.t('macro.refreshFailedShowingTheLastVerified')}</p>}
+          {benchmark.isError && related && (
+            <p>
+              {i18n.t('macro.comparisonIsUnavailable', { symbol: symbol(related) })}
+              <button
+                className="md-link"
+                type="button"
+                onClick={() => {
+                  void benchmark.refetch()
+                }}
+              >
+                {i18n.t('macro.retry')}
+              </button>
+            </p>
+          )}
         </div>
         <div className="series-main">
           <div className="series-plots">
-            {items.length ? <SeriesChart study={study} index={index} select={select} /> :
-              <p className="md-no-chart" role="status">{study.policy || study.exclude || study.meeting || study.estimate ? 'No matching releases.' : 'No published results or price history yet.'}</p>}
+            {items.length ? (
+              <SeriesChart study={study} index={index} select={select} />
+            ) : (
+              <p className="md-no-chart" role="status">
+                {study.policy || study.exclude || study.meeting || study.estimate
+                  ? i18n.t('macro.noMatchingReleases')
+                  : i18n.t('macro.noPublishedResultsOrPriceHistory')}
+              </p>
+            )}
           </div>
           {items.length > 0 && <SeriesDetail study={study} index={index} select={select} />}
           <SeriesFilters study={study} change={filter} />
@@ -231,27 +375,50 @@ function History({ snapshot, manifest, now, stale }: {
         <SeriesSources study={study} />
       </article>
       <footer className="md-publication">
-        <span>PLXY · Pyth FX · Updated {formatUtc(snapshot.asOf)}</span>
-        <Link to="/macro/risk-scanner" className="md-link action-target">Risk scanner →</Link>
+        <span>{i18n.t('macro.plxyPythFxUpdated', { asOf: i18n.fmt.formatUtc(snapshot.asOf) })}</span>
+        <Link to="/macro/risk-scanner" className="md-link action-target">
+          {i18n.t('macro.riskScanner')}
+        </Link>
       </footer>
     </div>
   )
 }
 
 export function MacroSeriesPage({ catalystKey }: { catalystKey: MacroCatalystKey }) {
+  const i18n = useMessages()
   const { manifest, snapshot, seriesQuery, manifestQuery, serverClockOffsetMs, isStaleNotice } =
     useMacroSeriesSnapshot(catalystKey)
   if ((manifestQuery.isLoading || seriesQuery.isLoading) && !snapshot) {
-    return <Panel><LoadingState rows={5} /></Panel>
+    return (
+      <Panel>
+        <LoadingState rows={5} />
+      </Panel>
+    )
   }
   if ((manifestQuery.isError || seriesQuery.isError) && !snapshot) {
-    return <ErrorState pageHeading title="Unable to load Macro series" message={seriesQuery.error?.message ?? manifestQuery.error?.message}
-      onRetry={() => {
-        if (!manifest || manifestQuery.isError) void manifestQuery.refetch()
-        if (seriesQuery.isError) void seriesQuery.refetch()
-      }} />
+    return (
+      <ErrorState
+        pageHeading
+        title={i18n.t('macro.unableToLoadMacroSeries')}
+        message={i18n.t('macro.requestError')}
+        onRetry={() => {
+          if (!manifest || manifestQuery.isError) void manifestQuery.refetch()
+          if (seriesQuery.isError) void seriesQuery.refetch()
+        }}
+      />
+    )
   }
-  if (!snapshot || !manifest) return <EmptyState pageHeading title="Series unavailable" message="No archive is published for this category." />
-  return <History key={catalystKey} snapshot={snapshot} manifest={manifest} stale={isStaleNotice}
-    now={(manifestQuery.data?.fetchedAtMs ?? Date.parse(manifest.asOf)) + serverClockOffsetMs} />
+  if (!snapshot || !manifest)
+    return (
+      <EmptyState pageHeading title={i18n.t('macro.seriesUnavailable')} message={i18n.t('macro.noArchiveIsPublishedForThis')} />
+    )
+  return (
+    <History
+      key={catalystKey}
+      snapshot={snapshot}
+      manifest={manifest}
+      stale={isStaleNotice}
+      now={(manifestQuery.data?.fetchedAtMs ?? Date.parse(manifest.asOf)) + serverClockOffsetMs}
+    />
+  )
 }

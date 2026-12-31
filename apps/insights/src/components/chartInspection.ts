@@ -35,6 +35,7 @@ export function chartInspection({ count, index, width, xAt, valueText, select }:
   }
 
   return {
+    direction: 'ltr',
     role: 'slider',
     tabIndex: 0,
     'aria-valuemin': 0,
@@ -45,7 +46,9 @@ export function chartInspection({ count, index, width, xAt, valueText, select }:
     onPointerDown: inspect,
     onPointerMove: inspect,
     onPointerLeave(event: PointerEvent<SVGSVGElement>) {
-      if (event.pointerType === 'mouse') select(null)
+      // A longer readout can move the plot away from a stationary pointer.
+      // Keep the focused point until Escape or blur, including after reflow.
+      if (event.pointerType === 'mouse' && document.activeElement !== event.currentTarget) select(null)
     },
     onBlur: () => { select(null) },
   }

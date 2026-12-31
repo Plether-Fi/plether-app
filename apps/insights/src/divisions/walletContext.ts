@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { InsightsApiError } from '../api/client'
 import type { LiveStanding } from './query'
-import type { Tier } from './rules'
+import { PROFITABLE_TIER_CUTOFFS, type Tier } from './rules'
 
 export interface DivisionsWalletHistoryRecord {
   weekStart: number
@@ -159,13 +159,6 @@ export interface LiveTierProjection {
   nextTier: Tier | null
   bpsBehindNextTier: number | null
 }
-
-const PROFITABLE_TIER_CUTOFFS: readonly { tier: Tier; percent: number }[] = [
-  { tier: 'Diamond', percent: 5 },
-  { tier: 'Platinum', percent: 10 },
-  { tier: 'Gold', percent: 20 },
-  { tier: 'Silver', percent: 50 },
-]
 
 /**
  * Computes provisional tier projection and exact bps gap to the next tier cutoff

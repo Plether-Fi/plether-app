@@ -1,3 +1,4 @@
+import { type Messages, useMessages } from '../../i18n/contracts'
 import { Link } from 'react-router-dom'
 import { isAddress, type AbiParameter } from 'viem'
 import type { ProtocolContractRecord } from '../../api'
@@ -14,17 +15,20 @@ function getComponents(param?: AbiParameter): readonly AbiParameter[] | undefine
   return undefined
 }
 
-function renderSingleValue({
-  value,
-  param,
-  contractsByAddress,
-  depth = 0,
-}: {
-  value: unknown
-  param?: AbiParameter
-  contractsByAddress: ContractAddressLookup
-  depth?: number
-}) {
+function renderSingleValue(
+  i18n: Messages,
+  {
+    value,
+    param,
+    contractsByAddress,
+    depth = 0,
+  }: {
+    value: unknown
+    param?: AbiParameter
+    contractsByAddress: ContractAddressLookup
+    depth?: number
+  },
+) {
   if (value === undefined || value === null) {
     return <span className="font-mono text-xs text-content-tertiary">—</span>
   }
@@ -38,7 +42,7 @@ function renderSingleValue({
             : 'border-brand-border/30 bg-app-bg text-content-secondary'
         }`}
       >
-        {value ? 'true' : 'false'}
+        {String(value)}
       </span>
     )
   }
@@ -46,7 +50,7 @@ function renderSingleValue({
   if (typeof value === 'bigint' || typeof value === 'number') {
     const big = typeof value === 'bigint' ? value : BigInt(value)
     const raw = big.toString()
-    const hint = param ? humanHintForSolidityValue(param.name, param.type, big) : null
+    const hint = param ? humanHintForSolidityValue(param.name, param.type, big, i18n) : null
     return (
       <span className="inline-flex flex-wrap items-center gap-2 font-mono text-xs">
         <span className="break-all font-semibold tabular-nums text-content-primary">{raw}</span>
@@ -55,7 +59,7 @@ function renderSingleValue({
             {hint}
           </span>
         ) : null}
-        {raw.length > 6 ? <CopyButton value={raw} ariaLabel={`Copy ${raw}`} /> : null}
+        {raw.length > 6 ? <CopyButton value={raw} ariaLabel={i18n.t('contracts.copy', { raw })} /> : null}
       </span>
     )
   }
@@ -77,7 +81,7 @@ function renderSingleValue({
             </Link>
           ) : normalized === '0x0000000000000000000000000000000000000000' ? (
             <span className="text-content-tertiary" title={value}>
-              0x0000…0000 (zero address)
+              {i18n.t('contracts.period0x00000000ZeroAddress')}
             </span>
           ) : (
             <Link
@@ -88,13 +92,15 @@ function renderSingleValue({
               {value}
             </Link>
           )}
-          <CopyButton value={value} ariaLabel={`Copy ${value}`} />
+          <CopyButton value={value} ariaLabel={i18n.t('contracts.copyValue', { value })} />
         </span>
       )
     }
 
     if (value === '') {
-      return <span className="font-mono text-xs italic text-content-tertiary">(empty string)</span>
+      return (
+        <span className="font-mono text-xs italic text-content-tertiary">{i18n.t('contracts.emptyString')}</span>
+      )
     }
 
     return (
@@ -114,13 +120,13 @@ function renderSingleValue({
     const tupleComponents = !innerParam ? getComponents(param) : undefined
 
     if (value.length === 0) {
-      return <span className="font-mono text-xs text-content-tertiary">[] (empty array)</span>
+      return <span className="font-mono text-xs text-content-tertiary">{i18n.t('contracts.emptyArray')}</span>
     }
 
     if (depth > 4) {
       return (
         <span className="font-mono text-xs text-content-secondary">
-          [{String(value.length)} items]
+          {i18n.t('contracts.items', { count: value.length })}
         </span>
       )
     }
@@ -139,7 +145,7 @@ function renderSingleValue({
                   ) : null}
                 </span>
                 <div className="min-w-0 flex-1">
-                  {renderSingleValue({
+                  {renderSingleValue(i18n, {
                     value: item,
                     param: itemParam,
                     contractsByAddress,
@@ -185,7 +191,7 @@ function renderSingleValue({
               ) : null}
             </dt>
             <dd className="min-w-0">
-              {renderSingleValue({
+              {renderSingleValue(i18n, {
                 value: val,
                 param: comp,
                 contractsByAddress,
@@ -212,11 +218,10 @@ export function ContractValueView({
   outputs: readonly AbiParameter[]
   contractsByAddress: ContractAddressLookup
 }) {
+  const i18n = useMessages()
   if (outputs.length === 0) {
     return (
-      <p className="font-mono text-xs text-content-tertiary">
-        void (no return values declared)
-      </p>
+      <p className="font-mono text-xs text-content-tertiary">{i18n.t('contracts.voidNoReturnValuesDeclared')}</p>
     )
   }
 
@@ -229,7 +234,7 @@ export function ContractValueView({
             {out.name} ({out.type})
           </p>
         ) : null}
-        {renderSingleValue({ value, param: out, contractsByAddress })}
+        {renderSingleValue(i18n, { value, param: out, contractsByAddress })}
       </div>
     )
   }
@@ -245,12 +250,12 @@ export function ContractValueView({
         >
           <dt className="font-mono text-xs text-content-secondary">
             <span className="font-semibold text-content-primary">
-              {out.name?.trim() ? out.name.trim() : `return[${String(idx)}]`}
+              {out.name?.trim() ? out.name.trim() : i18n.t('contracts.return', { idx: String(idx) })}
             </span>
             <span className="ml-1.5 text-2xs text-content-tertiary">{out.type}</span>
           </dt>
           <dd className="min-w-0">
-            {renderSingleValue({
+            {renderSingleValue(i18n, {
               value: valuesArray[idx],
               param: out,
               contractsByAddress,

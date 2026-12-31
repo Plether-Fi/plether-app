@@ -1,16 +1,24 @@
+import { useMessages } from '../../i18n/contracts'
 import { useMemo, useState } from 'react'
 import type { Abi } from 'viem'
 import type { InspectedContractAbi } from '../../contracts/abiUtils'
 import type { ContractNatSpecDocs } from '../../contracts/registry'
-import { shortHash } from '../../api/protocol'
+import { shortHash } from '../../i18n/analytics'
 import { CopyButton } from '../ActionButtons'
 import { EmptyState, Panel } from '../ui'
 import { SlidingGroup } from '../SlidingGroup'
 
-type SelectorFilter = 'all' | 'read' | 'write' | 'event' | 'error'
+const kindLabels = {
+  read: 'contracts.read',
+  write: 'contracts.write',
+  event: 'analytics.event',
+  error: 'contracts.error',
+} as const
+
+type SelectorFilter = 'all' | keyof typeof kindLabels
 
 interface SelectorEntry {
-  kind: 'read' | 'write' | 'event' | 'error'
+  kind: keyof typeof kindLabels
   name: string
   signature: string
   hash: string
@@ -30,6 +38,7 @@ export function ContractAbiPanel({
   inspected: InspectedContractAbi
   docs?: ContractNatSpecDocs
 }) {
+  const i18n = useMessages()
   const [filter, setFilter] = useState<SelectorFilter>('all')
   const [search, setSearch] = useState('')
   const [showJson, setShowJson] = useState(false)
@@ -125,13 +134,13 @@ export function ContractAbiPanel({
       <Panel className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
         <div className="space-y-1">
           <p className="font-mono text-xs font-semibold text-content-primary">
-            Contract ABI ({String(abi.length)} items)
+            {i18n.t('contracts.contractAbiItems', { count: abi.length })}
           </p>
           {abiSha256 ? (
             <div className="flex items-center gap-1.5 font-mono text-xs text-content-tertiary">
-              <span>ABI SHA-256:</span>
-              <span title={abiSha256}>{shortHash(abiSha256)}</span>
-              <CopyButton value={abiSha256} ariaLabel="Copy ABI SHA-256" />
+              <span>{i18n.t('contracts.abiSha256')}</span>
+              <span title={abiSha256}>{shortHash(abiSha256, i18n)}</span>
+              <CopyButton value={abiSha256} ariaLabel={i18n.t('contracts.copyAbiSha256')} />
             </div>
           ) : null}
         </div>
@@ -145,14 +154,14 @@ export function ContractAbiPanel({
                 : 'border-brand-border/35 bg-app-bg text-content-primary hover:border-brand-peach hover:text-brand-peach'
             }`}
           >
-            {copiedAbi ? 'Copied JSON ABI' : 'Copy JSON ABI'}
+            {copiedAbi ? i18n.t('contracts.copiedJsonAbi') : i18n.t('contracts.copyJsonAbi')}
           </button>
           <button
             type="button"
             onClick={handleDownloadAbi}
             className="min-h-touch lg:min-h-control border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach"
           >
-            Download .abi.json
+            {i18n.t('contracts.downloadAbiJson')}
           </button>
           <button
             type="button"
@@ -161,7 +170,7 @@ export function ContractAbiPanel({
             }}
             className="min-h-touch lg:min-h-control border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
           >
-            {showJson ? 'Hide JSON' : 'Inspect raw JSON'}
+            {showJson ? i18n.t('analytics.hideJson') : i18n.t('contracts.inspectRawJson')}
           </button>
         </div>
       </Panel>
@@ -179,26 +188,33 @@ export function ContractAbiPanel({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="selector-dir-title" className="text-xl font-semibold">
-              Selectors, Topics &amp; Custom Errors
+              {i18n.t('contracts.selectorsTopicsCustomErrors')}
             </h2>
             <p className="mt-0.5 text-xs text-content-tertiary">
-              Search by function name, custom error, 4-byte selector, or 32-byte event topic0
+              {i18n.t('contracts.searchByFunctionNameCustomError')}
             </p>
           </div>
           <p className="font-mono text-xs text-content-tertiary">
-            Showing {String(filteredSelectors.length)} of {String(allSelectors.length)}
+            {i18n.t('analytics.showingOf', {
+              count: i18n.fmt.number(filteredSelectors.length),
+              count2: i18n.fmt.number(allSelectors.length),
+            })}
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Selector categories">
+          <SlidingGroup
+            className="flex flex-wrap gap-1.5"
+            role="tablist"
+            aria-label={i18n.t('contracts.selectorCategories')}
+          >
             {(
               [
-                { id: 'all', label: 'All', count: allSelectors.length },
-                { id: 'read', label: 'Read', count: inspected.readFunctions.length },
-                { id: 'write', label: 'Write', count: inspected.writeFunctions.length },
-                { id: 'event', label: 'Events', count: inspected.events.length },
-                { id: 'error', label: 'Errors', count: inspected.errors.length },
+                { id: 'all', label: i18n.t('analytics.all'), count: allSelectors.length },
+                { id: 'read', label: i18n.t('contracts.read'), count: inspected.readFunctions.length },
+                { id: 'write', label: i18n.t('contracts.write'), count: inspected.writeFunctions.length },
+                { id: 'event', label: i18n.t('analytics.events'), count: inspected.events.length },
+                { id: 'error', label: i18n.t('contracts.errors'), count: inspected.errors.length },
               ] as const
             ).map((tab) => {
               const active = filter === tab.id
@@ -218,7 +234,7 @@ export function ContractAbiPanel({
                   }`}
                 >
                   {tab.label}{' '}
-                  <span className="ml-1 font-mono">{String(tab.count)}</span>
+                  <span className="ml-1 font-mono">{i18n.fmt.number(tab.count)}</span>
                 </button>
               )
             })}
@@ -230,8 +246,8 @@ export function ContractAbiPanel({
             onChange={(e) => {
               setSearch(e.target.value)
             }}
-            placeholder="Search name, signature, or 0x…"
-            aria-label="Filter selectors and signatures"
+            placeholder={i18n.t('contracts.searchNameSignatureOr0x')}
+            aria-label={i18n.t('contracts.filterSelectorsAndSignatures')}
             className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-72"
           />
         </div>
@@ -239,41 +255,53 @@ export function ContractAbiPanel({
         <Panel>
           {filteredSelectors.length === 0 ? (
             <EmptyState
-              title="No matching ABI items"
-              message="Try clearing your search or switching selector categories."
+              title={i18n.t('contracts.noMatchingAbiItems')}
+              message={i18n.t('contracts.tryClearingYourSearchOrSwitching')}
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="block w-full text-left text-xs sm:table sm:min-w-2xl">
                 <thead className="max-sm:sr-only border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-2.5">Type</th>
-                    <th scope="col" className="px-4 py-2.5">Selector / Topic0</th>
-                    <th scope="col" className="px-4 py-2.5">Canonical signature</th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {i18n.t('analytics.type')}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {i18n.t('contracts.selectorTopic0')}
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      {i18n.t('contracts.canonicalSignature')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="max-sm:block divide-y divide-brand-border/15">
                   {filteredSelectors.map((item) => (
-                    <tr key={`${item.kind}:${item.signature}`} className="hover:bg-app-bg/35 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-2 max-sm:p-4 max-sm:[&>td]:p-0">
+                    <tr
+                      key={`${item.kind}:${item.signature}`}
+                      className="hover:bg-app-bg/35 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-2 max-sm:p-4 max-sm:[&>td]:p-0"
+                    >
                       <td className="whitespace-nowrap px-4 py-2.5">
                         <span
                           className={`inline-block border px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase tracking-label ${kindBadgeClass(item.kind)}`}
                         >
-                          {item.kind}
+                          {i18n.t(kindLabels[item.kind])}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5 font-mono text-content-primary max-sm:text-right">
                         <span className="inline-flex items-center gap-1.5">
                           <span title={item.hash}>
-                            {item.hash.length > 14 ? shortHash(item.hash) : item.hash}
+                            {item.hash.length > 14 ? shortHash(item.hash, i18n) : item.hash}
                           </span>
-                          <CopyButton value={item.hash} ariaLabel={`Copy selector ${item.hash}`} />
+                          <CopyButton
+                            value={item.hash}
+                            ariaLabel={i18n.t('contracts.copySelector', { hash: item.hash })}
+                          />
                         </span>
                       </td>
                       <td className="col-span-2 break-all px-4 py-2.5 font-mono text-content-secondary">
-                        <div>{item.signature}</div>
+                        <div dir="ltr">{item.signature}</div>
                         {item.doc ? (
-                          <p className="mt-0.5 break-normal font-sans text-xs text-content-tertiary">
+                          <p lang="en" dir="ltr" className="mt-0.5 break-normal font-sans text-xs text-content-tertiary">
                             {item.doc}
                           </p>
                         ) : null}

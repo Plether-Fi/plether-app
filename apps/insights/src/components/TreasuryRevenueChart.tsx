@@ -1,8 +1,8 @@
+import { chartInspection } from './chartInspection'
+import { type Messages, useMessages } from '../i18n/treasury'
 import { useState } from 'react'
-import { formatSponsoredEthWei } from '../api/sponsored'
 import type { DailyRevenuePoint } from '../api/treasury'
 import { useContainerWidth } from '../hooks/useContainerWidth'
-import { formatAssets } from '../utils/format'
 import { SlidingGroup } from './SlidingGroup'
 
 export interface TreasuryRevenueChartProps {
@@ -14,18 +14,13 @@ function toNumericUsdg(raw: string): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed / 1_000_000 : 0
 }
 
-function shortDayLabel(isoDay: string): string {
-  const parts = isoDay.split('-')
-  if (parts.length !== 3) return isoDay
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  const mIdx = Number(parts[1]) - 1
-  const day = Number(parts[2])
-  const month = months[mIdx]
-  if (!month || !Number.isFinite(day)) return isoDay
-  return `${month} ${String(day)}`
+function shortDayLabel(i18n: Messages, isoDay: string): string {
+  const date = new Date(isoDay + 'T00:00:00Z')
+  return Number.isNaN(date.getTime()) ? isoDay : i18n.fmt.date(date, { day: 'numeric', month: 'short' }, 'en-US')
 }
 
 export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
+  const i18n = useMessages()
   const [range, setRange] = useState<'7d' | '30d'>('30d')
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const [chartBoxRef, measuredWidth] = useContainerWidth(760)
@@ -33,11 +28,18 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
 
   const visible = range === '7d' ? series.slice(-7) : series
   const activeIdx =
-    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < visible.length
-      ? hoveredIdx
-      : visible.length - 1
-  const activePoint = visible[activeIdx]
+    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < visible.length ? hoveredIdx : visible.length - 1
+  const activePoint = visible.at(activeIdx)
 
+  const day = activePoint ? new Date(activePoint.dayUtc + 'T00:00:00Z') : null
+  const activeDay =
+    day && Number.isFinite(day.getTime()) && i18n.locale !== 'en'
+      ? i18n.fmt.date(day, { day: 'numeric', month: 'short', year: 'numeric' })
+      : activePoint?.dayUtc
+  const peak = visible.reduce((highest, point) => {
+    const fee = /^\d+$/.test(point.executionFeeAssets) ? BigInt(point.executionFeeAssets) : 0n
+    return fee > highest ? fee : highest
+  }, 0n)
   const dailyValues = visible.map((p) => toNumericUsdg(p.executionFeeAssets))
   const cumValues = visible.map((p) => toNumericUsdg(p.cumulativeExecutionFeeAssets))
   const maxDaily = Math.max(...dailyValues, 0.01)
@@ -69,14 +71,18 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-content-primary">
-            Daily protocol execution fees &amp; cumulative curve
+            {i18n.t('treasury.dailyProtocolExecutionFeesCumulativeCurve')}
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
-            UTC daily assessed execution fees (bars) overlaid with cumulative protocol fee revenue (line)
+            {i18n.t('treasury.utcDailyAssessedExecutionFeesBars')}
           </p>
         </div>
 
-        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Revenue chart window">
+        <SlidingGroup
+          className="flex items-center gap-1"
+          role="group"
+          aria-label={i18n.t('treasury.revenueChartWindow')}
+        >
           {(['7d', '30d'] as const).map((opt) => (
             <button
               key={opt}
@@ -92,15 +98,15 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                   : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
-              {opt}
+              {i18n.window(opt)}
             </button>
           ))}
         </SlidingGroup>
       </div>
 
-      {visible.length === 0 ? (
+      {!activePoint ? (
         <div className="border border-brand-border/20 bg-app-bg px-4 py-10 text-center text-xs text-content-tertiary">
-          No daily fee history indexed yet.
+          {i18n.t('treasury.noDailyFeeHistoryIndexedYet')}
         </div>
       ) : (
         <>
@@ -108,10 +114,23 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
             <svg
               viewBox={`0 0 ${String(width)} ${String(height)}`}
               style={{ height: `${String(height)}px` }}
-              className="block w-full overflow-visible"
-              role="img"
-              aria-label={`Daily protocol execution fees over the last ${range}`}
-              onMouseLeave={() => { setHoveredIdx(null) }}
+              className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
+              aria-label={i18n.t('treasury.dailyProtocolExecutionFeesOverThe', { range: i18n.window(range) })}
+              {...chartInspection({
+                count: visible.length,
+                index: activeIdx,
+                width,
+                xAt: (i) => cumCoords[i].x,
+                select: setHoveredIdx,
+                valueText: i18n.t('treasury.readout', {
+                  day: activeDay,
+                  fees: i18n.fmt.formatAssets(activePoint.executionFeeAssets),
+                  total: i18n.fmt.formatAssets(activePoint.cumulativeExecutionFeeAssets),
+                  volume: i18n.fmt.formatAssets(activePoint.volumeAssets),
+                  assistance: i18n.fmt.formatAssets(activePoint.closeAssistanceAssets),
+                  gas: i18n.fmt.formatSponsoredEthWei(activePoint.sponsoredGasWei, 5),
+                }),
+              })}
             >
               {/* Subtle horizontal grid lines */}
               {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
@@ -137,12 +156,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                 const y = padTop + plotH - barH
                 const isSelected = idx === activeIdx
                 return (
-                  <g
-                    key={point.dayUtc}
-                    className="cursor-pointer"
-                    onMouseEnter={() => { setHoveredIdx(idx) }}
-                    onClick={() => { setHoveredIdx(idx) }}
-                  >
+                  <g key={point.dayUtc}>
                     <rect
                       x={padLeft + idx * barStep}
                       y={padTop}
@@ -208,7 +222,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                       fontSize="10"
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                     >
-                      {shortDayLabel(pt.dayUtc)}
+                      {shortDayLabel(i18n, pt.dayUtc)}
                     </text>
                   )
                 })}
@@ -218,15 +232,17 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 bg-chart-blue/80" />
-                  Daily execution fees (USDG)
+                  {i18n.t('treasury.dailyExecutionFeesUsdg', { assetSymbol: i18n.assetSymbol })}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-0.5 w-4 bg-chart-amber" />
-                  Cumulative fees (USDG)
+                  {i18n.t('treasury.cumulativeFeesUsdg', { assetSymbol: i18n.assetSymbol })}
                 </span>
               </div>
               <span className="font-mono">
-                Peak day: {formatAssets(String(Math.round(maxDaily * 1_000_000)))}
+                {i18n.t('treasury.peakDay', {
+                  maxDaily: i18n.fmt.formatAssets(peak.toString()),
+                })}
               </span>
             </div>
           </div>
@@ -234,48 +250,48 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
           <div className="grid grid-cols-2 gap-2 border border-brand-border/20 bg-app-bg p-3 font-mono text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div>
               <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
-                UTC Day
+                {i18n.t('treasury.utcDay')}
               </span>
-              <span className="font-semibold text-content-primary">{activePoint.dayUtc}</span>
+              <span className="font-semibold text-content-primary">{activeDay}</span>
             </div>
             <div>
               <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
-                Daily Fees
+                {i18n.t('treasury.dailyFees')}
               </span>
               <span className="font-semibold text-chart-blue">
-                {formatAssets(activePoint.executionFeeAssets)}
+                {i18n.fmt.formatAssets(activePoint.executionFeeAssets)}
               </span>
             </div>
             <div>
               <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
-                Cumulative
+                {i18n.t('treasury.cumulative')}
               </span>
               <span className="text-chart-amber">
-                {formatAssets(activePoint.cumulativeExecutionFeeAssets)}
+                {i18n.fmt.formatAssets(activePoint.cumulativeExecutionFeeAssets)}
               </span>
             </div>
             <div>
               <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
-                Volume ({activePoint.executedOrders.toLocaleString('en-US')} fills)
+                {i18n.t('treasury.volumeFills', {
+                  executedOrders: activePoint.executedOrders,
+                })}
+              </span>
+              <span className="text-content-secondary">{i18n.fmt.formatAssets(activePoint.volumeAssets)}</span>
+            </div>
+            <div>
+              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
+                {i18n.t('treasury.closeAssist')}
               </span>
               <span className="text-content-secondary">
-                {formatAssets(activePoint.volumeAssets)}
+                {i18n.fmt.formatAssets(activePoint.closeAssistanceAssets)}
               </span>
             </div>
             <div>
               <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
-                Close Assist
+                {i18n.t('treasury.gasSubsidized')}
               </span>
               <span className="text-content-secondary">
-                {formatAssets(activePoint.closeAssistanceAssets)}
-              </span>
-            </div>
-            <div>
-              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
-                Gas Subsidized
-              </span>
-              <span className="text-content-secondary">
-                {formatSponsoredEthWei(activePoint.sponsoredGasWei, 5)}
+                {i18n.fmt.formatSponsoredEthWei(activePoint.sponsoredGasWei, 5)}
               </span>
             </div>
           </div>

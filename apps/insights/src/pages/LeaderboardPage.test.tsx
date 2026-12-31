@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LeaderboardPage } from './LeaderboardPage'
+import { chooseLanguage, LocaleHarness } from '../test/locales'
 import { account, input } from '../test/divisions'
 import { publishWeek } from '../divisions/engine'
 
@@ -82,6 +83,45 @@ describe('Divisions leaderboard', () => {
     expect(screen.getByRole('table')).toHaveTextContent('0x0000…0001')
     expect(screen.getByRole('table')).toHaveTextContent('0x0000…0002')
   })
+  it('keeps tied ranks in API order, raw filter values and wallet links while translating the table', async () => {
+    const traders = ['zulu_fx', 'alpha_fx', 'idle_fx'].map((displayName, i) => account(i + 1, { displayName }))
+    query.mockReturnValue({ data: publishWeek(input(0, traders), null) })
+    liveQuery.mockReturnValue({ data: {
+      status: 'ready', weekStartsAt: '2026-10-18T21:00:00Z', snapshotAt: '2026-10-19T12:00:00Z',
+      snapshotBlock: '9007199254740993', walletCount: 3,
+      standings: traders.map(({ address, displayName }, i) => ({
+        address, discordUsername: displayName, rank: 1, weeklyReturnBps: 125, activeDays: i === 2 ? 1 : 2,
+      })),
+    } })
+    render(<LocaleHarness path="/divisions"><LeaderboardPage /></LocaleHarness>)
+    fireEvent.change(screen.getByLabelText('Search traders'), { target: { value: '_FX' } })
+    fireEvent.change(screen.getByLabelText('Filter by tier'), { target: { value: 'Bronze' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Qualifying' }))
+    const table = screen.getByRole('table')
+    const links = () => within(table).getAllByRole('link').map(a => a.getAttribute('href'))
+    const paths = links()
+    expect(paths.filter(path => path?.startsWith('/divisions/wallets/'))).toEqual(
+      traders.slice(0, 2).map(row => '/divisions/wallets/' + row.address),
+    )
+    await chooseLanguage('de-DE')
+    expect(screen.getByLabelText('Trader suchen')).toHaveValue('_FX')
+    expect(screen.getByRole('button', { name: 'Qualifiziert', pressed: true })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nach Stufe filtern')).toHaveValue('Bronze')
+    expect(screen.getByText(/9\.007\.199\.254\.740\.993/)).toBeInTheDocument()
+    expect(links()).toEqual(paths)
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('@zulu_fx')
+    expect(rows[1]).toHaveTextContent('@alpha_fx')
+    for (const row of rows) {
+      expect(row.querySelector('[data-field=rank]')).toHaveTextContent('1')
+      expect(row).toHaveTextContent('+1,25 %')
+    }
+    await chooseLanguage('ar-XB')
+    expect(links()).toEqual(paths)
+    expect(document.documentElement.dir).toBe('rtl')
+  })
+
   it('keeps earned badges across contract upgrades without deriving tiers from live returns', () => {
     const publication = publishWeek(input(0, [account(1)]), null)
     query.mockReturnValue({ data: { ...publication, scoringRelease: { router: `0x${'1'.repeat(40)}`, version: 'v1.3.1', assetSymbol: 'USDC' } } })

@@ -174,6 +174,13 @@ interface WireStatusResponse {
   chainId?: number
 }
 
+export function retryAfterSeconds(response: Response) {
+  const header = response.headers.get('Retry-After')?.trim()
+  if (!header || !/^\d+$/.test(header)) return null
+  const seconds = Number(header)
+  return Number.isSafeInteger(seconds) ? seconds : null
+}
+
 export class InsightsApiError extends Error {
   readonly status: number
   readonly code: string | undefined
@@ -197,14 +204,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
       body = undefined
     }
     const message = body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
-    const retryAfter = response.headers.get('Retry-After')
-    const parsedRetryAfter = retryAfter === null ? null : Number.parseInt(retryAfter, 10)
-    throw new InsightsApiError(
-      message,
-      response.status,
-      body?.error?.code,
-      parsedRetryAfter !== null && Number.isFinite(parsedRetryAfter) ? parsedRetryAfter : null,
-    )
+    throw new InsightsApiError(message, response.status, body?.error?.code, retryAfterSeconds(response))
   }
 
   const body = (await response.json()) as T | ApiEnvelope<T>
@@ -471,18 +471,18 @@ function normalizePhase(phase: string | undefined): Competition['status'] {
 }
 
 function normalizeStanding(raw: WireStanding, competition: WireCompetition): WalletResponse['wallet'] {
-  const reasons = raw.eligibilityReasons ? [...raw.eligibilityReasons] : []
+  const reasons: WalletResponse['wallet']['eligibilityReasons'] = raw.eligibilityReasons ? [...raw.eligibilityReasons] : []
   const minimumDays = competition.minActiveDays ?? competition.minimumActiveDays ?? 5
-  if (raw.scoreAvailable === false) reasons.push('Awaiting a finalized account snapshot')
+  if (raw.scoreAvailable === false) reasons.push({ code: 'score_pending' })
   if (raw.scoreAvailable !== false && raw.meetsProfitRequirement === false) {
-    reasons.push('Below the prize threshold')
+    reasons.push({ code: 'below_threshold' })
   }
   if (raw.meetsActiveDaysRequirement === false) {
-    reasons.push(`${String(raw.activeDays)} of ${String(minimumDays)} active days`)
+    reasons.push({ code: 'active_days', activeDays: raw.activeDays, minimumDays })
   }
-  if (raw.eligibilityStatus === 'under_review') reasons.push('Integrity review in progress')
+  if (raw.eligibilityStatus === 'under_review') reasons.push({ code: 'under_review' })
   if (raw.eligibilityStatus === 'ineligible') {
-    reasons.push(raw.eligibilityReason ?? 'Not eligible after integrity review')
+    reasons.push(raw.eligibilityReason ?? { code: 'ineligible' })
   }
 
   return {

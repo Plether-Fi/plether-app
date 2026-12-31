@@ -1,3 +1,4 @@
+import { useMessages } from '../i18n/transaction'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { trackInteraction } from '../analytics/client'
@@ -56,6 +57,7 @@ function TraceFrameRow({
   onToggleTree: (id: string) => void
   onToggleDetail: (id: string) => void
 }) {
+  const i18n = useMessages()
   const hasChildren = node.calls.length > 0
   const isTreeOpen = expandedTreeIds.has(node.id)
   const isDetailOpen = expandedDetailIds.has(node.id) || node.isDeepestError
@@ -73,16 +75,18 @@ function TraceFrameRow({
   return (
     <div>
       <div
-        className={`group flex flex-wrap items-start justify-between gap-2 border-b border-brand-border/15 py-2 pr-3 transition-colors ${
+        className={`group flex flex-wrap items-start justify-between gap-x-2 gap-y-1 border-b border-brand-border/15 py-2 pe-3 transition-colors ${
           node.isDeepestError
             ? 'bg-brand-orange/[0.08] border-l-2 border-l-brand-orange'
             : node.isError
               ? 'bg-brand-orange/[0.04] border-l-2 border-l-brand-orange/50'
               : 'hover:bg-brand-peach/[0.03]'
         }`}
-        style={{ paddingLeft: `calc(var(--space-12) + ${String(node.depth)} * var(--space-16))` }}
+        style={{
+          paddingInlineStart: `calc(var(--space-8) + ${String(Math.min(node.depth, 6))} * min(1.5vw, var(--space-16)))`,
+        }}
       >
-        <div className="flex min-w-0 flex-1 items-start gap-2">
+        <div className="flex min-w-0 basis-full items-start gap-2 sm:flex-1">
           {hasChildren ? (
             <button
               type="button"
@@ -91,18 +95,20 @@ function TraceFrameRow({
               onClick={() => {
                 onToggleTree(node.id)
               }}
-              aria-label={isTreeOpen ? 'Collapse child calls' : 'Expand child calls'}
-              className="mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border border-brand-border/35 bg-app-bg font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+              aria-label={
+                isTreeOpen ? i18n.t('transaction.collapseChildCalls') : i18n.t('transaction.expandChildCalls')
+              }
+              className="flex min-h-touch min-w-touch shrink-0 cursor-pointer lg:min-h-control lg:min-w-control items-center justify-center border border-brand-border/35 bg-app-bg font-mono text-2xs text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
             >
               {isTreeOpen ? '−' : '+'}
             </button>
           ) : (
-            <span className="mt-0.5 inline-block h-4 w-4 shrink-0 text-center font-mono text-2xs text-content-tertiary">
+            <span className="inline-flex shrink-0 justify-center sm:min-w-touch lg:min-w-control text-center font-mono text-2xs text-content-tertiary">
               ·
             </span>
           )}
 
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
             <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
               <span
                 className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${callTypeBadgeClass(node.type)}`}
@@ -134,111 +140,129 @@ function TraceFrameRow({
                   onClick={() => {
                     onToggleDetail(node.id)
                   }}
-                  className="min-w-0 max-w-full cursor-pointer truncate text-left text-content-primary hover:text-brand-peach"
+                  className="min-h-touch min-w-touch max-w-full cursor-pointer text-left wrap-anywhere lg:min-h-control lg:min-w-control text-content-primary hover:text-brand-peach"
                   title={methodLabel}
                 >
                   {node.functionName ? (
                     <>
                       <span className="text-content-primary">{node.functionName}</span>
                       <span className="text-content-tertiary">
-                        ({node.decodedInputs.length > 0 ? `${String(node.decodedInputs.length)} args` : ''})
+                        (
+                        {node.decodedInputs.length > 0
+                          ? i18n.t('transaction.args', { count: node.decodedInputs.length })
+                          : ''}
+                        )
                       </span>
                     </>
                   ) : (
-                    <span className="text-content-secondary">{node.functionSelector ?? 'fallback'}</span>
+                    <span className="text-content-secondary">
+                      {node.functionSelector ?? i18n.t('transaction.fallback2')}
+                    </span>
                   )}
                 </button>
               ) : (
-                <span className="text-content-secondary">{node.functionSelector ?? 'fallback'}</span>
+                <span className="text-content-secondary">
+                  {node.functionSelector ?? i18n.t('transaction.fallback2')}
+                </span>
               )}
 
               {node.isError ? (
                 <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 text-2xs font-semibold uppercase text-brand-orange">
-                  Revert
+                  {i18n.t('transaction.revert')}
                 </span>
               ) : null}
             </div>
+          </div>
+        </div>
 
-            {isDetailOpen ? (
-              <div className="mt-2 space-y-2 border-l border-brand-border/30 pl-3 text-xs">
-                {node.isDeepestError &&
-                (node.revertMessage || node.contractError || node.revertSelector) ? (
-                  <div className="space-y-2 border border-brand-orange/35 bg-brand-orange/[0.06] p-3">
-                    <p className="font-mono text-2xs font-semibold uppercase tracking-kicker text-brand-orange">
-                      Revert Root Cause
-                    </p>
-                    <RevertReasonSummary
-                      contractError={node.contractError}
-                      revertMessage={node.revertMessage}
-                      revertSelector={node.revertSelector}
-                    />
-                    {node.decodedRevertArgs.length > 0 ? (
-                      <div className="border-t border-brand-orange/20 pt-2">
-                        <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                          Decoded Revert Arguments
-                        </p>
-                        <dl className="grid gap-1 font-mono text-xs">
-                          {node.decodedRevertArgs.map((arg, idx) => (
-                            <div key={`${arg.name}-${String(idx)}`} className="flex flex-wrap gap-x-2">
-                              <dt className="text-content-tertiary">
-                                {arg.name} <span className="text-2xs">({arg.type})</span>:
-                              </dt>
-                              <dd className="text-content-primary break-all">{arg.value}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {node.decodedInputs.length > 0 ? (
-                  <div>
+        <div className="ms-auto shrink-0 text-right font-mono text-xs tabular-nums text-content-tertiary">
+          {node.gasUsed != null
+            ? i18n.t('transaction.gasusedGas', { gasUsed: i18n.fmt.number(node.gasUsed) })
+            : '—'}
+        </div>
+        {isDetailOpen ? (
+          <div className="min-w-0 w-full space-y-2 wrap-anywhere text-xs sm:border-s sm:border-brand-border/30 sm:ps-3">
+            {node.isDeepestError && (node.revertMessage || node.contractError || node.revertSelector) ? (
+              <div className="space-y-2 border border-brand-orange/35 bg-brand-orange/[0.06] p-3">
+                <p className="font-mono text-2xs font-semibold uppercase tracking-kicker text-brand-orange">
+                  {i18n.t('transaction.revertRootCause')}
+                </p>
+                <RevertReasonSummary
+                  contractError={node.contractError}
+                  revertMessage={node.revertMessage}
+                  revertSelector={node.revertSelector}
+                />
+                {node.decodedRevertArgs.length > 0 ? (
+                  <div className="border-t border-brand-orange/20 pt-2">
                     <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                      Call Inputs
+                      {i18n.t('transaction.decodedRevertArguments')}
                     </p>
                     <dl className="grid gap-1 font-mono text-xs">
-                      {node.decodedInputs.map((arg, idx) => (
+                      {node.decodedRevertArgs.map((arg, idx) => (
                         <div key={`${arg.name}-${String(idx)}`} className="flex flex-wrap gap-x-2">
                           <dt className="text-content-tertiary">
                             {arg.name} <span className="text-2xs">({arg.type})</span>:
                           </dt>
-                          <dd className="text-content-secondary break-all">{arg.value}</dd>
+                          <dd className="text-content-primary break-all">{arg.value}</dd>
                         </div>
                       ))}
                     </dl>
                   </div>
                 ) : null}
-
-                {node.decodedInputs.length === 0 && node.input && node.input !== '0x' ? (
-                  <div>
-                    <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
-                      Raw Calldata
-                    </p>
-                    <code className="block break-all border border-brand-border/25 bg-surface-panel/60 px-2 py-1 font-mono text-2xs text-content-secondary">
-                      {node.input.length > 260 ? `${node.input.slice(0, 260)}…` : node.input}
-                    </code>
-                  </div>
-                ) : null}
-
-                {node.to ? (
-                  <p className="font-mono text-2xs text-content-tertiary">
-                    Target: <span className="text-content-secondary">{node.to}</span>
-                    {node.from ? (
-                      <>
-                        {' '}· Caller: <span className="text-content-secondary">{shortAddress(node.from)}</span>
-                      </>
-                    ) : null}
-                  </p>
-                ) : null}
               </div>
             ) : null}
-          </div>
-        </div>
 
-        <div className="shrink-0 text-right font-mono text-xs tabular-nums text-content-tertiary">
-          {node.gasUsed != null ? `${node.gasUsed.toLocaleString('en-US')} gas` : '—'}
-        </div>
+            {node.decodedInputs.length > 0 ? (
+              <div>
+                <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
+                  {i18n.t('transaction.callInputs')}
+                </p>
+                <dl className="grid gap-1 font-mono text-xs">
+                  {node.decodedInputs.map((arg, idx) => (
+                    <div key={`${arg.name}-${String(idx)}`} className="flex flex-wrap gap-x-2">
+                      <dt className="text-content-tertiary">
+                        {arg.name} <span className="text-2xs">({arg.type})</span>:
+                      </dt>
+                      <dd className="text-content-secondary break-all">{arg.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ) : null}
+
+            {node.decodedInputs.length === 0 && node.input && node.input !== '0x' ? (
+              <div>
+                <p className="mb-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
+                  {i18n.t('transaction.rawCalldata')}
+                </p>
+                <code
+                  dir="ltr"
+                  className="block break-all border border-brand-border/25 bg-surface-panel/60 px-2 py-1 font-mono text-2xs text-content-secondary"
+                >
+                  {node.input.length > 260 ? `${node.input.slice(0, 260)}…` : node.input}
+                </code>
+              </div>
+            ) : null}
+
+            {node.to ? (
+              <p className="font-mono text-2xs text-content-tertiary">
+                {i18n.rich('transaction.target', {
+                  value: (
+                    <bdi dir="ltr" className="text-content-secondary">
+                      {node.to}
+                    </bdi>
+                  ),
+                  state: node.from ? (
+                    <>
+                      {i18n.t('transaction.caller')}
+                      <span className="text-content-secondary">{shortAddress(node.from)}</span>
+                    </>
+                  ) : null,
+                })}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {hasChildren && isTreeOpen
@@ -266,6 +290,7 @@ export function TransactionTracePanel({
   tradingAccountAddress?: string | null
   autoLoad?: boolean
 }) {
+  const i18n = useMessages()
   const [requested, setRequested] = useState(autoLoad)
   const traceQuery = useTransactionTrace(txHash, requested || autoLoad)
   const abiQuery = useContractAbiBundle()
@@ -335,11 +360,12 @@ export function TransactionTracePanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-kicker text-content-secondary">
-            Execution Call Trace
+            {i18n.t('transaction.executionCallTrace')}
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
-            Archive <code className="font-mono text-xs">debug_traceTransaction</code> call tree
-            decoded against pinned Core v2.2.0 contract ABIs
+            {i18n.rich('transaction.archiveCallTreeDecodedAgainstPinned', {
+              code: <code className="font-mono text-xs">{'debug_traceTransaction'}</code>,
+            })}
           </p>
         </div>
 
@@ -350,8 +376,10 @@ export function TransactionTracePanel({
                 tone={decoded.root.hasErrorInSubtree ? 'blocked' : 'live'}
                 label={
                   decoded.root.hasErrorInSubtree
-                    ? `${String(traceQuery.data?.frameCount ?? 0)} frames · Revert found`
-                    : `${String(traceQuery.data?.frameCount ?? 0)} frames`
+                    ? i18n.t('transaction.framesRevertFound', {
+                        frameCount: i18n.fmt.number(traceQuery.data?.frameCount ?? 0),
+                      })
+                    : i18n.t('transaction.frames', { frameCount: i18n.fmt.number(traceQuery.data?.frameCount ?? 0) })
                 }
               />
               {decoded.root.hasErrorInSubtree ? (
@@ -360,7 +388,7 @@ export function TransactionTracePanel({
                   onClick={handleFocusRevert}
                   className="min-h-touch cursor-pointer lg:min-h-control border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
                 >
-                  Revert path
+                  {i18n.t('transaction.revertPath')}
                 </button>
               ) : null}
               <button
@@ -368,7 +396,7 @@ export function TransactionTracePanel({
                 onClick={handleExpandAll}
                 className="min-h-touch cursor-pointer lg:min-h-control border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
               >
-                Expand all
+                {i18n.t('analytics.expandAll')}
               </button>
             </>
           ) : !requested && !autoLoad ? (
@@ -380,7 +408,7 @@ export function TransactionTracePanel({
               }}
               className="min-h-touch cursor-pointer lg:min-h-control border border-brand-peach/45 bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach hover:bg-brand-peach/20"
             >
-              Load execution trace
+              {i18n.t('transaction.loadExecutionTrace')}
             </button>
           ) : null}
         </div>
@@ -388,27 +416,26 @@ export function TransactionTracePanel({
 
       {!requested && !autoLoad ? (
         <p className="font-mono text-xs text-content-tertiary">
-          Replays this transaction on the archive node on demand to inspect internal contract calls
-          and decoded arguments.
+          {i18n.t('transaction.replaysThisTransactionOnTheArchive')}
         </p>
       ) : traceQuery.isLoading ? (
         <p className="font-mono text-xs text-content-secondary">
-          Replaying transaction trace from archive RPC…
+          {i18n.t('transaction.replayingTransactionTraceFromArchiveRpc')}
         </p>
       ) : traceQuery.isError ? (
         <p className="font-mono text-xs text-content-tertiary">
-          Could not fetch execution trace right now.
+          {i18n.t('transaction.couldNotFetchExecutionTraceRight')}
         </p>
       ) : traceQuery.data && !traceQuery.data.available ? (
         <p className="font-mono text-xs text-content-tertiary">
-          {traceQuery.data.reason ?? 'Execution trace is unavailable for this transaction.'}
+          {traceQuery.data.reason ?? i18n.t('transaction.executionTraceIsUnavailableForThis')}
         </p>
       ) : decoded ? (
         <div className="space-y-3">
           {decoded.revertPath.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 border border-brand-orange/30 bg-brand-orange/[0.05] px-3 py-2 font-mono text-xs">
               <span className="font-semibold uppercase tracking-label text-brand-orange">
-                Failing path:
+                {i18n.t('transaction.failingPath')}
               </span>
               {decoded.revertPath.map((step, idx) => (
                 <span key={step.id} className="inline-flex items-center gap-1.5">
@@ -434,7 +461,7 @@ export function TransactionTracePanel({
 
           {traceQuery.data?.truncated ? (
             <p className="font-mono text-xs text-content-tertiary">
-              Trace output was truncated at the frame/depth safety limit.
+              {i18n.t('transaction.traceOutputWasTruncatedAtThe')}
             </p>
           ) : null}
         </div>

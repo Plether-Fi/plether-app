@@ -1,9 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { resolveActivePillar, resolveSectionSubNav } from '../navigation/routes'
+import * as catalogs from '../i18n/catalog'
+import { LocaleProvider } from '../i18n/LocaleProvider'
+import { resolveActivePillar, resolveRouteTitle, resolveSectionSubNav } from '../navigation/routes'
 import { DataFreshnessBanner } from './DataFreshnessBanner'
+import { InsightsThemeProvider } from './InsightsTheme'
 import { Layout } from './Layout'
 
 const overview = vi.hoisted(() => vi.fn())
@@ -41,7 +45,7 @@ function ProtocolPage() {
 describe('Source and freshness', () => {
   it('reserves the observation line while loading without showing a preliminary block', () => {
     const props = { networkName: 'Arbitrum', blockNumber: 12345 }
-    const view = render(<DataFreshnessBanner {...props} tone="unknown" statusLabel="Scanning on-chain keepers" />)
+    const view = render(<DataFreshnessBanner {...props} tone="unknown" loading statusLabel="Scanning on-chain keepers" />)
     expect(screen.getByRole('status')).toHaveTextContent('Scanning on-chain keepers')
     expect(screen.queryByText(/Block/)).not.toBeInTheDocument()
     view.rerender(<DataFreshnessBanner {...props} tone="live" statusLabel="Live" />)
@@ -100,6 +104,106 @@ describe('Source and freshness', () => {
 })
 
 describe('Layout unified navigation', () => {
+  it('renders the Tokyo session from its structured window without inventing a release minute', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['insights', 'macro', 'manifest'], {
+      fetchedAtMs: Date.parse('2026-12-24T00:00:00Z'),
+      serverClockOffsetMs: 0,
+      manifest: {
+        features: { enabled: true },
+        events: [{
+          slug: 'boj-2026-12-25', catalyst: 'boj', timingPrecision: 'day_only',
+          effectiveAt: null, schedulingStatus: 'scheduled',
+          sessionWindow: { startAt: '2026-12-25T02:30:00Z', endAt: '2026-12-25T04:30:00Z', label: 'Tokyo session' },
+        }],
+      },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <LocaleProvider initial="de-DE">
+            <Layout>Page</Layout>
+          </LocaleProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Navigationsmenü öffnen' }))
+    const drawer = screen.getByRole('navigation', { name: 'Mobile Navigation' })
+    expect(within(drawer).getByRole('link', { name: /Tokio .*11:30–13:30 JST/ })).toHaveAttribute('href', '/macro/boj-2026-12-25')
+    expect(drawer).not.toHaveTextContent('T−')
+  })
+
+  it('switches languages in place without dropping the search draft or the open drawer', async () => {
+    render(
+      <MemoryRouter initialEntries={['/oracle/updates/1234?log=3']}>
+        <LocaleProvider initial="en">
+          <Layout>Page</Layout>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    expect(document.title).toBe('Oracle Update #1234 — Plether Insights')
+    const input = screen.getByRole('searchbox')
+    fireEvent.change(input, { target: { value: '@München' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    const menu = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    fireEvent.change(within(menu).getByRole('combobox', { name: 'Language' }), { target: { value: 'de-DE' } })
+
+    const drawer = await screen.findByRole('navigation', { name: 'Mobile Navigation' })
+    expect(within(drawer).getByRole('combobox', { name: 'Sprache' })).toHaveDisplayValue('Deutsch')
+    expect(within(drawer).queryByText('Sprache')).toBeNull()
+    expect(within(drawer).getByRole('link', { current: 'location' })).toHaveAttribute('href', '/oracle')
+    expect(within(drawer).getByRole('link', { name: /Wochenergebnisse/ })).toHaveAttribute('href', '/results')
+    expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveTextContent('Märkte')
+    expect(screen.getByRole('searchbox', { name: 'Konto, @Discord-Benutzernamen oder Transaktionshash suchen' })).toBe(input)
+    expect(input).toHaveValue('@München')
+    expect(document.title).toBe('Orakelaktualisierung #1234 — Plether Insights')
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Protokoll #340.697.640')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Navigationsmenü öffnen' })).toHaveFocus()
+  })
+
+  it('keeps the language choice and retry accessible in Settings even without a theme provider', async () => {
+    render(
+      <MemoryRouter initialEntries={['/results']}>
+        <LocaleProvider initial="en"><Layout>Page</Layout></LocaleProvider>
+      </MemoryRouter>,
+    )
+    const trigger = screen.getByRole('button', { name: 'Settings' })
+    fireEvent.click(trigger)
+    const panel = screen.getByRole('group', { name: 'Settings' })
+    const language = within(panel).getByRole('combobox', { name: 'Language' })
+    const load = vi.spyOn(catalogs, 'loadCatalog').mockRejectedValueOnce(new Error('Unavailable'))
+    try {
+      fireEvent.change(language, { target: { value: 'de-DE' } })
+      expect(await within(panel).findByRole('alert')).toHaveTextContent('Could not load')
+      expect(language).toHaveValue('en')
+      fireEvent.keyDown(language, { key: 'Escape' })
+      expect(screen.getByRole('alert')).toHaveTextContent('Try again')
+      expect(screen.queryByRole('combobox')).toBeNull()
+      fireEvent.click(trigger)
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByRole('combobox', { name: 'Sprache' })).toHaveValue('de-DE')
+      expect(trigger).toHaveAccessibleName('Einstellungen')
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally {
+      load.mockRestore()
+    }
+  })
+
+  it.each([
+    ['/results/', 'Weekly Results'],
+    ['/oracle/feeds/0x1234567890abcdef', 'Pyth Feed 0x1234…cdef'],
+    ['/protocol/contracts/trade%20router', 'Contract trade router'],
+    ['/liquidity/epochs/42000', 'LP Epoch #42000'],
+    ['/macro/cpi-2026-03-04', 'US CPI 2026-03-04 — Plether Macro'],
+    ['/wallets/0xabc/positions/17', 'Position 17'],
+    ['/tx/0xabc', 'Transaction 0xabc'],
+    ['/macro/%', 'Macro Event %'],
+    ['/unknown', 'Page Not Found'],
+  ])('keeps canonical identifiers in the title for %s', (path, title) => {
+    expect(resolveRouteTitle(path)).toBe(`${title} — Plether Insights`)
+  })
+
   it.each([
     ['/wallets/0x123', 'Markets', 'location'],
     ['/tx/0x123', 'Markets', 'location'],
@@ -120,6 +224,41 @@ describe('Layout unified navigation', () => {
     expect(active[0]).toHaveTextContent('Active')
     expect(active[0]).toHaveAttribute('aria-current', current)
     if (current === 'page') expect(active[0].tagName).toBe('A')
+  })
+
+  it.each([
+    ['Settings', 'group', 'Settings'],
+    ['Open navigation menu', 'navigation', 'Mobile navigation'],
+  ])('reveals language and theme only inside %s and restores focus on Escape', (name, role, label) => {
+    render(
+      <MemoryRouter>
+        <InsightsThemeProvider initial="plum"><Layout>Page</Layout></InsightsThemeProvider>
+      </MemoryRouter>,
+    )
+    const trigger = screen.getByRole('button', { name })
+    expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Switch to .* theme/ })).toBeNull()
+    fireEvent.click(trigger)
+    const panel = screen.getByRole(role, { name: label })
+    expect(trigger).toHaveAttribute('aria-controls', panel.id)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const language = within(panel).getByRole('combobox', { name: 'Language' })
+    expect(language).toBe(screen.getByRole('combobox'))
+    expect(language.closest('label')?.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument()
+    expect(within(panel).queryByText('Language')).toBeNull()
+    const action = within(panel).getByRole('button', { name: 'Switch to Ivory theme' })
+    action.focus()
+    fireEvent.click(action)
+    expect(action).toHaveAccessibleName('Switch to Plum theme')
+    expect(document.documentElement.dataset.insightsTheme).toBe('ivory')
+    fireEvent.keyDown(action, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Switch to .* theme/ })).toBeNull()
+    fireEvent.click(trigger)
+    fireEvent.pointerDown(screen.getByRole('main'))
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('renders the top-level pillars, global header search, and collapsible mobile drawer', () => {
@@ -200,7 +339,7 @@ describe('Layout unified navigation', () => {
     )
 
     const detailPrimary = screen.getByRole('navigation', { name: 'Primary navigation' })
-    expect(within(detailPrimary).getByRole('link', { name: 'Markets' })).toHaveAttribute('aria-current', 'page')
+    expect(within(detailPrimary).getByRole('link', { name: 'Markets' })).toHaveAttribute('aria-current', 'location')
     expect(screen.queryByRole('navigation', { name: 'Markets sections' })).not.toBeInTheDocument()
   })
 

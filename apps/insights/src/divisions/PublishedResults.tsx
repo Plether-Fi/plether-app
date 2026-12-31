@@ -2,14 +2,16 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { EmptyState, Panel, Pnl } from '../components/ui'
+import { useCatalog } from '../i18n'
+import messages from '../i18n/results/en.json'
 import { shortAddress } from '../utils/format'
 import { TierBadge } from './Badge'
-import { formatReturn } from './engine'
 import type { DivisionPublication, DivisionStanding } from './types'
 
 const DEFAULT_STANDINGS_PAGE_SIZE = 50
 
 export function Announcements({ publication }: { publication: DivisionPublication }) {
+  const { t, locale } = useCatalog(messages)
   const namesByAddress = useMemo(() => {
     const map = new Map<string, string>()
     for (const row of publication.standings) {
@@ -19,44 +21,43 @@ export function Announcements({ publication }: { publication: DivisionPublicatio
     }
     return map
   }, [publication.standings])
+  const list = useMemo(() => new Intl.ListFormat(locale, { style: 'short', type: 'unit' }), [locale])
   const names = (addresses: string[]) =>
-    addresses
-      .map((address) => namesByAddress.get(address) ?? shortAddress(address))
-      .join(', ')
+    list.format(addresses.map((address) => namesByAddress.get(address) ?? shortAddress(address)))
   return (
     <Panel className="grid gap-6 wrap-anywhere p-5 sm:grid-cols-3 sm:p-6">
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-          Traders of the Week
+          {t('results.tradersOfWeek')}
         </h3>
         <p className="mt-2 text-sm leading-6">
-          {names(publication.announcement.tradersOfTheWeek) || 'No profitable traders this week.'}
+          {names(publication.announcement.tradersOfTheWeek) || t('results.noProfits')}
         </p>
-        <p className="mt-1 text-xs text-content-tertiary">Top 3 weekly percentage returns</p>
+        <p className="mt-1 text-xs text-content-tertiary">{t('results.topReturns')}</p>
       </div>
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-          New Gold, Platinum &amp; Diamond
+          {t('results.promotions')}
         </h3>
         <ul className="mt-2 space-y-1.5 text-sm">
           {publication.announcement.promotions.map((row) => (
             <li key={row.address}>
-              {names([row.address])} · {row.tier}
+              <bdi>{names([row.address])}</bdi> · {t('results.tier', { tier: row.tier })}
             </li>
           ))}
         </ul>
         {!publication.announcement.promotions.length ? (
           <p className="mt-2 text-sm text-content-secondary">
-            No promotions into these tiers this week.
+            {t('results.noPromotions')}
           </p>
         ) : null}
       </div>
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-kicker text-chart-blue">
-          Diamond roster
+          {t('results.diamondRoster')}
         </h3>
         <p className="mt-2 text-sm leading-6">
-          {names(publication.announcement.diamondRoster) || 'The climb to Diamond is underway.'}
+          {names(publication.announcement.diamondRoster) || t('results.noDiamond')}
         </p>
       </div>
     </Panel>
@@ -74,6 +75,7 @@ export function Standings({
   assetKind?: 'real' | 'mock'
   pageSize?: number
 }) {
+  const { t, rich, fmt } = useCatalog(messages)
   const safePageSize = Math.max(1, pageSize)
   const listKey = `${String(standings.length)}:${standings[0]?.address ?? ''}:${standings[standings.length - 1]?.address ?? ''}`
   const [pageState, setPageState] = useState<{ key: string; page: number }>({
@@ -89,27 +91,28 @@ export function Standings({
 
   if (!standings.length) {
     return (
-      <EmptyState title="No traders found" message="Try a different name or wallet address." />
+      <EmptyState title={t('results.noMatches')} message={t('results.searchAgain')} />
     )
+  }
+  const headers = {
+    rank: t('results.rank'),
+    badge: t('results.badge'),
+    wallet: t('results.wallet'),
+    handle: t('results.handle'),
+    return: t('results.return'),
+    days: t('results.days'),
+    pnl: t('results.pnl'),
+    outcome: t('results.outcome'),
   }
   return (
     <div>
       <div className="overflow-x-auto">
         <table className="standings w-full text-left text-sm lg:min-w-4xl lg:max-xl:[&_:is(th,td)]:px-2.5">
-          <caption className="sr-only">Published weekly percentage P&amp;L and division badges</caption>
+          <caption className="sr-only">{t('results.standings')}</caption>
           <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
             <tr>
-              {[
-                'Rank',
-                'Badge',
-                'Wallet',
-                'Discord handle',
-                'Weekly return',
-                'Active days',
-                'Net P&L',
-                'Weekly outcome',
-              ].map((label, index) => (
-                <th key={label} scope="col" className={`px-4 py-3 ${index >= 4 && index <= 6 ? 'text-right' : ''}`}>
+              {Object.entries(headers).map(([field, label]) => (
+                <th key={field} scope="col" className={`px-4 py-3 ${['return', 'days', 'pnl'].includes(field) ? 'text-right' : ''}`}>
                   {label}
                 </th>
               ))}
@@ -117,76 +120,74 @@ export function Standings({
           </thead>
           <tbody className="divide-y divide-brand-border/15">
             {visibleStandings.map((row) => {
-              const retText = formatReturn(row.weeklyPnlAssets, row.adjustedEquityAssets)
-              const retTone = retText.startsWith('+')
-                ? 'text-positive'
-                : retText.startsWith('-') || retText.startsWith('−')
-                  ? 'text-brand-orange'
-                  : 'text-content-secondary'
+              const retText = fmt.formatReturn(row.weeklyPnlAssets, row.adjustedEquityAssets)
+              const signedPnl = BigInt(row.adjustedEquityAssets) > 0n ? BigInt(row.weeklyPnlAssets) : 0n
+              const retTone = signedPnl > 0n ? 'text-positive' : signedPnl < 0n ? 'text-negative' : 'text-content-secondary'
               return (
                 <tr key={row.address} className="hover:bg-brand-peach/[0.03]">
-                  <td data-field="rank" className="px-4 py-3 font-mono text-xs tabular-nums">{row.rank ?? '—'}</td>
-                  <td data-field="badge" className="px-4 py-3">
+                  <td data-field="rank" data-label={headers.rank} className="px-4 py-3 font-mono text-xs tabular-nums">
+                    {row.rank === null ? '—' : fmt.number(row.rank)}
+                  </td>
+                  <td data-field="badge" data-label={headers.badge} className="px-4 py-3 lg:whitespace-nowrap">
                     <TierBadge tier={row.tier} showLabel />
                   </td>
-                  <td data-field="wallet" className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                  <td data-field="wallet" data-label={headers.wallet} className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                     <div className="inline-flex items-center gap-2">
                       <AddressAvatar address={row.address} />
                       {linkToCurrentWallet ? (
                         <Link
                           to={`/divisions/wallets/${row.address}`}
-                          className="text-brand-peach hover:underline focus-visible:underline"
+                          className="text-interactive hover:underline focus-visible:underline"
                           title={row.address}
-                          aria-label={`View trader ${row.address}`}
+                          aria-label={t('results.viewTrader', { address: row.address })}
                         >
-                          {shortAddress(row.address)}
+                          <bdi dir="ltr">{shortAddress(row.address)}</bdi>
                         </Link>
                       ) : (
-                        <span title={row.address}>{shortAddress(row.address)}</span>
+                        <span title={row.address}><bdi dir="ltr">{shortAddress(row.address)}</bdi></span>
                       )}
                     </div>
                   </td>
-                  <td data-field="handle" className="px-4 py-3 text-xs">
+                  <td data-field="handle" data-label={headers.handle} className="px-4 py-3 text-xs">
                     {row.displayName ? (
-                      <span className="break-all font-medium text-content-primary">
+                      <span dir="ltr" className="break-all font-medium text-content-primary">
                         @{row.displayName.replace(/^@/, '')}
                       </span>
                     ) : (
-                      <span className="text-content-tertiary" aria-label="Discord not linked">
+                      <span className="text-content-tertiary" aria-label={t('results.noDiscord')}>
                         —
                       </span>
                     )}
                   </td>
-                  <td data-field="return" className={`px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums ${retTone}`}>
+                  <td data-field="return" data-label={headers.return} className={`px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums ${retTone}`}>
                     {retText}
                   </td>
-                  <td data-field="days" className="px-4 py-3 text-right font-mono text-xs tabular-nums">
-                    {row.activeDays} / 2
+                  <td data-field="days" data-label={headers.days} className="px-4 py-3 text-right font-mono text-xs tabular-nums">
+                    <span className="whitespace-nowrap">{fmt.number(row.activeDays)} / {fmt.number(2)}</span>
                   </td>
-                  <td data-field="pnl" className="px-4 py-3 text-right font-mono tabular-nums">
+                  <td data-field="pnl" data-label={headers.pnl} className="px-4 py-3 text-right font-mono tabular-nums">
                     <Pnl value={row.weeklyPnlAssets} assetKind={assetKind} />
                   </td>
-                  <td data-field="outcome" className="px-4 py-3 text-xs">
+                  <td data-field="outcome" data-label={headers.outcome} className="px-4 py-3 text-xs">
                     <span
                       className={
                         row.movement === 'promoted'
                           ? 'font-semibold text-positive'
                           : row.movement === 'demoted'
-                            ? 'text-brand-orange'
+                            ? 'text-negative'
                             : 'text-content-secondary'
                       }
                     >
-                      {row.movement === 'promoted'
-                        ? `↑ ${row.previousTier} → ${row.tier}`
-                        : row.movement === 'demoted'
-                          ? `↓ ${row.previousTier} → ${row.tier}`
-                          : row.qualifying
-                            ? 'Qualified · tier held'
-                            : 'Non-qualifying'}
+                      {row.movement === 'unchanged'
+                        ? row.qualifying ? t('results.held') : t('results.nonQualifying')
+                        : t(row.movement === 'promoted' ? 'results.promoted' : 'results.demoted', {
+                          previous: t('results.tier', { tier: row.previousTier }),
+                          current: t('results.tier', { tier: row.tier }),
+                        })}
                     </span>
                     {row.nonQualifyingWeeks === 1 ? (
-                      <p className="mt-0.5 text-xs text-brand-yellow">
-                        1 of 2 non-qualifying weeks
+                      <p className="mt-0.5 text-xs text-warning">
+                        {t('results.atRisk')}
                       </p>
                     ) : null}
                   </td>
@@ -198,17 +199,19 @@ export function Standings({
       </div>
       {totalPages > 1 ? (
         <nav
-          aria-label="Standings pagination"
+          aria-label={t('results.pagination')}
           className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/30 px-4 py-2.5 font-mono text-xs"
         >
           <span className="tabular-nums text-content-tertiary">
-            Showing {(rangeStart + 1).toLocaleString()}–
-            {(rangeStart + visibleStandings.length).toLocaleString()} of{' '}
-            {standings.length.toLocaleString()} · Page{' '}
-            <strong className="text-content-primary">{currentPage.toLocaleString()}</strong> of{' '}
-            {totalPages.toLocaleString()}
+            {rich('results.range', {
+              start: fmt.number(rangeStart + 1),
+              end: fmt.number(rangeStart + visibleStandings.length),
+              total: fmt.number(standings.length),
+              page: <strong className="text-content-primary">{fmt.number(currentPage)}</strong>,
+              pages: fmt.number(totalPages),
+            })}
           </span>
-          <div className="flex items-center gap-1.5 [&_button]:min-h-touch lg:[&_button]:min-h-control">
+          <div className="flex flex-wrap items-center gap-1.5 [&_button]:min-h-touch lg:[&_button]:min-h-control">
             {currentPage > 2 ? (
               <button
                 type="button"
@@ -217,7 +220,7 @@ export function Standings({
                 }}
                 className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
               >
-                First
+                {t('results.first')}
               </button>
             ) : null}
             <button
@@ -228,7 +231,7 @@ export function Standings({
               }}
               className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              ← Prev
+              {t('results.previous')}
             </button>
             <button
               type="button"
@@ -238,7 +241,7 @@ export function Standings({
               }}
               className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Next →
+              {t('results.next')}
             </button>
           </div>
         </nav>

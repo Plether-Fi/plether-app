@@ -1,3 +1,5 @@
+import { useMessages } from '../i18n/analytics'
+import { chartTextColumns } from '../utils/chartText'
 import { memo } from 'react'
 
 interface ChartTimeAxisProps {
@@ -9,12 +11,6 @@ interface ChartTimeAxisProps {
   bottom: number
 }
 
-const utcDate = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
-
 /** The grid and its labels share the same positions, even as the plot resizes. */
 export const ChartTimeAxis = memo(function ChartTimeAxis({
   start,
@@ -24,34 +20,46 @@ export const ChartTimeAxis = memo(function ChartTimeAxis({
   top,
   bottom,
 }: ChartTimeAxisProps) {
+  const i18n = useMessages()
   const width = right - left
   const span = end - start
   const showTime = span <= 7 * 86_400
   const showSeconds = span > 0 && span < 4 * 60
-  // Edge labels extend inwards by a full label, their neighbours by half.
-  // Allow for "Sep 30" or "23:59:59" at 11px monospace, plus a gutter.
-  const minStep = showSeconds ? 96 : 76
+  // The endpoint labels face inwards. Reserve a full endpoint plus half
+  // its neighbour and a gutter, using the actual localized month lengths.
+  const dayLabel = (date: Date) => i18n.fmt.date(date, { month: 'short', day: 'numeric' }, 'en-US')
+  const candidates = Array.from({ length: 5 }, (_, i) => new Date((start + Math.round((i * span) / 4)) * 1000))
+  const dayWidth = Math.max(...candidates.map((date) => chartTextColumns(dayLabel(date)))) * 7.25
+  const timeWidth = showTime ? (showSeconds ? 8 : 5) * 7.25 : 0
+  const step = (labelWidth: number) => Math.ceil(labelWidth * 1.5 + 10)
+  const minStep = step(Math.max(dayWidth, timeWidth))
   const intervals = width >= 4 * minStep ? 4 : width >= 2 * minStep ? 2 : 1
-  // Don't interpolate multiple ticks onto the same second in short trade histories.
   const divisions = Math.min(intervals, span)
-  const stacked = showTime && width < (showSeconds ? 720 : 600)
+  const stacked = showTime && width < 4 * step(dayWidth + 14.5 + timeWidth)
   const labelY = bottom + (stacked ? 16 : 23)
 
   return (
-    <g className="fill-content-tertiary font-mono text-xs">
+    <g direction="ltr" className="fill-content-tertiary font-mono text-xs">
       {Array.from({ length: divisions + 1 }, (_, index) => {
         const ratio = divisions === 0 ? 0.5 : index / divisions
         const x = left + ratio * width
         const date = new Date((start + Math.round(ratio * span)) * 1000)
-        const day = utcDate.format(date)
-        const time = showTime ? date.toISOString().slice(11, showSeconds ? 19 : 16) : ''
+        const day = dayLabel(date)
+        const time = showTime
+          ? i18n.fmt.date(date, {
+              hourCycle: 'h23',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: showSeconds ? '2-digit' : undefined,
+            })
+          : ''
         return (
           <g key={date.getTime()}>
             <line x1={x} x2={x} y1={top} y2={bottom} stroke="currentColor" strokeOpacity="0.06" />
             <text
               x={x}
               y={labelY}
-              aria-label={showTime ? `${day}, ${time} UTC` : day}
+              aria-label={showTime ? i18n.t('analytics.dayTimeUtc', { day, time }) : day}
               textAnchor={ratio === 0 ? 'start' : ratio === 1 ? 'end' : 'middle'}
             >
               {day}

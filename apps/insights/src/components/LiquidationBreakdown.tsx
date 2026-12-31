@@ -1,7 +1,7 @@
+import { type Messages, useMessages } from '../i18n/liquidation'
 import { Link } from 'react-router-dom'
 import type { LiquidationForensics } from '../api'
-import { formatAssets, shortAddress } from '../utils/format'
-import { formatTradeAssets } from '../utils/tradeBreakdown'
+import { shortAddress } from '../utils/format'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { ExactUsdgAmount } from './TradeBreakdown'
 
@@ -13,22 +13,22 @@ function unsignedBigInt(value: string | null | undefined): bigint | null {
   return value != null && /^\d+$/.test(value) ? BigInt(value) : null
 }
 
-function formatSharePct(bps: number | null | undefined): string {
+function formatSharePct(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
-  return `${(bps / 100).toFixed(2)}%`
+  return i18n.fmt.percent(bps / 100, 2)
 }
 
-function formatPolicyPct(bps: number | null | undefined): string {
+function formatPolicyPct(i18n: Messages, bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const pct = bps / 100
-  return Number.isInteger(pct) ? `${String(pct)}%` : `${pct.toFixed(1)}%`
+  return i18n.fmt.percent(pct, Number.isInteger(pct) ? 0 : 1)
 }
 
-function feeSourceBadge(source: string): { tone: StatusTone; label: string } {
-  if (source === 'receipt_verified') return { tone: 'ready', label: 'Receipt verified' }
-  if (source === 'receipt_reconciled') return { tone: 'ready', label: 'Receipt reconciled' }
-  if (source === 'policy_derived') return { tone: 'degraded', label: 'Policy-derived split' }
-  return { tone: 'unknown', label: 'Partial evidence' }
+function feeSourceBadge(i18n: Messages, source: string): { tone: StatusTone; label: string } {
+  if (source === 'receipt_verified') return { tone: 'ready', label: i18n.t('liquidation.receiptVerified') }
+  if (source === 'receipt_reconciled') return { tone: 'ready', label: i18n.t('liquidation.receiptReconciled') }
+  if (source === 'policy_derived') return { tone: 'degraded', label: i18n.t('liquidation.policyDerivedSplit') }
+  return { tone: 'unknown', label: i18n.t('liquidation.partialEvidence') }
 }
 
 interface WaterfallStep {
@@ -65,18 +65,19 @@ function LiquidationSettlementWaterfall({
   returnedToFree: bigint
   freeSeized: bigint
 }) {
+  const i18n = useMessages()
   const rawLines: { label: string; value: bigint }[] = []
-  if (activeUnlocked > 0n) rawLines.push({ label: 'Active margin', value: activeUnlocked })
-  if (liqReserveUnlocked > 0n) rawLines.push({ label: 'Liq. reserve', value: liqReserveUnlocked })
-  if (otherUnlocked > 0n) rawLines.push({ label: 'Other margin', value: otherUnlocked })
-  if (carryRealized > 0n) rawLines.push({ label: 'Accrued carry', value: -carryRealized })
+  if (activeUnlocked > 0n) rawLines.push({ label: i18n.t('liquidation.activeMargin'), value: activeUnlocked })
+  if (liqReserveUnlocked > 0n) rawLines.push({ label: i18n.t('liquidation.liqReserve'), value: liqReserveUnlocked })
+  if (otherUnlocked > 0n) rawLines.push({ label: i18n.t('liquidation.otherMargin'), value: otherUnlocked })
+  if (carryRealized > 0n) rawLines.push({ label: i18n.t('liquidation.accruedCarry'), value: -carryRealized })
   if (directionalPnl != null && directionalPnl !== 0n) {
-    rawLines.push({ label: 'Directional PnL', value: directionalPnl })
+    rawLines.push({ label: i18n.t('analytics.tradeShort.directional'), value: directionalPnl })
   }
-  if (vpiClawback > 0n) rawLines.push({ label: 'VPI clawback', value: -vpiClawback })
-  if (lpFee > 0n) rawLines.push({ label: 'LP fee share', value: -lpFee })
-  if (keeperBounty > 0n) rawLines.push({ label: 'Keeper bounty', value: -keeperBounty })
-  if (protocolFee > 0n) rawLines.push({ label: 'Treasury fee', value: -protocolFee })
+  if (vpiClawback > 0n) rawLines.push({ label: i18n.t('liquidation.vpiClawback'), value: -vpiClawback })
+  if (lpFee > 0n) rawLines.push({ label: i18n.t('liquidation.lpFeeShare'), value: -lpFee })
+  if (keeperBounty > 0n) rawLines.push({ label: i18n.t('analytics.keeperBounty2'), value: -keeperBounty })
+  if (protocolFee > 0n) rawLines.push({ label: i18n.t('liquidation.treasuryFee'), value: -protocolFee })
 
   if (rawLines.length === 0) return null
 
@@ -98,7 +99,7 @@ function LiquidationSettlementWaterfall({
   const finalBalance = freeSeized > 0n ? -freeSeized : returnedToFree
   const finalNum = Number(finalBalance) / 1_000_000
   steps.push({
-    label: freeSeized > 0n ? 'Free bal. seized' : 'Returned equity',
+    label: freeSeized > 0n ? i18n.t('liquidation.freeBalSeized') : i18n.t('liquidation.returnedEquity'),
     value: finalBalance,
     from: 0,
     to: finalNum,
@@ -118,13 +119,13 @@ function LiquidationSettlementWaterfall({
 
   return (
     <div
-      aria-label="Liquidation settlement waterfall"
+      aria-label={i18n.t('liquidation.liquidationSettlementWaterfall')}
       className="border border-brand-border/20 bg-app-bg/55 p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
-        <span>Collateral release &amp; settlement bridge</span>
+        <span>{i18n.t('liquidation.collateralReleaseSettlementBridge')}</span>
         <span className="font-mono font-normal normal-case tracking-normal">
-          Unlocked collateral → net returned
+          {i18n.t('liquidation.unlockedCollateralNetReturned')}
         </span>
       </div>
       <div className="space-y-2">
@@ -152,7 +153,7 @@ function LiquidationSettlementWaterfall({
               }`}
             >
               <span
-                className={`xs:truncate ${
+                className={`wrap-anywhere ${
                   step.isTotal ? 'text-content-primary' : 'text-content-secondary'
                 }`}
                 title={step.label}
@@ -183,7 +184,7 @@ function LiquidationSettlementWaterfall({
                       : 'text-content-secondary'
                 }`}
               >
-                {formatTradeAssets(step.value, true, false).replace(/ USDG$/, '')}
+                {i18n.fmt.formatTradeAssets(step.value, true, false, '')}
               </span>
             </div>
           )
@@ -193,11 +194,8 @@ function LiquidationSettlementWaterfall({
   )
 }
 
-export function LiquidationBreakdownDetails({
-  liquidation,
-}: {
-  liquidation: LiquidationForensics
-}) {
+export function LiquidationBreakdownDetails({ liquidation }: { liquidation: LiquidationForensics }) {
+  const i18n = useMessages()
   const { feeShare, settlement, position } = liquidation
   const totalCharge = unsignedBigInt(feeShare.totalChargeAssets)
   const keeperBounty = unsignedBigInt(feeShare.keeperBountyAssets) ?? 0n
@@ -208,7 +206,7 @@ export function LiquidationBreakdownDetails({
   const lpPct = feeShare.lpShareBps != null ? feeShare.lpShareBps / 100 : null
   const protoPct = feeShare.protocolShareBps != null ? feeShare.protocolShareBps / 100 : null
   const hasShareSplit = keeperPct != null && lpPct != null && protoPct != null
-  const sourceBadge = feeSourceBadge(feeShare.source)
+  const sourceBadge = feeSourceBadge(i18n, feeShare.source)
 
   const activeUnlocked = unsignedBigInt(settlement.activeMarginUnlockedAssets)
   const liqResUnlocked = unsignedBigInt(settlement.liquidationReserveUnlockedAssets)
@@ -232,13 +230,13 @@ export function LiquidationBreakdownDetails({
     <div className="space-y-6 text-sm">
       {/* 1. Liquidation Fee Share Distribution */}
       <section
-        aria-label="Liquidation fee share distribution"
+        aria-label={i18n.t('liquidation.liquidationFeeShareDistribution')}
         className="space-y-4 border border-brand-border/25 bg-app-bg/55 p-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-              Liquidation Penalty &amp; Fee Share
+              {i18n.t('liquidation.liquidationPenaltyFeeShare')}
             </p>
             <div className="mt-1 flex flex-wrap items-baseline gap-2">
               <span className="font-mono text-xl font-bold tabular-nums text-content-primary">
@@ -250,19 +248,26 @@ export function LiquidationBreakdownDetails({
               </span>
               {feeShare.effectiveChargeBps != null ? (
                 <span className="font-mono text-xs text-content-secondary">
-                  ({feeShare.effectiveChargeBps.toFixed(2)} bps of notional)
+                  {i18n.t('liquidation.bpsOfNotional', {
+                    effectiveChargeBps: i18n.fmt.decimal(feeShare.effectiveChargeBps, 2),
+                  })}
                 </span>
               ) : null}
             </div>
             {feeShare.policyLiquidationChargeBps != null ? (
               <p className="mt-0.5 font-mono text-xs text-content-tertiary">
-                Policy: {String(feeShare.policyLiquidationChargeBps)} bps
-                {feeShare.policyMinimumChargeAssets
-                  ? ` · min ${formatAssets(feeShare.policyMinimumChargeAssets)}`
-                  : ''}
-                {liqResUnlocked != null && liqResUnlocked > 0n
-                  ? ' · funded from LiquidationReserve (bucket #3)'
-                  : ''}
+                {i18n.t('liquidation.policyBps', {
+                  policyLiquidationChargeBps: i18n.fmt.number(feeShare.policyLiquidationChargeBps),
+                  state: feeShare.policyMinimumChargeAssets
+                    ? i18n.t('liquidation.minPolicyminimumchargeassets', {
+                        policyMinimumChargeAssets: i18n.fmt.formatAssets(feeShare.policyMinimumChargeAssets),
+                      })
+                    : '',
+                  state2:
+                    liqResUnlocked != null && liqResUnlocked > 0n
+                      ? i18n.t('liquidation.fundedFromLiquidationreserveBucket3')
+                      : '',
+                })}
               </p>
             ) : null}
           </div>
@@ -277,36 +282,40 @@ export function LiquidationBreakdownDetails({
                 <div
                   className="bg-chart-blue/85"
                   style={{ width: `${keeperPct.toFixed(2)}%` }}
-                  title={`Keeper Bounty: ${keeperPct.toFixed(2)}%`}
+                  title={i18n.t('liquidation.keeperBounty', { keeperPct: i18n.fmt.percent(keeperPct, 2) })}
                 />
               ) : null}
               {lpPct > 0 ? (
                 <div
                   className="bg-chart-violet/80"
                   style={{ width: `${lpPct.toFixed(2)}%` }}
-                  title={`HousePool LPs: ${lpPct.toFixed(2)}%`}
+                  title={i18n.t('liquidation.housepoolLpsLppct', { lpPct: i18n.fmt.percent(lpPct, 2) })}
                 />
               ) : null}
               {protoPct > 0 ? (
                 <div
                   className="bg-chart-gold/85"
                   style={{ width: `${protoPct.toFixed(2)}%` }}
-                  title={`Protocol Treasury: ${protoPct.toFixed(2)}%`}
+                  title={i18n.t('liquidation.protocolTreasury', { protoPct: i18n.fmt.percent(protoPct, 2) })}
                 />
               ) : null}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-secondary">
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="inline-block h-2 w-2 bg-chart-blue/85" />
-                Keeper {formatSharePct(feeShare.keeperShareBps)}
+                {i18n.t('liquidation.keeper', { keeperShareBps: formatSharePct(i18n, feeShare.keeperShareBps) })}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="inline-block h-2 w-2 bg-chart-violet/80" />
-                HousePool LPs {formatSharePct(feeShare.lpShareBps)}
+                {i18n.t('liquidation.housepoolLpsLpsharebps', {
+                  lpShareBps: formatSharePct(i18n, feeShare.lpShareBps),
+                })}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="inline-block h-2 w-2 bg-chart-gold/85" />
-                Treasury {formatSharePct(feeShare.protocolShareBps)}
+                {i18n.t('liquidation.treasuryProtocolsharebps', {
+                  protocolShareBps: formatSharePct(i18n, feeShare.protocolShareBps),
+                })}
               </span>
             </div>
           </div>
@@ -315,19 +324,23 @@ export function LiquidationBreakdownDetails({
         {/* 3-Column Recipient Split Cards */}
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="border border-brand-border/20 bg-surface-panel/50 p-3">
-            <div className="flex items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <p className="font-mono text-2xs font-semibold uppercase tracking-label text-chart-blue">
-                Keeper Bounty
+                {i18n.t('analytics.keeperBounty')}
               </p>
               <span className="font-mono text-xs font-semibold tabular-nums text-content-primary">
-                {formatSharePct(feeShare.keeperShareBps)}
+                {formatSharePct(i18n, feeShare.keeperShareBps)}
               </span>
             </div>
             <p className="mt-1.5 text-xs">
               <ExactUsdgAmount value={keeperBounty} />
             </p>
-            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-2xs text-content-tertiary">
-              <span>Policy {formatPolicyPct(feeShare.policyKeeperShareBps)}</span>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 font-mono text-2xs text-content-tertiary">
+              <span>
+                {i18n.t('liquidation.policy', {
+                  policyKeeperShareBps: formatPolicyPct(i18n, feeShare.policyKeeperShareBps),
+                })}
+              </span>
               {feeShare.keeperAddress ? (
                 <Link
                   to={`/keepers/${feeShare.keeperAddress.toLowerCase()}`}
@@ -340,49 +353,57 @@ export function LiquidationBreakdownDetails({
           </div>
 
           <div className="border border-brand-border/20 bg-surface-panel/50 p-3">
-            <div className="flex items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <p className="font-mono text-2xs font-semibold uppercase tracking-label text-chart-violet">
-                HousePool LPs
+                {i18n.t('liquidation.housepoolLps')}
               </p>
               <span className="font-mono text-xs font-semibold tabular-nums text-content-primary">
-                {formatSharePct(feeShare.lpShareBps)}
+                {formatSharePct(i18n, feeShare.lpShareBps)}
               </span>
             </div>
             <p className="mt-1.5 text-xs">
               {lpFee != null ? (
                 <ExactUsdgAmount value={lpFee} />
               ) : (
-                <span className="font-mono text-content-tertiary">Unavailable</span>
+                <span className="font-mono text-content-tertiary">{i18n.t('analytics.unit.unavailable')}</span>
               )}
             </p>
-            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-2xs text-content-tertiary">
-              <span>Policy {formatPolicyPct(feeShare.policyLpShareBps)}</span>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 font-mono text-2xs text-content-tertiary">
+              <span>
+                {i18n.t('liquidation.policyPolicylpsharebps', {
+                  policyLpShareBps: formatPolicyPct(i18n, feeShare.policyLpShareBps),
+                })}
+              </span>
               <Link to="/liquidity" className="text-brand-peach hover:underline">
-                HousePool →
+                {i18n.t('liquidation.housepool')}
               </Link>
             </div>
           </div>
 
           <div className="border border-brand-border/20 bg-surface-panel/50 p-3">
-            <div className="flex items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <p className="font-mono text-2xs font-semibold uppercase tracking-label text-chart-gold">
-                Protocol Treasury
+                {i18n.t('analytics.protocolTreasury')}
               </p>
               <span className="font-mono text-xs font-semibold tabular-nums text-content-primary">
-                {formatSharePct(feeShare.protocolShareBps)}
+                {formatSharePct(i18n, feeShare.protocolShareBps)}
               </span>
             </div>
             <p className="mt-1.5 text-xs">
               {protoFee != null ? (
                 <ExactUsdgAmount value={protoFee} />
               ) : (
-                <span className="font-mono text-content-tertiary">Unavailable</span>
+                <span className="font-mono text-content-tertiary">{i18n.t('analytics.unit.unavailable')}</span>
               )}
             </p>
-            <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-2xs text-content-tertiary">
-              <span>Policy {formatPolicyPct(feeShare.policyProtocolShareBps)}</span>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 font-mono text-2xs text-content-tertiary">
+              <span>
+                {i18n.t('liquidation.policyPolicyprotocolsharebps', {
+                  policyProtocolShareBps: formatPolicyPct(i18n, feeShare.policyProtocolShareBps),
+                })}
+              </span>
               <Link to="/treasury" className="text-brand-peach hover:underline">
-                Treasury →
+                {i18n.t('liquidation.treasury')}
               </Link>
             </div>
           </div>
@@ -392,36 +413,40 @@ export function LiquidationBreakdownDetails({
       {/* 2. Maintenance Solvency Trigger Strip */}
       {maintFloor != null && preLiqEquity != null ? (
         <div
-          aria-label="Maintenance margin breach"
+          aria-label={i18n.t('liquidation.maintenanceMarginBreach')}
           className="grid gap-3 border border-brand-orange/30 bg-brand-orange/5 p-4 sm:grid-cols-3"
         >
           <div>
             <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
-              Pre-liquidation equity
+              {i18n.t('liquidation.preLiquidationEquity')}
             </p>
             <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-              {formatAssets(preLiqEquity.toString())}
+              {i18n.fmt.formatAssets(preLiqEquity.toString())}
             </p>
           </div>
           <div>
             <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
-              Maintenance floor
-              {position.maintenanceMarginBps != null
-                ? ` (${String(position.maintenanceMarginBps)} bps)`
-                : ''}
+              {i18n.t('liquidation.maintenanceFloor', {
+                state:
+                  position.maintenanceMarginBps != null
+                    ? i18n.t('liquidation.maintenancemarginbpsBps', {
+                        maintenanceMarginBps: i18n.fmt.number(position.maintenanceMarginBps),
+                      })
+                    : '',
+              })}
             </p>
             <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-              {formatAssets(maintFloor.toString())}
+              {i18n.fmt.formatAssets(maintFloor.toString())}
             </p>
           </div>
           <div>
             <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
-              Maintenance breach
+              {i18n.t('liquidation.maintenanceBreach')}
             </p>
             <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-brand-orange">
               {maintShortfall != null && maintShortfall > 0n
-                ? `-${formatAssets(maintShortfall.toString())}`
-                : 'Below maintenance'}
+                ? `-${i18n.fmt.formatAssets(maintShortfall.toString())}`
+                : i18n.t('liquidation.belowMaintenance')}
             </p>
           </div>
         </div>
@@ -451,122 +476,125 @@ export function LiquidationBreakdownDetails({
           />
 
           <dl className="divide-y divide-brand-border/15">
-            <div className="flex items-baseline justify-between gap-6 py-2.5">
-              <dt className="text-content-secondary">Active position margin unlocked</dt>
-              <dd className="text-right">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
+              <dt className="text-content-secondary">{i18n.t('liquidation.activePositionMarginUnlocked')}</dt>
+              <dd className="ms-auto max-w-full text-right">
                 <ExactUsdgAmount value={activeUnlocked} signed />
               </dd>
             </div>
-            <div className="flex items-baseline justify-between gap-6 py-2.5">
-              <dt className="text-content-secondary">Liquidation reserve unlocked (bucket #3)</dt>
-              <dd className="text-right">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
+              <dt className="text-content-secondary">{i18n.t('liquidation.liquidationReserveUnlockedBucket3')}</dt>
+              <dd className="ms-auto max-w-full text-right">
                 <ExactUsdgAmount value={liqResUnlocked} signed />
               </dd>
             </div>
             {otherUnlocked != null && otherUnlocked > 0n ? (
-              <div className="flex items-baseline justify-between gap-6 py-2.5">
-                <dt className="text-content-secondary">Other locked collateral unlocked</dt>
-                <dd className="text-right">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
+                <dt className="text-content-secondary">{i18n.t('liquidation.otherLockedCollateralUnlocked')}</dt>
+                <dd className="ms-auto max-w-full text-right">
                   <ExactUsdgAmount value={otherUnlocked} signed />
                 </dd>
               </div>
             ) : null}
-            <div className="flex items-baseline justify-between gap-6 bg-app-bg/35 px-2 py-2.5 font-medium">
-              <dt className="text-content-primary">Total locked collateral released</dt>
-              <dd className="text-right">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 bg-app-bg/35 px-2 py-2.5 font-medium">
+              <dt className="text-content-primary">{i18n.t('liquidation.totalLockedCollateralReleased')}</dt>
+              <dd className="ms-auto max-w-full text-right">
                 <ExactUsdgAmount value={totalUnlocked} />
               </dd>
             </div>
 
-            <div className="flex items-baseline justify-between gap-6 py-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
               <dt className={carryRealized === 0n ? 'text-content-tertiary' : 'text-content-secondary'}>
-                Accrued carry realized
+                {i18n.t('analytics.accruedCarryRealized')}
               </dt>
-              <dd className="text-right">
+              <dd className="ms-auto max-w-full text-right">
                 <ExactUsdgAmount value={-carryRealized} signed />
               </dd>
             </div>
             {directionalPnl != null ? (
-              <div className="flex items-baseline justify-between gap-6 py-2.5">
-                <dt className="text-content-secondary">Directional realized P&amp;L</dt>
-                <dd className="text-right">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
+                <dt className="text-content-secondary">{i18n.t('analytics.trade.directional')}</dt>
+                <dd className="ms-auto max-w-full text-right">
                   <ExactUsdgAmount value={directionalPnl} signed />
                 </dd>
               </div>
             ) : housePoolInflow != null ? (
-              <div className="flex items-baseline justify-between gap-6 py-2.5">
-                <dt className="text-content-secondary">HousePool settlement seizure</dt>
-                <dd className="text-right">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
+                <dt className="text-content-secondary">{i18n.t('liquidation.housepoolSettlementSeizure')}</dt>
+                <dd className="ms-auto max-w-full text-right">
                   <ExactUsdgAmount value={-housePoolInflow} signed />
                 </dd>
               </div>
             ) : null}
             {vpiClawback != null && vpiClawback > 0n ? (
-              <div className="flex items-baseline justify-between gap-6 py-2.5">
-                <dt className="text-content-secondary">VPI / action charge clawback</dt>
-                <dd className="text-right">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
+                <dt className="text-content-secondary">{i18n.t('liquidation.vpiActionChargeClawback')}</dt>
+                <dd className="ms-auto max-w-full text-right">
                   <ExactUsdgAmount value={-vpiClawback} signed />
                 </dd>
               </div>
             ) : null}
             {lpFee != null ? (
-              <div className="flex items-baseline justify-between gap-6 py-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
                 <dt className={lpFee === 0n ? 'text-content-tertiary' : 'text-content-secondary'}>
-                  Liquidation fee — HousePool LPs
-                  {feeShare.lpShareBps != null ? ` (${formatSharePct(feeShare.lpShareBps)})` : ''}
+                  {i18n.t('liquidation.liquidationFeeHousepoolLps', {
+                    state: feeShare.lpShareBps != null ? ` (${formatSharePct(i18n, feeShare.lpShareBps)})` : '',
+                  })}
                 </dt>
-                <dd className="text-right">
+                <dd className="ms-auto max-w-full text-right">
                   <ExactUsdgAmount value={-lpFee} signed />
                 </dd>
               </div>
             ) : null}
-            <div className="flex items-baseline justify-between gap-6 py-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
               <dt className={keeperBounty === 0n ? 'text-content-tertiary' : 'text-content-secondary'}>
-                Liquidation fee — Keeper bounty
-                {feeShare.keeperShareBps != null
-                  ? ` (${formatSharePct(feeShare.keeperShareBps)})`
-                  : ''}
+                {i18n.t('liquidation.liquidationFeeKeeperBounty', {
+                  state:
+                    feeShare.keeperShareBps != null ? ` (${formatSharePct(i18n, feeShare.keeperShareBps)})` : '',
+                })}
               </dt>
-              <dd className="text-right">
+              <dd className="ms-auto max-w-full text-right">
                 <ExactUsdgAmount value={-keeperBounty} signed />
               </dd>
             </div>
             {protoFee != null ? (
-              <div className="flex items-baseline justify-between gap-6 py-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
                 <dt className={protoFee === 0n ? 'text-content-tertiary' : 'text-content-secondary'}>
-                  Liquidation fee — Protocol treasury
-                  {feeShare.protocolShareBps != null
-                    ? ` (${formatSharePct(feeShare.protocolShareBps)})`
-                    : ''}
+                  {i18n.t('liquidation.liquidationFeeProtocolTreasury', {
+                    state:
+                      feeShare.protocolShareBps != null
+                        ? ` (${formatSharePct(i18n, feeShare.protocolShareBps)})`
+                        : '',
+                  })}
                 </dt>
-                <dd className="text-right">
+                <dd className="ms-auto max-w-full text-right">
                   <ExactUsdgAmount value={-protoFee} signed />
                 </dd>
               </div>
             ) : null}
             {badDebt != null && badDebt > 0n ? (
-              <div className="flex items-baseline justify-between gap-6 bg-brand-orange/10 px-2 py-2.5 font-medium">
-                <dt className="text-brand-orange">Bad debt / uncollected loss written off</dt>
-                <dd className="text-right">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 bg-brand-orange/10 px-2 py-2.5 font-medium">
+                <dt className="text-brand-orange">{i18n.t('liquidation.badDebtUncollectedLossWrittenOff')}</dt>
+                <dd className="ms-auto max-w-full text-right">
                   <ExactUsdgAmount value={-badDebt} signed tone="total" />
                 </dd>
               </div>
             ) : null}
 
             {netAccountChange != null ? (
-              <div className="flex items-baseline justify-between gap-6 border-t border-brand-border/35 pt-3 pb-1.5 font-semibold">
-                <dt className="text-content-primary">Net account equity change</dt>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-brand-border/35 pt-3 pb-1.5 font-semibold">
+                <dt className="text-content-primary">{i18n.t('liquidation.netAccountEquityChange')}</dt>
                 <dd className="text-right text-base">
                   <ExactUsdgAmount value={netAccountChange} signed tone="total" />
                 </dd>
               </div>
             ) : null}
 
-            <div className="flex items-baseline justify-between gap-6 py-2 font-semibold">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2 font-semibold">
               <dt className="text-content-primary">
                 {freeSeized > 0n
-                  ? 'Additional free balance seized'
-                  : 'Equity returned to free balance'}
+                  ? i18n.t('liquidation.additionalFreeBalanceSeized')
+                  : i18n.t('liquidation.equityReturnedToFreeBalance')}
               </dt>
               <dd className="text-right text-base">
                 <ExactUsdgAmount
@@ -578,8 +606,8 @@ export function LiquidationBreakdownDetails({
             </div>
 
             {carryRemaining != null && carryRemaining > 0n ? (
-              <div className="flex items-baseline justify-between gap-6 py-1.5 text-xs text-content-secondary">
-                <dt>Remaining unsettled carry</dt>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-1.5 text-xs text-content-secondary">
+                <dt>{i18n.t('liquidation.remainingUnsettledCarry')}</dt>
                 <dd>
                   <ExactUsdgAmount value={carryRemaining} />
                 </dd>
@@ -588,22 +616,19 @@ export function LiquidationBreakdownDetails({
           </dl>
 
           <p className="text-xs leading-5 text-content-tertiary">
-            Plether ring-fences the liquidation penalty upfront in the Clearinghouse
-            LiquidationReserve bucket (#3) on open. Any active margin remaining after carry and
-            directional loss is unlocked back to the trader&apos;s free settlement balance.
-            {badDebt === 0n ? ' Zero bad debt accrued to HousePool LPs on this liquidation.' : ''}
+            {i18n.t('liquidation.pletherRingFencesTheLiquidationPenalty', {
+              state: badDebt === 0n ? i18n.t('liquidation.zeroBadDebtAccruedToHousepool') : '',
+            })}
           </p>
         </>
       ) : (
         <div className="space-y-2 border border-brand-border/20 bg-app-bg/40 p-4 text-xs text-content-secondary">
-          <p>
-            Full on-chain receipt logs were unavailable for this request. Fee-share figures above
-            reflect observed on-chain keeper bounty and live CfdEngine policy parameters; missing
-            settlement legs are not shown as zero.
-          </p>
+          <p>{i18n.t('liquidation.fullOnChainReceiptLogsWere')}</p>
           {directionalPnl != null ? (
             <p className="font-mono text-content-primary">
-              Estimated directional P&amp;L vs entry: <ExactUsdgAmount value={directionalPnl} signed />
+              {i18n.rich('liquidation.estimatedDirectionalPLVsEntry', {
+                exactUsdgAmount: <ExactUsdgAmount value={directionalPnl} signed />,
+              })}
             </p>
           ) : null}
         </div>
