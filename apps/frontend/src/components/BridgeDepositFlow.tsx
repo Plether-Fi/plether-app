@@ -367,7 +367,7 @@ export function BridgeDepositFlow({
         <aside className="space-y-1 text-sm text-content-secondary">
           <p>External service. Bitpont can earn fees on eligible routes. Review a fresh quote and total costs.</p>
           <a className="text-brand-peach underline" href={fundingUrl} target="_blank" rel="noopener noreferrer">
-            {isSameChainSwap ? 'Swap' : 'Bridge'} USDC to Arbitrum USDG on Bitpont ↗
+            {isSameChainSwap ? 'Swap' : 'Bridge'} {selectedChain.chainId === 56 ? 'Binance-Peg USDC' : 'USDC'} to Arbitrum USDG on Bitpont ↗
           </a>
           <p>
             Receive USDG in your Owner Wallet, then return to recheck your balance and deposit it into margin separately.
