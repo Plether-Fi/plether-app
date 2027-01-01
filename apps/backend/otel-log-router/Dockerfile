@@ -1,4 +1,4 @@
-FROM docker.io/amazon/aws-for-fluent-bit:3.5.13@sha256:c88c37c025bbb1a4aaffe31f79a3c5480ce6eb751907e5edb6907263a3912739
+FROM docker.io/amazon/aws-for-fluent-bit:3.6.0@sha256:940db66f2f06d89f11b32e45b1f7a655f0735bcd10a6ef3bdeec9a2bc3a008e7
 
 COPY apps/backend/otel-log-router/otel-enrichment.conf /fluent-bit/etc/otel-enrichment.conf
 COPY apps/backend/otel-log-router/plether-parsers.conf /fluent-bit/etc/plether-parsers.conf
